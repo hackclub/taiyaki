@@ -64,11 +64,33 @@ main {
 }
 
 /*
+  Mouse parallax: Parallax.js sets --px / --py (-1..1) on .stage. Farther layers
+  move less. The ground only moves sideways, since lifting it would uncover the
+  sky layer under the bottom edge.
+*/
+.sky,
+.logo,
+.ground { will-change: transform; }
+
+.sky {
+  transform: translate3d(calc(var(--px, 0) * -6 * var(--u)), calc(var(--py, 0) * -4 * var(--u)), 0);
+}
+
+.logo {
+  transform: translate3d(calc(var(--px, 0) * -14 * var(--u)), calc(var(--py, 0) * -8 * var(--u)), 0);
+}
+
+.ground {
+  transform: translate3d(calc(var(--px, 0) * -24 * var(--u)), 0, 0);
+}
+
+/*
   Side extensions. Each *-tile.webp is [mirrored plate | plate], two frames wide,
   so repeat-x gives an endlessly mirrored plate. The left side is shifted one
-  frame so a mirrored copy always meets the frame edge.
+  frame so a mirrored copy always meets the frame edge. Mouse devices always get
+  them, so the parallax drift never uncovers an edge.
 */
-@media (min-aspect-ratio: 4 / 3) {
+@media (min-aspect-ratio: 4 / 3), (hover: hover) and (pointer: fine) {
   .layer::before,
   .layer::after {
     content: "";

@@ -1,4 +1,5 @@
 import { preload } from "react-dom";
+import Parallax from "./Parallax";
 import RsvpForm from "./RsvpForm";
 
 export default function Home() {
@@ -9,6 +10,7 @@ export default function Home() {
   return (
     <main>
       <section className="stage">
+        <Parallax />
         <div
           className="frame"
           role="img"
