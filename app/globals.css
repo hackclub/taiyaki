@@ -16,20 +16,87 @@ html, body {
 }
 
 /*
-  The design is a 1920 x 1440 frame. Everything inside .stage is positioned in
-  Figma pixels via --u (1 design px), so it scales with the artwork.
+  The design is a 1920 x 1440 frame. Everything inside .frame is positioned in
+  Figma pixels via --u (1 design px), so it scales with the artwork. The frame
+  fits the viewport (by width on narrow screens, by height on wide ones), and on
+  wide screens the sky + ground layers extend sideways with mirrored tiles.
 */
+main {
+  height: 100vh;
+  height: 100svh;
+  container-type: size;
+}
+
 .stage {
-  --u: calc(100cqw / 1920);
+  --u: min(100cqw / 1920, 100cqh / 1440);
   position: relative;
   width: 100%;
-  aspect-ratio: 4 / 3;
-  container-type: inline-size;
-  overflow: hidden;
+  height: calc(1440 * var(--u));
+  /* clip, not hidden: the side tiles overflow, and hidden would let focus scroll the stage */
+  overflow: clip;
   background: var(--sky);
 }
 
-.stageImg { object-fit: cover; }
+.frame {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 960 * var(--u));
+  width: calc(1920 * var(--u));
+  height: 100%;
+}
+
+/* ---------- artwork layers (built by scripts/split-hero.js) ---------- */
+.layer {
+  position: absolute;
+  inset: 0;
+  background: no-repeat center / 100% 100%;
+}
+
+.sky { background-image: url(/hero/sky.webp); }
+.ground { background-image: url(/hero/ground.webp); }
+
+.logo {
+  position: absolute;
+  left: calc(145.8 * var(--u));
+  top: calc(423.5 * var(--u));
+  width: calc(981.6 * var(--u));
+  height: auto;
+}
+
+/*
+  Side extensions. Each *-tile.webp is [mirrored plate | plate], two frames wide,
+  so repeat-x gives an endlessly mirrored plate. The left side is shifted one
+  frame so a mirrored copy always meets the frame edge.
+*/
+@media (min-aspect-ratio: 4 / 3) {
+  .layer::before,
+  .layer::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: calc(100cqw - 960 * var(--u));
+    background-repeat: repeat-x;
+    background-size: auto 100%;
+  }
+
+  /* overlap the frame by 1px so fractional edges never leave a hairline gap */
+  .layer::before {
+    right: calc(100% - 1px);
+    background-position: right calc(1px - 1920 * var(--u)) top;
+  }
+
+  .layer::after {
+    left: calc(100% - 1px);
+    background-position: 1px top;
+  }
+
+  .sky::before,
+  .sky::after { background-image: url(/hero/sky-tile.webp); }
+
+  .ground::before,
+  .ground::after { background-image: url(/hero/ground-tile.webp); }
+}
 
 .sr-only {
   position: absolute;
@@ -117,7 +184,8 @@ html, body {
   top: calc(560 * var(--u));
   width: calc(617 * var(--u));
   height: calc(82 * var(--u));
-  padding: 0 calc(32 * var(--u));
+  /* right padding keeps typed text from running under the submit button */
+  padding: 0 calc(168 * var(--u)) 0 calc(32 * var(--u));
   border: 0;
   border-radius: 0;
   background: #fff;
