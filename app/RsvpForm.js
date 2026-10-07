@@ -16,12 +16,13 @@ function trafficContext() {
 
 const MESSAGES = {
   sent: "you're on the list :D",
+  joined: "you're on the list :D check slack!",
   invalid_email: "hmm, that email looks off",
   error: "something broke, try again?",
 };
 
 export default function RsvpForm() {
-  const [status, setStatus] = useState("idle"); // idle | sending | sent | invalid_email | error
+  const [status, setStatus] = useState("idle"); // idle | sending | sent | joined | invalid_email | error
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -38,7 +39,7 @@ export default function RsvpForm() {
           ...trafficContext(),
         }),
       });
-      if (res.ok) setStatus("sent");
+      if (res.ok) setStatus((await res.json().catch(() => ({}))).slack === "joined" ? "joined" : "sent");
       else setStatus((await res.json().catch(() => ({}))).error === "invalid_email" ? "invalid_email" : "error");
     } catch {
       setStatus("error");
@@ -59,12 +60,12 @@ export default function RsvpForm() {
         autoComplete="email"
         placeholder="itsgotime@email.here"
         className="rsvpInput"
-        disabled={status === "sent"}
+        disabled={status === "sent" || status === "joined"}
       />
       {/* honeypot: hidden from people, tempting to bots */}
       <input name="website" tabIndex={-1} autoComplete="off" className="honeypot" aria-hidden="true" />
-      <button type="submit" className="rsvpButton" disabled={status === "sending" || status === "sent"}>
-        {status === "sending" ? "..." : status === "sent" ? "done!" : "submit"}
+      <button type="submit" className="rsvpButton" disabled={status === "sending" || status === "sent" || status === "joined"}>
+        {status === "sending" ? "..." : status === "sent" || status === "joined" ? "done!" : "submit"}
       </button>
       <p className="rsvpStatus" role="status" aria-live="polite">
         {MESSAGES[status] ?? ""}

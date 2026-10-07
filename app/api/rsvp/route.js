@@ -50,5 +50,48 @@ export async function POST(request) {
     console.error("RSVP: Airtable error", res.status, await res.text());
     return NextResponse.json({ error: "airtable_failed" }, { status: 502 });
   }
-  return NextResponse.json({ ok: true });
+
+  // best effort: the RSVP is saved either way
+  const slack = await addToSlack(email).catch((err) => {
+    console.error("RSVP: Slack error", err);
+    return "error";
+  });
+  return NextResponse.json({ ok: true, slack });
+}
+
+// Adds an existing Hack Club Slack member (matched by email) to the Taiyaki
+// channels. Needs SLACK_BOT_TOKEN (users:read, users:read.email,
+// channels:manage, groups:write) and SLACK_CHANNEL_IDS (comma-separated), with
+// the bot already in each channel.
+// Returns "joined" | "not_in_slack" | "skipped" | "error".
+async function addToSlack(email) {
+  const { SLACK_BOT_TOKEN, SLACK_CHANNEL_IDS } = process.env;
+  const channels = (SLACK_CHANNEL_IDS || "").split(",").map((c) => c.trim()).filter(Boolean);
+  if (!SLACK_BOT_TOKEN || !channels.length) return "skipped";
+
+  const slack = async (method, params) => {
+    const res = await fetch(`https://slack.com/api/${method}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${SLACK_BOT_TOKEN}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams(params),
+    });
+    return res.json();
+  };
+
+  const lookup = await slack("users.lookupByEmail", { email });
+  if (!lookup.ok) {
+    if (lookup.error === "users_not_found") return "not_in_slack";
+    throw new Error(`users.lookupByEmail: ${lookup.error}`);
+  }
+
+  let joined = 0;
+  for (const channel of channels) {
+    const r = await slack("conversations.invite", { channel, users: lookup.user.id });
+    if (r.ok || r.error === "already_in_channel") joined++;
+    else console.error("RSVP: Slack invite failed", channel, r.error);
+  }
+  return joined ? "joined" : "error";
 }
