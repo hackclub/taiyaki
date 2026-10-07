@@ -34,17 +34,27 @@ export async function POST(request) {
     "Landing URL": clip(body.landing, 1000),
   };
 
-  const res = await fetch(
-    `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${encodeURIComponent(AIRTABLE_TABLE)}`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${AIRTABLE_TOKEN}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ records: [{ fields }], typecast: true }),
-    }
+  const tableUrl = `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${encodeURIComponent(AIRTABLE_TABLE)}`;
+  const auth = { Authorization: `Bearer ${AIRTABLE_TOKEN}` };
+
+  // one RSVP per email (needs data.records:read on the token; if the lookup
+  // fails we still take the RSVP rather than turn people away)
+  const formula = `LOWER(TRIM({Email}))='${email.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+  const existing = await fetch(
+    `${tableUrl}?maxRecords=1&fields%5B%5D=Email&filterByFormula=${encodeURIComponent(formula)}`,
+    { headers: auth }
   );
+  if (!existing.ok) {
+    console.error("RSVP: Airtable lookup error", existing.status, await existing.text());
+  } else if ((await existing.json()).records?.length) {
+    return NextResponse.json({ error: "already_rsvped" }, { status: 409 });
+  }
+
+  const res = await fetch(tableUrl, {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json" },
+    body: JSON.stringify({ records: [{ fields }], typecast: true }),
+  });
 
   if (!res.ok) {
     console.error("RSVP: Airtable error", res.status, await res.text());

@@ -18,11 +18,12 @@ const MESSAGES = {
   sent: "you're on the list :D",
   joined: "you're on the list :D check slack!",
   invalid_email: "hmm, that email looks off",
+  already_rsvped: "you're already on the list :D",
   error: "something broke, try again?",
 };
 
 export default function RsvpForm() {
-  const [status, setStatus] = useState("idle"); // idle | sending | sent | joined | invalid_email | error
+  const [status, setStatus] = useState("idle"); // idle | sending | sent | joined | invalid_email | already_rsvped | error
 
   async function onSubmit(e) {
     e.preventDefault();
@@ -40,7 +41,10 @@ export default function RsvpForm() {
         }),
       });
       if (res.ok) setStatus((await res.json().catch(() => ({}))).slack === "joined" ? "joined" : "sent");
-      else setStatus((await res.json().catch(() => ({}))).error === "invalid_email" ? "invalid_email" : "error");
+      else {
+        const { error } = await res.json().catch(() => ({}));
+        setStatus(error === "invalid_email" || error === "already_rsvped" ? error : "error");
+      }
     } catch {
       setStatus("error");
     }
