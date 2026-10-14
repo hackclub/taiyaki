@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { inviteToChannels, slack, taiyakiChannels } from "../../slack";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const clip = (v, n = 500) => (typeof v === "string" ? v.trim().slice(0, n) : "");
@@ -70,38 +71,15 @@ export async function POST(request) {
 }
 
 // Adds an existing Hack Club Slack member (matched by email) to the Taiyaki
-// channels. Needs SLACK_BOT_TOKEN (users:read, users:read.email,
-// channels:manage, groups:write) and SLACK_CHANNEL_IDS (comma-separated), with
-// the bot already in each channel.
-// Returns "joined" | "not_in_slack" | "skipped" | "error".
+// channels. Returns "joined" | "not_in_slack" | "skipped" | "error".
 async function addToSlack(email) {
-  const { SLACK_BOT_TOKEN, SLACK_CHANNEL_IDS } = process.env;
-  const channels = (SLACK_CHANNEL_IDS || "").split(",").map((c) => c.trim()).filter(Boolean);
-  if (!SLACK_BOT_TOKEN || !channels.length) return "skipped";
-
-  const slack = async (method, params) => {
-    const res = await fetch(`https://slack.com/api/${method}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${SLACK_BOT_TOKEN}`,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams(params),
-    });
-    return res.json();
-  };
+  const channels = taiyakiChannels();
+  if (!process.env.SLACK_BOT_TOKEN || !channels.length) return "skipped";
 
   const lookup = await slack("users.lookupByEmail", { email });
   if (!lookup.ok) {
     if (lookup.error === "users_not_found") return "not_in_slack";
     throw new Error(`users.lookupByEmail: ${lookup.error}`);
   }
-
-  let joined = 0;
-  for (const channel of channels) {
-    const r = await slack("conversations.invite", { channel, users: lookup.user.id });
-    if (r.ok || r.error === "already_in_channel") joined++;
-    else console.error("RSVP: Slack invite failed", channel, r.error);
-  }
-  return joined ? "joined" : "error";
+  return (await inviteToChannels(lookup.user.id, channels)) ? "joined" : "error";
 }

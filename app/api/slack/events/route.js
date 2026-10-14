@@ -1,0 +1,70 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { after, NextResponse } from "next/server";
+import { inviteToChannels, slack, taiyakiChannels } from "../../../slack";
+
+// Slack Events API endpoint. When someone joins a Taiyaki channel for the first
+// time (they're in none of the others), add them to the rest. Anyone already in
+// another Taiyaki channel is left alone, so people who leave a channel aren't
+// pushed back into it, and the joins our own invites cause don't loop.
+// Needs SLACK_SIGNING_SECRET plus the bot scopes channels:read (groups:read for
+// private channels) and the member_joined_channel bot event.
+
+function verified(request, body) {
+  const secret = process.env.SLACK_SIGNING_SECRET;
+  const ts = request.headers.get("x-slack-request-timestamp");
+  const sig = request.headers.get("x-slack-signature") || "";
+  if (!secret || !ts || Math.abs(Date.now() / 1000 - Number(ts)) > 300) return false;
+  const expected = "v0=" + createHmac("sha256", secret).update(`v0:${ts}:${body}`).digest("hex");
+  return sig.length === expected.length && timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+}
+
+async function userChannels(user) {
+  const ids = new Set();
+  let cursor;
+  do {
+    const r = await slack("users.conversations", {
+      user,
+      types: "public_channel,private_channel",
+      exclude_archived: "true",
+      limit: "1000",
+      ...(cursor ? { cursor } : {}),
+    });
+    if (!r.ok) throw new Error(`users.conversations: ${r.error}`);
+    r.channels.forEach((c) => ids.add(c.id));
+    cursor = r.response_metadata?.next_cursor;
+  } while (cursor);
+  return ids;
+}
+
+async function onJoin({ user, channel }) {
+  const channels = taiyakiChannels();
+  if (!channels.includes(channel)) return;
+
+  const info = await slack("users.info", { user });
+  const u = info.user;
+  if (!u || u.is_bot || u.deleted || u.is_restricted || u.is_ultra_restricted) return;
+
+  const others = channels.filter((c) => c !== channel);
+  const mine = await userChannels(user);
+  if (others.some((c) => mine.has(c))) return; // not their first Taiyaki channel
+
+  await inviteToChannels(user, others);
+}
+
+export async function POST(request) {
+  const body = await request.text();
+  if (!verified(request, body)) return new NextResponse("bad signature", { status: 401 });
+
+  const payload = JSON.parse(body);
+  if (payload.type === "url_verification") return NextResponse.json({ challenge: payload.challenge });
+
+  // Slack retries if we're slow; the first delivery already handled it
+  if (request.headers.get("x-slack-retry-num")) return new NextResponse(null, { status: 200 });
+
+  const event = payload.event;
+  if (payload.type === "event_callback" && event?.type === "member_joined_channel") {
+    // reply within Slack's 3s window, do the work afterwards
+    after(() => onJoin(event).catch((err) => console.error("Slack: join handler error", err)));
+  }
+  return new NextResponse(null, { status: 200 });
+}
