@@ -18,6 +18,37 @@ export async function slack(method, params) {
   return res.json();
 }
 
+// Memory of everyone the bot has ever synced into the channels, kept in an
+// Airtable table (SLACK_MEMBERS_TABLE, default "Slack Members") whose primary
+// field is "Slack ID". Once someone is in it they're never auto-added again,
+// so leaving a channel sticks.
+function membersTableUrl() {
+  const { AIRTABLE_BASE_ID, SLACK_MEMBERS_TABLE = "Slack Members" } = process.env;
+  return `https://api.airtable.com/v0/${AIRTABLE_BASE_ID}/${encodeURIComponent(SLACK_MEMBERS_TABLE)}`;
+}
+
+const airtableAuth = () => ({ Authorization: `Bearer ${process.env.AIRTABLE_TOKEN}` });
+
+// true / false, or throws if the table can't be read (e.g. not created yet)
+export async function alreadySynced(user) {
+  const formula = encodeURIComponent(`{Slack ID}='${user.replace(/[^A-Z0-9]/gi, "")}'`);
+  const res = await fetch(`${membersTableUrl()}?maxRecords=1&filterByFormula=${formula}`, { headers: airtableAuth() });
+  if (!res.ok) throw new Error(`Slack Members lookup: ${res.status} ${await res.text()}`);
+  return (await res.json()).records.length > 0;
+}
+
+export async function rememberSynced(user, name, via) {
+  const res = await fetch(membersTableUrl(), {
+    method: "POST",
+    headers: { ...airtableAuth(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      records: [{ fields: { "Slack ID": user, Name: name || "", Via: via, "Added At": new Date().toISOString() } }],
+      typecast: true,
+    }),
+  });
+  if (!res.ok) console.error("Slack: couldn't remember", user, res.status, await res.text());
+}
+
 // Invites a user to each channel; already being there counts as success.
 // Returns how many channels they ended up in.
 export async function inviteToChannels(user, channels) {

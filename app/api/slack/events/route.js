@@ -1,11 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { after, NextResponse } from "next/server";
-import { inviteToChannels, slack, taiyakiChannels } from "../../../slack";
+import { alreadySynced, inviteToChannels, rememberSynced, slack, taiyakiChannels } from "../../../slack";
 
 // Slack Events API endpoint. When someone joins a Taiyaki channel for the first
-// time (they're in none of the others), add them to the rest. Anyone already in
-// another Taiyaki channel is left alone, so people who leave a channel aren't
-// pushed back into it, and the joins our own invites cause don't loop.
+// time, add them to the rest. The bot remembers everyone it has synced (see
+// app/slack.js), so anyone it's seen before, or anyone already in another
+// Taiyaki channel, is left alone: leaving a channel sticks, and the joins our
+// own invites cause don't loop.
 // Needs SLACK_SIGNING_SECRET plus the bot scopes channels:read (groups:read for
 // private channels) and the member_joined_channel bot event.
 
@@ -44,10 +45,25 @@ async function onJoin({ user, channel }) {
   const u = info.user;
   if (!u || u.is_bot || u.deleted || u.is_restricted || u.is_ultra_restricted) return;
 
+  // the bot's memory wins; if it can't be read, fall back to the membership rule
+  let remembered = null;
+  try {
+    remembered = await alreadySynced(user);
+  } catch (err) {
+    console.error("Slack:", err.message);
+  }
+  if (remembered) return;
+
   const others = channels.filter((c) => c !== channel);
   const mine = await userChannels(user);
-  if (others.some((c) => mine.has(c))) return; // not their first Taiyaki channel
+  if (others.some((c) => mine.has(c))) {
+    // already around from before the bot kept track: just note them down
+    if (remembered === false) await rememberSynced(user, u.name, "existing");
+    return;
+  }
 
+  // remember first, so the join events our own invites cause are ignored
+  if (remembered === false) await rememberSynced(user, u.name, "join");
   await inviteToChannels(user, others);
 }
 

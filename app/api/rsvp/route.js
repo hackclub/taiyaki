@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { inviteToChannels, slack, taiyakiChannels } from "../../slack";
+import { alreadySynced, inviteToChannels, rememberSynced, slack, taiyakiChannels } from "../../slack";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const clip = (v, n = 500) => (typeof v === "string" ? v.trim().slice(0, n) : "");
@@ -81,5 +81,8 @@ async function addToSlack(email) {
     if (lookup.error === "users_not_found") return "not_in_slack";
     throw new Error(`users.lookupByEmail: ${lookup.error}`);
   }
-  return (await inviteToChannels(lookup.user.id, channels)) ? "joined" : "error";
+  const { id, name } = lookup.user;
+  const known = await alreadySynced(id).catch(() => true); // can't tell: don't write a duplicate
+  if (!known) await rememberSynced(id, name, "rsvp");
+  return (await inviteToChannels(id, channels)) ? "joined" : "error";
 }
