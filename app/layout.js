@@ -12,7 +12,7 @@ const judson = Judson({
 export const metadata = {
   title: "Taiyaki — Hack Club",
   description:
-    "Gamedev for sixty hours & we'll take ya to Tokyo. For teens 13-18 that wanna build, break, & make.",
+    "Gamedev for sixty hours & we'll take ya to Japan. For teens 13-18 that wanna build, break, & make.",
 };
 
 export default function RootLayout({ children }) {
