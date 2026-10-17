@@ -30,7 +30,7 @@ export default function Home() {
           <div className="boxPsst" aria-hidden="true" />
           <div className="boxAge" aria-hidden="true" />
           <p className="psst">psst! wanna star in our reality show?</p>
-          <p className="headline">gamedev for sixty hours &amp; we&apos;ll take ya to tokyo :D</p>
+          <p className="headline">gamedev for sixty hours &amp; we&apos;ll take ya to japan :D</p>
           <p className="age">for teens 13-18 that wanna build, break, &amp; make</p>
         </div>
       </section>
