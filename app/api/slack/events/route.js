@@ -91,10 +91,9 @@ export async function POST(request) {
   if (payload.type === "url_verification") return NextResponse.json({ challenge: payload.challenge });
 
   const event = payload.event;
+  // retries are handled like first deliveries: the first attempt may never have
+  // reached us, and onJoin is safe to repeat (synced people are remembered)
   console.log("Slack: event", event?.type, event?.channel, event?.user, request.headers.get("x-slack-retry-num") ? "(retry)" : "");
-
-  // Slack retries if we're slow; the first delivery already handled it
-  if (request.headers.get("x-slack-retry-num")) return new NextResponse(null, { status: 200 });
 
   if (payload.type === "event_callback" && event?.type === "member_joined_channel") {
     // reply within Slack's 3s window, do the work afterwards
