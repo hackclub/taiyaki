@@ -13,7 +13,9 @@ This is a pnpm monorepo with four services:
 | Backend | NestJS 11, Prisma 7, PostgreSQL | 3002 | `backend/` |
 | Gateway | Express.js | 3000 | `gateway/` |
 
-The gateway proxies all traffic: `/` → frontend, `/admin/*` → admin, `/api/*` → backend.
+The gateway proxies all traffic: `/` → frontend, `/admin/*` → admin, `/api/*` → backend, except `/api/rsvp` and `/api/slack/events`, which go to the frontend.
+
+**Pre-launch state:** the only public page is the Taiyaki RSVP landing at `/` (`frontend/src/routes/+page.svelte`, `frontend/src/lib/rsvp/`). Everything else — `frontend/src/routes/(platform)/`, the admin app, and the backend API via the gateway — returns 404 unless `PLATFORM_ENABLED=true`. Put new platform pages inside `(platform)/`. See `frontend/FRONTEND.md`.
 
 ## Commands
 

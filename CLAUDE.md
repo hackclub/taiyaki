@@ -2,7 +2,9 @@
 
 ## Project Overview
 
-Horizons is Hack Club's spring event platform — a pnpm monorepo with four services: frontend (SvelteKit 5), admin (SvelteKit 5), backend (NestJS 11 + Prisma), and gateway (Express.js proxy). See `README.md`, `frontend/FRONTEND.md`, `admin/ADMIN.md`, and `backend/BACKEND.md` for detailed architecture docs.
+Taiyaki is a Hack Club event platform built from the Horizons codebase — a pnpm monorepo with four services: frontend (SvelteKit 5), admin (SvelteKit 5), backend (NestJS 11 + Prisma), and gateway (Express.js proxy). See `README.md`, `frontend/FRONTEND.md`, `admin/ADMIN.md`, `backend/BACKEND.md` and `docs/backend-overview.md` for detailed architecture docs.
+
+**Pre-launch state:** the only public page is the Taiyaki RSVP landing at `/` (`frontend/src/routes/+page.svelte`, `frontend/src/lib/rsvp/`, endpoints `/api/rsvp` and `/api/slack/events` in the frontend). Everything else — `frontend/src/routes/(platform)/`, the admin app, and the backend API via the gateway — returns 404 unless `PLATFORM_ENABLED=true`. New platform pages go inside `(platform)/`. See "RSVP landing and the hidden platform" in `frontend/FRONTEND.md`.
 
 This is a pnpm workspace monorepo. Type checking: `pnpm --filter frontend check` / `pnpm --filter admin check` (svelte-check) and `pnpm --filter backend lint` (ESLint). Backend also has `pnpm --filter backend format` (Prettier).
 
@@ -13,7 +15,7 @@ This is a pnpm workspace monorepo. Type checking: `pnpm --filter frontend check`
 - `backend/` — NestJS API server (port 3002)
 - `gateway/` — Express proxy that unifies everything at port 3000
 
-Gateway routes: `/` → frontend, `/admin/*` → admin, `/api/*` → backend.
+Gateway routes: `/` → frontend, `/admin/*` → admin, `/api/*` → backend, except `/api/rsvp` and `/api/slack/events`, which go to the frontend.
 
 ### Backend Modules
 

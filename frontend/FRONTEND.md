@@ -1,14 +1,49 @@
 # Frontend
 
-The user-facing SvelteKit 5 application for Horizons. Students use this to create projects, link Hackatime time tracking, submit projects for review, and browse the reward shop.
+The user-facing SvelteKit 5 application. Right now it serves two things:
+
+- **The Taiyaki RSVP landing** at `/`. This is the only public page until the platform launches.
+- **The platform** (inherited from Horizons). Students use it to create projects, link Hackatime time tracking, submit projects for review, and browse the reward shop. It is built and deployed but hidden.
+
+## RSVP landing and the hidden platform
+
+| What | Where |
+|---|---|
+| RSVP page | `src/routes/+page.svelte`, with the form, parallax and styles in `src/lib/rsvp/` |
+| RSVP API | `POST /api/rsvp` (`src/routes/api/rsvp/+server.ts`): saves the email to Airtable (one per email), then invites people already in the Hack Club Slack to the Taiyaki channels |
+| Slack events | `POST /api/slack/events` (`src/routes/api/slack/events/+server.ts`): when someone joins one Taiyaki channel, adds them to the rest |
+| Slack/Airtable helpers | `src/lib/server/slack.ts` |
+| Assets | `static/hero/*.webp` (built from `static/taiyaki-hero.webp` by `scripts/split-hero.cjs`), `static/icon.png`, `static/apple-icon.png` |
+| One-off Slack backfill | `scripts/backfill-slack.mjs` (dry run by default) |
+
+All of this was ported from the Next.js site on `main`, with the same markup, CSS, endpoints and env vars. The gateway sends `/api/rsvp` and `/api/slack/events` here rather than to the backend, so the Slack app's request URL doesn't change.
+
+**The platform is hidden behind `PLATFORM_ENABLED`.**
+- Every platform page lives in the `src/routes/(platform)/` route group, which keeps the old Horizons layout and URLs.
+- `src/hooks.server.ts` returns 404 for anything in that group unless `PLATFORM_ENABLED=true`.
+- The admin app and the gateway (for `/admin` and the backend API) use the same flag.
+- Turn it on in your local `.env` files to work on the platform. Leave it off in production until launch.
+- `app.html` marks the platform's loading screen and Plausible analytics with `<!-- platform-only -->` comments, so the hook leaves them out of the RSVP page.
+
+**The old Horizons landing page now lives at `/home`**, because `/` belongs to the RSVP page.
+
+### Launch checklist
+
+1. **Make the platform landing the homepage.** Move `src/routes/(platform)/home/+page.svelte` back to `src/routes/(platform)/+page.svelte`, and delete `src/routes/+page.svelte` and `src/lib/rsvp/`.
+2. **Decide what happens to the RSVP endpoints.** Keep or delete `src/routes/api/rsvp`, `src/routes/api/slack/events`, `src/lib/server/slack.ts`, and their gateway route in `gateway/src/main.ts`.
+3. **Remove the gate.** Set `PLATFORM_ENABLED=true` everywhere, or delete the checks in `src/hooks.server.ts`, `admin/src/hooks.server.ts` and the gateway.
 
 ## Directory Structure
 
 ```
 frontend/src/
 ├── routes/
-│   ├── +layout.svelte              # Root layout (beige theme, texture background)
-│   ├── +page.svelte                # Landing page (event showcase)
+│   ├── +layout.svelte              # Bare root layout
+│   ├── +page.svelte                # Taiyaki RSVP landing (public)
+│   ├── api/rsvp/, api/slack/events/ # RSVP + Slack events endpoints (public)
+│   └── (platform)/                 # Everything below 404s unless PLATFORM_ENABLED=true
+│   ├── +layout.svelte              # Platform layout (beige theme, texture background)
+│   ├── home/+page.svelte           # Horizons landing page (event showcase), / after launch
 │   ├── layout.css                  # Global styles, fonts, Tailwind imports, theme vars
 │   ├── [eventname]/                # Dynamic event pages (loaded from YAML config)
 │   ├── faq/ arcana-faq/ crux-faq/  # Event-specific FAQ pages
@@ -100,7 +135,7 @@ The frontend features a custom WASD/arrow key navigation system defined in `lib/
 
 ### Bottom Nav (`AppNav`)
 
-`lib/components/AppNav.svelte` is the persistent bottom bar shown on every `/app` page. It is rendered **once** in `routes/app/+layout.svelte`, *outside* the keyed `{#key page.url.pathname}` transition, so it never remounts or re-animates on navigation and layers above page content (`z-50`). Modals therefore sit at `z-60` to stay above it.
+`lib/components/AppNav.svelte` is the persistent bottom bar shown on every `/app` page. It is rendered **once** in `routes/(platform)/app/+layout.svelte`, *outside* the keyed `{#key page.url.pathname}` transition, so it never remounts or re-animates on navigation and layers above page content (`z-50`). Modals therefore sit at `z-60` to stay above it.
 
 - **Left — nav hints**: a Figma WASD d-pad + mouse-cursor glyph, chosen per route by `hintsFor(pathname)` in the layout. Each page kind advertises only the input(s) it actually supports:
   - WASD + mouse — 2D grids (`/app`, `/app/shop`, `/app/events/shop`)
@@ -211,7 +246,7 @@ pnpm --filter frontend generate:api
 - If not, redirects to the landing page
 - If onboarding is enabled and not completed, redirects to `/app/onboarding`
 
-The app layout (`routes/app/+layout.svelte`) calls this on mount.
+The app layout (`routes/(platform)/app/+layout.svelte`) calls this on mount.
 
 ## Performance
 

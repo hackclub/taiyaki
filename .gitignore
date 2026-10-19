@@ -8,4 +8,4 @@ backend/mail-service/certs/
 *.pem
 .DS_Store
 
-scripts/
+/scripts/
