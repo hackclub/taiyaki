@@ -1,0 +1,122 @@
+/*
+  Platform home. The background is the mockup with its drawn UI painted out
+  (scripts/clean-platform.js); everything on top is real text. Sizes use --u,
+  1 design px of the 1920 x 1080 mockup, capped so it stays readable on phones.
+*/
+.platform {
+  --ink: #2b2b2b;
+  --u: max(min(100vw / 1920, 100svh / 1080), 0.42px);
+  font-family: var(--font-hand), var(--font-judson), Georgia, serif;
+  color: var(--ink);
+}
+
+.scene {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: calc(110 * var(--u)) calc(60 * var(--u)) calc(40 * var(--u));
+  display: flex;
+  flex-direction: column;
+  background: var(--sky) url(/platform/bg.webp) center / cover no-repeat;
+  overflow: hidden;
+}
+
+/* ---------- hi NAME! ---------- */
+.greeting { margin: 0; }
+
+.hi {
+  margin: 0 0 0 calc(30 * var(--u));
+  font-size: max(calc(40 * var(--u)), 18px);
+  line-height: 1;
+}
+.hi a { color: inherit; }
+
+.name {
+  margin: 0;
+  font-family: var(--font-judson), Georgia, serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: max(calc(150 * var(--u)), 56px);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.smile {
+  display: inline-block;
+  margin-left: 0.1em;
+  font-family: var(--font-hand), sans-serif;
+  font-style: normal;
+  font-size: 0.3em;
+  transform: rotate(90deg) translateX(0.4em);
+}
+
+/* ---------- question of the day ---------- */
+.qotd {
+  margin-top: auto;
+  margin-bottom: calc(60 * var(--u));
+  max-width: max(calc(680 * var(--u)), 280px);
+  transform: rotate(-4deg);
+  transform-origin: left;
+}
+
+.qotd label {
+  display: block;
+  color: #fff;
+  font-size: max(calc(64 * var(--u)), 26px);
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 6px rgb(0 80 140 / 0.25);
+}
+
+.qotd input {
+  width: 100%;
+  padding: 0.2em 0.1em;
+  border: 0;
+  border-bottom: 2px solid rgb(43 43 43 / 0.45);
+  background: transparent;
+  font: inherit;
+  font-size: max(calc(36 * var(--u)), 18px);
+  color: var(--ink);
+  outline: none;
+}
+.qotd input::placeholder { color: rgb(43 43 43 / 0.4); }
+.qotd input:focus { border-bottom-color: var(--ink); }
+
+.soon {
+  margin: auto 0 calc(60 * var(--u));
+  font-size: max(calc(48 * var(--u)), 22px);
+}
+
+/* ---------- nav ---------- */
+.nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 0.05em 0;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: max(calc(48 * var(--u)), 22px);
+  line-height: 1.15;
+}
+.nav a:hover, .nav a:focus-visible { text-decoration: underline; text-underline-offset: 0.15em; }
+.nav svg { width: 1em; height: 1em; flex: none; }
+
+.balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  margin: 0.3em 0 0;
+  padding: 0.1em 0.5em;
+  border: 2px solid var(--ink);
+  border-radius: 0.45em;
+  box-shadow: 0 3px 0 var(--ink);
+  font-size: max(calc(52 * var(--u)), 24px);
+  background: rgb(255 255 255 / 0.25);
+}
+.balance svg { width: 1.2em; height: 1em; }
