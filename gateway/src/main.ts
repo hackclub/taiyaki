@@ -17,6 +17,14 @@ const PLATFORM_ENABLED = process.env.PLATFORM_ENABLED === 'true';
 
 app.use(cors());
 
+// Proxy error responses. For websocket upgrades (Vite's hot reload) `res` is the
+// raw socket, which has no writeHead: close it rather than crash the gateway.
+const sendProxyError = (res: any, contentType: string, body: string) => {
+  if (typeof res.writeHead !== 'function') return res.destroy?.();
+  if (!res.headersSent) res.writeHead(500, { 'Content-Type': contentType });
+  res.end(body);
+};
+
 // The RSVP landing's own endpoints are served by the frontend, not the backend.
 // Mounted before express.json() so the body reaches the frontend untouched:
 // Slack signs the raw bytes of every event it sends.
@@ -25,6 +33,12 @@ app.use(
     target: UI_SERVICE_URL,
     changeOrigin: true,
     pathFilter: ['/api/rsvp', '/api/slack/events'],
+    on: {
+      error: (err: any, req: any, res: any) => {
+        console.error('[RSVP PROXY ERROR]', err.message);
+        sendProxyError(res, 'application/json', JSON.stringify({ error: 'frontend service unavailable' }));
+      },
+    },
   }),
 );
 
@@ -70,10 +84,7 @@ const createServiceProxy = (serviceName: string, targetUrl: string) => {
       error: (err, req: any, res: any) => {
         console.error(`[${serviceName.toUpperCase()} ERROR] ❌`, err.message);
         console.error(`[${serviceName.toUpperCase()} ERROR] Is the service running at ${targetUrl}?`);
-        res.writeHead(500, {
-          'Content-Type': 'application/json',
-        });
-        res.end(JSON.stringify({ error: `${serviceName} service unavailable` }));
+        sendProxyError(res, 'application/json', JSON.stringify({ error: `${serviceName} service unavailable` }));
       },
     },
   });
@@ -89,8 +100,7 @@ app.use('/admin', createProxyMiddleware({
   on: {
     error: (err: any, req: any, res: any) => {
       console.error('[ADMIN UI PROXY ERROR]', err);
-      res.writeHead(500, { 'Content-Type': 'text/html' });
-      res.end('<h1>Admin UI service unavailable</h1>');
+      sendProxyError(res, 'text/html', '<h1>Admin UI service unavailable</h1>');
     },
   },
 }));
@@ -102,10 +112,7 @@ app.use('/', createProxyMiddleware({
   on: {
     error: (err: any, req: any, res: any) => {
       console.error('[UI PROXY ERROR]', err);
-      res.writeHead(500, {
-        'Content-Type': 'text/html',
-      });
-      res.end('<h1>UI service unavailable</h1>');
+      sendProxyError(res, 'text/html', '<h1>UI service unavailable</h1>');
     },
   },
 }));
