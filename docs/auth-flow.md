@@ -186,42 +186,26 @@ Both sync an `onboardingCompleted` event to Airtable.
 
 ### Frontend Enforcement
 
-The app layout (`/app/+layout.svelte`) checks onboarding status on mount. If `PUBLIC_ENABLE_ONBOARDING=true` and `onboardComplete` is false, the user is redirected to `/app/onboarding`. The onboarding page is a multi-step flow: introduction, event selection, project setup, and Hackatime linking.
+The backend does not gate anything on onboarding, so the frontend has to. The old SvelteKit app did it in the `/app` layout: if `PUBLIC_ENABLE_ONBOARDING=true` and `onboardComplete` was false, it redirected to `/app/onboarding` (a multi-step flow: introduction, event selection, project setup, Hackatime linking). The current Next.js pages are plain-text placeholders and don't do this yet.
 
 ## Frontend Auth
 
-### requireAuth() (`frontend/src/lib/auth.ts`)
+The Next.js apps don't check auth yet. To match the old SvelteKit behaviour:
 
-```typescript
-export async function requireAuth() {
-  const response = await api.GET('/api/user/auth/me');
-  if (!response.data || !response.data.hcaId) {
-    window.location.href = '/';
-    return false;
-  }
-  return true;
-}
-```
-
-Called in the app layout's `onMount()`. Redirects unauthenticated users to the landing page.
-
-### Landing Page
-
-The landing page (`/+page.svelte`) checks auth on mount:
-- If authenticated and onboarding incomplete → redirect to `/app/onboarding`
-- If authenticated → redirect to `/app`
-- If not authenticated → show landing page with login
+- **`/app/*` layout**: call `GET /api/user/auth/me`; if it fails or has no `hcaId`, send the visitor to `/`.
+- **Landing page (`/`)**: if signed in and onboarding is incomplete, go to `/app/onboarding`; if signed in, go to `/app`; otherwise show the sign-up form.
+- **Login**: `GET /api/user/auth/login?email=&referralCode=&utm_source=` returns `{ url }`; set `window.location` to it.
 
 ## Admin Auth
 
 ### Admin Panel
 
-The admin app is self-contained for auth — reviewers and admins never need the participant frontend:
+The admin app should be self-contained for auth — reviewers and admins never need the participant frontend. The old SvelteKit admin did this:
 
-- **Login page** (`admin/src/routes/login/+page.svelte`, public): "Sign in with Hack Club" button that calls `GET /api/user/auth/login?redirect=<intended admin path>` and forwards to the OAuth URL. If the visitor is signed in but lacks a privileged role, it shows an "no reviewer/admin access" state with a sign-out-and-switch-account action and a link to the main site.
-- **Layout gate** (`(app)/+layout.svelte`): resolves the user once via the shared `$lib/auth` store (`ensureUser()`); unauthenticated visitors are sent to `/admin/login?next=<current path>` so login returns them to where they were headed. Non-privileged users are sent to the login page's unauthorized state.
-- **Global 401 handling** (`$lib/api/client.ts` middleware): any 401 mid-session redirects to `/admin/login?next=<current path>` (skipped on the login page itself, which probes `/me` while signed out).
-- **Sign out**: the sidebar's sign-out button calls `POST /api/user/auth/logout`, clears the store, and lands on `/admin/login`.
+- **Login page** (`/admin/login`, public): "Sign in with Hack Club" calls `GET /api/user/auth/login?redirect=<intended admin path>` and forwards to the OAuth URL. A signed-in visitor without a privileged role sees a "no reviewer/admin access" state with a sign-out-and-switch-account action and a link to the main site.
+- **Layout gate** (the `(app)` layout): resolve the user once via `GET /api/user/auth/me`; send signed-out visitors to `/admin/login?next=<current path>` so login returns them to where they were headed, and non-privileged users to the login page's unauthorized state.
+- **Global 401 handling**: any 401 mid-session redirects to `/admin/login?next=<current path>` (skipped on the login page itself, which probes `/me` while signed out).
+- **Sign out**: `POST /api/user/auth/logout`, then land on `/admin/login`.
 
 Privileged roles for the admin app: `admin`, `superadmin`, `reviewer`, `event_viewer`.
 

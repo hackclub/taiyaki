@@ -17,20 +17,19 @@ WORKDIR /app
 
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
-COPY --from=builder /app/admin/package.json ./admin/
+COPY --from=builder /app/admin/package.json /app/admin/next.config.mjs ./admin/
 COPY --from=builder /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
 
 RUN pnpm install --prod --frozen-lockfile --filter admin
 
-COPY --from=builder /app/admin/build ./admin/build
+COPY --from=builder /app/admin/.next ./admin/.next
+COPY --from=builder /app/admin/public ./admin/public
 
 WORKDIR /app/admin
 
 ENV NODE_ENV=production
 ENV PORT=3000
-ENV PROTOCOL_HEADER=x-forwarded-proto
-ENV HOST_HEADER=x-forwarded-host
 
 EXPOSE 3000
 
-CMD ["node", "./build/index.js"]
+CMD ["pnpm", "start"]

@@ -6,6 +6,6 @@ npm-debug.log
 .DS_Store
 dist
 build
-.svelte-kit
+.next
 *.md
 !README.md

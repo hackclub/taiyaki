@@ -17,12 +17,13 @@ WORKDIR /app
 
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
-COPY --from=builder /app/frontend/package.json ./frontend/
+COPY --from=builder /app/frontend/package.json /app/frontend/next.config.mjs ./frontend/
 COPY --from=builder /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
 
 RUN pnpm install --prod --frozen-lockfile --filter frontend
 
-COPY --from=builder /app/frontend/build ./frontend/build
+COPY --from=builder /app/frontend/.next ./frontend/.next
+COPY --from=builder /app/frontend/public ./frontend/public
 
 WORKDIR /app/frontend
 
@@ -31,4 +32,4 @@ ENV PORT=3000
 
 EXPOSE 3000
 
-CMD ["node", "./build/index.js"]
+CMD ["pnpm", "start"]

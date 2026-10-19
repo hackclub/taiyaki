@@ -4,10 +4,10 @@ A platform for Hack Club's Horizons event where high school students submit proj
 
 ## Architecture
 
-- **Frontend**: SvelteKit 2 + Svelte 5, Tailwind CSS 4, Vite 7
+- **Frontend + Admin**: Next.js App Router, plain JavaScript, React 19 — currently plain-text placeholder pages with no CSS
 - **Backend**: NestJS + Prisma (PostgreSQL)
 - **Package manager**: pnpm
-- **API communication**: OpenAPI-typed client (`openapi-fetch`) for user-facing routes; plain fetch for reviewer routes
+- **API communication**: relative `/api/*` calls through the gateway (not wired up yet)
 
 ## Codebase Structure
 
@@ -34,51 +34,19 @@ spring-event/
 │       ├── uploads/                   # File upload handling
 │       └── user/                      # User profile management
 │
-├── frontend/
-│   └── src/
-│       ├── lib/
-│       │   ├── api/                   # OpenAPI client + generated schema types
-│       │   ├── auth.ts                # requireAuth() helper
-│       │   ├── components/
-│       │   │   ├── form/              # FormField, FormTextarea, FormSelect, FormButtons, etc.
-│       │   │   ├── anim/              # CircleIn, CircleOut, SlideOut transitions
-│       │   │   ├── BG.svelte          # Animated background pattern
-│       │   │   ├── Card.svelte        # Generic card with beige theme
-│       │   │   ├── BobaButton.svelte  # Interactive button with animations
-│       │   │   ├── FAQ.svelte         # Parse markdown FAQ items with anchor linking
-│       │   │   └── Events.svelte      # Display event cards with countdown timers
-│       │   └── store/
-│       │       ├── projectCache.ts    # Project list cache (5 min TTL)
-│       │       └── projectDetailCache.ts # Single project + submission cache (3 min TTL)
-│       │
-│       ├── static/content/
-│       │   ├── faq.md                 # FAQ content in markdown format
-│       │   └── events.md              # Upcoming events with YAML metadata (date, time, links)
-│       │
-│       └── routes/
-│           ├── +layout.svelte         # Root layout — beige theme for users, bypass for admin/review
-│           ├── +page.svelte           # Landing page
-│           ├── app/                   # Authenticated user routes (projects, submissions)
-│           ├── admin/                 # Admin dashboard (full data access)
-│           ├── faq/                   # FAQ page
-│           ├── community/             # Upcoming community events schedule page
-│           └── review/                # Reviewer UI (dark theme, 3-panel layout)
-│               ├── +page.svelte       # Main review page — assembles all panels
-│               ├── api.ts             # Reviewer API client + GitHub fetch + types
-│               ├── store.ts           # Review queue state management (writable stores)
-│               ├── utils.ts           # timeAgo, formatDate, parseGitHubUrl
-│               └── components/
-│                   ├── TopBar.svelte         # Logo, project counter, prev/next nav
-│                   ├── UserInfo.svelte       # Name, Slack DM, links (Code/Demo/README/Airlock), age
-│                   ├── HoursBreakdown.svelte # Total hours + per-project editable breakdown
-│                   ├── NotesSection.svelte   # Collapsible notes (project or user), save to backend
-│                   ├── ReviewHistory.svelte  # Reverse-chronological timeline of submissions/reviews
-│                   ├── DemoIframe.svelte     # URL bar + sandboxed iframe for demo preview
-│                   ├── ReadmeDrawer.svelte   # Collapsible README panel, session-persisted state
-│                   ├── ActionBar.svelte      # Approve/Changes Needed forms + submission
-│                   ├── GitHubPanel.svelte    # Repo stats, language, timestamps
-│                   ├── CommitList.svelte     # Scrollable commit history with diff stats
-│                   └── ReviewChecklist.svelte # 7-item checklist, persisted per submission
+├── frontend/                          # User-facing Next.js app (see frontend/FRONTEND.md)
+│   └── app/
+│       ├── layout.js                  # Root layout
+│       ├── page.js                    # Landing page
+│       ├── [eventname]/               # Per-event landing pages
+│       ├── app/                       # Signed-in user routes (home, projects, ship flow, shop, events)
+│       ├── faq/ …                     # FAQ pages
+│       └── projects/[id]/             # Public project page
+│
+├── admin/                             # Admin/reviewer Next.js app at /admin (see admin/ADMIN.md)
+│   └── app/
+│       ├── login/                     # Sign-in page
+│       └── (app)/                     # Signed-in pages: review, projects, users, shop, events, …
 │
 └── .claude/
     └── CLAUDE.md                      # Coding standards and conventions
@@ -89,6 +57,4 @@ spring-event/
 - **Roles**: `user`, `admin`, `reviewer` — defined in `auth/enums/role.enum.ts`
 - **Auth**: Global `AuthGuard` validates session cookies; `RolesGuard` + `@Roles()` decorator for per-route access
 - **Reviewer scoping**: Reviewer endpoints strip PII (no email, address, birthday) — only expose name, Slack ID, computed age
-- **Svelte stores**: `writable`/`derived` from `svelte/store` with `$` auto-subscription in templates
-- **Component props**: Svelte 5 runes — `$props()`, `$state()`, `$derived()`, `$bindable()`, `$effect()`
-- **Design system**: User-facing = beige/cream (`#f3e8d8`) + black borders; Review UI = dark theme (`#1c1c1c`)
+- **Pages**: Next.js App Router `page.js` files in plain JavaScript; server components unless a page needs state

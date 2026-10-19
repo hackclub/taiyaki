@@ -1,235 +1,78 @@
 # Admin
 
-The admin and reviewer dashboard for Horizons. Provides tools for managing users, projects, submissions, events, the shop, and gift codes. Includes a dedicated submission review interface used by reviewers.
+The admin and reviewer app, built the same way as the Taiyaki site on `main`: Next.js App Router, plain JavaScript (`.js` files with JSX), React 19, no TypeScript. It is served under **`/admin`** (`basePath` in `next.config.mjs`), and the gateway forwards `/admin/*` to it with the path intact.
 
-## Directory Structure
+Every page is a **plain-text placeholder**. It renders a title (`<h1>`), a short description (`<p>`), `<h2>` sections for panels, tabs and modals, and the page's buttons, with no CSS. Navigation inside the admin app uses `<Link>`, links out of it use `<a>`, and actions are `<button type="button">` with no handler. Buttons repeated per row appear once, under a heading like "For each user".
 
-```
-admin/src/
-├── routes/
-│   ├── +layout.svelte                  # Root layout (imports layout.css)
-│   ├── +page.svelte                    # Redirects to /admin/submissions
-│   ├── +page.server.ts                 # Root page auth/redirect logic
-│   ├── login/+page.svelte              # Self-contained login (OAuth + unauthorized state)
-│   └── (app)/                          # Grouped layout for authenticated pages
-│       ├── +layout.svelte              # Admin chrome: header, nav, metrics cards
-│       ├── submissions/+page.svelte    # View/manage submissions
-│       ├── projects/+page.svelte       # Project admin (timeline, flags, recalc)
-│       ├── users/+page.svelte          # User admin (search, Slack IDs, fraud flags)
-│       ├── shop/+page.svelte           # Shop item management
-│       ├── giftcodes/+page.svelte      # Gift code management
-│       ├── settings/+page.svelte       # Global settings, reviewer leaderboard
-│       ├── events/
-│       │   ├── +page.svelte            # Event list
-│       │   └── new/+page.svelte        # Create event form
-│       └── review/                     # Reviewer interface (separate from admin panel)
-│           ├── +page.svelte            # Main review page (gallery + detail view)
-│           ├── +page.server.ts         # Auth check (admin or reviewer role)
-│           ├── utils.ts                # timeAgo, formatDate, parseGitHubUrl
-│           └── components/
-│               ├── TopBar.svelte       # Logo, project counter, prev/next
-│               ├── UserInfo.svelte     # Name, Slack, links, age
-│               ├── NotesSection.svelte # Project/user notes (save to backend)
-│               ├── ReviewHistory.svelte# Submission/review timeline
-│               ├── DemoIframe.svelte   # Sandboxed demo preview (new-tab fallback when framing is blocked)
-│               ├── ReadmeDrawer.svelte # Collapsible README panel
-│               ├── ActionBar.svelte    # Approve / Changes Needed forms
-│               ├── GitHubPanel.svelte  # Repo stats, language, timestamps
-│               ├── ReviewChecklist.svelte # 7-item per-submission checklist
-│               ├── HoursBreakdown.svelte # Total + per-project hour editing
-│               ├── LapsePanel.svelte   # Lapse timelapses for linked Hackatime projects
-│               └── ProjectGallery.svelte # Screenshot gallery
-│
-├── lib/
-│   └── api/
-│       ├── client.ts                   # openapi-fetch client setup
-│       ├── index.ts                    # Exports api client and types
-│       └── schema.d.ts                 # Auto-generated OpenAPI types
-│
-├── app.d.ts                            # TypeScript global namespace
-└── hooks.server.ts                     # Server hooks (currently commented out)
-```
+None of the pages call the backend yet. The table below lists the endpoints each old SvelteKit page used. Full details are in [`backend/BACKEND.md`](../backend/BACKEND.md), at `/api/docs` (Swagger UI), and in [`docs/backend-overview.md`](../docs/backend-overview.md).
 
-## Structural Patterns
+## Base path rules
 
-### Two Distinct Interfaces
+- `<Link href="/users">` and `redirect("/home")` get `/admin` added automatically. Never write `/admin` in them.
+- Links that leave the admin app (`/api/*`, the user site such as `/app/projects/{id}`) must be plain `<a href>`, or Next.js will prefix them with `/admin`.
 
-The admin app contains two separate UIs under one SvelteKit app:
+## Roles
 
-1. **Admin Panel** (`(app)/` group, excluding `review/`) - Management dashboard for admins. Light theme, metrics cards, CRUD tables.
-2. **Review Tool** (`(app)/review/`) - Submission review interface for reviewers. Dark theme, gallery/detail layout, specialized review components.
+The admin app is for `admin`, `reviewer`, `event_viewer` and `superadmin`. Superadmin passes every role check.
 
-Both share the same API client and auth layer but have different layouts and visual styles.
+- **Sidebar:** admins and reviewers see every item. Event-viewer-only users see only Home, Events and Announcements.
+- **Superadmin only:** Manage Admins and Import/Export CSV.
+- **Mismatch:** some sidebar items are visible to roles the backend rejects. For example, reviewers see Events and Announcements but get a 403.
 
-### Layout Hierarchy
+## Auth to rebuild
 
-```
-+layout.svelte (root)
-  └── (app)/+layout.svelte (admin chrome)
-        ├── submissions/    ─┐
-        ├── projects/        │
-        ├── users/           │  Admin management pages
-        ├── shop/            │  (shared nav, metrics header)
-        ├── giftcodes/       │
-        ├── settings/        │
-        ├── events/         ─┘
-        └── review/         ── Reviewer tool (own layout within)
-```
+The old `(app)` layout did all of this; the placeholder layout (`app/(app)/layout.js`) only lists the nav links and a Sign out button.
 
-The `(app)` layout provides:
-- Dashboard metrics bar (total hours, approved hours, projects, users)
-- Navigation sidebar with links to all sections
-- Auth context and user role checks
-- Recalculate-all action
-
-### State Management
-
-All state is managed with **Svelte 5 runes** — no external store library:
-
-```svelte
-let items = $state([]);              // Reactive array
-let loading = $state(true);          // Loading flag
-let filtered = $derived(             // Computed from state
-  items.filter(i => i.name.includes(query))
-);
-```
-
-**Per-item status tracking** is a common pattern for inline operations:
-
-```svelte
-let errors = $state<Record<number, string>>({});
-let success = $state<Record<number, string>>({});
-```
-
-### Authentication
-
-The admin app is auth-self-contained — see `docs/auth-flow.md` § Admin Panel. `/admin/login` starts the HCA OAuth flow with `redirect=<intended admin path>`; the `(app)` layout gates on a single `ensureUser()` from the shared `$lib/auth` store (pages read `$currentUser` instead of refetching `/me`); a global 401 middleware in `$lib/api/client.ts` bounces expired sessions to the login page with a `next` param; the sidebar has sign-out.
-
-### Data Loading
-
-Shared, slow, or cross-page data goes through the stale-while-revalidate cache (`$lib/swr.ts` + `$lib/reviewCache.ts`) — the review queue, past-reviews, fraud-rejected, events, and priority-queue are cached so gallery ↔ project navigation doesn't refetch them; verdicts must call `invalidateReviewData()`.
-
-Pages otherwise use client-side loading via `onMount`:
-
-```typescript
-import { onMount } from 'svelte';
-import { api } from '$lib/api';
-
-let data = $state([]);
-let loading = $state(true);
-
-onMount(async () => {
-  const { data: result, error } = await api.GET('/api/admin/users');
-  if (result) data = result;
-  loading = false;
-});
-```
-
-Server-side load functions (`+page.server.ts`) are used only for auth checks and redirects, not data fetching.
-
-### API Usage
-
-The API client is configured identically to the frontend:
-
-```typescript
-const { data, error } = await api.GET('/api/endpoint', { params: {...} });
-const { data, error } = await api.POST('/api/endpoint', { body: {...} });
-const { data, error } = await api.PUT('/api/endpoint/{id}', {
-  params: { path: { id } }, body: {...}
-});
-const { data, error } = await api.DELETE('/api/endpoint/{id}', {
-  params: { path: { id } }
-});
-```
-
-Types are auto-generated from the backend OpenAPI schema:
-```bash
-pnpm --filter admin generate:api
-```
+- **Layout gate:** call `GET /api/user/auth/me` once. Signed-out visitors go to `/admin/login?next=<path>`; signed-in users without a privileged role go to `/admin/login`.
+- **Any 401 mid-session** re-checks `/me`, then sends the user to the login page.
+- **Sign out:** `POST /api/user/auth/logout`.
+- **Login page:** `GET /api/user/auth/login?redirect=<next>` returns `{ url }`, then do a full redirect to Hack Club Auth.
+- **Command palette (Cmd/Ctrl+K, admin only):** searched `GET /api/admin/projects`, `GET /api/admin/transactions` and `GET /api/admin/users?page=1&limit=8&q=`.
 
 ## Pages
 
-### Admin Management Pages
+All files are under `admin/app/`.
 
-| Page | Route | Purpose |
-|------|-------|---------|
-| Submissions | `/admin/submissions` | View and manage all project submissions |
-| Projects | `/admin/projects` | Project list with timeline, fraud/sus flags, recalculation, unlock. Search is debounced, scopable by field (all/title/user/Slack ID/description/code URL/playable URL/project ID) with match highlighting; every searchable field is visible on the cards. Filters collapse behind a funnel toggle next to the search bar (badge counts non-default filters; none applied by default) and the list renders in 100-card chunks that load on scroll. Default sort is "Date Shipped" descending (latest submission date; never-shipped projects last), so the first chunk is the 100 most recently shipped projects |
-| Project Detail | `/admin/projects/{id}` | Viewer + editor for one project, in the review dash's visual language (rv tokens). Split rule: everything project-level lives in the left bar; the main pane is submission-specific only. Left bar: "Showing selected submission #N" banner, title/type + status tags + description + created/updated, screenshot, toolkit card (gridded Demo/Repo/Airlock/README/Journal/Joe/Introspect/Review Dash buttons, colored like the review panel's link grid), Hours card (tracked now, project approved total or pending, recalculate), user card (view-user link, click-to-copy email/Slack ID/Hackatime account, Slack DM + Joe links, collapsible birthday/address, sus toggle), Project Details card (labeled demo/repo/README/journal/screenshot URLs), Linked Hackatime Projects card, user notes (amber) and project notes (purple) cards, Perm-Reject Note card (`project.adminComment` — the internal reason written by the review dash's perm-reject flow; shown only when it has content or the project is perm-rejected), collapsible danger zone (unlock, Joe reset & requeue, delete). Main pane: horizontal submission-timeline strip (newest → oldest, day-gap separators; clicking scrolls to that submission) above the selected-submission snapshot card (hours grid, screenshot, at-submit description/URLs), the Verdict card (status pill, per-submission approved hours, reviewer feedback, project hours justification, Airtable sync status with an Open-in-Airtable record link — built from `PUBLIC_AIRTABLE_BASE_ID` + `PUBLIC_AIRTABLE_TABLE_ID` + `PUBLIC_AIRTABLE_VIEW_ID` when set, else the backend-provided URL), and the Joe fraud panel (trust score/pass state/justification — fraud review runs per submission). Right edge: activity-timeline bar that slides out on hover and pins open on click (lazy-loaded; day dividers, colored event dots, relative times, key/value detail rows). Editing is inline via pencils, one section at a time; hovering a pencil tints the region it edits. Superadmin pencils: title/type, lock/perm-reject flags, Project Details (description + all URLs), linked Hackatime projects, perm-reject note, and the snapshot card's submission data (at-submit description/URLs/screenshot/hackatime hours, via `PATCH /api/admin/submissions/{id}` — changes are audit-logged). Admin+ pencils: the Hours card's "Approved" row (shown only when approved) edits the latest submission's approved hours, and the Verdict card edits verdict/approved hours/reviewer feedback/perm-reject through `PUT /api/reviewer/submissions/{id}/review` (optional email; finalized-verdict flips stay superadmin-only server-side) plus, for superadmins, the project-level hours justification via the admin PATCH in the same save |
-| Fraud Gallery | `/admin/fraud-review` | Review-gallery-style grid/list of submitted projects (debounced field-scoped search — all/title/author/Slack ID/event/type/project-or-Joe ID — with match highlighting; same type/event/sort/fraud filters, plus a multiselect approved/rejected/unreviewed project filter on the reviewer gate's verdict, which is set even while fraud review is pending). Each card deep-links to Joe at `https://joe.fraud.hackclub.com/ysws/horizons/projects/{joeProjectId}`. Filters persist in `sessionStorage`. Admin-only. Distinct from the perm-reject queue at `/admin/review/fraud-review`. |
-| Users | `/admin/users` | Server-paginated user list (50/page, debounced server-side search + sort — matches name, email, Slack ID, and Hackatime ID; an `@`-prefixed token matches only the cached Slack display name), hour balance chip per user (spendable balance + earned/spent breakdown, kept in sync after superadmin hours adjustments; turns red with a ⚠ marker when the balance is negative), Slack display name shown next to the Slack ID, Slack ID editing, fraud/sus flag toggles, editable user notes card per user (same `user.adminComment` note as the review dash; carried in the list response, saved via `PUT /api/reviewer/users/{id}/notes`) |
-| Reviewer Payouts | `/admin/reviewer-payouts` | Pay reviewers hours for reviews performed, via `AdminAdjustment` transactions. Table of everyone with recorded reviews: counts split at the July 13 2026 rate cutoff (00:00 ET), unpaid counts, whole-block owed hours (base 1h/15; a per-reviewer boosted flag pays 1h/5 for post-cutoff reviews), carryover, total paid, last payout, and expandable payout history (with Refunded badges). Admins view read-only; superadmins toggle the payouts-enabled and boosted-rate flags and trigger payouts (confirm dialog, stale-count 409 guard). Paid reviews are tracked server-side so double payouts are impossible |
-| Transactions | `/admin/transactions` | Unified ledger of shop purchases, event tickets, and admin adjustments — flat chronological view and a by-user fulfilment view with per-user bulk fulfill/unfulfill/refund. Users with a negative balance carry a red ⚠ badge (flat rows, by-user headers, and a Balance stat per group); local balances update as refunds are applied. Shop rows show order notes under the description. Flat rows and by-user headers show a "Ships to" line when the address recipient name differs from the account name. CSV export of the current result set (includes `ship_first_name`/`ship_last_name` from the current address name, and `order_notes`) |
-| Transaction Detail | `/admin/transactions/{id}` | One transaction with full buyer identity (address/phone), order notes, item/event details, and fulfill/unfulfill/refund actions. The address block starts with the recipient name from the user's primary HCA address (the account name, marked as such, until it syncs at their next login); orders don't store an address, so this is always the current one. Shows the user's current balance (red warning banner when negative) and their full admin balance-adjustment history (hours, reason, date, reversed state). The user card ends with the editable user notes card (shared `user.adminComment`, loaded from `GET /api/reviewer/users/{id}/notes`) |
-| Shop | `/admin/shop` | Shop item CRUD |
-| Gift Codes | `/admin/giftcodes` | Gift code generation and management |
-| Events | `/admin/events` | Event list and creation |
-| Announcements | `/admin/announcements` | Create/edit announcements — markdown body with live preview, event tags (none = everyone), and "show on open" / "show as tag" / active toggles. Admin, Superadmin, and Event Viewer. |
-| Settings | `/admin/settings` | Global submissions freeze and shop disable toggles, submission/shop whitelists (superadmin, via `WhitelistEditor`), reviewer leaderboard, priority users |
+| URL | File | Who | Backend endpoints |
+|---|---|---|---|
+| `/admin` | `page.js` | anyone | none (redirects to `/admin/home`) |
+| `/admin/login` | `login/page.js` | public | `GET /api/user/auth/me`, `GET /api/user/auth/login?redirect=`, `POST /api/user/auth/logout` |
+| `/admin/home` | `(app)/home/page.js` | admin, event_viewer (Review Stats link for admin/reviewer) | `GET /api/admin/stats` (`?refresh=true` to refresh), `GET /api/reviewer/stats`, `GET /api/reviewer/stats/user-hours-distribution?event=` |
+| `/admin/review` | `(app)/review/page.js` | reviewer, admin | `GET /api/reviewer/queue`, `POST /api/reviewer/fraud-review/refresh` (every 5 min), `GET /api/reviewer/fraud-rejected`, `GET /api/events`, `GET /api/admin/priority-queue`, `GET /api/reviewer/past-reviews` |
+| `/admin/review/[projectId]` | `(app)/review/[projectId]/page.js` | reviewer, admin | **Detail:** `GET /api/reviewer/submissions/{id}`. **Claim:** `POST /api/reviewer/submissions/{id}/claim` (`{ force? }`), `POST …/{id}/heartbeat` (every 30s), `DELETE …/{id}/claim`. **Repo:** `GET /api/github/repo?url=`, `GET /api/github/readme?url=`. **Notes:** `GET`/`PUT /api/reviewer/projects/{id}/notes`, `GET`/`PUT /api/reviewer/users/{id}/notes`. **Checklist:** `GET`/`PUT /api/reviewer/submissions/{id}/checklist`. **Panels:** `GET /api/reviewer/projects/{id}/manifest-lookup`, `GET /api/reviewer/projects/{id}/hour-breakdown?submissionId=`, `GET /api/lapse/projects/{id}`, `GET /api/utils/check-url?url=`. **Verdict:** `PUT /api/reviewer/submissions/{id}/review`, `POST …/{id}/preview-slack-message`, `POST …/{id}/send-to-admin`, `DELETE …/{id}/send-to-admin` (admin) |
+| `/admin/review/fraud-queue` | `(app)/review/fraud-queue/page.js` | admin | `GET /api/admin/fraud-queue` |
+| `/admin/review/fraud-review` | `(app)/review/fraud-review/page.js` | admin | `GET /api/admin/fraud-review/queue`, `POST /api/admin/fraud-review/{projectId}/perm-reject { reason, sendEmail, internalNote? }`, `POST /api/admin/projects/{id}/joe-reset` |
+| `/admin/review/settings` | `(app)/review/settings/page.js` | any | none (a per-device preference in localStorage) |
+| `/admin/review/stats` | `(app)/review/stats/page.js` | reviewer, admin | `GET /api/reviewer/stats` |
+| `/admin/fraud-review` (Fraud Gallery) | `(app)/fraud-review/page.js` | admin | `GET /api/admin/fraud-review/gallery`, `GET /api/events`, `GET /api/admin/priority-queue` |
+| `/admin/projects` | `(app)/projects/page.js` | admin | `GET /api/admin/projects`, `GET /api/admin/settings`, `PUT /api/admin/settings/submissions-frozen`, `PUT /api/admin/settings/total-submissions-frozen`, `GET /api/admin/projects/manifest-summary`, `GET /api/admin/priority-users`, `GET /api/admin/priority-queue` |
+| `/admin/projects/[id]` | `(app)/projects/[id]/page.js` | admin (most edits superadmin) | **Read:** `GET /api/admin/projects/{id}`, `GET /api/admin/submissions?projectId=`, `GET /api/admin/projects/{id}/hackatime-projects`, `GET /api/admin/projects/{id}/timeline`. **Notes:** project and user notes as on the review page. **Actions:** `PUT /api/admin/users/{id}/sus-flag`, `POST /api/admin/projects/{id}/recalculate`, `PUT /api/admin/projects/{id}/unlock`, `POST /api/admin/projects/{id}/joe-reset`, `DELETE /api/admin/projects/{id}`. **Edits:** `PATCH /api/admin/projects/{id}` (superadmin), `PUT /api/reviewer/submissions/{id}/review`, `PATCH /api/admin/submissions/{id}` (superadmin) |
+| `/admin/users` | `(app)/users/page.js` | admin | `GET /api/admin/users?page&limit=50&q&sort`. **Flags:** `PUT /api/admin/users/{id}/fraud-flag`, `/sus-flag`, `/bypass-idv`, `/ban { banned, reason }`. **Other:** `PATCH /api/admin/users/{id} { hackatimeStartDate }` (superadmin), `POST /api/admin/users/{id}/hours-adjustment` (superadmin), `PUT /api/reviewer/users/{id}/notes` |
+| `/admin/shop` | `(app)/shop/page.js` | admin | **Shops:** `GET`/`POST /api/shop/admin/shops`, `PUT`/`DELETE /api/shop/admin/shops/{shopId}`. **Items:** `GET`/`POST /api/shop/admin/shops/{shopId}/items`, `PUT`/`DELETE /api/shop/admin/items/{id}`. **Variants:** `POST /api/shop/admin/items/{id}/variants`, `PUT`/`DELETE /api/shop/admin/variants/{id}` |
+| `/admin/giftcodes` | `(app)/giftcodes/page.js` | admin | `GET /api/admin/gift-codes`, `POST /api/admin/gift-codes/send` |
+| `/admin/transactions` | `(app)/transactions/page.js` | admin | `GET /api/admin/transactions?kind&fulfilled&refunded`, `GET /api/admin/transactions/export` (CSV), `PUT`/`DELETE /api/shop/admin/transactions/{id}/fulfill`, `DELETE /api/shop/admin/transactions/{id}` (refund) |
+| `/admin/transactions/[id]` | `(app)/transactions/[id]/page.js` | admin | `GET /api/admin/transactions/{id}`, `GET`/`PUT /api/reviewer/users/{id}/notes`, fulfill/unfulfill and refund as above |
+| `/admin/reviewer-payouts` | `(app)/reviewer-payouts/page.js` | admin view, superadmin act | `GET /api/admin/reviewer-payouts`, `GET /api/admin/reviewer-payouts/{userId}/history`, `PUT /api/admin/reviewer-payouts/{userId}/flags`, `POST /api/admin/reviewer-payouts/{userId}/payout { expectedHours }` (409 means stale counts) |
+| `/admin/events` | `(app)/events/page.js` | admin, event_viewer | `GET /api/events/admin` |
+| `/admin/events/new` | `(app)/events/new/page.js` | admin | `POST /api/events/admin` |
+| `/admin/events/[slug]` | `(app)/events/[slug]/page.js` | admin, event_viewer | `GET /api/admin/events/{slug}/stats`, `GET /api/events/admin/{slug}/attendees`, `GET /api/admin/events/{slug}/export.csv`, `PUT /api/events/admin/{slug}` |
+| `/admin/community-events` | `(app)/community-events/page.js` | admin | `GET /api/community-events/admin` |
+| `/admin/community-events/all` | `(app)/community-events/all/page.js` | admin | `GET /api/community-events/admin` |
+| `/admin/community-events/new` | `(app)/community-events/new/page.js` | admin | `POST /api/community-events/admin` |
+| `/admin/community-events/[id]` | `(app)/community-events/[id]/page.js` | admin | `GET`, `PUT`, `DELETE /api/community-events/admin/{id}` |
+| `/admin/announcements` | `(app)/announcements/page.js` | admin, event_viewer | `GET /api/announcements/admin` |
+| `/admin/announcements/new` | `(app)/announcements/new/page.js` | admin, event_viewer | `GET /api/events/admin`, `POST /api/announcements/admin` |
+| `/admin/announcements/[id]` | `(app)/announcements/[id]/page.js` | admin, event_viewer | `GET`/`PUT`/`DELETE /api/announcements/admin/{id}`, `GET /api/events/admin` |
+| `/admin/settings` | `(app)/settings/page.js` | admin (whitelists, Airtable sync and Slack post are superadmin) | **Switches:** `GET /api/admin/settings`, `PUT /api/admin/settings/submissions-frozen`, `/total-submissions-frozen`, `/shop-disabled`. **Leaderboard:** `GET /api/admin/reviewer-leaderboard`, `POST …/trigger`. **Jobs:** `GET /api/admin/priority-users`, `POST /api/admin/stats/backfill`, `POST /api/admin/streaks/backfill`, `POST /api/admin/airtable/sync-hours`, `POST /api/admin/projects/recalculate-all`. **Whitelists:** `GET`/`POST`/`DELETE /api/admin/settings/submission-whitelist` and `/shop-whitelist`, `GET /api/admin/users/search?q=` |
+| `/admin/manage-admins` | `(app)/manage-admins/page.js` | superadmin | `GET /api/admin/elevated-users`, `GET /api/admin/users/search?q=`, `PUT /api/admin/users/{id}/role` |
+| `/admin/import` | `(app)/import/page.js` | superadmin | `GET /api/admin/export/csv`, `POST /api/admin/import/csv` (multipart `file`) |
 
-### Review Tool
+## Review page behaviour worth rebuilding
 
-The review page at `/admin/review` is a specialized interface for processing submissions:
+The review page (`/admin/review/[projectId]`) was the most complex page:
 
-- **Gallery view**: Grid of pending submissions, click to select. Debounced field-scoped search (all/title/author/Slack ID/event/type/project ID) with match highlighting across the pending queue, past reviews, and fraud-rejected sections. Resubmissions of projects the current reviewer previously rejected carry a "Your re-review" badge and a "My re-reviews" filter chip (same condition as the Slack re-review ping)
-- **Second review queue** (a.k.a. "send to admin"): Reviewers can escalate a submission via the "Second Review" verdict option (required note). Escalated submissions leave the pending queue and appear in an amber admin-only gallery section; only admins can approve/reject them or return them to the reviewer queue (the escalation shows in the review timeline)
-- **Detail view**: Multi-panel layout showing:
-  - User info and profile data, with external tool links: Airlock (sandboxed repo VM, all reviewers), Introspect (`introspect.sahil.ink` prefilled with repo/demo/Slack ID/hours/submission date/Hackatime projects, all reviewers), and Joe (fraud platform, admin-only)
-  - Project screenshots gallery
-  - GitHub repo panel (stats, language, README)
-  - Demo iframe (sandboxed). On navigation it probes the demo URL via `/api/utils/check-url`; if the site blocks framing (`X-Frame-Options` / CSP `frame-ancestors`), the preview is replaced with an "Open in new tab" prompt instead of a silently blank frame. Falls back to attempting the iframe when embeddability can't be determined.
-  - Hours breakdown with per-project details
-  - Review history timeline
-  - Notes (project and user-level)
-  - 7-item review checklist
-  - Action bar (approve / request changes / second review)
-- **Navigation**: Previous/Next buttons to move through queue
-- **Access**: Requires `admin` or `reviewer` role
+- **Claim locking:** claim on open, a heartbeat every 30s, release on leave, and a conflict prompt to take over someone else's claim.
+- **Verdicts:** approve, reject, save draft, permanent reject, send to admin. The approved-hours maths credits AI time at 1/3 and never drops below the previous approval.
+- **Panels:** the demo, README, GitHub commits, Lapse timelapses, Manifest cross-YSWS lookups and hour breakdown.
 
-## Configuration
-
-### Base Path
-The admin app is served under `/admin` (configured in `svelte.config.js`). All routes are relative to this base path.
-
-### Key Files
-- `svelte.config.js` - adapter-node, `/admin` base path
-- `vite.config.ts` - Tailwind CSS plugin, dev server on port 5174
-- `.env` - `PUBLIC_API_URL`, `PUBLIC_HACKATIME_CUTOFF_DATE`, `PUBLIC_ENABLE_ONBOARDING`
-
-### API Endpoints Used
-
-**Admin endpoints** (`/api/admin/*`):
-- `/api/admin/metrics` - Dashboard metrics
-- `/api/admin/users` - User CRUD
-- `/api/admin/users/{id}/slack` - Update Slack ID
-- `/api/admin/users/{id}/fraud-flag` - Toggle fraud flag
-- `/api/admin/users/{id}/sus-flag` - Toggle sus flag
-- `/api/admin/users/{id}/bypass-idv` - Toggle IDV bypass (user skips the HCA identity-verification check on submission)
-- `/api/admin/projects/{id}/timeline` - Project event timeline
-- `/api/admin/projects/{id}/recalculate` - Recalculate hours
-- `/api/admin/projects/{id}/unlock` - Unlock project
-- `/api/admin/projects/recalculate-all` - Bulk recalculation
-
-**Reviewer endpoints** (`/api/reviewer/*`):
-- `/api/reviewer/queue` - Submission review queue
-- `/api/reviewer/submissions/{id}` - Submission detail
-
-**Event endpoints**:
-- `/api/events/admin` - Event management
-
-## Design
-
-### Admin Theme (Light)
-- Gray/white backgrounds
-- Purple accent on active navigation
-- Metrics cards with colored indicators
-- Standard table layouts with search/filter
-
-### Reviewer Theme (Dark)
-- Base: `#1c1c1c` / gray-950
-- Surface: gray-700/800
-- Accent: orange (`--color-rv-accent`)
-- Success: green (`--color-rv-green`)
-- Error: red (`--color-rv-red`)
-- Typography: Bricolage Grotesque
-- Custom CSS variables prefixed with `--color-rv-*`
+The backend enforces the claim and verdict rules. The UI only has to show the state and send the calls.

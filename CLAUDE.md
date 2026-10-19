@@ -2,14 +2,14 @@
 
 ## Project Overview
 
-Horizons is Hack Club's spring event platform — a pnpm monorepo with four services: frontend (SvelteKit 5), admin (SvelteKit 5), backend (NestJS 11 + Prisma), and gateway (Express.js proxy). See `README.md`, `frontend/FRONTEND.md`, `admin/ADMIN.md`, and `backend/BACKEND.md` for detailed architecture docs.
+Horizons is Hack Club's spring event platform — a pnpm monorepo with four services: frontend (Next.js), admin (Next.js), backend (NestJS 11 + Prisma), and gateway (Express.js proxy). See `README.md`, `frontend/FRONTEND.md`, `admin/ADMIN.md`, and `backend/BACKEND.md` for detailed architecture docs.
 
-This is a pnpm workspace monorepo. Type checking: `pnpm --filter frontend check` / `pnpm --filter admin check` (svelte-check) and `pnpm --filter backend lint` (ESLint). Backend also has `pnpm --filter backend format` (Prettier).
+This is a pnpm workspace monorepo. Build checks: `pnpm --filter frontend build` / `pnpm --filter admin build` (next build) and `pnpm --filter backend lint` (ESLint). Backend also has `pnpm --filter backend format` (Prettier).
 
 ## Workspace Layout
 
-- `frontend/` — User-facing SvelteKit app (port 5173 dev)
-- `admin/` — Admin/reviewer SvelteKit dashboard (port 5174 dev, base path `/admin`)
+- `frontend/` — User-facing Next.js app (port 5173 dev)
+- `admin/` — Admin/reviewer Next.js dashboard (port 5174 dev, base path `/admin`)
 - `backend/` — NestJS API server (port 3002)
 - `gateway/` — Express proxy that unifies everything at port 3000
 
@@ -42,13 +42,11 @@ See `backend/BACKEND.md` for full endpoint tables, database schema, and business
 
 ## Code Conventions
 
-### Svelte (frontend + admin)
-- **Svelte 5 runes only** — use `$state()`, `$derived()`, `$props()`, `$bindable()`, `$effect()`. No legacy `let` reactivity or `export let` props.
-- **Snippet-based slots** — use `{@render children()}`, not `<slot>`.
-- **Stores** — `writable`/`derived` from `svelte/store` with `$` auto-subscription for caching layers.
-- **API calls** — always use the typed `api` client from `$lib/api` (openapi-fetch). Never use raw `fetch` for backend calls.
-- **Styling** — Tailwind CSS 4 via `@tailwindcss/vite` plugin. No separate tailwind config file.
-- **Typing** — TypeScript strict mode. Import types from the generated `schema.d.ts` as `components['schemas']['TypeName']`.
+### Next.js (frontend + admin)
+- **Same setup as the Taiyaki site on `main`** — Next.js App Router, plain JavaScript (`.js` files with JSX), React 19. No TypeScript.
+- **Pages are plain-text placeholders** — each `page.js` renders only a title, a short description and the page's buttons, with no CSS. They keep the old SvelteKit URLs so backend redirects still land on a real page.
+- **Server components by default** — add `"use client"` only to components that need state or event handlers.
+- **API calls** — call the backend at relative `/api/*` URLs (same origin through the gateway, so the session cookie is sent).
 
 ### Backend (NestJS)
 - **Module pattern** — each feature is a NestJS module with its own controller, service, DTOs, and response types.
@@ -64,13 +62,8 @@ See `backend/BACKEND.md` for full endpoint tables, database schema, and business
 
 ## Key Patterns
 
-### API Type Generation
-Backend serves OpenAPI docs at `/api/docs-json`. Frontend and admin consume them:
-```bash
-pnpm --filter frontend generate:api   # writes frontend/src/lib/api/schema.d.ts
-pnpm --filter admin generate:api      # writes admin/src/lib/api/schema.d.ts
-```
-Always regenerate after changing backend DTOs, controllers, or response types.
+### API Docs
+Backend serves Swagger UI at `/api/docs` and the OpenAPI JSON at `/api/docs-json`. Use them as the reference when wiring a page to the backend.
 
 ### Authentication Flow
 OAuth via Hack Club Auth, session cookies, three roles (`user`, `admin`, `reviewer`). See `docs/auth-flow.md` for the full flow, guards, decorators, onboarding, and security details.
@@ -79,13 +72,12 @@ OAuth via Hack Club Auth, session cookies, three roles (`user`, `admin`, `review
 Every endpoint must respect role-based data scoping. Users must never see other users' data, fraud/sus flags, admin comments, or raw address fields. Reviewers must never see email, raw birthday, or address — only computed age via `scopeUserData()`. See `docs/data-scoping.md` for the full breakdown and guidelines for new endpoints.
 
 ### Admin Base Path
-The admin app is mounted at `/admin` via `svelte.config.js` `paths.base`. All admin routes are relative to this.
+The admin app is mounted at `/admin` via `basePath` in `admin/next.config.mjs`. All admin routes are relative to this.
 
 ## Common Pitfalls
 
-- **Forgot to regenerate API types** — after backend changes, run `generate:api` for frontend/admin or you'll get type errors.
 - **Prisma client not generated** — run `pnpx prisma generate` in `backend/` before first run or after schema changes.
-- **Admin base path** — admin routes must account for the `/admin` base path. Use SvelteKit's `base` import from `$app/paths`.
+- **Admin base path** — `<Link href="/users">` and `redirect("/home")` get `/admin` added automatically, so never write `/admin` in them. Links that leave the admin app (`/api/*`, the user site) must be plain `<a href>`.
 - **Gateway must be running** — frontend and admin call `/api/*` which routes through the gateway. All 4 services need to be up for full functionality.
 
 ## Documentation

@@ -50,7 +50,7 @@ Silent rejects (`approvalStatus='rejected' AND reviewPassed=true`) are remapped 
 
 ## Reviewer UI
 
-`admin/src/routes/(app)/review/[projectId]/+page.svelte` exposes the fraud status (pending / passed / failed) + `joeTrustScore` to reviewers. `VerdictPanel` shows a yellow warning when approving with fraud pending (finalization will be deferred) and a red warning when approving with fraud failed (will silent-reject).
+The review page (`/admin/review/[projectId]`) should expose the fraud status (pending / passed / failed) + `joeTrustScore` to reviewers. The old SvelteKit verdict panel showed a yellow warning when approving with fraud pending (finalization will be deferred) and a red warning when approving with fraud failed (will silent-reject).
 
 ## Admin metrics
 

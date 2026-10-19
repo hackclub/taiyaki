@@ -8,8 +8,8 @@ This is a pnpm monorepo with four services:
 
 | Service | Stack | Port (dev) | Directory |
 |---------|-------|------------|-----------|
-| Frontend | SvelteKit 5, Svelte 5, Tailwind 4 | 5173 | `frontend/` |
-| Admin | SvelteKit 5, Svelte 5, Tailwind 4 | 5174 | `admin/` |
+| Frontend | Next.js (App Router, plain JS) | 5173 | `frontend/` |
+| Admin | Next.js (App Router, plain JS) | 5174 | `admin/` |
 | Backend | NestJS 11, Prisma 7, PostgreSQL | 3002 | `backend/` |
 | Gateway | Express.js | 3000 | `gateway/` |
 
@@ -29,10 +29,8 @@ pnpm --filter backend lint                # ESLint
 pnpm --filter backend test                # Jest
 
 # Frontend / Admin
-pnpm --filter frontend generate:api       # Regenerate OpenAPI types
-pnpm --filter admin generate:api
-pnpm --filter frontend check              # Type check (svelte-check)
-pnpm --filter admin check
+pnpm --filter frontend build              # next build
+pnpm --filter admin build
 ```
 
 ## Backend Modules
@@ -57,13 +55,12 @@ The backend (`backend/src/`) is organized into NestJS feature modules:
 
 ## Coding Rules
 
-### Svelte (frontend + admin)
-- Use **Svelte 5 runes**: `$state()`, `$derived()`, `$props()`, `$bindable()`, `$effect()`. Do not use legacy `let` reactivity or `export let`.
-- Use **snippet-based slots**: `{@render children()}`, not `<slot>`.
-- Use the **typed `api` client** from `$lib/api` (openapi-fetch) for all backend calls. Never use raw `fetch`.
-- Use **Tailwind CSS 4** for styling. There is no separate tailwind config file; it runs via the Vite plugin.
-- Import API types from the generated schema: `components['schemas']['TypeName']`.
-- Admin app has a **`/admin` base path** — use `base` from `$app/paths` when building URLs.
+### Next.js (frontend + admin)
+- Same setup as the Taiyaki site on `main`: **Next.js App Router, plain JavaScript** (`.js` files with JSX), React 19. No TypeScript.
+- Pages are currently **plain-text placeholders** (title, short description, buttons, no CSS) that keep the old URLs.
+- Server components by default; add `"use client"` only where a component needs state or event handlers.
+- Call the backend at relative **`/api/*`** URLs so requests go through the gateway with the session cookie.
+- Admin app has a **`/admin` base path** (`basePath` in `admin/next.config.mjs`) — `Link` and `redirect()` add it for you; links to `/api/*` or the user site must be plain `<a href>`.
 
 ### Backend (NestJS)
 - Each feature is a **NestJS module** with controller, service, DTOs (`dto/` subdirectory), and response types.
@@ -76,17 +73,9 @@ The backend (`backend/src/`) is organized into NestJS feature modules:
 ### Reviewer PII Scoping
 Reviewer endpoints must **never expose** email, address, or birthday. Only return: userId, firstName, lastName, slackUserId, and computed age. Use `scopeUserData()` in `reviewer.service.ts`.
 
-## API Type Generation
+## API Docs
 
-Backend serves OpenAPI docs at `/api/docs-json`. Frontend and admin auto-generate TypeScript types from it.
-
-**After any backend change to DTOs, controllers, or response types**, regenerate:
-```bash
-pnpm --filter frontend generate:api
-pnpm --filter admin generate:api
-```
-
-Failing to do this will cause type errors in frontend/admin.
+Backend serves Swagger UI at `/api/docs` and the OpenAPI JSON at `/api/docs-json`.
 
 ## Database
 
@@ -99,7 +88,7 @@ Failing to do this will cause type errors in frontend/admin.
 
 1. OAuth via Hack Club Auth (OpenID Connect)
 2. Backend sets session cookie on callback, validated by global `AuthGuard`
-3. Frontend/admin check auth via `requireAuth()` which calls `/api/user/auth/me`
+3. Frontend/admin check auth by calling `/api/user/auth/me` (the plain-text pages don't do this yet)
 4. Three roles: `user`, `admin`, `reviewer`
 
 ## Commit Style
@@ -109,7 +98,6 @@ Conventional commits: `feat:`, `fix:`, `chore:` prefix, lowercase, short descrip
 ## Common Pitfalls
 
 - Run `pnpx prisma generate` in `backend/` before first run or after schema changes.
-- Run `generate:api` for frontend/admin after backend endpoint changes.
 - All 4 services must be running for full functionality (gateway routes everything).
 - Hours are only counted after the `PUBLIC_HACKATIME_CUTOFF_DATE` env var.
 - Admin routes are relative to the `/admin` base path.
@@ -117,6 +105,6 @@ Conventional commits: `feat:`, `fix:`, `chore:` prefix, lowercase, short descrip
 ## Documentation
 
 - `README.md` — Project overview, setup, environment variables
-- `frontend/FRONTEND.md` — Frontend architecture, navigation, caching, components
-- `admin/ADMIN.md` — Admin/reviewer UI, pages, review tool
+- `frontend/FRONTEND.md` — User-facing pages and the backend endpoints each one needs
+- `admin/ADMIN.md` — Admin/reviewer pages and the backend endpoints each one needs
 - `backend/BACKEND.md` — All modules, endpoints, database schema, business flows
