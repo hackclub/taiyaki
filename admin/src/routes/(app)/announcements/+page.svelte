@@ -12,7 +12,6 @@
 		showAsTag: boolean;
 		isActive: boolean;
 		createdAt: string;
-		eventSlugs: string[];
 	}
 
 	let loading = $state(true);
@@ -83,15 +82,7 @@
 									{/if}
 								</div>
 								<p class="truncate text-xs text-ds-text-secondary">{a.previewText}</p>
-								<p class="text-[11px] text-ds-text-secondary">
-									{formatDate(a.createdAt)}
-									·
-									{#if a.eventSlugs.length === 0}
-										Everyone
-									{:else}
-										{a.eventSlugs.join(', ')}
-									{/if}
-								</p>
+								<p class="text-[11px] text-ds-text-secondary">{formatDate(a.createdAt)}</p>
 							</div>
 							<span class="shrink-0 self-center text-xs text-ds-text">View/Edit &rarr;</span>
 						</div>

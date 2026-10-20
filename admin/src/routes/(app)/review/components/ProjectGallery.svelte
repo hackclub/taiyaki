@@ -4,8 +4,7 @@
 	import { type components } from '$lib/api';
 	import { ensureUser } from '$lib/auth';
 	import { hasRole } from '$lib/roles';
-	import { getFraudRejected, getEvents, getPriorityQueue, getPastReviews } from '$lib/reviewCache';
-	import { mostUpcomingEventSlug } from '$lib/events';
+	import { getFraudRejected, getPriorityQueue, getPastReviews } from '$lib/reviewCache';
 	import { timeAgo, waitingFor } from '../utils';
 	import { Skeleton, Highlight } from '$lib/components';
 	import { matchesScopedQuery } from '$lib/search';
@@ -13,7 +12,6 @@
 	type QueueItem = components['schemas']['QueueItemResponse'];
 	type PastReview = components['schemas']['PastReviewEntry'];
 	type FraudRejected = components['schemas']['FraudRejectedEntry'];
-	type EventResponse = components['schemas']['EventResponse'];
 	type PriorityQueueEntry = components['schemas']['PriorityQueueEntryResponse'];
 
 	interface Props {
@@ -69,51 +67,6 @@
 		}
 	});
 
-	// Persist the event filter for the same reason as type filter — reviewers
-	// commonly scope to one event cohort while triaging and shouldn't have to
-	// re-pick after every round trip into a project.
-	const EVENT_FILTER_STORAGE_KEY = 'horizons-review-gallery-event-filter';
-
-	// Reviewers triage the most-upcoming event's cohort by default. That slug
-	// can't be known until events load, so on a fresh session (no persisted
-	// filter) we start empty and seed it in onMount once events are available.
-	// A stored empty array is respected as an explicit "show all" so clearing the
-	// filter sticks across navigation.
-	function loadStoredEvents(): Set<string> | null {
-		if (typeof sessionStorage === 'undefined') return null;
-		try {
-			const raw = sessionStorage.getItem(EVENT_FILTER_STORAGE_KEY);
-			if (raw === null) return null;
-			const parsed = JSON.parse(raw);
-			if (!Array.isArray(parsed)) return null;
-			return new Set(parsed.filter((s): s is string => typeof s === 'string'));
-		} catch {
-			return null;
-		}
-	}
-
-	// Set of event slugs (or the sentinel "__none__" for users without a pinned
-	// event) to filter the gallery by.
-	const storedEvents = loadStoredEvents();
-	// Gates the most-upcoming default seed, and holds off persisting so the
-	// transient empty set can't clobber the default for the next visit.
-	let needsDefaultEventSeed = $state(storedEvents === null);
-	let selectedEvents = $state<Set<string>>(storedEvents ?? new Set());
-
-	$effect(() => {
-		if (typeof sessionStorage === 'undefined') return;
-		// Don't persist the transient empty set before the default is seeded.
-		if (needsDefaultEventSeed) return;
-		try {
-			sessionStorage.setItem(
-				EVENT_FILTER_STORAGE_KEY,
-				JSON.stringify([...selectedEvents]),
-			);
-		} catch {
-			// see TYPE_FILTER_STORAGE_KEY effect for rationale
-		}
-	});
-
 	// View mode state
 	const VIEW_MODE_STORAGE_KEY = 'horizons-review-gallery-view-mode';
 	function loadViewModeFromStorage(): 'grid' | 'list' {
@@ -138,7 +91,7 @@
 	// Debounced copy of searchQuery that drives filtering/highlighting, so the
 	// gallery isn't re-rendered on every keystroke.
 	let appliedSearch = $state('');
-	type SearchField = 'all' | 'title' | 'author' | 'slack' | 'event' | 'type' | 'id';
+	type SearchField = 'all' | 'title' | 'author' | 'slack' | 'type' | 'id';
 	let searchField = $state<SearchField>('all');
 
 	$effect(() => {
@@ -149,8 +102,8 @@
 	});
 
 	// Persist sort and fraud-filter selections across navigation for the same
-	// reason as the type/event filters above — reviewers shouldn't have to
-	// re-pick after every round trip into a project.
+	// reason as the type filter above — reviewers shouldn't have to re-pick
+	// after every round trip into a project.
 	type SortOrder =
 		| 'longest-wait'
 		| 'shortest-wait'
@@ -166,20 +119,9 @@
 	];
 	type FraudFilter = 'all' | 'reviewed' | 'unreviewed';
 	const FRAUD_FILTERS: readonly FraudFilter[] = ['all', 'reviewed', 'unreviewed'];
-	// Ticket filter: 'all' is the unfiltered default (no chip) — selecting a chip
-	// narrows, clicking the active chip clears back to 'all'. Only applies to the
-	// live pending queue (past/fraud-rejected sections carry no ticket data).
-	type TicketFilter = 'all' | 'bought' | 'not-bought' | 'can-buy-if-approved';
-	const TICKET_FILTERS: readonly TicketFilter[] = [
-		'all',
-		'bought',
-		'not-bought',
-		'can-buy-if-approved',
-	];
 
 	const SORT_ORDER_STORAGE_KEY = 'horizons-review-gallery-sort-order';
 	const FRAUD_FILTER_STORAGE_KEY = 'horizons-review-gallery-fraud-filter';
-	const TICKET_FILTER_STORAGE_KEY = 'horizons-review-gallery-ticket-filter';
 	const PRIORITY_QUEUE_FILTER_STORAGE_KEY = 'horizons-review-gallery-priority-queue-filter';
 	const REREVIEW_FILTER_STORAGE_KEY = 'horizons-review-gallery-rereview-filter';
 
@@ -210,19 +152,6 @@
 		return 'all';
 	}
 
-	function loadTicketFilterFromStorage(): TicketFilter {
-		if (typeof sessionStorage === 'undefined') return 'all';
-		try {
-			const raw = sessionStorage.getItem(TICKET_FILTER_STORAGE_KEY);
-			if (raw && (TICKET_FILTERS as readonly string[]).includes(raw)) {
-				return raw as TicketFilter;
-			}
-		} catch {
-			// see TYPE_FILTER_STORAGE_KEY effect for rationale
-		}
-		return 'all';
-	}
-
 	function loadPriorityQueueFilterFromStorage(): boolean {
 		if (typeof sessionStorage === 'undefined') return false;
 		try {
@@ -243,7 +172,6 @@
 
 	let sortOrder = $state<SortOrder>(loadSortOrderFromStorage());
 	let fraudFilter = $state<FraudFilter>(loadFraudFilterFromStorage());
-	let ticketFilter = $state<TicketFilter>(loadTicketFilterFromStorage());
 	// When enabled, only show projects present in the priority-review queue.
 	let priorityQueueFilter = $state<boolean>(loadPriorityQueueFilterFromStorage());
 	// When enabled, only show resubmissions the current reviewer previously
@@ -291,15 +219,6 @@
 	$effect(() => {
 		if (typeof sessionStorage === 'undefined') return;
 		try {
-			sessionStorage.setItem(TICKET_FILTER_STORAGE_KEY, ticketFilter);
-		} catch {
-			// see TYPE_FILTER_STORAGE_KEY effect for rationale
-		}
-	});
-
-	$effect(() => {
-		if (typeof sessionStorage === 'undefined') return;
-		try {
 			sessionStorage.setItem(PRIORITY_QUEUE_FILTER_STORAGE_KEY, String(priorityQueueFilter));
 		} catch {
 			// see TYPE_FILTER_STORAGE_KEY effect for rationale
@@ -317,7 +236,6 @@
 
 	let pastReviews = $state<PastReview[]>([]);
 	let fraudRejected = $state<FraudRejected[]>([]);
-	let events = $state<EventResponse[]>([]);
 	// Approved priority-review queue from the external Halceon service, keyed by
 	// Horizons project id. Drives the "Priority queue" sort and the per-card
 	// reason surfaced on matching projects.
@@ -336,26 +254,18 @@
 	let allExpanded = $state(false);
 
 	onMount(async () => {
-		// All four sources are cached ($lib/reviewCache + $lib/auth) — returning
+		// All three sources are cached ($lib/reviewCache + $lib/auth) — returning
 		// to the gallery from a project renders instantly instead of refetching.
-		const [me, fraudData, eventsData, pqData] = await Promise.all([
+		const [me, fraudData, pqData] = await Promise.all([
 			ensureUser(),
 			getFraudRejected(),
-			getEvents(),
 			getPriorityQueue(),
 		]);
 		if (fraudData) fraudRejected = fraudData;
-		if (eventsData) events = eventsData;
 		if (pqData) {
 			const next = new Map<number, PriorityQueueEntry>();
 			for (const entry of pqData) next.set(entry.projectId, entry);
 			priorityQueue = next;
-		}
-		// Seed the default event filter now that events are known (first load only).
-		if (needsDefaultEventSeed) {
-			const slug = mostUpcomingEventSlug(events);
-			if (slug) selectedEvents = new Set([slug]);
-			needsDefaultEventSeed = false;
 		}
 		isAdmin = hasRole(me?.roles, 'admin');
 	});
@@ -385,17 +295,12 @@
 		if (allExpanded) loadPastReviews();
 	}
 
-	// "__none__" sentinel matches users without a pinned event so reviewers can
-	// triage stragglers separately from cohort-tagged submissions.
-	const NO_EVENT_SENTINEL = '__none__';
-
 	// Everything one card exposes to the field-scoped search.
 	type SearchSubject = {
 		title: string;
 		type: string;
 		author: string;
 		slack: string | null;
-		eventSlug: string | null;
 		id: number;
 		joeProjectId: string | null;
 	};
@@ -404,7 +309,7 @@
 		projectId: number,
 		projectTitle: string,
 		projectType: string,
-		user: { displayName: string | null; slackUserId: string | null; eventSlug: string | null },
+		user: { displayName: string | null; slackUserId: string | null },
 		joeProjectId: string | null,
 	): SearchSubject {
 		return {
@@ -412,7 +317,6 @@
 			type: projectType,
 			author: userLabel(user),
 			slack: user.slackUserId,
-			eventSlug: user.eventSlug,
 			id: projectId,
 			joeProjectId,
 		};
@@ -420,21 +324,13 @@
 
 	function matchesFilters(s: SearchSubject): boolean {
 		const matchesType = selectedTypes.size === 0 || selectedTypes.has(s.type);
-		const matchesEvent =
-			selectedEvents.size === 0 ||
-			selectedEvents.has(s.eventSlug ?? NO_EVENT_SENTINEL);
-		const eventTitle = s.eventSlug
-			? (events.find((e) => e.slug === s.eventSlug)?.title ?? s.eventSlug)
-			: '';
 		return (
 			matchesType &&
-			matchesEvent &&
 			matchesScopedQuery(
 				{
 					title: s.title,
 					author: s.author,
 					slack: s.slack ?? '',
-					event: eventTitle,
 					type: `${s.type}\n${formatTypeName(s.type)}`,
 					// Bare number, "#123" form, and the Joe project id — a pasted
 					// Joe link resolves via normalizeSearchQuery.
@@ -450,13 +346,6 @@
 		if (fraudFilter === 'all') return true;
 		if (fraudFilter === 'reviewed') return joeFraudPassed !== null;
 		return joeFraudPassed === null;
-	}
-
-	function matchesTicketFilter(item: QueueItem): boolean {
-		if (ticketFilter === 'all') return true;
-		if (ticketFilter === 'bought') return item.boughtTicket;
-		if (ticketFilter === 'not-bought') return !item.boughtTicket;
-		return item.canBuyTicketIfApproved;
 	}
 
 	function userLabel(u: { displayName: string | null; slackUserId: string | null }): string {
@@ -519,7 +408,6 @@
 						),
 					) &&
 					matchesFraudFilter(item.project.joeFraudPassed) &&
-					matchesTicketFilter(item) &&
 					(!priorityQueueFilter || priorityQueue.has(item.project.projectId)) &&
 					(!rereviewFilter || !!item.myRereview),
 			)
@@ -548,7 +436,7 @@
 	);
 
 	// Secondary queue: submissions reviewers escalated for an admin decision.
-	// Search/type/event filters still apply; ordered oldest escalation first so
+	// Search/type filters still apply; ordered oldest escalation first so
 	// admins clear the most-stale ones the same way reviewers triage waits.
 	let adminQueueItems = $derived(
 		items
@@ -655,16 +543,6 @@
 		selectedTypes = next;
 	}
 
-	function toggleEvent(slug: string) {
-		const next = new Set(selectedEvents);
-		if (next.has(slug)) {
-			next.delete(slug);
-		} else {
-			next.add(slug);
-		}
-		selectedEvents = next;
-	}
-
 	function formatTypeName(type: string): string {
 		return type
 			.replace(/_/g, ' ')
@@ -725,7 +603,7 @@
 			<input
 				type="text"
 				class="flex-1 py-2.5 px-3.5 bg-rv-bg border border-rv-border rounded-lg text-rv-text text-sm font-inherit outline-none transition-all duration-150 placeholder:text-rv-dim focus:border-rv-accent"
-				placeholder="Search by project, author, Slack ID, event, type, or ID..."
+				placeholder="Search by project, author, Slack ID, type, or ID..."
 				bind:value={searchQuery}
 			/>
 			<select
@@ -736,7 +614,6 @@
 				<option value="title">Title</option>
 				<option value="author">Author</option>
 				<option value="slack">Slack ID</option>
-				<option value="event">Event</option>
 				<option value="type">Type</option>
 				<option value="id">Project ID</option>
 			</select>
@@ -758,33 +635,6 @@
 				</button>
 			{/if}
 		</div>
-
-		{#if events.length > 0}
-			<div class="flex flex-wrap gap-2 items-center">
-				<span class="text-[11px] text-rv-dim mr-1">Event</span>
-				{#each events as event (event.slug)}
-					<button
-						class="py-1.5 px-3.5 rounded-[20px] border border-rv-border bg-rv-surface2 text-rv-dim text-[12px] font-inherit cursor-pointer transition-all duration-150 hover:border-rv-accent hover:text-rv-text {selectedEvents.has(event.slug) ? 'bg-rv-tag-bg border-rv-accent! text-rv-accent!' : ''}"
-						onclick={() => toggleEvent(event.slug)}
-					>
-						{event.title}
-					</button>
-				{/each}
-				<button
-					class="py-1.5 px-3.5 rounded-[20px] border border-rv-border bg-rv-surface2 text-rv-dim text-[12px] font-inherit cursor-pointer transition-all duration-150 hover:border-rv-accent hover:text-rv-text {selectedEvents.has(NO_EVENT_SENTINEL) ? 'bg-rv-tag-bg border-rv-accent! text-rv-accent!' : ''}"
-					onclick={() => toggleEvent(NO_EVENT_SENTINEL)}
-					title="Submissions from users who haven't picked an event"
-				>
-					No event
-				</button>
-
-				{#if selectedEvents.size > 0}
-					<button class="py-1.5 px-3.5 rounded-[20px] border border-rv-border bg-transparent text-rv-dim text-[12px] font-inherit cursor-pointer underline hover:text-rv-text" onclick={() => (selectedEvents = new Set())}>
-						Clear event filter
-					</button>
-				{/if}
-			</div>
-		{/if}
 	</div>
 
 	<div class="overflow-y-auto flex-1">
@@ -892,19 +742,6 @@
 				>
 					Unreviewed
 				</button>
-
-				<span class="text-[11px] text-rv-dim ml-3">Ticket</span>
-				{#each [['bought', 'Bought'], ['not-bought', "Hasn't bought"], ['can-buy-if-approved', 'Can buy if approved']] as [value, label]}
-					<button
-						class="py-1.5 px-3.5 rounded-[20px] border text-[12px] font-inherit cursor-pointer transition-all duration-150 {ticketFilter === value ? 'bg-rv-tag-bg border-rv-accent text-rv-accent' : 'border-rv-border bg-rv-surface2 text-rv-dim hover:border-rv-accent hover:text-rv-text'}"
-						onclick={() =>
-							(ticketFilter =
-								ticketFilter === value ? 'all' : (value as TicketFilter))}
-					>
-						{label}
-					</button>
-				{/each}
-
 			</div>
 			{#if viewMode === 'grid'}
 				<div class="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] content-start gap-4">
@@ -1003,10 +840,9 @@
 				</div>
 			{:else}
 				<div class="flex flex-col border border-rv-border rounded-[10px] bg-rv-surface overflow-x-auto">
-					<div class="grid grid-cols-[minmax(150px,2fr)_minmax(100px,1.5fr)_minmax(100px,1fr)_minmax(100px,1.2fr)_minmax(100px,1fr)_80px_minmax(120px,1.5fr)] gap-3 items-center p-3 border-b border-rv-border text-[11px] text-rv-dim uppercase tracking-wider font-semibold min-w-[800px]">
+					<div class="grid grid-cols-[minmax(150px,2fr)_minmax(100px,1.5fr)_minmax(100px,1.2fr)_minmax(100px,1fr)_80px_minmax(120px,1.5fr)] gap-3 items-center p-3 border-b border-rv-border text-[11px] text-rv-dim uppercase tracking-wider font-semibold min-w-[800px]">
 						<div>Project</div>
 						<div>Author</div>
-						<div>Event</div>
 						<div>Type</div>
 						<div>Wait Time</div>
 						<div>Hours</div>
@@ -1015,10 +851,9 @@
 					
 					{#if loading}
 						{#each Array(8) as _}
-							<div class="grid grid-cols-[minmax(150px,2fr)_minmax(100px,1.5fr)_minmax(100px,1fr)_minmax(100px,1.2fr)_minmax(100px,1fr)_80px_minmax(120px,1.5fr)] gap-3 p-3 border-b border-rv-border min-w-[800px]">
+							<div class="grid grid-cols-[minmax(150px,2fr)_minmax(100px,1.5fr)_minmax(100px,1.2fr)_minmax(100px,1fr)_80px_minmax(120px,1.5fr)] gap-3 p-3 border-b border-rv-border min-w-[800px]">
 								<Skeleton class="h-4 w-3/4" />
 								<Skeleton class="h-4 w-1/2" />
-								<Skeleton class="h-4 w-2/3" />
 								<Skeleton class="h-4 w-1/2" />
 								<Skeleton class="h-4 w-3/4" />
 								<Skeleton class="h-4 w-8" />
@@ -1031,7 +866,7 @@
 								{@const activeOtherClaim = item.claim && !item.claim.isMine && !item.claim.isStale ? item.claim : null}
 								<a
 									href="{base}/review/{item.project.projectId}"
-									class="grid grid-cols-[minmax(150px,2fr)_minmax(100px,1.5fr)_minmax(100px,1fr)_minmax(100px,1.2fr)_minmax(100px,1fr)_80px_minmax(120px,1.5fr)] gap-3 items-center p-3 border-b border-rv-border last:border-b-0 cursor-pointer transition-all duration-150 no-underline text-inherit hover:bg-rv-surface2 {activeOtherClaim ? 'bg-yellow-500/5' : ''}"
+									class="grid grid-cols-[minmax(150px,2fr)_minmax(100px,1.5fr)_minmax(100px,1.2fr)_minmax(100px,1fr)_80px_minmax(120px,1.5fr)] gap-3 items-center p-3 border-b border-rv-border last:border-b-0 cursor-pointer transition-all duration-150 no-underline text-inherit hover:bg-rv-surface2 {activeOtherClaim ? 'bg-yellow-500/5' : ''}"
 									title={activeOtherClaim ? `Currently being reviewed by ${activeOtherClaim.firstName} ${activeOtherClaim.lastName}` : undefined}
 								>
 									<div class="flex flex-col min-w-0">
@@ -1083,15 +918,6 @@
 									<div class="text-[13px] text-rv-dim truncate">
 										<Highlight text={userLabel(item.project.user)} query={appliedSearch} />{#if slackSuffix(item.project.user)}
 											· <Highlight text={slackSuffix(item.project.user)!} query={appliedSearch} />{/if}
-									</div>
-									<div class="truncate">
-										{#if item.project.user.eventSlug}
-											<span class="inline-block py-0.5 px-2 bg-rv-surface2 text-rv-dim rounded text-[11px] border border-rv-border truncate max-w-full">
-												<Highlight text={events.find(e => e.slug === item.project.user.eventSlug)?.title || item.project.user.eventSlug} query={appliedSearch} />
-											</span>
-										{:else}
-											<span class="text-[11px] text-rv-dim/50">—</span>
-										{/if}
 									</div>
 									<div class="text-[12px] text-rv-text truncate">
 										<span class="inline-block py-0.5 px-2 bg-rv-tag-bg text-rv-accent rounded-xl text-[11px] truncate max-w-full">

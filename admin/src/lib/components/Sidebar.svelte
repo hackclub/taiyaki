@@ -12,7 +12,6 @@
 		Users,
 		ShoppingBag,
 		Gift,
-		ArrowRightLeft,
 		CalendarDays,
 		Megaphone,
 		Receipt,
@@ -60,15 +59,14 @@
 		{ href: '/giftcodes', label: 'Gift Codes', icon: Gift },
 		{ href: '/transactions', label: 'Transactions', icon: Receipt },
 		{ href: '/reviewer-payouts', label: 'Reviewer Payouts', icon: HandCoins },
-		{ href: '/events', label: 'Events', icon: ArrowRightLeft },
 		{ href: '/community-events', label: 'Community Events', icon: CalendarDays },
 		{ href: '/announcements', label: 'Announcements', icon: Megaphone }
 	];
 
-	// event_viewer is scoped to event management + homepage stats; hide everything else.
+	// event_viewer is scoped to homepage stats + announcements; hide everything else.
 	const navItems = $derived<NavItem[]>(
 		isEventViewerOnly
-			? allNavItems.filter((i) => i.href === '/home' || i.href === '/events' || i.href === '/announcements')
+			? allNavItems.filter((i) => i.href === '/home' || i.href === '/announcements')
 			: allNavItems,
 	);
 

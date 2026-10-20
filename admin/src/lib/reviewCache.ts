@@ -13,7 +13,6 @@ import { cachedGet, invalidate } from '$lib/swr';
 const QUEUE_KEY = 'reviewer:queue';
 const PAST_REVIEWS_KEY = 'reviewer:past-reviews';
 const FRAUD_REJECTED_KEY = 'reviewer:fraud-rejected';
-const EVENTS_KEY = 'events';
 const PRIORITY_QUEUE_KEY = 'admin:priority-queue';
 
 export function getQueue(opts: { fresh?: boolean } = {}) {
@@ -50,17 +49,6 @@ export function getFraudRejected(opts: { fresh?: boolean } = {}) {
 			return data ?? [];
 		},
 		{ maxAgeMs: 120_000 },
-	);
-}
-
-export function getEvents() {
-	return cachedGet(
-		EVENTS_KEY,
-		async () => {
-			const { data } = await api.GET('/api/events');
-			return data ?? [];
-		},
-		{ maxAgeMs: 300_000 },
 	);
 }
 

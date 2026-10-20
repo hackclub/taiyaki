@@ -78,10 +78,8 @@
 			: fallback;
 	}
 
-	function kindLabel(k: string): string {
-		if (k === 'ShopItem') return 'Shop';
-		if (k === 'AdminAdjustment') return 'Admin Adj';
-		return 'Ticket';
+	function kindLabel(k: TransactionDetail['kind']): string {
+		return k === 'ShopItem' ? 'Shop' : 'Admin Adj';
 	}
 
 	function formatDateTime(d: string | null): string {
@@ -366,9 +364,7 @@
 
 				<!-- Item details -->
 				<div class="space-y-3 rounded-lg border border-ds-border bg-ds-surface p-5 shadow-[var(--color-ds-shadow)]">
-					<h2 class="text-sm font-semibold uppercase tracking-wide text-ds-text-secondary">
-						{txn.kind === 'EventTicket' ? 'Event' : 'Item'}
-					</h2>
+					<h2 class="text-sm font-semibold uppercase tracking-wide text-ds-text-secondary">Item</h2>
 					{#if txn.item}
 						<div class="flex items-start gap-3">
 							{#if txn.item.imageUrl}
@@ -391,16 +387,6 @@
 									<p class="text-xs text-ds-text-secondary">Shop: {txn.item.shop.slug}</p>
 								{/if}
 							</div>
-						</div>
-					{:else if txn.event}
-						<div class="space-y-1 text-sm">
-							<p class="font-medium text-ds-text">{txn.event.title}</p>
-							{#if txn.event.slug}
-								<p class="text-xs font-mono text-ds-text-secondary">{txn.event.slug}</p>
-							{/if}
-							{#if txn.event.location}
-								<p class="text-ds-text-secondary">{txn.event.location}</p>
-							{/if}
 						</div>
 					{:else}
 						<p class="text-sm text-ds-text-secondary">

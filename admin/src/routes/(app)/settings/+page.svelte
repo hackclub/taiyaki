@@ -510,7 +510,7 @@
                 {/if}
             </div>
             <p class="text-sm text-ds-text-secondary">
-                Pushes approved, in-review, and unsubmitted hours (plus chosen event) to Airtable for every user with an Airtable record. Runs nightly automatically — use this to fix drift sooner. May take several minutes.
+                Pushes approved, in-review, and unsubmitted hours to Airtable for every user with an Airtable record. Runs nightly automatically — use this to fix drift sooner. May take several minutes.
             </p>
         </Card>
     {/if}

@@ -902,38 +902,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/events/{slug}/stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["AdminController_getEventStats"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/events/{slug}/export.csv": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["AdminController_exportEventCsv"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/transactions": {
         parameters: {
             query?: never;
@@ -1502,22 +1470,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ReviewerController_getStats"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/reviewer/stats/user-hours-distribution": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ReviewerController_getUserHoursDistribution"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2102,118 +2054,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/events/admin": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["EventsAdminController_getEvents"];
-        put?: never;
-        post: operations["EventsAdminController_createEvent"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/events/admin/{slug}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["EventsAdminController_getEvent"];
-        put: operations["EventsAdminController_updateEvent"];
-        post?: never;
-        delete: operations["EventsAdminController_deleteEvent"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/events/admin/{slug}/attendees": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["EventsAdminController_getAttendees"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/events/auth/pinned-event": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["EventsAuthController_getPinnedEvent"];
-        put?: never;
-        post: operations["EventsAuthController_setPinnedEvent"];
-        delete: operations["EventsAuthController_removePinnedEvent"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/events/auth/{slug}/ticket-status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["EventsAuthController_getTicketStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/events/auth/{slug}/ticket": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["EventsAuthController_buyTicket"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["EventsController_getActiveEvents"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/announcements/admin": {
         parameters: {
             query?: never;
@@ -2480,23 +2320,6 @@ export interface paths {
         };
         /** Get a user's referral code and referral count by Slack ID */
         get: operations["IntegrationsController_getReferral"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/integrations/event-stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get aggregated stats for a sub-event — counts, hour-goal split, DAU, and 30-day timelines for dashboards */
-        get: operations["IntegrationsController_getEventStats"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3356,9 +3179,6 @@ export interface components {
             firstName: string | null;
             lastName: string | null;
             slackUserId: string | null;
-            /** @description Slug of the user's pinned event, for cohort scoping. */
-            eventSlug: string | null;
-            eventTitle: string | null;
         };
         FraudGalleryItemResponse: {
             projectId: number;
@@ -3382,10 +3202,6 @@ export interface components {
             reviewerVerdict: "approved" | "rejected" | null;
             /** @description True when a reviewer has decided on the latest submission (reviewerVerdict is set), even if fraud reconciliation is still pending. */
             reviewed: boolean;
-            /** @description True when the project owner holds an EventTicket transaction for their pinned event. */
-            boughtTicket: boolean;
-            /** @description True when the owner hasn't bought yet but their approved+pending hours would clear the pinned event's ticket threshold. */
-            canBuyTicketIfApproved: boolean;
             user: components["schemas"]["FraudGalleryUserResponse"];
         };
         PermRejectProjectDto: {
@@ -3411,23 +3227,6 @@ export interface components {
             success: boolean;
             project: components["schemas"]["FraudReviewQueueItemResponse"];
         };
-        StatsFunnelEventEntry: {
-            eventId: number;
-            title: string;
-            slug: string;
-            totalUsers: number;
-            hasHackatime: number;
-            createdProject: number;
-            linkedHackatimeProject: number;
-            project10PlusHours: number;
-            atLeast1Submission: number;
-            submitted10PlusHours: number;
-            atLeast1ApprovedHour: number;
-            approved10Plus: number;
-            canBuyTicket: number;
-            boughtTicket: number;
-            approved60Plus: number;
-        };
         StatsFunnel: {
             totalUsers: number;
             hasHackatime: number;
@@ -3438,10 +3237,7 @@ export interface components {
             submitted10PlusHours: number;
             atLeast1ApprovedHour: number;
             approved10Plus: number;
-            canBuyTicket: number;
-            boughtTicket: number;
             approved60Plus: number;
-            perEvent: components["schemas"]["StatsFunnelEventEntry"][];
         };
         StatsUserGrowth: {
             totalUsers: number;
@@ -3480,52 +3276,8 @@ export interface components {
             funnelMatrix: components["schemas"]["StatsFunnelMatrix"];
             funnelMatrixHours: components["schemas"]["StatsFunnelMatrix"];
         };
-        StatsSignupEventEntry: {
-            eventId: number;
-            title: string;
-            slug: string;
-            count: number;
-            /** Format: date-time */
-            startDate: string | null;
-            /** Format: date-time */
-            endDate: string | null;
-        };
-        StatsSignupQualificationEntry: {
-            eventId: number;
-            title: string;
-            slug: string;
-            signedUp: number;
-            engaged: number;
-            engagedTracked: number;
-            canBuyTicket: number;
-            canBuyTicketWithPending: number;
-            couldBuyTicket: number;
-            boughtTicket: number;
-        };
-        StatsSignupRoute: {
-            originCountry: string;
-            eventCountry: string;
-            eventTitle: string;
-            count: number;
-        };
-        StatsSignupCountryEntry: {
-            country: string;
-            eventId: number;
-            eventTitle: string;
-            eventSlug: string;
-            signedUp: number;
-            couldBuyTicket: number;
-            canBuyTicket: number;
-            boughtTicket: number;
-        };
         StatsSignups: {
             total: number;
-            perEvent: components["schemas"]["StatsSignupEventEntry"][];
-            qualification: components["schemas"]["StatsSignupQualificationEntry"][];
-            routes: components["schemas"]["StatsSignupRoute"][];
-            participationByCountry: components["schemas"]["StatsSignupCountryEntry"][];
-            signupsMissingOrigin: number;
-            eventsMissingCountry: string[];
         };
         StatsUtmEntry: {
             source: string;
@@ -3552,22 +3304,11 @@ export interface components {
             projectsFraudChecked: components["schemas"]["HistoricalDataPoint"][];
             medianFraudCheckTimeHours: components["schemas"]["HistoricalDataPoint"][];
         };
-        StatsDauEventEntry: {
-            eventId: number;
-            title: string;
-            slug: string;
-            count: number;
-            /** Format: date-time */
-            startDate: string | null;
-            /** Format: date-time */
-            endDate: string | null;
-        };
         StatsDau: {
             yesterday: number;
             avg7: number;
             avg30: number;
             growthPercent7: number;
-            perEvent: components["schemas"]["StatsDauEventEntry"][];
         };
         StatsProjectsHackatime: {
             total: number;
@@ -3606,55 +3347,6 @@ export interface components {
             totalDaysWritten: number;
             results: components["schemas"]["StreakBackfillEntry"][];
         };
-        EventStatsEventDetail: {
-            eventId: number;
-            slug: string;
-            title: string;
-            description?: string | null;
-            imageUrl?: string | null;
-            location?: string | null;
-            country?: string | null;
-            /** Format: date-time */
-            startDate: string;
-            /** Format: date-time */
-            endDate: string;
-            hourCost: number;
-            ticketThreshold?: number | null;
-            ticketCost?: number | null;
-            ticketEnabled: boolean;
-            isActive: boolean;
-        };
-        EventStatsPinnedTimelineEntry: {
-            date: string;
-            value: number;
-        };
-        StatsSignupQualificationModeCounts: {
-            engaged: number;
-            rsvped: number;
-            qualified: number;
-        };
-        StatsSignupQualificationModes: {
-            approved: components["schemas"]["StatsSignupQualificationModeCounts"];
-            shipped: components["schemas"]["StatsSignupQualificationModeCounts"];
-            unshipped: components["schemas"]["StatsSignupQualificationModeCounts"];
-        };
-        EventStatsQualification: {
-            signedUp: number;
-            engaged: number;
-            rsvped: number;
-            qualified: number;
-            modes: components["schemas"]["StatsSignupQualificationModes"];
-        };
-        AdminEventStatsResponse: {
-            event: components["schemas"]["EventStatsEventDetail"];
-            pinnedCount: number;
-            metHourGoal: number;
-            notMetHourGoal: number;
-            dauYesterday: number;
-            pinnedTimeline: components["schemas"]["EventStatsPinnedTimelineEntry"][];
-            dauTimeline: components["schemas"]["EventStatsPinnedTimelineEntry"][];
-            qualification: components["schemas"]["EventStatsQualification"];
-        };
         LedgerEntryUserSummary: {
             userId: number;
             email: string;
@@ -3672,15 +3364,10 @@ export interface components {
             itemId: number;
             name: string;
         };
-        LedgerEntryEventSummary: {
-            eventId: number;
-            slug: string;
-            title: string;
-        };
         LedgerEntryResponse: {
             transactionId: number;
             /** @enum {string} */
-            kind: "ShopItem" | "EventTicket" | "AdminAdjustment";
+            kind: "ShopItem" | "AdminAdjustment";
             itemDescription: string;
             cost: number;
             isFulfilled: boolean;
@@ -3693,13 +3380,11 @@ export interface components {
             orderNotes: string | null;
             user: components["schemas"]["LedgerEntryUserSummary"];
             item: components["schemas"]["LedgerEntryItemSummary"] | null;
-            event: components["schemas"]["LedgerEntryEventSummary"] | null;
         };
         LedgerSummaryResponse: {
             totalCount: number;
             totalSpent: number;
             shopCount: number;
-            ticketCount: number;
             adminAdjustmentCount: number;
         };
         LedgerResponse: {
@@ -3741,12 +3426,6 @@ export interface components {
             name: string | null;
             cost: number | null;
         };
-        AdminTransactionDetailEventResponse: {
-            eventId: number | null;
-            slug: string | null;
-            title: string | null;
-            location: string | null;
-        };
         AdminBalanceAdjustmentResponse: {
             transactionId: number;
             /** @description Ledger cost: negative = hours awarded, positive = deducted. */
@@ -3760,7 +3439,7 @@ export interface components {
         AdminTransactionDetailResponse: {
             transactionId: number;
             /** @enum {string} */
-            kind: "ShopItem" | "EventTicket" | "AdminAdjustment";
+            kind: "ShopItem" | "AdminAdjustment";
             itemDescription: string;
             cost: number;
             isFulfilled: boolean;
@@ -3775,7 +3454,6 @@ export interface components {
             user: components["schemas"]["AdminTransactionDetailUserResponse"];
             item: components["schemas"]["AdminTransactionDetailItemResponse"] | null;
             variant: components["schemas"]["AdminTransactionDetailVariantResponse"] | null;
-            event: components["schemas"]["AdminTransactionDetailEventResponse"] | null;
             /** @description This user's full admin balance-adjustment history, newest first. */
             adjustments: components["schemas"]["AdminBalanceAdjustmentResponse"][];
         };
@@ -4170,8 +3848,6 @@ export interface components {
             /** Format: date-time */
             hackatimeStartDate: string | null;
             country: string | null;
-            eventSlug: string | null;
-            eventTitle: string | null;
         };
         PastReviewEntry: {
             submissionId: number;
@@ -4249,10 +3925,6 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             project: components["schemas"]["QueueProjectResponse"];
-            /** @description True when the project owner holds an EventTicket transaction for their pinned event. */
-            boughtTicket: boolean;
-            /** @description True when the owner hasn't bought yet but their approved+pending hours would clear the pinned event's ticket threshold. */
-            canBuyTicketIfApproved: boolean;
             claim: components["schemas"]["ClaimInfoResponse"] | null;
             /** @description Set when this submission is a reship after the requesting reviewer's own rejection — the same condition that triggers the Slack re-review ping. Null for everyone else. */
             myRereview: components["schemas"]["MyRereviewResponse"] | null;
@@ -4496,20 +4168,13 @@ export interface components {
             variantId: number;
             name: string;
         };
-        TransactionEventSummary: {
-            eventId: number;
-            title: string;
-            slug: string;
-            imageUrl?: string | null;
-        };
         UserTransactionResponse: {
             transactionId: number;
             userId: number;
             /** @enum {string} */
-            kind: "ShopItem" | "EventRsvp" | "EventTicket" | "AdminAdjustment";
+            kind: "ShopItem" | "AdminAdjustment";
             itemId: number | null;
             variantId: number | null;
-            eventId: number | null;
             itemDescription: string;
             cost: number;
             isFulfilled: boolean;
@@ -4522,7 +4187,6 @@ export interface components {
             orderNotes: string | null;
             item: components["schemas"]["TransactionItemSummary"] | null;
             variant: components["schemas"]["TransactionVariantSummary"] | null;
-            event: components["schemas"]["TransactionEventSummary"] | null;
         };
         PurchaseResponse: {
             transaction: components["schemas"]["UserTransactionResponse"];
@@ -4627,10 +4291,9 @@ export interface components {
             transactionId: number;
             userId: number;
             /** @enum {string} */
-            kind: "ShopItem" | "EventRsvp" | "EventTicket" | "AdminAdjustment";
+            kind: "ShopItem" | "AdminAdjustment";
             itemId: number | null;
             variantId: number | null;
-            eventId: number | null;
             itemDescription: string;
             cost: number;
             isFulfilled: boolean;
@@ -4643,7 +4306,6 @@ export interface components {
             orderNotes: string | null;
             item: components["schemas"]["TransactionItemSummary"] | null;
             variant: components["schemas"]["TransactionVariantSummary"] | null;
-            event: components["schemas"]["TransactionEventSummary"] | null;
             user: components["schemas"]["TransactionUserSummary"];
         };
         RefundResponse: {
@@ -4652,132 +4314,6 @@ export interface components {
             refundedAmount: number;
             userId: number;
             itemName: string;
-        };
-        AdminEventResponse: {
-            eventId: number;
-            slug: string;
-            title: string;
-            description: string | null;
-            imageUrl: string | null;
-            location: string | null;
-            country: string | null;
-            /** Format: date-time */
-            startDate: string;
-            /** Format: date-time */
-            endDate: string | null;
-            hourCost: number;
-            ticketThreshold: number | null;
-            ticketCost: number | null;
-            ticketEnabled: boolean;
-            isActive: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            _count: {
-                pinnedBy: number;
-            };
-        };
-        CreateEventDto: {
-            slug: string;
-            title: string;
-            description?: string;
-            imageUrl?: string;
-            location?: string;
-            country?: string;
-            startDate: string;
-            endDate: string;
-            hourCost: number;
-            ticketThreshold?: number;
-            ticketCost?: number;
-            ticketEnabled?: boolean;
-            isActive?: boolean;
-        };
-        EventResponse: {
-            eventId: number;
-            slug: string;
-            title: string;
-            description: string | null;
-            imageUrl: string | null;
-            location: string | null;
-            country: string | null;
-            /** Format: date-time */
-            startDate: string;
-            /** Format: date-time */
-            endDate: string | null;
-            hourCost: number;
-            ticketThreshold: number | null;
-            ticketCost: number | null;
-            ticketEnabled: boolean;
-            isActive: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        UpdateEventDto: {
-            slug?: string;
-            title?: string;
-            description?: string;
-            imageUrl?: string;
-            location?: string;
-            country?: string;
-            startDate?: string;
-            endDate?: string;
-            hourCost?: number;
-            ticketThreshold?: number | null;
-            ticketCost?: number | null;
-            ticketEnabled?: boolean;
-            isActive?: boolean;
-        };
-        DeleteEventResponse: {
-            deleted: boolean;
-            slug: string;
-        };
-        AttendeeResponse: {
-            userId: number;
-            email: string;
-            firstName: string;
-            lastName: string;
-            /** Format: date-time */
-            ticketAt: string | null;
-            totalSpent: number;
-        };
-        PinnedEventDetailResponse: {
-            eventId: number;
-            slug: string;
-            title: string;
-            description: string | null;
-            imageUrl: string | null;
-            /** Format: date-time */
-            startDate: string;
-            /** Format: date-time */
-            endDate: string | null;
-            hourCost: number;
-            isActive: boolean;
-        };
-        PinnedEventResponse: {
-            userId: number;
-            eventId: number;
-            /** Format: date-time */
-            createdAt: string;
-            event: components["schemas"]["PinnedEventDetailResponse"];
-        };
-        RemovedEventResponse: {
-            removed: boolean;
-        };
-        TicketStatusResponse: {
-            slug: string;
-            ticketThreshold: number | null;
-            ticketCost: number | null;
-            ticketEnabled: boolean;
-            hasTicket: boolean;
-            balance: number;
-            approvedHours: number;
-        };
-        TicketTransactionResponse: {
-            transactionId: number;
-            newBalance: number;
         };
         AnnouncementResponse: {
             announcementId: number;
@@ -4791,13 +4327,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
-            eventSlugs: string[];
         };
         CreateAnnouncementDto: {
             title: string;
             previewText: string;
             body: string;
-            eventSlugs?: string[];
             showOnOpen?: boolean;
             showAsTag?: boolean;
             isActive?: boolean;
@@ -4806,17 +4340,12 @@ export interface components {
             title?: string;
             previewText?: string;
             body?: string;
-            eventSlugs?: string[];
             showOnOpen?: boolean;
             showAsTag?: boolean;
             isActive?: boolean;
         };
         DeleteAnnouncementResponse: {
             success: boolean;
-        };
-        AnnouncementEventTag: {
-            slug: string;
-            title: string;
         };
         UserAnnouncementResponse: {
             announcementId: number;
@@ -4827,7 +4356,6 @@ export interface components {
             showAsTag: boolean;
             /** Format: date-time */
             createdAt: string;
-            events: components["schemas"]["AnnouncementEventTag"][];
             isRead: boolean;
         };
         MarkReadResponse: {
@@ -5010,65 +4538,6 @@ export interface components {
             referralCode: string | null;
             /** @description Number of users this user has referred */
             referralCount: number;
-        };
-        EventStatsEventInfo: {
-            eventId: number;
-            slug: string;
-            title: string;
-            description: string | null;
-            /** @description Event thumbnail / cover image */
-            imageUrl: string | null;
-            location: string | null;
-            country: string | null;
-            /** Format: date-time */
-            startDate: string;
-            /** Format: date-time */
-            endDate: string;
-            /** @description Approved-hours goal users must meet for this sub-event */
-            hourCost: number;
-            ticketThreshold: number | null;
-            ticketCost: number | null;
-            ticketEnabled: boolean;
-            isActive: boolean;
-        };
-        EventHourTotals: {
-            /** @description Sum of approved_hours for fraud-passed projects whose latest submission is approved, across pinned users */
-            approvedHours: number;
-            /** @description Sum of now_hackatime_hours for projects whose latest submission is still pending review */
-            hoursInReview: number;
-            /** @description Sum of now_hackatime_hours for projects that have never been submitted for review */
-            unsubmittedHours: number;
-            /** @description Sum of now_hackatime_hours for projects with ≥1 submission of any status (overlaps with approved/in-review by design) */
-            submittedHours: number;
-            /** @description Sum of every pinned user's project now_hackatime_hours */
-            trackedHours: number;
-        };
-        QualificationFunnel: {
-            /** @description Anyone pinned to this event */
-            signedUp: number;
-            /** @description Pinned users with ≥1h of approved work */
-            engaged: number;
-            /** @description Pinned users with ≥15h of approved work (RSVP threshold) */
-            rsvped: number;
-            /** @description Pinned users with ≥30h of approved work (qualified) */
-            qualified: number;
-        };
-        EventStatsResponse: {
-            event: components["schemas"]["EventStatsEventInfo"];
-            /** @description Total users currently pinned to this sub-event */
-            pinnedCount: number;
-            /** @description Pinned users whose approved hours ≥ hourCost */
-            metHourGoal: number;
-            /** @description Pinned users whose approved hours < hourCost */
-            notMetHourGoal: number;
-            /** @description Yesterday's DAU for this sub-event — read from the historical metric snapshot (today is mid-stream and intentionally omitted) */
-            dauYesterday: number;
-            /** @description Aggregate hour buckets across users pinned to this sub-event — definitions match the admin dashboard / user CSV export */
-            hours: components["schemas"]["EventHourTotals"];
-            /** @description Funnel counts among pinned users, by approved hours */
-            qualification: components["schemas"]["QualificationFunnel"];
-            /** @description ISO timestamp when this response was generated */
-            generatedAt: string;
         };
     };
     responses: never;
@@ -6422,50 +5891,10 @@ export interface operations {
             };
         };
     };
-    AdminController_getEventStats: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminEventStatsResponse"];
-                };
-            };
-        };
-    };
-    AdminController_exportEventCsv: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     AdminController_getTransactionLedger: {
         parameters: {
             query?: {
-                kind?: "ShopItem" | "EventTicket" | "AdminAdjustment";
+                kind?: "ShopItem" | "AdminAdjustment";
                 userId?: number;
                 fulfilled?: boolean;
                 refunded?: boolean;
@@ -6490,7 +5919,7 @@ export interface operations {
     AdminController_exportTransactionLedger: {
         parameters: {
             query?: {
-                kind?: "ShopItem" | "EventTicket" | "AdminAdjustment";
+                kind?: "ShopItem" | "AdminAdjustment";
                 fulfilled?: boolean;
                 refunded?: boolean;
                 /** @description Search by user identity (email/name/Slack ID), item side, or transaction id. */
@@ -7290,27 +6719,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewStatsResponse"];
-                };
-            };
-        };
-    };
-    ReviewerController_getUserHoursDistribution: {
-        parameters: {
-            query: {
-                event: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserHoursDistributionResponse"];
                 };
             };
         };
@@ -8396,254 +7804,6 @@ export interface operations {
             };
         };
     };
-    EventsAdminController_getEvents: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminEventResponse"][];
-                };
-            };
-        };
-    };
-    EventsAdminController_createEvent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateEventDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventResponse"];
-                };
-            };
-        };
-    };
-    EventsAdminController_getEvent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminEventResponse"];
-                };
-            };
-        };
-    };
-    EventsAdminController_updateEvent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateEventDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventResponse"];
-                };
-            };
-        };
-    };
-    EventsAdminController_deleteEvent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeleteEventResponse"];
-                };
-            };
-        };
-    };
-    EventsAdminController_getAttendees: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttendeeResponse"][];
-                };
-            };
-        };
-    };
-    EventsAuthController_getPinnedEvent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PinnedEventResponse"];
-                };
-            };
-        };
-    };
-    EventsAuthController_setPinnedEvent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PinnedEventResponse"];
-                };
-            };
-        };
-    };
-    EventsAuthController_removePinnedEvent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RemovedEventResponse"];
-                };
-            };
-        };
-    };
-    EventsAuthController_getTicketStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TicketStatusResponse"];
-                };
-            };
-        };
-    };
-    EventsAuthController_buyTicket: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TicketTransactionResponse"];
-                };
-            };
-        };
-    };
-    EventsController_getActiveEvents: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventResponse"][];
-                };
-            };
-        };
-    };
     AnnouncementsAdminController_list: {
         parameters: {
             query?: never;
@@ -9133,38 +8293,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReferralResponse"];
                 };
-            };
-        };
-    };
-    IntegrationsController_getEventStats: {
-        parameters: {
-            query: {
-                /** @description Sub-event identifier — matches Event.slug first, then Event.title (case-insensitive) as a fallback */
-                name: string;
-            };
-            header: {
-                /** @description Shared secret from INTEGRATIONS_API_KEY env var */
-                "x-api-key": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventStatsResponse"];
-                };
-            };
-            /** @description Missing or invalid x-api-key */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

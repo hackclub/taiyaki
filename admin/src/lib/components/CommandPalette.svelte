@@ -12,23 +12,7 @@
 
 	type AdminProject = components['schemas']['AdminProjectListItemResponse'];
 	type AdminUser = components['schemas']['AdminUserResponse'];
-
-	// The ledger endpoint has no exported item schema, so mirror the shape the
-	// transactions page uses for the fields we search/display.
-	type LedgerEntry = {
-		transactionId: number;
-		itemDescription: string;
-		cost: number;
-		user: {
-			email: string;
-			firstName: string;
-			lastName: string;
-			slackUserId: string | null;
-			slackUsername: string | null;
-		};
-		item: { name: string } | null;
-		event: { slug: string; title: string } | null;
-	};
+	type LedgerEntry = components['schemas']['LedgerEntryResponse'];
 
 	// A normalized, type-agnostic result row the template renders.
 	type Result = { key: string; title: string; subtitle: string; href: string };
@@ -110,8 +94,7 @@
 		try {
 			transactions = await cachedGet<LedgerEntry[]>(
 				'cmdk:transactions',
-				async () =>
-					((await api.GET('/api/admin/transactions')).data?.entries ?? []) as LedgerEntry[],
+				async () => (await api.GET('/api/admin/transactions')).data?.entries ?? [],
 				{ maxAgeMs: 60_000 },
 			);
 		} finally {
@@ -228,8 +211,6 @@
 										fullName(e.user),
 										e.user.slackUserId ?? '',
 										e.itemDescription,
-										e.event?.slug ?? '',
-										e.event?.title ?? '',
 										e.item?.name ?? '',
 										String(e.transactionId),
 									].join('\n'),

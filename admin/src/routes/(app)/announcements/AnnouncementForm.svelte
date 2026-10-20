@@ -8,31 +8,16 @@
 		title: string;
 		previewText: string;
 		body: string;
-		eventSlugs: string[];
 		showOnOpen: boolean;
 		showAsTag: boolean;
 		isActive: boolean;
 	};
 
-	type EventOption = { eventId: number; title: string; slug: string };
-
-	let {
-		form = $bindable(),
-		events = [],
-	}: {
-		form: AnnouncementFormState;
-		events: EventOption[];
-	} = $props();
+	let { form = $bindable() }: { form: AnnouncementFormState } = $props();
 
 	const previewHtml = $derived(
 		browser && form.body ? DOMPurify.sanitize(marked.parse(form.body, { breaks: true }) as string) : '',
 	);
-
-	function toggleEvent(slug: string, checked: boolean) {
-		form.eventSlugs = checked
-			? [...form.eventSlugs, slug]
-			: form.eventSlugs.filter((s) => s !== slug);
-	}
 </script>
 
 <div class="space-y-4">
@@ -44,7 +29,7 @@
 
 	<div class="space-y-2">
 		<label class="text-sm font-medium text-ds-text-secondary" for="a-preview">Preview text *</label>
-		<TextField id="a-preview" placeholder="Macondo tickets added to shop." bind:value={form.previewText} />
+		<TextField id="a-preview" placeholder="New items added to the shop." bind:value={form.previewText} />
 		<p class="text-[11px] text-ds-text-secondary">One-liner shown in the inbox list and the floating tag.</p>
 	</div>
 
@@ -66,29 +51,6 @@
 				{/if}
 			</div>
 		</div>
-	</div>
-
-	<div class="space-y-2">
-		<span class="text-sm font-medium text-ds-text-secondary">Event tags</span>
-		<p class="text-[11px] text-ds-text-secondary">
-			Leave all unchecked to show this to <strong>everyone</strong>. Otherwise it shows only to users whose
-			pinned event is selected here.
-		</p>
-		{#if events.length === 0}
-			<p class="text-sm text-ds-text-placeholder">No events available.</p>
-		{:else}
-			<div class="grid gap-1.5 sm:grid-cols-2">
-				{#each events as ev (ev.eventId)}
-					<label class="flex items-center gap-2 text-sm text-ds-text-secondary">
-						<Checkbox
-							checked={form.eventSlugs.includes(ev.slug)}
-							onchange={(e) => toggleEvent(ev.slug, (e.currentTarget as HTMLInputElement).checked)}
-						/>
-						{ev.title}
-					</label>
-				{/each}
-			</div>
-		{/if}
 	</div>
 
 	<div class="flex flex-col gap-2 border-t border-ds-border pt-3">

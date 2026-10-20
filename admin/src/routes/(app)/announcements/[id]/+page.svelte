@@ -11,12 +11,10 @@
 
 	let loading = $state(true);
 	let notFound = $state(false);
-	let events = $state<{ eventId: number; title: string; slug: string }[]>([]);
 	let form = $state<AnnouncementFormState>({
 		title: '',
 		previewText: '',
 		body: '',
-		eventSlugs: [],
 		showOnOpen: false,
 		showAsTag: false,
 		isActive: true,
@@ -31,11 +29,7 @@
 	let isFormValid = $derived(!!form.title && !!form.previewText && !!form.body);
 
 	onMount(async () => {
-		const [aRes, evRes] = await Promise.all([
-			api.GET('/api/announcements/admin/{id}' as any, { params: { path: { id } } }),
-			api.GET('/api/events/admin' as any, {}),
-		]);
-		if (evRes.data) events = evRes.data as any;
+		const aRes = await api.GET('/api/announcements/admin/{id}' as any, { params: { path: { id } } });
 		const a = aRes.data as any;
 		if (!a) {
 			notFound = true;
@@ -46,7 +40,6 @@
 			title: a.title,
 			previewText: a.previewText,
 			body: a.body,
-			eventSlugs: a.eventSlugs ?? [],
 			showOnOpen: a.showOnOpen,
 			showAsTag: a.showAsTag,
 			isActive: a.isActive,
@@ -65,7 +58,6 @@
 					title: form.title,
 					previewText: form.previewText,
 					body: form.body,
-					eventSlugs: form.eventSlugs,
 					showOnOpen: form.showOnOpen,
 					showAsTag: form.showAsTag,
 					isActive: form.isActive,
@@ -118,7 +110,7 @@
 				<h2 class="text-2xl font-semibold text-ds-text">Edit Announcement</h2>
 
 				<div class="rounded-lg border border-ds-border bg-ds-surface p-6 backdrop-blur">
-					<AnnouncementForm bind:form {events} />
+					<AnnouncementForm bind:form />
 
 					<div class="flex flex-wrap items-center gap-3 pt-4">
 						<Button variant="approve" onclick={save} disabled={saving || !isFormValid}>

@@ -7,7 +7,7 @@
 	import { Button, TextField, Tab, Card, Select } from '$lib/components';
 	import { api } from '$lib/api';
 
-	type Kind = 'ShopItem' | 'EventTicket' | 'AdminAdjustment';
+	type Kind = 'ShopItem' | 'AdminAdjustment';
 
 	interface LedgerEntry {
 		transactionId: number;
@@ -30,14 +30,12 @@
 			balance: number;
 		};
 		item: { itemId: number; name: string } | null;
-		event: { eventId: number; slug: string; title: string } | null;
 	}
 
 	interface LedgerSummary {
 		totalCount: number;
 		totalSpent: number;
 		shopCount: number;
-		ticketCount: number;
 		adminAdjustmentCount: number;
 	}
 
@@ -72,7 +70,7 @@
 	// CSV export in progress — disables the button and shows a busy label.
 	let exporting = $state(false);
 	// Flat-view search scope: match user identity (email/name/Slack ID) or
-	// item side (description/item/event). By-user view always matches both.
+	// item side (description/item). By-user view always matches both.
 	let flatSearchScope = $state<'user' | 'item'>('user');
 	// Defaults to the flat chronological ledger; switch to By User to fulfill
 	// purchases (e.g. travel grants) grouped per user.
@@ -90,7 +88,6 @@
 	const kindTabs = [
 		{ label: 'All', value: 'all' },
 		{ label: 'Shop', value: 'ShopItem' },
-		{ label: 'Tickets', value: 'EventTicket' },
 		{ label: 'Admin Adj', value: 'AdminAdjustment' },
 	];
 
@@ -226,8 +223,6 @@
 				(e.user.slackUserId ?? '').toLowerCase().includes(q);
 			const matchesItem = (e: LedgerEntry) =>
 				e.itemDescription.toLowerCase().includes(q) ||
-				e.event?.slug.toLowerCase().includes(q) ||
-				e.event?.title.toLowerCase().includes(q) ||
 				e.item?.name.toLowerCase().includes(q);
 			result = result.filter((e) => {
 				if (String(e.transactionId).includes(q)) return true;
@@ -268,26 +263,6 @@
 			else if (e.kind === 'ShopItem') group.pendingCount++;
 		}
 		return Array.from(grouped.values()).sort((a, b) => b.totalCost - a.totalCost);
-	});
-
-	// Event tickets each user currently holds, derived from the full loaded set
-	// (not filteredEntries) so the ticket pill shows in the by-user header even
-	// when the rows are filtered to a shop item like the travel grant. Refunded
-	// tickets are excluded — the user no longer holds them.
-	const ticketsByUser = $derived.by(() => {
-		const byUser = new Map<number, { eventId: number; title: string }[]>();
-		for (const e of entries) {
-			if (e.kind !== 'EventTicket' || !e.event || e.refundedAt) continue;
-			let list = byUser.get(e.user.userId);
-			if (!list) {
-				list = [];
-				byUser.set(e.user.userId, list);
-			}
-			if (!list.some((t) => t.eventId === e.event!.eventId)) {
-				list.push({ eventId: e.event.eventId, title: e.event.title });
-			}
-		}
-		return byUser;
 	});
 
 	// Export the current result set as CSV. The backend applies the same kind/
@@ -345,21 +320,16 @@
 	}
 
 	function kindLabel(k: Kind): string {
-		if (k === 'ShopItem') return 'Shop';
-		if (k === 'AdminAdjustment') return 'Admin Adj';
-		return 'Ticket';
+		return k === 'ShopItem' ? 'Shop' : 'Admin Adj';
 	}
 
 	function kindColor(k: Kind): string {
 		if (k === 'ShopItem')
 			return 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-200 border-blue-300/50 dark:border-blue-700/50';
-		if (k === 'AdminAdjustment')
-			return 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200 border-purple-300/50 dark:border-purple-700/50';
-		return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200 border-emerald-300/50 dark:border-emerald-700/50';
+		return 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-200 border-purple-300/50 dark:border-purple-700/50';
 	}
 
 	function targetLabel(e: LedgerEntry): string {
-		if (e.event) return `${e.event.title}`;
 		if (e.item) return e.item.name;
 		if (e.kind === 'AdminAdjustment') return e.cost < 0 ? 'Hours awarded' : 'Hours deducted';
 		return e.itemDescription;
@@ -578,7 +548,7 @@
 			<div>
 				<h1 class="text-2xl font-semibold text-ds-text">Transactions</h1>
 				<p class="text-xs text-ds-text-secondary">
-					Unified ledger of shop purchases and event tickets
+					Unified ledger of shop purchases and admin adjustments
 				</p>
 			</div>
 			<div class="space-y-1">
@@ -588,7 +558,7 @@
 		</div>
 
 		{#if summary}
-			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 				<div class="space-y-1 rounded-lg border border-ds-border bg-ds-surface p-4 shadow-[var(--color-ds-shadow)]">
 					<p class="text-[11px] font-semibold uppercase tracking-wide text-ds-text-secondary">All Transactions</p>
 					<p class="text-2xl font-bold text-ds-text">{summary.totalCount}</p>
@@ -597,10 +567,6 @@
 				<div class="space-y-1 rounded-lg border border-ds-border bg-ds-surface p-4 shadow-[var(--color-ds-shadow)]">
 					<p class="text-[11px] font-semibold uppercase tracking-wide text-ds-text-secondary">Shop Purchases</p>
 					<p class="text-2xl font-bold text-ds-text">{summary.shopCount}</p>
-				</div>
-				<div class="space-y-1 rounded-lg border border-ds-border bg-ds-surface p-4 shadow-[var(--color-ds-shadow)]">
-					<p class="text-[11px] font-semibold uppercase tracking-wide text-ds-text-secondary">Event Tickets</p>
-					<p class="text-2xl font-bold text-ds-text">{summary.ticketCount}</p>
 				</div>
 				<div class="space-y-1 rounded-lg border border-ds-border bg-ds-surface p-4 shadow-[var(--color-ds-shadow)]">
 					<p class="text-[11px] font-semibold uppercase tracking-wide text-ds-text-secondary">Admin Adjustments</p>
@@ -652,8 +618,8 @@
 							placeholder={viewMode === 'flat'
 								? flatSearchScope === 'user'
 									? 'email, name, Slack ID, txn id'
-									: 'description, item, event slug, txn id'
-								: 'email, name, Slack ID, description, slug, txn id'}
+									: 'description, item, txn id'
+								: 'email, name, Slack ID, description, txn id'}
 							bind:value={search}
 						/>
 						{#if viewMode === 'flat'}
@@ -672,7 +638,7 @@
 									type="button"
 									class="p-1 rounded transition-colors cursor-pointer {flatSearchScope === 'item' ? 'bg-ds-surface border border-ds-border/40 text-ds-text' : 'border border-transparent text-ds-text-placeholder hover:text-ds-text'}"
 									onclick={() => (flatSearchScope = 'item')}
-									title="Search by item (description, item name, event)"
+									title="Search by item (description, item name)"
 									aria-label="Search by item"
 									aria-pressed={flatSearchScope === 'item'}
 								>
@@ -852,14 +818,6 @@
 									{#if group.user.balance < 0}
 										{@render negativeBalanceBadge(group.user.balance)}
 									{/if}
-									{#each ticketsByUser.get(group.user.userId) ?? [] as ticket (ticket.eventId)}
-										<span
-											class="inline-flex items-center gap-1 rounded-full border border-emerald-300/50 bg-emerald-100 px-2 py-0.5 text-[10px] font-medium text-emerald-800 dark:border-emerald-700/50 dark:bg-emerald-900/40 dark:text-emerald-200"
-											title="Holds an event ticket"
-										>
-											🎟 {ticket.title}
-										</span>
-									{/each}
 								</div>
 								<div class="text-xs text-ds-text-secondary">{group.user.email}</div>
 								{#if shipNameOverride(group.user)}

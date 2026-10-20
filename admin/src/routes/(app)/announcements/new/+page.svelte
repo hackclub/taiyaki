@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
-	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { Button } from '$lib/components';
 	import AnnouncementForm, { type AnnouncementFormState } from '../AnnouncementForm.svelte';
@@ -10,23 +9,16 @@
 		title: '',
 		previewText: '',
 		body: '',
-		eventSlugs: [],
 		showOnOpen: false,
 		showAsTag: false,
 		isActive: true,
 	});
 
-	let events = $state<{ eventId: number; title: string; slug: string }[]>([]);
 	let saving = $state(false);
 	let formError = $state('');
 	let formSuccess = $state('');
 
 	let isFormValid = $derived(!!form.title && !!form.previewText && !!form.body);
-
-	onMount(async () => {
-		const { data } = await api.GET('/api/events/admin' as any, {});
-		if (data) events = data as any;
-	});
 
 	async function create() {
 		saving = true;
@@ -38,7 +30,6 @@
 					title: form.title,
 					previewText: form.previewText,
 					body: form.body,
-					eventSlugs: form.eventSlugs,
 					showOnOpen: form.showOnOpen,
 					showAsTag: form.showAsTag,
 					isActive: form.isActive,
@@ -68,7 +59,7 @@
 			<h2 class="text-2xl font-semibold text-ds-text">New Announcement</h2>
 
 			<div class="rounded-lg border border-ds-border bg-ds-surface p-6 backdrop-blur">
-				<AnnouncementForm bind:form {events} />
+				<AnnouncementForm bind:form />
 
 				<div class="flex flex-wrap items-center gap-3 pt-4">
 					<Button variant="approve" onclick={create} disabled={saving || !isFormValid}>
