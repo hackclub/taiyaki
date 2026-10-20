@@ -275,9 +275,10 @@ export class AirtableService {
       Country: stats.country ?? '',
       'Slack ID': stats.slackUserId ?? '',
       'Slack Username': stats.slackUsername ?? '',
+      // null, not '': Birthday is a date field.
       Birthday: stats.birthday
         ? stats.birthday.toISOString().split('T')[0]
-        : '',
+        : null,
       'Last Synced At': new Date().toISOString(),
     };
   }
@@ -373,7 +374,7 @@ export class AirtableService {
       return;
     }
 
-    const fieldName = 'Loops - horizonsSignUpAt';
+    const fieldName = 'Loops - taiyakiSignUpAt';
     const now = new Date().toISOString().split('T')[0];
 
     try {
@@ -447,11 +448,11 @@ export class AirtableService {
     }
 
     const fieldMap: Record<string, string> = {
-      signUp: 'Loops - horizonsSignUpAt',
-      authedWithHCA: 'Loops - horizonsAuthedWithHCA',
-      firstProjectCreated: 'Loops - horizonsFirstProjectCreatedAt',
-      firstSubmit: 'Loops - horizonsFirstSubmitAt',
-      onboardingCompleted: 'Loops - horizonsOnboardingCompletedAt',
+      signUp: 'Loops - taiyakiSignUpAt',
+      authedWithHCA: 'Loops - taiyakiAuthedWithHCA',
+      firstProjectCreated: 'Loops - taiyakiFirstProjectCreatedAt',
+      firstSubmit: 'Loops - taiyakiFirstSubmitAt',
+      onboardingCompleted: 'Loops - taiyakiOnboardingCompletedAt',
     };
 
     const fieldName = fieldMap[event];
@@ -484,16 +485,16 @@ export class AirtableService {
         if (!existingRecord.fields[fieldName]) {
           if (
             event === 'authedWithHCA' &&
-            existingRecord.fields['Loops - horizonsSignUpAt']
+            existingRecord.fields['Loops - taiyakiSignUpAt']
           ) {
             fieldsToUpdate[fieldName] =
-              existingRecord.fields['Loops - horizonsSignUpAt'];
+              existingRecord.fields['Loops - taiyakiSignUpAt'];
           } else {
             fieldsToUpdate[fieldName] = now;
           }
         }
-        if (!existingRecord.fields['Horizons User ID']) {
-          fieldsToUpdate['Horizons User ID'] = userId;
+        if (!existingRecord.fields['Taiyaki User ID']) {
+          fieldsToUpdate['Taiyaki User ID'] = userId;
         }
         if (user?.referralCode) {
           fieldsToUpdate['Referral Code'] = user.referralCode;
@@ -532,7 +533,7 @@ export class AirtableService {
                 {
                   fields: {
                     Email: email,
-                    'Horizons User ID': userId,
+                    'Taiyaki User ID': userId,
                     [fieldName]: now,
                     ...(user?.referralCode
                       ? { 'Referral Code': user.referralCode }
@@ -1039,14 +1040,14 @@ export class AirtableService {
   static readonly JUSTIFICATION_FIELD =
     'Optional - Override Hours Spent Justification';
 
-  // URL field linking the Airtable row back to the project in the Horizons admin
-  // panel (same URL as the "Project:" line in the justification footer).
-  static readonly ADMIN_LINK_FIELD = 'Horizons Admin Project Link';
+  // URL field linking the Airtable row back to the project in the admin app
+  // (same URL as the "Project:" line in the justification footer).
+  static readonly ADMIN_LINK_FIELD = 'Admin Project Link';
 
   /**
    * Read every Approved Projects record's justification cell, keyed by record
    * id. Used by the reverse-sync cron to detect human edits made directly in
-   * Airtable (Horizons writes DB + Airtable together, so a divergence means the
+   * Airtable (Taiyaki writes DB + Airtable together, so a divergence means the
    * cell was edited in Airtable). Projects only the one field and pages at 100
    * rows/request to stay well under the 5 req/sec limit.
    *
@@ -1109,7 +1110,7 @@ export class AirtableService {
   /**
    * Read a single Approved Projects record's justification cell. Returns null
    * when Airtable isn't configured or the record is gone (404). Used by the
-   * pre-edit reconcile so a Horizons edit reads Airtable's current value before
+   * pre-edit reconcile so a Taiyaki edit reads Airtable's current value before
    * it regenerates over it.
    */
   async fetchApprovedProjectJustification(
@@ -1151,7 +1152,7 @@ export class AirtableService {
   /**
    * GET the current Airtable justification for a submission and, if it diverges
    * from Project.hoursJustification, pull it in (writing the project and logging
-   * the pull). Called at the start of a Horizons edit so an Airtable-side edit is
+   * the pull). Called at the start of a Taiyaki edit so an Airtable-side edit is
    * captured and audited rather than silently clobbered by the
    * regenerate-and-overwrite that the edit is about to do.
    *

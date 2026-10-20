@@ -179,7 +179,6 @@ Every replica runs every job, since there is no Redis lock.
   - the GitHub User-Agent;
   - the `'horizons'` YSWS filter in `projects.service.ts`, `reviewer.service.ts` and `admin.service.ts`.
 - **`FRONTEND_URL`**: defaults to horizons.hackclub.com in several services. Set it.
-- **Airtable field names** are hard-coded with a `horizons` prefix (`airtable/airtable.service.ts`). The base and table IDs come from env.
 - **PostHog** defaults to the Horizons project key and host (`posthog/posthog.service.ts:10-11`). Override them.
 - **Hour rules:**
   - `HACKATIME_CUTOFF_DATE` → the Taiyaki start date;

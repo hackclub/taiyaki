@@ -16,7 +16,7 @@ import { PrismaService } from '../prisma.service';
  *
  * And the justification reverse-sync: the justification cell in the Approved
  * Projects table is edited by humans directly in Airtable. This cron makes the
- * sync bidirectional — it pulls those edits back into Horizons so the two sides
+ * sync bidirectional — it pulls those edits back into Taiyaki so the two sides
  * converge. (The forward-sync may later regenerate and overwrite on the next
  * admin edit; that's expected last-writer-wins behaviour.)
  */
@@ -24,7 +24,7 @@ import { PrismaService } from '../prisma.service';
 export class AirtableSyncService implements OnModuleInit {
   private readonly logger = new Logger(AirtableSyncService.name);
 
-  // A drifted row is only pulled once its Horizons row has been quiet for this
+  // A drifted row is only pulled once its Taiyaki row has been quiet for this
   // long. Guards against reverting an in-flight/just-failed forward write
   // (where the DB is legitimately ahead of Airtable) before it can retry.
   private static readonly PULL_GRACE_MS = 10 * 60 * 1000;
@@ -60,7 +60,7 @@ export class AirtableSyncService implements OnModuleInit {
     await this.runTransactionSync('interval');
   }
 
-  // Pull human edits to the justification cell back into Horizons. Reads the
+  // Pull human edits to the justification cell back into Taiyaki. Reads the
   // whole Approved Projects table (a handful of paged requests), so every 30
   // minutes keeps Airtable authoritative without hammering the API.
   @Cron(CronExpression.EVERY_30_MINUTES)
@@ -93,10 +93,10 @@ export class AirtableSyncService implements OnModuleInit {
   }
 
   /**
-   * Airtable → Horizons for the justification cell. Horizons always writes the
+   * Airtable → Taiyaki for the justification cell. Taiyaki always writes the
    * DB and Airtable together, so a divergence between the two means the cell was
    * edited directly in Airtable. When that happens we pull Airtable's text into
-   * Horizons so both sides converge, and record a system-actor audit entry.
+   * Taiyaki so both sides converge, and record a system-actor audit entry.
    */
   private async runJustificationReverseSync(trigger: 'startup' | 'interval') {
     this.logger.log(`Starting ${trigger} Airtable justification reverse-sync`);
@@ -154,7 +154,7 @@ export class AirtableSyncService implements OnModuleInit {
           continue;
         }
 
-        // Row changed in Horizons very recently — could be an in-flight or
+        // Row changed in Taiyaki very recently — could be an in-flight or
         // just-failed forward write rather than an Airtable edit. Let it retry
         // before we consider adopting Airtable's (possibly stale) value. The
         // pre-edit reconcile handles the "admin is editing right now" case

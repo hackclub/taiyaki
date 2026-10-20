@@ -1,14 +1,16 @@
 # Airtable (YSWS) Sync
 
-The backend syncs data one-way (Horizon → Airtable) to three tables in the YSWS Airtable base: a **Users** table for lifecycle events, an **Approved Projects** table for approved submissions, and a **Transactions** table mirroring the shop/adjustment ledger.
+The backend syncs data from Taiyaki to three tables in the **YSWS - Taiyaki** Airtable base (`appXmdERqNaQhH2Wm`): a **Users** table for lifecycle events, an **Approved Projects** table for approved submissions, and a **Transactions** table mirroring the shop/adjustment ledger. The sync is one-way except for the hours justification cell, which is pulled back (see [Justification reverse-sync](#justification-reverse-sync)).
+
+The same base also holds the pre-launch **RSVPs** and **Slack Members** tables. The RSVP site that writes them is no longer on this branch, but production still serves it from `main`; their fields are in [`airtable/SCHEMA.md`](../airtable/SCHEMA.md#rsvps).
 
 Canonical table field configs (names, types, select options) live in [`airtable/SCHEMA.md`](../airtable/SCHEMA.md) — follow that file when creating tables.
 
 Flow:
 1. Someone builds a project and logs hours via Hackatime.
-2. They submit the project for review in Horizon.
+2. They submit the project for review in Taiyaki.
 3. A reviewer checks the code, demo, hours, and screenshots, then approves or requests changes.
-4. **On approval**, Horizon syncs the student's personal info (name, address, birthday) and project details (URLs, hours, screenshots) to the Approved Projects table in Airtable. This is the handoff — Airtable automations downstream handle shipping logistics, grant calculations, and reporting.
+4. **On approval**, Taiyaki syncs the student's personal info (name, address, birthday) and project details (URLs, hours, screenshots) to the Approved Projects table in Airtable. This is the handoff — Airtable automations downstream handle shipping logistics, grant calculations, and reporting.
 5. If a reviewer later edits an already-approved submission (e.g., adjusting hours), the existing Airtable record is updated in place.
 
 The Users table serves a separate purpose: tracking lifecycle milestones (sign-up, first project, first submission, onboarding) for engagement analytics and email automation via Loops. These syncs happen at each milestone, independent of the review flow.
@@ -16,14 +18,14 @@ The Users table serves a separate purpose: tracking lifecycle milestones (sign-u
 ## Configuration
 
 ```env
-YSWS_AIRTABLE_API_KEY              # Airtable API key
-YSWS_BASE_ID                       # Airtable base ID
+YSWS_AIRTABLE_API_KEY              # Airtable personal access token
+YSWS_BASE_ID                       # appXmdERqNaQhH2Wm
 YSWS_APPROVED_PROJECTS_TABLE_ID    # Table ID for approved projects
 YSWS_USERS_TABLE_ID                # Table ID for user events
 YSWS_TRANSACTIONS_TABLE_ID         # Table ID for the transactions mirror
 ```
 
-All are optional. If any are missing, syncs silently return without error.
+The token needs `data.records:read` and `data.records:write` on the base. All are optional. If any are missing, syncs silently return without error.
 
 ## Users Table
 
@@ -34,17 +36,20 @@ Tracks user lifecycle events. Each user has one row, looked up by email.
 | Airtable Field | Source | Set When |
 |----------------|--------|----------|
 | Email | `user.email` | First event |
-| Horizons User ID | `user.userId` | First event |
-| Loops - horizonsSignUpAt | ISO date | User signs up via OAuth |
-| Loops - horizonsFirstProjectCreatedAt | ISO date | User creates their first project |
-| Loops - horizonsFirstSubmitAt | ISO date | User submits a project for the first time |
-| Loops - horizonsOnboardingCompletedAt | ISO date | User completes onboarding |
-| Last Synced At | ISO datetime | Every backend write to the record (lifecycle events, stats syncs, daily sweep) |
+| Taiyaki User ID | `user.userId` | First event |
+| Referral Code | `user.referralCode` | Every event |
+| Loops - taiyakiSignUpAt | ISO date | User signs up via OAuth, or enters their email before auth |
+| Loops - taiyakiAuthedWithHCA | ISO date | User first completes Hack Club Auth (copies the sign-up date if set) |
+| Loops - taiyakiFirstProjectCreatedAt | ISO date | User creates their first project |
+| Loops - taiyakiFirstSubmitAt | ISO date | User submits a project for the first time |
+| Loops - taiyakiOnboardingCompletedAt | ISO date | User completes onboarding |
+| Approved Hours, Hours in Review, Unsubmitted Hours, Country, Slack ID, Slack Username, Birthday | computed stats | Every event, `syncUserStats`, and the hourly sweep |
+| Last Synced At | ISO datetime | Every backend write to the record (lifecycle events, stats syncs, hourly sweep) |
 
 ### Sync Behavior
 
 - **Lookup**: finds existing record by email using Airtable's `filterByFormula`
-- **Create**: if no record exists, creates one with Email, Horizons User ID, and the event timestamp
+- **Create**: if no record exists, creates one with Email, Taiyaki User ID, and the event timestamp
 - **Update**: if record exists, patches only if the event field is empty (never overwrites a timestamp)
 - **Record ID**: stored in `user.airtableRecId` for future lookups
 
@@ -87,14 +92,15 @@ Tracks each approved submission as a separate row.
 | Approved At | Today's date | YYYY-MM-DD at time of approval |
 | Project Type | `project.projectType` | Raw enum value (e.g. `web_playable`); written with `typecast` so single-select options auto-create |
 | Reviewed By | `submission.reviewedBy` | Reviewer's "First Last" name; `User <id>` if the account no longer exists |
-| Horizons Admin Project Link | `${FRONTEND_URL}/admin/projects/${projectId}` | URL field deep-linking the row to the project in the Horizons admin panel; written on create and edit |
+| Admin Project Link | `${FRONTEND_URL}/admin/projects/${projectId}` | URL field deep-linking the row to the project in the admin app; written on create and edit |
 
 ### Trigger Points
 
 | Action | Triggered By | Location |
 |--------|-------------|----------|
-| **Create** record | First approval of a submission | `reviewer.service.ts` → `syncAirtable()` |
-| **Update** record | Editing an already-approved submission | `reviewer.service.ts` → `updateAirtableRecord()` |
+| **Create** record | First approval of a submission | `submission-approval.service.ts` → `syncAirtable()` |
+| **Update** record | Editing an already-approved submission | `submission-approval.service.ts` → `updateAirtableRecord()` |
+| **Delete** record | Superadmin overrides an approval to rejected and asks to delete the record | `submission-approval.service.ts` → `deleteApprovedProject()` |
 
 The returned Airtable record ID is stored in `submission.airtableRecId` for future updates.
 
@@ -142,7 +148,7 @@ Mirrors every `Transaction` row (both kinds: `ShopItem`, `AdminAdjustment`) — 
 - **Create**: when a transaction has no `airtableRecId`, `syncTransaction()` POSTs a new record and stores the returned record ID on the row (`transaction.airtableRecId`)
 - **Update**: when `airtableRecId` is set, the record is PATCHed with the full current row state (explicit `null`s clear fields, so unfulfilling clears `Fulfilled At`)
 - **404 healing**: if the Airtable record was deleted, the PATCH 404 nulls out `airtableRecId` and the next sweep recreates it
-- **Catch-up sweep**: on startup and hourly (`AirtableSyncService`), every row with a null `airtableRecId` is batch-created (10 records/request, 250ms pacing). This covers the one-time backfill of pre-feature rows and any live sync that failed
+- **Catch-up sweep**: on startup and every 10 minutes (`AirtableSyncService`), every row with a null `airtableRecId` is batch-created (10 records/request, 250ms pacing). This covers the one-time backfill of pre-feature rows and any live sync that failed
 
 ### Trigger Points
 
@@ -150,25 +156,35 @@ Mirrors every `Transaction` row (both kinds: `ShopItem`, `AdminAdjustment`) — 
 |-------|-------------|----------|
 | Shop purchase (per unit, incl. quantity > 1) | `processPurchase()` after commit | `balance.service.ts` |
 | Admin balance adjustment | `adjustUserHours()` after commit | `admin.service.ts` |
+| Reviewer payout | after the payout commits | `reviewer-payouts.service.ts` |
 | Refund / fulfill / unfulfill | after the status update | `shop.service.ts` |
-| Backfill + missed syncs | startup + hourly cron | `airtable-sync.service.ts` |
+| Backfill + missed syncs | startup + 10-minute cron | `airtable-sync.service.ts` |
 
 All live syncs are fire-and-forget: failures are logged and healed by the sweep (creates) or retried on the next status change (updates).
 
 `airtableRecId` is an internal pointer and is omitted from user-facing transaction responses (`getUserTransactions`).
 
-## Backfill Service
+## Scheduled Jobs
 
-A one-time backfill utility (`airtable-backfill.service.ts`) can retroactively sync all existing users to the Users table.
+`AirtableSyncService` runs each job once on startup (fire-and-forget, so boot isn't blocked) and then on a cron:
 
-- **Trigger**: runs on module init if `RUN_AIRTABLE_USERS_BACKFILL=true`
-- **Behavior**: iterates all users, syncs `signUp` (from `user.createdAt`), `firstProjectCreated` (from first project's `createdAt`), and `firstSubmit` (from earliest submission)
-- **Rate limiting**: 700ms delay between users (~3 API calls per user, Airtable limit is 5 req/s)
-- **Output**: logs synced/failed/skipped counts and a message to remove the env flag when done
+| Job | Schedule | What it does |
+|-----|----------|--------------|
+| User stats sweep | hourly | `syncAllUserStats()`: rewrites the stats fields for every user with an `airtableRecId`, 10 records per PATCH. Catches drift from paths that don't fire a live sync (Hackatime recalc, manual project edits). Superadmins can also trigger it with `POST /api/admin/airtable/sync-hours`. |
+| Transactions sweep | every 10 minutes | `syncAllTransactions()`: creates records for transactions with no `airtableRecId` |
+| Justification reverse-sync | every 30 minutes | see below |
+
+### Justification reverse-sync
+
+Reviewers edit **Optional - Override Hours Spent Justification** directly in Airtable. Taiyaki writes the DB and Airtable together, so when the cell differs from `Project.hoursJustification`, the cell was edited in Airtable. The job pulls the Airtable text into the project and logs a system-actor audit entry (`airtable_justification_pull`).
+
+- Only the project's latest approved submission is reconciled; older approved rows are left alone.
+- A row edited in Taiyaki in the last 10 minutes is skipped, so a forward write that's in flight or just failed isn't reverted.
+- Editing an approved submission in the admin app runs the same check for that one record first (`reconcileJustificationFromAirtable`), so an Airtable edit is captured before the regenerate-and-overwrite.
 
 ## Error Handling
 
-- **User events**: fire-and-forget with `.catch()` — errors logged, never thrown
-- **Approved projects**: errors caught in the reviewer service and logged, but don't block the review action
-- **No retries**: failed syncs are not retried. Manual re-approval or backfill is needed to fix gaps.
+- **User events**: fire-and-forget with `.catch()` — errors logged, never thrown. Stats drift is fixed by the hourly sweep, but a missed lifecycle date stays empty.
+- **Approved projects**: errors caught in the approval service and logged, but don't block the review action. A failed create is not retried; re-approve or create the row by hand.
+- **Transactions**: healed by the 10-minute sweep (see above).
 - **Missing config**: if API key or table IDs are unset, methods return early without error
