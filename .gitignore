@@ -6,6 +6,9 @@ backend/mail-service/certs/
 *.p12
 *.pfx
 *.pem
+.claude
+
 .DS_Store
+.next
 
 /scripts/
