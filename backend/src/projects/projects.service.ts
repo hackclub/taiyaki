@@ -484,7 +484,7 @@ export class ProjectsService {
     }
 
     // IDV gate: submitting requires a verified-eligible identity through Hack
-    // Club Auth (same check as shop purchases and event tickets), unless an
+    // Club Auth (same check as shop purchases), unless an
     // admin set bypassIdv on the user. Aged-out users are grandfathered past
     // it — the external check fails at 19+ and would block shipping projects
     // they created while eligible.

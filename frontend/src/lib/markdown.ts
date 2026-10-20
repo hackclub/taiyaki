@@ -1,5 +1,5 @@
-// Tiny inline-markdown renderer for short, admin-authored copy (event
-// taglines/descriptions/joinInfo, FAQ answers). Unlike the announcement/README
+// Tiny inline-markdown renderer for short, admin-authored copy (community
+// event taglines/descriptions/joinInfo, FAQ answers). Unlike the announcement/README
 // paths — which run full `marked` + DOMPurify — these strings only ever need
 // links, bold, and line breaks, so we keep the lightweight regex renderer but
 // make it XSS-safe:
