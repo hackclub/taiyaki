@@ -50,7 +50,6 @@ The backend (`backend/src/`) is organized into NestJS feature modules:
 - `gift-codes/` — Gift code generation, email distribution, claiming
 - `hackatime/` — Hackatime OAuth, hours tracking, recalculation
 - `github/` — Repo info and README fetching with token pooling (reviewer+admin only)
-- `events/` — Event CRUD and pinning
 - `uploads/` — Image upload to Hack Club CDN
 - `mail/` — Email queue (currently disabled, logs only)
 - `slack/` — Slack DM notifications (internal service, no controller)
@@ -63,7 +62,7 @@ The backend (`backend/src/`) is organized into NestJS feature modules:
 - Use **Svelte 5 runes**: `$state()`, `$derived()`, `$props()`, `$bindable()`, `$effect()`. Do not use legacy `let` reactivity or `export let`.
 - Use **snippet-based slots**: `{@render children()}`, not `<slot>`.
 - Use the **typed `api` client** from `$lib/api` (openapi-fetch) for all backend calls. Never use raw `fetch`.
-- Use **Tailwind CSS 4** for styling. There is no separate tailwind config file; it runs via the Vite plugin.
+- Use **Tailwind CSS 4** for styling. There is no separate tailwind config file; it runs via the Vite plugin. The frontend platform pages are currently unstyled semantic HTML skeletons; only the RSVP landing has CSS (`frontend/src/lib/rsvp/rsvp.css`).
 - Import API types from the generated schema: `components['schemas']['TypeName']`.
 - Admin app has a **`/admin` base path** — use `base` from `$app/paths` when building URLs.
 
@@ -95,7 +94,7 @@ Failing to do this will cause type errors in frontend/admin.
 - ORM: Prisma 7 with PostgreSQL
 - Schema: `backend/prisma/schema.prisma`
 - After schema changes: run `pnpx prisma migrate dev` (creates migration) then `pnpx prisma generate` (regenerates client)
-- Key models: User, Project, Submission, SubmissionAuditLog, ReviewerNote, ReviewerChecklist, Shop, ShopItem, Transaction, Event, GiftCode, GlobalSettings
+- Key models: User, Project, Submission, SubmissionAuditLog, ReviewerNote, ReviewerChecklist, Shop, ShopItem, Transaction, GiftCode, GlobalSettings
 
 ## Authentication
 

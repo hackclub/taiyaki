@@ -186,7 +186,7 @@ Both sync an `onboardingCompleted` event to Airtable.
 
 ### Frontend Enforcement
 
-The app layout (`/app/+layout.svelte`) checks onboarding status on mount. If `PUBLIC_ENABLE_ONBOARDING=true` and `onboardComplete` is false, the user is redirected to `/app/onboarding`. The onboarding page is a multi-step flow: introduction, event selection, project setup, and Hackatime linking.
+The app layout (`/app/+layout.svelte`) checks onboarding status on mount. If `PUBLIC_ENABLE_ONBOARDING=true` and `onboardComplete` is false, the user is redirected to `/app/onboarding`. The onboarding page is a multi-step flow: an experience question (first-timers go to `/app/onboarding/tutorial`), Hackatime linking, and project setup.
 
 ## Frontend Auth
 

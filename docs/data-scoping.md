@@ -27,7 +27,7 @@ Users can only see **their own data**. All project/submission endpoints check `u
 | Data | Visible | Notes |
 |------|---------|-------|
 | Name, email, birthday | Yes | Returned from `/api/user/auth/me` |
-| Address | Checkout only | `/api/user/auth/me` returns only `hasAddress: boolean`. `GET /api/shop/auth/shipping-address` returns the user's own address and address recipient name for the checkout confirm modal. No other user endpoint returns address fields |
+| Address | Checkout only | `/api/user/auth/me` returns only `hasAddress: boolean`. `GET /api/shop/auth/shipping-address` returns the user's own address and address recipient name for the checkout confirm step. No other user endpoint returns address fields |
 | Slack ID, verification status | Yes | |
 | Role, onboarding status | Yes | |
 | Raffle position | Yes | |
@@ -70,7 +70,6 @@ Reviewers see submission and project data for the review queue, but **user PII i
 | Age | Yes | **Computed** from birthday, raw date never returned |
 | Hackatime start date | Yes | Per-user cutoff override (non-PII, operational — helps explain pre-default-cutoff hours) |
 | Country | Yes | Coarse only — for shipping/regional context. No street, city, state, or zip. |
-| Pinned event (slug + title) | Yes | Sub-event the user picked. Lets reviewers scope the queue by cohort. |
 | Email | **No** | |
 | Birthday (raw) | **No** | Only age is exposed |
 | Address (street, city, state, zip) | **No** | |
@@ -179,7 +178,7 @@ const projectAdminInclude = {
 | Unlock projects | `PUT /api/admin/projects/:id/unlock` |
 | Delete projects | `DELETE /api/admin/projects/:id` |
 | Submissions freeze | `PUT /api/admin/settings/submissions-frozen` (+ superadmin-managed `submission-whitelist`) |
-| Shop disable | `PUT /api/admin/settings/shop-disabled` (+ superadmin-managed `shop-whitelist`). Blocks shop purchases and event ticket purchases. Users only learn their own `{ open }` via `GET /api/shop/auth/access`; the whitelist itself is never exposed to users |
+| Shop disable | `PUT /api/admin/settings/shop-disabled` (+ superadmin-managed `shop-whitelist`). Blocks shop purchases. Users only learn their own `{ open }` via `GET /api/shop/auth/access`; the whitelist itself is never exposed to users |
 | Recalculate hours | Single or bulk recalculation |
 
 ## Summary Table

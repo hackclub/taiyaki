@@ -31,14 +31,13 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `hackatime/` — Hackatime OAuth, hours tracking, project linking, recalculation
 - `github/` — Repo info and README fetching with token pooling (reviewer/admin only)
 - `lapse/` — Lapse timelapse lookups for the review dash, matched to linked Hackatime projects (reviewer/admin only)
-- `events/` — Event CRUD and pinning
-- `announcements/` — Admin-authored announcements (markdown body, event tags); user list/read scoped to pinned event; per-user read state
+- `announcements/` — Admin-authored announcements (markdown body); global, so every user sees all active ones; per-user read state
 - `uploads/` — Image upload to Hack Club CDN
 - `loops/` — Loops transactional email client (replaces archived `mail/` module; see `backend/archive/mail/`)
 - `slack/` — Slack DM notifications (internal service, no controller)
 - `airtable/` — Airtable record sync for users, approved projects, and transactions (internal service; table schemas in root `airtable/SCHEMA.md`)
 - `health/` — Health check endpoint
-- `integrations/` — Public-facing endpoints for external tools/dashboards (referral lookups, per-sub-event stats for graphs)
+- `integrations/` — Public-facing endpoints for external tools (referral lookups)
 
 See `backend/BACKEND.md` for full endpoint tables, database schema, and business flow documentation.
 
@@ -49,7 +48,7 @@ See `backend/BACKEND.md` for full endpoint tables, database schema, and business
 - **Snippet-based slots** — use `{@render children()}`, not `<slot>`.
 - **Stores** — `writable`/`derived` from `svelte/store` with `$` auto-subscription for caching layers.
 - **API calls** — always use the typed `api` client from `$lib/api` (openapi-fetch). Never use raw `fetch` for backend calls.
-- **Styling** — Tailwind CSS 4 via `@tailwindcss/vite` plugin. No separate tailwind config file.
+- **Styling** — Tailwind CSS 4 via `@tailwindcss/vite` plugin. No separate tailwind config file. The frontend platform pages are currently unstyled semantic HTML skeletons; only the RSVP landing has styles (`frontend/src/lib/rsvp/rsvp.css`).
 - **Typing** — TypeScript strict mode. Import types from the generated `schema.d.ts` as `components['schemas']['TypeName']`.
 
 ### Backend (NestJS)

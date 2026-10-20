@@ -3,7 +3,7 @@
 The user-facing SvelteKit 5 application. Right now it serves two things:
 
 - **The Taiyaki RSVP landing** at `/`. This is the only public page until the platform launches.
-- **The platform** (inherited from Horizons). Students use it to create projects, link Hackatime time tracking, submit projects for review, and browse the reward shop. It is built and deployed but hidden.
+- **The platform** (inherited from Horizons). Students use it to create projects, link Hackatime time tracking, submit projects for review, and browse the reward shop. It is built and deployed but hidden, and its pages are plain, unstyled skeletons for now (see [Design System](#design-system)).
 
 ## RSVP landing and the hidden platform
 
@@ -19,13 +19,13 @@ The user-facing SvelteKit 5 application. Right now it serves two things:
 All of this was ported from the Next.js site on `main`, with the same markup, CSS, endpoints and env vars. The gateway sends `/api/rsvp` and `/api/slack/events` here rather than to the backend, so the Slack app's request URL doesn't change.
 
 **The platform is hidden behind `PLATFORM_ENABLED`.**
-- Every platform page lives in the `src/routes/(platform)/` route group, which keeps the old Horizons layout and URLs.
+- Every platform page lives in the `src/routes/(platform)/` route group, which keeps the old Horizons URLs.
 - `src/hooks.server.ts` returns 404 for anything in that group unless `PLATFORM_ENABLED=true`.
 - The admin app and the gateway (for `/admin` and the backend API) use the same flag.
 - Turn it on in your local `.env` files to work on the platform. Leave it off in production until launch.
-- `app.html` marks the platform's loading screen and Plausible analytics with `<!-- platform-only -->` comments, so the hook leaves them out of the RSVP page.
+- `app.html` marks the platform's Plausible analytics with `<!-- platform-only -->` comments, so the hook leaves it out of the RSVP page.
 
-**The old Horizons landing page now lives at `/home`**, because `/` belongs to the RSVP page.
+**The platform landing page (a plain sign-up form) lives at `/home`**, because `/` belongs to the RSVP page.
 
 ### Launch checklist
 
@@ -37,124 +37,88 @@ All of this was ported from the Next.js site on `main`, with the same markup, CS
 
 ```
 frontend/src/
+├── app.html                        # Page shell; Plausible analytics between platform-only markers
+├── hooks.server.ts                 # PLATFORM_ENABLED gate
 ├── routes/
 │   ├── +layout.svelte              # Bare root layout
 │   ├── +page.svelte                # Taiyaki RSVP landing (public)
 │   ├── api/rsvp/, api/slack/events/ # RSVP + Slack events endpoints (public)
 │   └── (platform)/                 # Everything below 404s unless PLATFORM_ENABLED=true
-│   ├── +layout.svelte              # Platform layout (beige theme, texture background)
-│   ├── home/+page.svelte           # Horizons landing page (event showcase), / after launch
-│   ├── layout.css                  # Global styles, fonts, Tailwind imports, theme vars
-│   ├── [eventname]/                # Dynamic event pages (loaded from YAML config)
-│   ├── faq/ arcana-faq/ crux-faq/  # Event-specific FAQ pages
-│   └── app/                        # Authenticated routes
-│       ├── +layout.svelte          # Auth wrapper (requireAuth check)
-│       ├── +page.svelte            # Home dashboard (grid navigation)
-│       ├── onboarding/             # First-time user flow
-│       │   └── tutorial/           # Tutorial walkthrough
-│       ├── projects/
-│       │   ├── +page.svelte        # Project list (scrollable, keyboard nav)
-│       │   ├── new/                # Create project form
-│       │   └── [id]/
-│       │       ├── +page.svelte    # Project detail (grid nav layout)
-│       │       ├── edit/           # Edit project form
-│       │       └── ship/           # Multi-step submission wizard
-│       │           ├── presubmit/  # Pre-check before submitting
-│       │           ├── project/    # Project details step
-│       │           ├── personal/   # Personal info step
-│       │           ├── integrity/  # Integrity pledge step
-│       │           └── finish/     # Confirmation step
-│       └── shop/
-│           ├── +page.svelte        # Shop categories
-│           └── [slug]/
-│               └── [itemId]/       # Individual shop item (Purchase opens CheckoutConfirmModal)
+│       ├── +layout.svelte          # Sets the page title and favicons, nothing else
+│       ├── home/+page.svelte       # Platform landing (sign-up form), / after launch
+│       ├── faq/                    # FAQ list
+│       ├── projects/[id]/          # Public project page
+│       └── app/                    # Authenticated routes
+│           ├── +layout.svelte      # Auth + onboarding redirect, plain nav, announcements
+│           ├── +page.svelte        # Home: hours, streak, projects, leaderboard, community events
+│           ├── onboarding/         # First-time user flow
+│           │   └── tutorial/       # Tutorial walkthrough
+│           ├── projects/
+│           │   ├── +page.svelte    # Project list
+│           │   ├── new/            # Create project form
+│           │   └── [id]/
+│           │       ├── +page.svelte # Project detail
+│           │       ├── edit/       # Edit project form
+│           │       ├── hackatime/  # Link Hackatime projects
+│           │       └── ship/       # Multi-step submission flow
+│           │           ├── presubmit/  # Pre-check before submitting
+│           │           ├── project/    # Project details step
+│           │           ├── personal/   # Personal info step
+│           │           ├── integrity/  # Integrity pledge step
+│           │           └── finish/     # Confirmation step
+│           ├── shop/
+│           │   ├── +page.svelte    # Item list, balance, your orders
+│           │   └── [itemId]/       # Item detail; Purchase shows an inline confirm step (address, order notes)
+│           ├── refer/              # Referral link
+│           └── community/          # Community events list
 │
 ├── lib/
 │   ├── api/
 │   │   ├── client.ts               # openapi-fetch client (credentials: 'include')
 │   │   ├── index.ts                # Exports api client and types
-│   │   └── schema.d.ts             # Auto-generated OpenAPI types (~3,600 lines)
+│   │   └── schema.d.ts             # Auto-generated OpenAPI types
 │   ├── auth.ts                     # requireAuth() - checks /api/user/auth/me
-│   ├── index.ts                    # Constants (EXIT_DURATION, ENTER_DURATION)
-│   ├── input.ts                    # Input prompt type definitions
+│   ├── perf.ts                     # pollWhileVisible()
+│   ├── roles.ts                    # hasRole(), mirrors the backend helper
+│   ├── markdown.ts                 # Inline markdown for FAQ answers and community events
 │   ├── components/
-│   │   ├── form/                   # Reusable form components
-│   │   │   ├── FormField.svelte    # Text input with label
-│   │   │   ├── FormTextarea.svelte # Textarea with label
-│   │   │   ├── FormSelect.svelte   # Select dropdown
-│   │   │   ├── FileUpload.svelte   # File upload with preview
-│   │   │   ├── FormCard.svelte     # Form section wrapper
-│   │   │   ├── FormButtons.svelte  # Navigation buttons (back/next)
-│   │   │   ├── FormError.svelte    # Error display
-│   │   │   ├── FormSubmitButton.svelte
-│   │   │   ├── BackButton.svelte
+│   │   ├── form/
+│   │   │   ├── FileUpload.svelte   # Image upload
 │   │   │   └── HackatimeSelect.svelte  # Hackatime project picker
-│   │   ├── anim/                   # Page transition animations
-│   │   │   ├── CircleIn.svelte     # Circle clip-path enter
-│   │   │   ├── CircleOut.svelte    # Circle clip-path exit
-│   │   │   └── SlideOut.svelte     # Slide transition
-│   │   ├── BG.svelte               # Animated background pattern
-│   │   ├── BobaButton.svelte       # Large interactive button with press state
-│   │   ├── BobaText.svelte         # GSAP-animated text
-│   │   ├── Card.svelte             # Card container
-│   │   ├── CheckoutConfirmModal.svelte  # Shop checkout confirmation: order summary, primary HCA address + recipient name, order notes
-│   │   ├── FAQ.svelte              # FAQ accordion
-│   │   ├── MenuItem.svelte         # Navigation menu item
-│   │   ├── Stripes.svelte          # Decorative SVG stripes
-│   │   ├── TextWave.svelte         # Wave animation text
-│   │   └── TurbulentImage.svelte   # Canvas-based image distortion
-│   ├── nav/
-│   │   └── wasd.svelte.ts          # WASD/arrow key navigation composables
+│   │   ├── announcements/
+│   │   │   ├── Announcements.svelte # Announcements list (<details> per item)
+│   │   │   └── Markdown.svelte     # Markdown body (marked + DOMPurify)
+│   │   ├── FAQ.svelte              # FAQ list
+│   │   └── HackatimeLinkButton.svelte
 │   ├── store/
 │   │   ├── projectCache.ts         # Project list store (5 min TTL cache)
-│   │   └── projectDetailCache.ts   # Project detail + submission store (3 min TTL)
+│   │   ├── projectDetailCache.ts   # Project detail + submission store (3 min TTL)
+│   │   ├── userCache.ts            # userStore: name, roles, streaks
+│   │   └── announcementsCache.ts   # Announcements + read state
 │   ├── data/
-│   │   ├── shops.ts                # Shop config loader
-│   │   └── shops.yaml              # Shop branding data
-│   ├── events/
-│   │   ├── types.ts                # Event config TypeScript interfaces
-│   │   └── events.yaml             # Event definitions
-│   └── fonts/                      # Custom font files (woff2)
-│       ├── Hypebuzz.woff2
-│       ├── CookWidetype.woff2
-│       └── Grotesqon.woff2
+│   │   └── faq.yaml                # FAQ entries (empty until Taiyaki's FAQ is written)
+│   ├── rsvp/                       # RSVP landing form, parallax and CSS
+│   └── server/slack.ts             # RSVP Slack/Airtable helpers
 │
 └── static/                         # Public static assets
 ```
 
 ## Structural Patterns
 
-### Navigation System (Keyboard-First)
+### App Layout and Nav
 
-The frontend features a custom WASD/arrow key navigation system defined in `lib/nav/wasd.svelte.ts`:
+`routes/(platform)/app/+layout.svelte` wraps every `/app` page. On mount it calls `requireAuth()`, sends users who haven't finished onboarding to `/app/onboarding` (when `PUBLIC_ENABLE_ONBOARDING=true`), then loads `userStore` and preloads the project list. Nothing renders until that's done.
 
-- **`createListNav(options)`** - 1D vertical navigation for lists (e.g., project list). Supports W/S or Up/Down, Enter to select, mouse wheel scrolling.
-- **`createGridNav(options)`** - 2D grid navigation for dashboard layouts. Supports WASD or arrow keys.
-- **`navState`** - Shared state tracking keyboard vs. mouse mode (persisted in sessionStorage).
-- All navigable items auto-scroll to center when selected via keyboard.
-
-### Bottom Nav (`AppNav`)
-
-`lib/components/AppNav.svelte` is the persistent bottom bar shown on every `/app` page. It is rendered **once** in `routes/(platform)/app/+layout.svelte`, *outside* the keyed `{#key page.url.pathname}` transition, so it never remounts or re-animates on navigation and layers above page content (`z-50`). Modals therefore sit at `z-60` to stay above it.
-
-- **Left — nav hints**: a Figma WASD d-pad + mouse-cursor glyph, chosen per route by `hintsFor(pathname)` in the layout. Each page kind advertises only the input(s) it actually supports:
-  - WASD + mouse — 2D grids (`/app`, `/app/shop`, `/app/events/shop`)
-  - WS + scroll — vertical lists (`/app/projects`, `/app/events`, `/app/events/explore`, `/app/community`, `/app/refer`)
-  - click — the edit form (`/app/projects/[id]/edit`)
-  - mouse-only — traditional detail/checkout pages (project detail, `new`, item detail, hackatime, …) — this is the default.
-- **Per-key lighting**: individual d-pad keys light to 100% on the matching physical key (WASD / arrows). Keyboard and mouse glyphs are mutually exclusive — inactive 25% / active 50% / just-used 100% — and keys a page doesn't use render "disabled" at 10%.
-- **Right — user info**: username with an eye toggle to hide it, a streak pill, a pulsing "Refer A Friend" button (hidden on `/app/refer` itself), and logout. Reads `userStore`.
-- **Space reservation**: `.page-transition.with-nav` reserves the bar height (`3rem`) at ≥640px so page content is never occluded. The bar is hidden below `sm` and on focused flows (onboarding, the ship wizard), which also skip the reserve.
+It then renders a plain `<nav>`: links (Home, Projects, Shop, Refer a friend, Community, FAQ), the signed-in name, the current streak and a Log out button. The announcements list sits under it. Focused flows (onboarding and the ship steps) hide both.
 
 ### Announcements
 
-Admin-authored announcements surface across all `/app` pages via `lib/components/announcements/Announcements.svelte`, mounted once in the layout alongside `AppNav`. State lives in `lib/store/announcementsCache.ts` — a module singleton loaded once and persisted across client-side navigations.
+Admin-authored announcements show at the top of every `/app` page via `lib/components/announcements/Announcements.svelte`, mounted once in the layout. State lives in `lib/store/announcementsCache.ts`, a module singleton loaded once and kept across client-side navigations.
 
-- **Bell** in `AppNav` (left of logout) opens the inbox modal; a pulsing red dot shows when anything is unread.
-- **Inbox modal** (node 2978-4347) lists announcements (unread = highlighted + pulsing dot); selecting one opens the **detail modal** (node 2974-2362), which renders the markdown body via `announcements/Markdown.svelte` (`marked` + `DOMPurify`). Closing the detail marks it read (`POST /api/announcements/auth/:id/read`).
-- **Auto-open**: on load, the most recent unread `showOnOpen` announcement opens automatically (until read).
-- **Tag** (nodes 2980-5002 / 2984-316): the most recent unread `showAsTag` announcement shows as a floating top-right pill; "Read more" opens it, the X dismisses it for the session (kept unread, via `sessionStorage`).
-- Visibility is scoped **server-side** to the user's pinned event (announcements with no event tags are global), so the client never sends an event id. Overlays are `rgba(0,0,0,0.4)`; modals spring-pop in and the tag slides in from the right.
+- Each announcement is a `<details>` element. The summary shows the title, the date and "(new)" when unread; opening it shows the preview text and the markdown body, rendered by `announcements/Markdown.svelte` (`marked` + `DOMPurify`).
+- Opening an unread announcement marks it read (`POST /api/announcements/auth/:id/read`).
+- Unread `showOnOpen` announcements start open. The frontend doesn't use `showAsTag`.
+- Announcements are global: every user sees all active ones.
 
 ### Data Caching & Preloading
 
@@ -173,15 +137,6 @@ The store layer (`lib/store/`) wraps API calls with time-based caching:
 - **Preloading**: Uses `requestIdleCallback` to prefetch data before user navigates. Project details are staggered with 200ms delays.
 - **Cache invalidation**: `invalidateCache()`, `invalidateProjectCaches()`, `invalidateAllCaches()` for post-mutation refreshes.
 
-### Page Transitions
-
-Pages use GSAP-based animations with shared timing constants:
-
-- `EXIT_DURATION = 750ms` / `ENTER_DURATION = 750ms`
-- `CircleIn` / `CircleOut` - clip-path circle reveal/hide
-- `SlideOut` - directional slide
-- Components coordinate via `$effect()` blocks and state flags
-
 ### Form Architecture
 
 The submission wizard (`/app/projects/[id]/ship/`) is a multi-step flow:
@@ -192,29 +147,11 @@ The submission wizard (`/app/projects/[id]/ship/`) is a multi-step flow:
 4. **integrity** - Integrity pledge
 5. **finish** - Confirmation
 
-Each step uses shared form components from `lib/components/form/` with consistent patterns:
-- `FormCard` wraps each section
-- `FormField` / `FormTextarea` / `FormSelect` for inputs
-- `FormButtons` for back/next navigation
-- `FormError` for validation display
-
-### Event System (YAML-Driven)
-
-Events are defined in `lib/events/events.yaml` and loaded at build time. The `[eventname]` dynamic route renders event-specific pages based on this config. Shop branding follows the same pattern via `lib/data/shops.yaml`.
+Each step is plain HTML (native `<form>`, inputs and buttons). The only shared form components left in `lib/components/form/` are `FileUpload` and `HackatimeSelect`.
 
 ## Design System
 
-### Theme
-- **Background**: beige/cream (`#f3e8d8`) with animated texture pattern
-- **Borders**: solid black
-- **Cards**: cream background with black borders
-- **Typography**: Bricolage Grotesque (body), Agdasima (headings), custom display fonts (Hypebuzz, CookWidetype, Grotesqon)
-
-### Responsive Behavior
-- `windowWidth < 768` or `< 640` triggers mobile mode
-- `windowWidth < 1024 || windowHeight < 700` triggers small viewport layout
-- Mobile displays a warning overlay (desktop-optimized experience)
-- Animations can be disabled via `localStorage: 'disableAnimations'`
+There isn't one right now. Every page under `(platform)/` is plain semantic HTML with no CSS: no `<style>` blocks, classes or global stylesheet, and no custom fonts, animations or background art. Only the RSVP landing is styled (`lib/rsvp/rsvp.css`). The Tailwind Vite plugin is still installed but nothing uses it.
 
 ## API Integration
 
@@ -242,11 +179,10 @@ pnpm --filter frontend generate:api
 ## Authentication
 
 `requireAuth()` in `lib/auth.ts` checks `/api/user/auth/me`:
-- If authenticated, returns user data
+- If authenticated, returns `true`
 - If not, redirects to the landing page
-- If onboarding is enabled and not completed, redirects to `/app/onboarding`
 
-The app layout (`routes/(platform)/app/+layout.svelte`) calls this on mount.
+The app layout (`routes/(platform)/app/+layout.svelte`) calls this on mount. It also redirects to `/app/onboarding` when onboarding is enabled and not completed.
 
 ## Performance
 
@@ -254,76 +190,6 @@ The app layout (`routes/(platform)/app/+layout.svelte`) calls this on mount.
 - **Staggered preloading**: Project details prefetched with 200ms intervals to avoid request storms
 - **TTL caching**: Avoids redundant API calls within 3-5 minute windows
 - **Smart invalidation**: Caches cleared on mutations (create, edit, submit)
-- **Scroll-aware**: Only preloads data for projects visible/near viewport
+- **Polling**: `pollWhileVisible()` in `lib/perf.ts` stops its timer while the tab is hidden and runs the callback once when the tab comes back, so stale UI corrects straight away. It drives the huddle status on `/app` and the "live" clock on `/app/community`.
 
-### Motion & Performance Modes (user settings)
-
-Settings → Preferences exposes three related toggles. **Reduce Animations**
-(`localStorage: 'disableAnimations'`) is a motion-comfort setting: inside
-`/app` it applies the `reduce-anim` class to `<html>` and swaps nauseating
-motion for calmer alternatives rather than merely slowing it:
-
-- Page transitions become **fades** instead of 120vw/vh card flights — a
-  global block in `routes/layout.css` (`reduce-fade-in/out`) retargets the
-  shared page-transition classes (`enter-up`, `fly-right`, `project-card`,
-  `.fly-top`-style transition flights, …); durations/easings come from the
-  softened shared vars in the root layout (no overshoot/wind-up curves).
-- Modal pop-ins (settings, announcements), the music toast, and the
-  announcement tag fade in instead of scale-popping / flying (conditional
-  Svelte transition params on `$reduceAnimations`).
-- Keyboard nav auto-repeat is paced (~6 moves/s) and wheel navigation needs a
-  more deliberate scroll (`lib/nav/wasd.svelte.ts`); the `/app` cards-row
-  glides with ease-out instead of whipping; shakes become small nudges.
-- Text waves (TextWave/BobaText) are **disabled** — perpetual per-character
-  micro-motion. Other decorative loops (background scroll, card drifts,
-  pulses) run at half speed via per-component `html.reduce-anim` overrides.
-- Big full-screen wipes (CircleIn) are skipped entirely.
-
-Public pages (FAQ, event landings) read the same localStorage flag directly
-and still treat it as "animations off".
-
-The two performance tiers are opt-in resource savers, persisted as
-`localStorage: 'settings:perfMode'` (`off | high | ultra`) and exposed by
-`lib/store/settingsCache.ts` (`perfMode`, `highPerf`, `ultraPerf`).
-
-**High Performance Mode** targets things that run forever in a long-lived tab:
-
-- Stops continuous decorative animation: the BG pattern scroll, header text
-  wave, SlackCard logo rotation, GuidesCard puzzle spin, event-card `bg-drift`
-  pans, pulse dots/blinks. Components opt in with a
-  `:global(html.perf-high) .class { animation: none; }` override next to their
-  existing `prefers-reduced-motion` fallback; the `/app` layout applies the
-  `perf-high` class to `<html>`.
-- Doubles every polling interval and pauses all pollers/tick clocks while the
-  tab is hidden, via `pollWhileVisible()` in `lib/perf.ts` (huddle status,
-  community-event "live" clocks, countdown ticks). On return to visibility the
-  callback runs immediately so stale UI corrects instantly.
-
-**Ultra Performance Mode** includes everything above, plus:
-
-- 4× polling intervals.
-- `html.perf-ultra` (rule in `routes/layout.css`) zeroes every CSS
-  animation/transition duration — durations are near-zero rather than `none` so
-  `animationend` handlers still fire and `both`-filled keyframes land on their
-  end state.
-- Event countdown ticks once per minute (seconds hidden from the label).
-- ProjectsCard idle slideshow never starts (it also pauses while the tab is
-  hidden in every mode).
-- Music player: no muted autoplay (muted playback still downloads/decodes audio
-  forever) and volume fades set directly instead of running a rAF loop.
-- The `/app` cards-row nav caches its per-column layout measurements
-  (invalidated on resize), so each keyboard/mouse move skips the forced
-  synchronous layout reads.
-
-**Rendering** (`localStorage: 'settings:renderMode'`, `auto | gpu | cpu`)
-biases where animation work runs via `render-gpu`/`render-cpu` root classes:
-"Prefer GPU" pins the big movers (cards-row, BG pattern) onto compositor
-layers with `will-change: transform`; "Prefer CPU" strips every `will-change`
-hint (`will-change: auto !important`) for VRAM-starved or integrated GPUs;
-Auto leaves it to browser heuristics. Note the BG pattern scroll animates
-`transform` (compositor-driven) rather than `background-position` (main-thread
-repaint) in all modes.
-
-New pollers should use `pollWhileVisible()` instead of raw `setInterval`, and
-new infinite decorative animations should ship with `prefers-reduced-motion`
-and `html.perf-high` overrides.
+New pollers should use `pollWhileVisible()` instead of raw `setInterval`.

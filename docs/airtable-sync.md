@@ -1,6 +1,6 @@
 # Airtable (YSWS) Sync
 
-The backend syncs data one-way (Horizon → Airtable) to three tables in the YSWS Airtable base: a **Users** table for lifecycle events, an **Approved Projects** table for approved submissions, and a **Transactions** table mirroring the shop/event/adjustment ledger.
+The backend syncs data one-way (Horizon → Airtable) to three tables in the YSWS Airtable base: a **Users** table for lifecycle events, an **Approved Projects** table for approved submissions, and a **Transactions** table mirroring the shop/adjustment ledger.
 
 Canonical table field configs (names, types, select options) live in [`airtable/SCHEMA.md`](../airtable/SCHEMA.md) — follow that file when creating tables.
 
@@ -87,7 +87,6 @@ Tracks each approved submission as a separate row.
 | Approved At | Today's date | YYYY-MM-DD at time of approval |
 | Project Type | `project.projectType` | Raw enum value (e.g. `web_playable`); written with `typecast` so single-select options auto-create |
 | Reviewed By | `submission.reviewedBy` | Reviewer's "First Last" name; `User <id>` if the account no longer exists |
-| Event Submitted To | `user.pinnedEvent.event.slug` | Slug of the submitter's pinned event (e.g. `horizons-sf`); blank if none pinned. Set on create only |
 | Horizons Admin Project Link | `${FRONTEND_URL}/admin/projects/${projectId}` | URL field deep-linking the row to the project in the Horizons admin panel; written on create and edit |
 
 ### Trigger Points
@@ -136,7 +135,7 @@ const delta = Math.max(0, currentApprovedHours - previousHours);
 
 ## Transactions Table
 
-Mirrors every `Transaction` row (all kinds: `ShopItem`, `EventTicket`, `EventRsvp`, `AdminAdjustment`) — one Airtable record per transaction. Field config in [`airtable/SCHEMA.md`](../airtable/SCHEMA.md#transactions). Identity fields are limited to email, name, and Slack ID — no address PII.
+Mirrors every `Transaction` row (both kinds: `ShopItem`, `AdminAdjustment`) — one Airtable record per transaction. Field config in [`airtable/SCHEMA.md`](../airtable/SCHEMA.md#transactions). Identity fields are limited to email, name, and Slack ID — no address PII.
 
 ### Sync Behavior
 
@@ -150,12 +149,11 @@ Mirrors every `Transaction` row (all kinds: `ShopItem`, `EventTicket`, `EventRsv
 | Event | Triggered By | Location |
 |-------|-------------|----------|
 | Shop purchase (per unit, incl. quantity > 1) | `processPurchase()` after commit | `balance.service.ts` |
-| Event ticket purchase | `buyTicket()` after commit | `events.service.ts` |
 | Admin balance adjustment | `adjustUserHours()` after commit | `admin.service.ts` |
 | Refund / fulfill / unfulfill | after the status update | `shop.service.ts` |
 | Backfill + missed syncs | startup + hourly cron | `airtable-sync.service.ts` |
 
-`EventRsvp` rows are legacy — nothing creates them anymore; existing rows are picked up by the sweep. All live syncs are fire-and-forget: failures are logged and healed by the sweep (creates) or retried on the next status change (updates).
+All live syncs are fire-and-forget: failures are logged and healed by the sweep (creates) or retried on the next status change (updates).
 
 `airtableRecId` is an internal pointer and is omitted from user-facing transaction responses (`getUserTransactions`).
 

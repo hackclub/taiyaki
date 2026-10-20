@@ -7,7 +7,7 @@ Time-series charts pull from the `historical_metrics` table, populated by a dail
 ## Data Sources
 
 **Live queries** (computed on each request from current DB state):
-- User funnel, user growth, review stats, review projects, signups per event, UTM sources, DAU per event
+- User funnel, user growth, review stats, review projects, total signups, UTM sources
 
 **Historical metrics** (pre-computed daily snapshots from `historical_metrics` table):
 - DAU over time, daily hours logged, new signups, submissions created, reviews completed, median review time
@@ -63,16 +63,6 @@ DAU is determined by the **Hackatime API**, not from our database. The daily cro
 2. For each user, call `GET /api/v1/users/{account}/stats?features=projects&start_date={date}&end_date={date}`
 3. If `total_seconds > 0`, the user was active that day
 4. DAU = count of active users
-
-**DAU per event:** Uses `Project.updatedAt` as a proxy for activity today. Joins `projects` -> `pinned_events` -> `events` to group active users by their pinned event:
-```sql
-SELECT e.event_id, e.title, e.slug, COUNT(DISTINCT p.user_id)
-FROM projects p
-INNER JOIN pinned_events pe ON pe.user_id = p.user_id
-INNER JOIN events e ON e.event_id = pe.event_id
-WHERE p.updated_at >= today_start
-GROUP BY e.event_id, e.title, e.slug
-```
 
 **Chart:** DAU over time (30d) — from `historical_metrics` where `metric = 'dau'`.
 
@@ -149,7 +139,6 @@ where: {
 | Metric | Calculation |
 |--------|-------------|
 | Total Signups | `User.count()` |
-| Per Event | `COUNT(pinned_events)` grouped by event, joined to `events` table for title/slug. Uses `PinnedEvent` as a proxy for "planning to attend" since there's no RSVP model. |
 
 **Chart:** Signups (30d) — from `historical_metrics` where `metric = 'new_signups'`.
 
@@ -183,10 +172,9 @@ The cron computes all metrics for the **previous day** and upserts them into `hi
 | `total_projects` | Cumulative project count as of that day |
 | `total_tracked_hours` | Cumulative `SUM(nowHackatimeHours)` as of that day |
 | `total_approved_hours` | Cumulative `SUM(approvedHours)` as of that day |
-| `funnel` | JSON object with all 9 funnel values as of that day |
+| `funnel` | JSON object with every funnel value as of that day |
 | `review_hours` | JSON object with tracked/unshipped/shipped/inReview/approved/weightedGrants |
 | `review_projects` | JSON object with shipped/fraudChecked/inQueue/reviewed/approved |
-| `signup_per_event` | JSON array of `{ eventId, title, slug, count }` |
 | `utm_sources` | JSON array of `{ source, count }` |
 
 **Backfill:** `POST /api/admin/stats/backfill?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` recomputes all metrics for the given date range. DAU will be 0 for backfilled dates since the Hackatime API cannot provide historical daily activity retroactively.

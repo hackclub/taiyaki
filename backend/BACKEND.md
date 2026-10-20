@@ -30,7 +30,6 @@ backend/src/
 ├── github/                      # GitHub repo info & README fetching
 ├── lapse/                       # Lapse timelapse lookups for reviewers
 ├── uploads/                     # Image upload to CDN
-├── events/                      # Event management
 └── health/                      # Health check endpoint
 ```
 
@@ -103,7 +102,7 @@ User-facing project creation, editing, submission, and Hackatime linking.
 **Submission validation rules:**
 - User must be under 19 years old
 - User address must be complete
-- User must pass the HCA identity-verification eligibility check (`BalanceService.verifyEligibility`, same gate as shop purchases and event tickets) — skipped when the admin-set `bypassIdv` flag is on the user
+- User must pass the HCA identity-verification eligibility check (`BalanceService.verifyEligibility`, same gate as shop purchases) — skipped when the admin-set `bypassIdv` flag is on the user
 - Hackatime account must be linked
 - All required project fields must be filled (title, description, repo URL, playable URL, screenshot)
 - Global submissions freeze must be off
@@ -174,7 +173,7 @@ Full administrative operations. Accessible to `admin` role only.
 | DELETE | `/projects/:id` | Admin | Delete a project |
 | **Fraud review** |||
 | GET | `/fraud-review/queue` | Admin | Silently-rejected projects awaiting a perm-reject decision (+ already perm-rejected) |
-| GET | `/fraud-review/gallery` | Admin | All submitted projects in review-gallery shape (type/event/hours + `joeProjectId`, `joeFraudPassed`, latest submission's `reviewerVerdict`/`reviewed` — the reviewer gate's decision, set even while fraud is still pending — plus finalized `approvalStatus`) — powers `/admin/fraud-review` |
+| GET | `/fraud-review/gallery` | Admin | All submitted projects in review-gallery shape (type/hours + `joeProjectId`, `joeFraudPassed`, latest submission's `reviewerVerdict`/`reviewed` — the reviewer gate's decision, set even while fraud is still pending — plus finalized `approvalStatus`) — powers `/admin/fraud-review` |
 | POST | `/fraud-review/:projectId/perm-reject` | Admin | Permanently reject a silently-rejected project |
 | POST | `/projects/:id/joe-reset` | Admin | Reset Joe state and re-enqueue for fraud review |
 | **Users** |||
@@ -187,7 +186,7 @@ Full administrative operations. Accessible to `admin` role only.
 | **Transactions** |||
 | GET | `/transactions` | Admin | Unified ledger of all transactions (`kind`, `userId`, `fulfilled`, `refunded`, `limit` filters) + per-kind summary. Each entry's user carries `balance` (current spendable balance via grouped aggregates matching `BalanceService`) so the UI can flag users who have gone negative |
 | GET | `/transactions/export` | Admin | CSV export of the ledger (same filters + `q` search), enriched with address/phone for fulfilment |
-| GET | `/transactions/:id` | Admin | Full transaction detail: buyer identity (incl. address/phone and current `balance`), item/variant/event, plus `adjustments` — the user's full `AdminAdjustment` history (hours, reason, reversed state), newest first |
+| GET | `/transactions/:id` | Admin | Full transaction detail: buyer identity (incl. address/phone and current `balance`), item/variant, plus `adjustments` — the user's full `AdminAdjustment` history (hours, reason, reversed state), newest first |
 | POST | `/users/:id/hours-adjustment` | Superadmin | Create an `AdminAdjustment` transaction crediting/deducting hours (requires `reason`) |
 | **Reviewer payouts** |||
 | GET | `/reviewer-payouts` | Admin | Per-reviewer payout summary: review counts split at the July 13 2026 rate cutoff (00:00 ET), unpaid counts, whole-block owed hours under the reviewer's current rate flags, carryover, total paid, flags |
@@ -206,7 +205,7 @@ Full administrative operations. Accessible to `admin` role only.
 | PUT | `/settings/submissions-frozen` | Admin | Toggle global submissions freeze |
 | PUT | `/settings/total-submissions-frozen` | Admin | Toggle total freeze (ignores the whitelist) |
 | GET/POST/DELETE | `/settings/submission-whitelist[/:userId]` | Superadmin | Users who can submit during a freeze |
-| PUT | `/settings/shop-disabled` | Admin | Toggle the shop off; shop purchases and event ticket purchases are blocked except for whitelisted users (`BalanceService.assertShopOpen`) |
+| PUT | `/settings/shop-disabled` | Admin | Toggle the shop off; shop purchases are blocked except for whitelisted users (`BalanceService.assertShopOpen`) |
 | GET/POST/DELETE | `/settings/shop-whitelist[/:userId]` | Superadmin | Users who can purchase while the shop is disabled |
 
 **Key operations:**
@@ -234,7 +233,7 @@ Shop items, variants, purchases, and transaction management.
 | GET | `/auth/balance` | User | User's balance (approved hours - spent) |
 | GET | `/auth/access` | User | `{ open }` — false when the shop is disabled via global settings and the user is not on the shop whitelist |
 | POST | `/auth/purchase` | User | Purchase item (validates eligibility, shop not disabled for this user, stock, limits, shipping address). Optional `orderNotes` (≤1000 chars) saved on each created transaction |
-| GET | `/auth/shipping-address` | User | `{ address }`: the user's current primary HCA address and recipient name (the address name, or the account name until it syncs), or `null` when incomplete. Shown in the checkout confirm modal |
+| GET | `/auth/shipping-address` | User | `{ address }`: the user's current primary HCA address and recipient name (the address name, or the account name until it syncs), or `null` when incomplete. Shown in the checkout confirm step |
 | GET | `/auth/transactions` | User | User's transaction history |
 | GET | `/auth/pinned-item` | User | Get pinned item |
 | POST | `/auth/pinned-item` | User | Set pinned item |
@@ -346,40 +345,20 @@ Timelapse recordings from [Lapse](https://api.lapse.hackclub.com) for the review
 
 ---
 
-### Events (`/api/events`)
-
-Event (hackathon) management.
-
-**Endpoints:**
-
-| Method | Route | Auth | Description |
-|--------|-------|------|-------------|
-| GET | `/` | Public | List active events |
-| GET | `/auth/pinned-event` | User | Get user's pinned event |
-| POST | `/auth/pinned-event` | User | Pin event by slug |
-| DELETE | `/auth/pinned-event` | User | Unpin event |
-| GET | `/admin` | Admin | List all events |
-| GET | `/admin/:slug` | Admin | Get event by slug |
-| POST | `/admin` | Admin | Create event |
-| PUT | `/admin/:slug` | Admin | Update event |
-| DELETE | `/admin/:slug` | Admin | Delete event |
-
----
-
 ### Announcements (`/api/announcements`)
 
-Admin-authored announcements with a markdown body and optional event tags. Users see active announcements that are global (no tags) or tagged for their **pinned event**; each carries a per-user `isRead`. Managed by Admin + Event Viewer (Superadmin inherits Admin).
+Admin-authored announcements with a markdown body. Announcements are global: every user sees all active ones, each with a per-user `isRead`. Managed by Admin + Event Viewer (Superadmin inherits Admin).
 
 **Endpoints:**
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
-| GET | `/auth` | User | Announcements visible to me (scoped server-side to pinned event), with `isRead`, newest-first |
+| GET | `/auth` | User | All active announcements, with `isRead`, newest-first |
 | POST | `/auth/:id/read` | User | Mark read (idempotent upsert) |
 | GET | `/admin` | Admin/EventViewer | List all |
 | GET | `/admin/:id` | Admin/EventViewer | Get one |
-| POST | `/admin` | Admin/EventViewer | Create (`eventSlugs` = tags; empty = global) |
-| PUT | `/admin/:id` | Admin/EventViewer | Update (replaces tag set when `eventSlugs` provided) |
+| POST | `/admin` | Admin/EventViewer | Create |
+| PUT | `/admin/:id` | Admin/EventViewer | Update |
 | DELETE | `/admin/:id` | Admin/EventViewer | Delete |
 
 ---
@@ -507,16 +486,14 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | **Shop** | slug, description, isActive, isPublic | Shop containers |
 | **ShopItem** | shopId, name, cost, maxPerUser, isActive, imageUrl | Purchasable items |
 | **ShopItemVariant** | itemId, name, cost, isActive | Item variants |
-| **Transaction** | userId, kind, itemId, variantId, eventId, cost, isFulfilled, refundedAt, orderNotes, airtableRecId | Purchase records (mirrored to Airtable) |
+| **Transaction** | userId, kind, itemId, variantId, cost, isFulfilled, refundedAt, orderNotes, airtableRecId | Purchase records (mirrored to Airtable) |
 | **PinnedItem** | userId, itemId | User's pinned shop item |
 
 ### Other Models
 
 | Model | Key Fields | Purpose |
 |-------|------------|---------|
-| **Event** | slug, title, startDate, endDate, hourCost, isActive | Hackathon events |
-| **PinnedEvent** | userId, eventId | User's pinned event |
-| **Announcement** | title, previewText, body (markdown), eventSlugs[], showOnOpen, showAsTag, isActive | Admin-authored announcements; empty `eventSlugs` = global |
+| **Announcement** | title, previewText, body (markdown), showOnOpen, showAsTag, isActive | Admin-authored announcements, all global |
 | **AnnouncementRead** | userId, announcementId | Per-user read state |
 | **UserSession** | userId, expiresAt | Auth sessions (21-day TTL) |
 | **EmailJob** | recipientEmail, status, scheduledFor, lockedBy | Email queue |
@@ -623,7 +600,7 @@ To run the local test suite against the Worker: `bun backend/scripts/url-check-t
 
 ### Shop Purchase
 1. User checks balance (approved hours - spent)
-2. User confirms the order in a modal showing their primary HCA address and its recipient name, plus optional order notes
+2. User confirms the order in a confirm step showing their primary HCA address and its recipient name, plus optional order notes
 3. User purchases → validates `verified_eligible` via external API, checks stock, per-user limits and that an address exists
 4. Transaction created with `orderNotes`, balance deducted. The address is not copied onto the order: fulfilment always ships to the user's current address and address name
 5. Item #1 (Midnight ticket) → registers in attend.hackclub.com

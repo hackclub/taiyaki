@@ -1,6 +1,6 @@
 # Admin
 
-The admin and reviewer dashboard for Horizons. Provides tools for managing users, projects, submissions, events, the shop, and gift codes. Includes a dedicated submission review interface used by reviewers.
+The admin and reviewer dashboard for Horizons. Provides tools for managing users, projects, submissions, the shop, and gift codes. Includes a dedicated submission review interface used by reviewers.
 
 ## Directory Structure
 
@@ -19,9 +19,6 @@ admin/src/
 │       ├── shop/+page.svelte           # Shop item management
 │       ├── giftcodes/+page.svelte      # Gift code management
 │       ├── settings/+page.svelte       # Global settings, reviewer leaderboard
-│       ├── events/
-│       │   ├── +page.svelte            # Event list
-│       │   └── new/+page.svelte        # Create event form
 │       └── review/                     # Reviewer interface (separate from admin panel)
 │           ├── +page.svelte            # Main review page (gallery + detail view)
 │           ├── +page.server.ts         # Auth check (admin or reviewer role)
@@ -71,8 +68,7 @@ Both share the same API client and auth layer but have different layouts and vis
         ├── users/           │  Admin management pages
         ├── shop/            │  (shared nav, metrics header)
         ├── giftcodes/       │
-        ├── settings/        │
-        ├── events/         ─┘
+        ├── settings/       ─┘
         └── review/         ── Reviewer tool (own layout within)
 ```
 
@@ -107,7 +103,7 @@ The admin app is auth-self-contained — see `docs/auth-flow.md` § Admin Panel.
 
 ### Data Loading
 
-Shared, slow, or cross-page data goes through the stale-while-revalidate cache (`$lib/swr.ts` + `$lib/reviewCache.ts`) — the review queue, past-reviews, fraud-rejected, events, and priority-queue are cached so gallery ↔ project navigation doesn't refetch them; verdicts must call `invalidateReviewData()`.
+Shared, slow, or cross-page data goes through the stale-while-revalidate cache (`$lib/swr.ts` + `$lib/reviewCache.ts`) — the review queue, past-reviews, fraud-rejected, and priority-queue are cached so gallery ↔ project navigation doesn't refetch them; verdicts must call `invalidateReviewData()`.
 
 Pages otherwise use client-side loading via `onMount`:
 
@@ -156,22 +152,21 @@ pnpm --filter admin generate:api
 | Submissions | `/admin/submissions` | View and manage all project submissions |
 | Projects | `/admin/projects` | Project list with timeline, fraud/sus flags, recalculation, unlock. Search is debounced, scopable by field (all/title/user/Slack ID/description/code URL/playable URL/project ID) with match highlighting; every searchable field is visible on the cards. Filters collapse behind a funnel toggle next to the search bar (badge counts non-default filters; none applied by default) and the list renders in 100-card chunks that load on scroll. Default sort is "Date Shipped" descending (latest submission date; never-shipped projects last), so the first chunk is the 100 most recently shipped projects |
 | Project Detail | `/admin/projects/{id}` | Viewer + editor for one project, in the review dash's visual language (rv tokens). Split rule: everything project-level lives in the left bar; the main pane is submission-specific only. Left bar: "Showing selected submission #N" banner, title/type + status tags + description + created/updated, screenshot, toolkit card (gridded Demo/Repo/Airlock/README/Journal/Joe/Introspect/Review Dash buttons, colored like the review panel's link grid), Hours card (tracked now, project approved total or pending, recalculate), user card (view-user link, click-to-copy email/Slack ID/Hackatime account, Slack DM + Joe links, collapsible birthday/address, sus toggle), Project Details card (labeled demo/repo/README/journal/screenshot URLs), Linked Hackatime Projects card, user notes (amber) and project notes (purple) cards, Perm-Reject Note card (`project.adminComment` — the internal reason written by the review dash's perm-reject flow; shown only when it has content or the project is perm-rejected), collapsible danger zone (unlock, Joe reset & requeue, delete). Main pane: horizontal submission-timeline strip (newest → oldest, day-gap separators; clicking scrolls to that submission) above the selected-submission snapshot card (hours grid, screenshot, at-submit description/URLs), the Verdict card (status pill, per-submission approved hours, reviewer feedback, project hours justification, Airtable sync status with an Open-in-Airtable record link — built from `PUBLIC_AIRTABLE_BASE_ID` + `PUBLIC_AIRTABLE_TABLE_ID` + `PUBLIC_AIRTABLE_VIEW_ID` when set, else the backend-provided URL), and the Joe fraud panel (trust score/pass state/justification — fraud review runs per submission). Right edge: activity-timeline bar that slides out on hover and pins open on click (lazy-loaded; day dividers, colored event dots, relative times, key/value detail rows). Editing is inline via pencils, one section at a time; hovering a pencil tints the region it edits. Superadmin pencils: title/type, lock/perm-reject flags, Project Details (description + all URLs), linked Hackatime projects, perm-reject note, and the snapshot card's submission data (at-submit description/URLs/screenshot/hackatime hours, via `PATCH /api/admin/submissions/{id}` — changes are audit-logged). Admin+ pencils: the Hours card's "Approved" row (shown only when approved) edits the latest submission's approved hours, and the Verdict card edits verdict/approved hours/reviewer feedback/perm-reject through `PUT /api/reviewer/submissions/{id}/review` (optional email; finalized-verdict flips stay superadmin-only server-side) plus, for superadmins, the project-level hours justification via the admin PATCH in the same save |
-| Fraud Gallery | `/admin/fraud-review` | Review-gallery-style grid/list of submitted projects (debounced field-scoped search — all/title/author/Slack ID/event/type/project-or-Joe ID — with match highlighting; same type/event/sort/fraud filters, plus a multiselect approved/rejected/unreviewed project filter on the reviewer gate's verdict, which is set even while fraud review is pending). Each card deep-links to Joe at `https://joe.fraud.hackclub.com/ysws/horizons/projects/{joeProjectId}`. Filters persist in `sessionStorage`. Admin-only. Distinct from the perm-reject queue at `/admin/review/fraud-review`. |
+| Fraud Gallery | `/admin/fraud-review` | Review-gallery-style grid/list of submitted projects (debounced field-scoped search — all/title/author/Slack ID/type/project-or-Joe ID — with match highlighting; same type/sort/fraud filters, plus a multiselect approved/rejected/unreviewed project filter on the reviewer gate's verdict, which is set even while fraud review is pending). Each card deep-links to Joe at `https://joe.fraud.hackclub.com/ysws/horizons/projects/{joeProjectId}`. Filters persist in `sessionStorage`. Admin-only. Distinct from the perm-reject queue at `/admin/review/fraud-review`. |
 | Users | `/admin/users` | Server-paginated user list (50/page, debounced server-side search + sort — matches name, email, Slack ID, and Hackatime ID; an `@`-prefixed token matches only the cached Slack display name), hour balance chip per user (spendable balance + earned/spent breakdown, kept in sync after superadmin hours adjustments; turns red with a ⚠ marker when the balance is negative), Slack display name shown next to the Slack ID, Slack ID editing, fraud/sus flag toggles, editable user notes card per user (same `user.adminComment` note as the review dash; carried in the list response, saved via `PUT /api/reviewer/users/{id}/notes`) |
 | Reviewer Payouts | `/admin/reviewer-payouts` | Pay reviewers hours for reviews performed, via `AdminAdjustment` transactions. Table of everyone with recorded reviews: counts split at the July 13 2026 rate cutoff (00:00 ET), unpaid counts, whole-block owed hours (base 1h/15; a per-reviewer boosted flag pays 1h/5 for post-cutoff reviews), carryover, total paid, last payout, and expandable payout history (with Refunded badges). Admins view read-only; superadmins toggle the payouts-enabled and boosted-rate flags and trigger payouts (confirm dialog, stale-count 409 guard). Paid reviews are tracked server-side so double payouts are impossible |
-| Transactions | `/admin/transactions` | Unified ledger of shop purchases, event tickets, and admin adjustments — flat chronological view and a by-user fulfilment view with per-user bulk fulfill/unfulfill/refund. Users with a negative balance carry a red ⚠ badge (flat rows, by-user headers, and a Balance stat per group); local balances update as refunds are applied. Shop rows show order notes under the description. Flat rows and by-user headers show a "Ships to" line when the address recipient name differs from the account name. CSV export of the current result set (includes `ship_first_name`/`ship_last_name` from the current address name, and `order_notes`) |
-| Transaction Detail | `/admin/transactions/{id}` | One transaction with full buyer identity (address/phone), order notes, item/event details, and fulfill/unfulfill/refund actions. The address block starts with the recipient name from the user's primary HCA address (the account name, marked as such, until it syncs at their next login); orders don't store an address, so this is always the current one. Shows the user's current balance (red warning banner when negative) and their full admin balance-adjustment history (hours, reason, date, reversed state). The user card ends with the editable user notes card (shared `user.adminComment`, loaded from `GET /api/reviewer/users/{id}/notes`) |
+| Transactions | `/admin/transactions` | Unified ledger of shop purchases and admin adjustments — flat chronological view and a by-user fulfilment view with per-user bulk fulfill/unfulfill/refund. Users with a negative balance carry a red ⚠ badge (flat rows, by-user headers, and a Balance stat per group); local balances update as refunds are applied. Shop rows show order notes under the description. Flat rows and by-user headers show a "Ships to" line when the address recipient name differs from the account name. CSV export of the current result set (includes `ship_first_name`/`ship_last_name` from the current address name, and `order_notes`) |
+| Transaction Detail | `/admin/transactions/{id}` | One transaction with full buyer identity (address/phone), order notes, item details, and fulfill/unfulfill/refund actions. The address block starts with the recipient name from the user's primary HCA address (the account name, marked as such, until it syncs at their next login); orders don't store an address, so this is always the current one. Shows the user's current balance (red warning banner when negative) and their full admin balance-adjustment history (hours, reason, date, reversed state). The user card ends with the editable user notes card (shared `user.adminComment`, loaded from `GET /api/reviewer/users/{id}/notes`) |
 | Shop | `/admin/shop` | Shop item CRUD |
 | Gift Codes | `/admin/giftcodes` | Gift code generation and management |
-| Events | `/admin/events` | Event list and creation |
-| Announcements | `/admin/announcements` | Create/edit announcements — markdown body with live preview, event tags (none = everyone), and "show on open" / "show as tag" / active toggles. Admin, Superadmin, and Event Viewer. |
+| Announcements | `/admin/announcements` | Create/edit announcements (global: every user sees the active ones) — markdown body with live preview and "show on open" / "show as tag" / active toggles. Admin, Superadmin, and Event Viewer. |
 | Settings | `/admin/settings` | Global submissions freeze and shop disable toggles, submission/shop whitelists (superadmin, via `WhitelistEditor`), reviewer leaderboard, priority users |
 
 ### Review Tool
 
 The review page at `/admin/review` is a specialized interface for processing submissions:
 
-- **Gallery view**: Grid of pending submissions, click to select. Debounced field-scoped search (all/title/author/Slack ID/event/type/project ID) with match highlighting across the pending queue, past reviews, and fraud-rejected sections. Resubmissions of projects the current reviewer previously rejected carry a "Your re-review" badge and a "My re-reviews" filter chip (same condition as the Slack re-review ping)
+- **Gallery view**: Grid of pending submissions, click to select. Debounced field-scoped search (all/title/author/Slack ID/type/project ID) with match highlighting across the pending queue, past reviews, and fraud-rejected sections. Resubmissions of projects the current reviewer previously rejected carry a "Your re-review" badge and a "My re-reviews" filter chip (same condition as the Slack re-review ping)
 - **Second review queue** (a.k.a. "send to admin"): Reviewers can escalate a submission via the "Second Review" verdict option (required note). Escalated submissions leave the pending queue and appear in an amber admin-only gallery section; only admins can approve/reject them or return them to the reviewer queue (the escalation shows in the review timeline)
 - **Detail view**: Multi-panel layout showing:
   - User info and profile data, with external tool links: Airlock (sandboxed repo VM, all reviewers), Introspect (`introspect.sahil.ink` prefilled with repo/demo/Slack ID/hours/submission date/Hackatime projects, all reviewers), and Joe (fraud platform, admin-only)
@@ -213,9 +208,6 @@ The admin app is served under `/admin` (configured in `svelte.config.js`). All r
 **Reviewer endpoints** (`/api/reviewer/*`):
 - `/api/reviewer/queue` - Submission review queue
 - `/api/reviewer/submissions/{id}` - Submission detail
-
-**Event endpoints**:
-- `/api/events/admin` - Event management
 
 ## Design
 

@@ -7,8 +7,8 @@ ones. Sync behavior is documented in [`docs/airtable-sync.md`](../docs/airtable-
 
 ## Transactions
 
-Mirror of the `transactions` Postgres table — one row per transaction, all
-kinds (`ShopItem`, `EventTicket`, `EventRsvp`, `AdminAdjustment`). Created live
+Mirror of the `transactions` Postgres table — one row per transaction, both
+kinds (`ShopItem`, `AdminAdjustment`). Created live
 on purchase, PATCHed in place on fulfill/unfulfill/refund; an hourly sweep
 backfills any row that missed its live sync. The Airtable record id is stored
 back in `transactions.airtable_rec_id`.
@@ -23,11 +23,10 @@ Env var: `YSWS_TRANSACTIONS_TABLE_ID`
 | Slack ID | Lookup | Lookup via the **User** link → Users `Slack ID`. Read-only; not written by the sync. | (lookup) |
 | First Name | Single line text | | `user.firstName` |
 | Last Name | Single line text | | `user.lastName` |
-| Kind | Single select | Options (pre-create all four, exact spelling): `ShopItem`, `EventTicket`, `EventRsvp`, `AdminAdjustment` | `kind` |
+| Kind | Single select | Options (pre-create both, exact spelling): `ShopItem`, `AdminAdjustment` | `kind` |
 | Item Description | Long text | | `itemDescription` (up to 500 chars) |
 | Item Name | Single line text | | `item.name` (empty for non-shop kinds) |
 | Variant Name | Single line text | | `variant.name` (empty if no variant) |
-| Event Name | Single line text | | `event.title` (empty for non-event kinds) |
 | Cost (Hours) | Number | 1 decimal place, **must allow negative** (AdminAdjustment credits are stored as negative cost) | `cost` |
 | Fulfilled | Checkbox | | `isFulfilled` |
 | Fulfilled At | Date | Include time | `fulfilledAt` (cleared on unfulfill) |
@@ -58,7 +57,6 @@ sweep:
 | Approved Hours | Number, 1 decimal | sum of approved project hours |
 | Hours in Review | Number, 1 decimal | hours on projects whose latest submission isn't fully finalized: approval pending, or fraud review (Joe) still pending — except rejected submissions, which are terminal |
 | Unsubmitted Hours | Number, 1 decimal | Hackatime hours on never-submitted projects |
-| Chosen Event | Single line text | pinned event slug |
 | Country | Single line text | `user.country` |
 | Slack ID | Single line text | `user.slackUserId` |
 | Slack Username | Single line text | `user.slackUsername` (Slack display name, cached from Slack API) |
@@ -79,5 +77,4 @@ and edit); records predating the live sync can be backfilled with
 |---|---|---|
 | Project Type | Single line text (or single select with the `ProjectType` enum values — the backend writes with `typecast` so missing options auto-create) | `project.projectType` raw enum value, e.g. `web_playable` |
 | Reviewed By | Single line text | reviewer's "First Last" name resolved from `submission.reviewedBy`; `User <id>` if the account no longer exists |
-| Event Submitted To | Single line text | slug of the event the submitter has pinned (`user.pinnedEvent.event.slug`), e.g. `horizons-sf`; blank if the user has no pinned event. Set on create only. |
 | Horizons Admin Project Link | URL | Deep link to the project in the Horizons admin panel — `${FRONTEND_URL}/admin/projects/${projectId}`. Written on both create and edit. |

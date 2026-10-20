@@ -45,7 +45,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 | Login | `HACKCLUB_CLIENT_ID`, `HACKCLUB_CLIENT_SECRET`, `HACKCLUB_REDIRECT_URI`, `STATE_SECRET` | Logging in at all. The redirect URI must be `<gateway origin>/api/user/auth/callback`. |
 | Hackatime | `HACKATIME_CLIENT_ID`, `HACKATIME_CLIENT_SECRET`, `HACKATIME_REDIRECT_URI`, `HACKATIME_API_KEY`, `HACKATIME_CUTOFF_DATE` | Linking Hackatime, counting hours, shipping. **Set the cutoff explicitly**: the code's fallback defaults disagree (`2026-02-21` vs `2025-10-10`). |
 | Uploads | `HC_CDN_API_KEY` | Screenshot uploads (400 without it) |
-| Optional | `SLACK_*`, `LOOPS_*`, `YSWS_*` (Airtable), `JOE_*` (fraud), `MANIFEST_*`, `GITHUB_TOKENS`, `LAPSE_API_TOKEN`, `URL_CHECK_WORKER_*`, `HALCEON_*`, `INTEGRATIONS_API_KEY`, `POSTHOG_*`, `DD_*` | Each integration quietly no-ops or warns when unset. Without `JOE_*` the fraud gate counts as passed. |
+| Optional | `SLACK_*`, `LOOPS_*`, `YSWS_*` (Airtable), `JOE_*` (fraud), `MANIFEST_*`, `GITHUB_TOKENS`, `LAPSE_API_TOKEN`, `URL_CHECK_WORKER_*`, `HALCEON_*`, `POSTHOG_*`, `DD_*` | Each integration quietly no-ops or warns when unset. Without `JOE_*` the fraud gate counts as passed. |
 
 ## Auth
 
@@ -81,8 +81,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 | Fraud | `fraud-review/`, `admin/` | Sends shipped projects to Joe, polls every 5 min, silent rejects, permanent rejects |
 | Currency | `balance/` | The currency is **hours**: balance = approved hours − spent |
 | Shop | `shop/` | Shops, items, variants, purchases, fulfilment, refunds, shop on/off switch and whitelist |
-| Events | `events/` | Sub-events (pick and pin one), ticket purchase gated by approved hours |
-| Announcements | `announcements/` | Markdown announcements, global or tagged to an event, with read state |
+| Announcements | `announcements/` | Markdown announcements shown to every user, with read state |
 | Community events | `community-events/` | Calendar of calls and workshops |
 | Streaks | `streaks/` | Daily coding streaks (1h counts as a day), leaderboard, hourly sync |
 | Reviewer payouts | `admin/` | Reviewers earn hours: 1h per 15 reviews (per 5 when boosted) |
@@ -116,7 +115,7 @@ On approval, the backend:
 
 Reviewers claim a submission and must send a heartbeat every ~30s; a claim goes stale after 90s.
 
-### Shop and tickets
+### Shop
 
 **Purchases** (`POST /api/shop/auth/purchase`) need:
 - verified identity;
@@ -127,11 +126,9 @@ Reviewers claim a submission and must send a heartbeat every ~30s; a claim goes 
 
 Each unit becomes a `Transaction`. Admins mark transactions fulfilled; no email is sent. Refunds only set `refundedAt`.
 
-**Event tickets** (`POST /api/events/auth/:slug/ticket`) check that balance ≥ `ticketThreshold`. On success they pin the event, invite the user to its Slack channel and DM them.
-
 ## Data model
 
-There are 25 Prisma models in `backend/prisma/schema.prisma`. The ones that matter:
+There are 23 Prisma models in `backend/prisma/schema.prisma`. The ones that matter:
 
 | Model | Purpose |
 |---|---|
@@ -140,8 +137,7 @@ There are 25 Prisma models in `backend/prisma/schema.prisma`. The ones that matt
 | `Project` | Title (≤30 chars), type, description (≤500), URLs, linked Hackatime projects, live and approved hours, fraud status, `permReject`, soft delete |
 | `Submission` | A snapshot of the project at ship time, plus the verdict, claim and escalation fields |
 | `SubmissionAuditLog`, `ReviewerChecklist`, `ReviewerPayout` | Review bookkeeping |
-| `Shop`, `ShopItem`, `ShopItemVariant`, `Transaction`, `PinnedItem` | Shop. Costs are in hours. `Transaction.kind` is `ShopItem`, `EventTicket`, `AdminAdjustment` or the legacy `EventRsvp`. |
-| `Event`, `PinnedEvent` | Sub-events with an hour goal, ticket threshold and ticket cost, plus each user's chosen event |
+| `Shop`, `ShopItem`, `ShopItemVariant`, `Transaction`, `PinnedItem` | Shop. Costs are in hours. `Transaction.kind` is `ShopItem` or `AdminAdjustment`. |
 | `Announcement`, `AnnouncementRead`, `CommunityEvent`, `GiftCode` | Content |
 | `GlobalSettings` | A single row: submission freezes, shop on/off switch, whitelists |
 | `UserDailyActivity`, `HistoricalMetric` | Streaks and daily stats |
@@ -154,8 +150,8 @@ Project types are `windows_playable`, `mac_playable`, `linux_playable`, `web_pla
 |---|---|
 | Hack Club Auth | Login, profile data, the identity-verification check |
 | Hackatime | Hours, AI-time categories, streaks |
-| Slack | Review DMs, reviewer channel pings, channel invites on onboarding and pinning, huddle status |
-| Loops | Approved, rejected and ticket-qualify emails |
+| Slack | Review DMs, reviewer channel pings, shared-channel invites on onboarding, huddle status |
+| Loops | Approved and rejected emails |
 | Airtable | Users, approved projects (the YSWS handoff) and transactions mirror |
 | Hack Club CDN | Image uploads |
 | Joe | Fraud review |
@@ -177,11 +173,9 @@ Every replica runs every job, since there is no Redis lock.
 
 - **Slack channel IDs:**
   - shared channels: `backend/src/slack-channels/slack-channels.service.ts:6-10`;
-  - per-event channels keyed by Horizons slugs (arcana, crux, equinox, europa, polaris, sol): `:15-22`;
   - huddle channel: `huddles/huddles.service.ts:9`.
 - **"Horizons" in copy and IDs:**
   - Slack DM text in `slack/slack.service.ts` and `reviewer/reviewer.service.ts`;
-  - the ticket email event name (`ticket-qualify-email/ticket-qualify-email.service.ts:98`);
   - CSV filenames in `admin/admin.controller.ts`;
   - the Swagger title in `main.ts`;
   - the GitHub User-Agent;
@@ -194,8 +188,8 @@ Every replica runs every job, since there is no Redis lock.
   - 3-hour ship minimum (`projects.service.ts:568-580`);
   - AI time credited at 1/3;
   - reviewer pay cutoff of `2026-07-13` (`admin/reviewer-payouts.service.ts:17-21`);
-  - hard-coded stat thresholds of 10, 15, 30, 50 and 60 hours in `admin/admin.service.ts` and `integrations/integrations.service.ts`.
-- **Taiyaki's 60-hour Japan trip** maps onto one `Event`, with `ticketThreshold` = 60. Events are data, created in the admin app.
+  - hard-coded stat thresholds of 10, 50 and 60 hours in `admin/admin.service.ts` and `admin/metrics-snapshot.service.ts`.
+- **Taiyaki is a single event.** The Horizons sub-events (`Event`, pinned events, ticket purchases) are gone, so nothing in the backend gates the 60-hour Japan trip yet. The closest thing is the admin funnel's 60+ approved hours stage.
 - **Project types:** for a game jam you may want only the playable types; `hardware` skips the hour gate.
 - **Age-out at 19** (`utils/age.ts`) already matches the 13–18 rule.
 
