@@ -7,8 +7,7 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href="/favicon.ico" sizes="any" />
-	<link rel="icon" href="/favicon.png" type="image/png" />
+	<link rel="icon" href="/icon.png" type="image/png" />
 	<title>Horizons Admin | Hack Club</title>
 </svelte:head>
 

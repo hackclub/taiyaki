@@ -43,8 +43,7 @@ admin/src/
 │       ├── index.ts                    # Exports api client and types
 │       └── schema.d.ts                 # Auto-generated OpenAPI types
 │
-├── app.d.ts                            # TypeScript global namespace
-└── hooks.server.ts                     # Server hooks (currently commented out)
+└── app.d.ts                            # TypeScript global namespace
 ```
 
 ## Structural Patterns

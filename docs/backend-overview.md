@@ -5,13 +5,10 @@ A map of the NestJS backend, for building on the platform and adapting it for Ta
 ## What runs
 
 ```
-browser ──► gateway :3000 ──┬─ /api/rsvp, /api/slack/events ──► frontend :5173  (RSVP endpoints)
-                            ├─ /api/*   ──► backend  :3002  (NestJS + Prisma → PostgreSQL)
+browser ──► gateway :3000 ──┬─ /api/*   ──► backend  :3002  (NestJS + Prisma → PostgreSQL)
                             ├─ /admin/* ──► admin    :5174  (SvelteKit, base path /admin)
                             └─ /*       ──► frontend :5173  (SvelteKit)
 ```
-
-Until launch, the gateway answers `/api/*` (other than the RSVP endpoints) and `/admin/*` with a 404 unless `PLATFORM_ENABLED=true`. The RSVP landing doesn't use the backend at all.
 
 - **PostgreSQL is the only hard dependency.**
 - **No Redis needed:** `RedisService` is a no-op stub and its lock always succeeds.

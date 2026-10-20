@@ -13,9 +13,9 @@ This is a pnpm monorepo with four services:
 | Backend | NestJS 11, Prisma 7, PostgreSQL | 3002 | `backend/` |
 | Gateway | Express.js | 3000 | `gateway/` |
 
-The gateway proxies all traffic: `/` → frontend, `/admin/*` → admin, `/api/*` → backend, except `/api/rsvp` and `/api/slack/events`, which go to the frontend.
+The gateway proxies all traffic: `/` → frontend, `/admin/*` → admin, `/api/*` → backend.
 
-**Pre-launch state:** the only public page is the Taiyaki RSVP landing at `/` (`frontend/src/routes/+page.svelte`, `frontend/src/lib/rsvp/`). Everything else — `frontend/src/routes/(platform)/`, the admin app, and the backend API via the gateway — returns 404 unless `PLATFORM_ENABLED=true`. Put new platform pages inside `(platform)/`. See `frontend/FRONTEND.md`.
+Frontend pages live in `frontend/src/routes/(platform)/`; put new pages there too. See `frontend/FRONTEND.md`.
 
 ## Commands
 
@@ -62,7 +62,7 @@ The backend (`backend/src/`) is organized into NestJS feature modules:
 - Use **Svelte 5 runes**: `$state()`, `$derived()`, `$props()`, `$bindable()`, `$effect()`. Do not use legacy `let` reactivity or `export let`.
 - Use **snippet-based slots**: `{@render children()}`, not `<slot>`.
 - Use the **typed `api` client** from `$lib/api` (openapi-fetch) for all backend calls. Never use raw `fetch`.
-- Use **Tailwind CSS 4** for styling. There is no separate tailwind config file; it runs via the Vite plugin. The frontend platform pages are currently unstyled semantic HTML skeletons; only the RSVP landing has CSS (`frontend/src/lib/rsvp/rsvp.css`).
+- Use **Tailwind CSS 4** for styling. There is no separate tailwind config file; it runs via the Vite plugin. The frontend pages are currently unstyled semantic HTML skeletons.
 - Import API types from the generated schema: `components['schemas']['TypeName']`.
 - Admin app has a **`/admin` base path** — use `base` from `$app/paths` when building URLs.
 

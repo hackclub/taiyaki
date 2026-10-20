@@ -207,7 +207,7 @@ Called in the app layout's `onMount()`. Redirects unauthenticated users to the l
 
 ### Landing Page
 
-The platform landing page (`(platform)/home/+page.svelte`, served at `/home` until launch while `/` is the RSVP page) checks auth on mount:
+The landing page (`(platform)/+page.svelte`, served at `/`) checks auth on mount:
 - If authenticated and onboarding incomplete → redirect to `/app/onboarding`
 - If authenticated → redirect to `/app`
 - If not authenticated → show landing page with login

@@ -4,7 +4,7 @@
 
 Taiyaki is a Hack Club event platform built from the Horizons codebase — a pnpm monorepo with four services: frontend (SvelteKit 5), admin (SvelteKit 5), backend (NestJS 11 + Prisma), and gateway (Express.js proxy). See `README.md`, `frontend/FRONTEND.md`, `admin/ADMIN.md`, `backend/BACKEND.md` and `docs/backend-overview.md` for detailed architecture docs.
 
-**Pre-launch state:** the only public page is the Taiyaki RSVP landing at `/` (`frontend/src/routes/+page.svelte`, `frontend/src/lib/rsvp/`, endpoints `/api/rsvp` and `/api/slack/events` in the frontend). Everything else — `frontend/src/routes/(platform)/`, the admin app, and the backend API via the gateway — returns 404 unless `PLATFORM_ENABLED=true`. New platform pages go inside `(platform)/`. See "RSVP landing and the hidden platform" in `frontend/FRONTEND.md`.
+Frontend pages live in `frontend/src/routes/(platform)/`; new pages go there too. See `frontend/FRONTEND.md`.
 
 This is a pnpm workspace monorepo. Type checking: `pnpm --filter frontend check` / `pnpm --filter admin check` (svelte-check) and `pnpm --filter backend lint` (ESLint). Backend also has `pnpm --filter backend format` (Prettier).
 
@@ -15,7 +15,7 @@ This is a pnpm workspace monorepo. Type checking: `pnpm --filter frontend check`
 - `backend/` — NestJS API server (port 3002)
 - `gateway/` — Express proxy that unifies everything at port 3000
 
-Gateway routes: `/` → frontend, `/admin/*` → admin, `/api/*` → backend, except `/api/rsvp` and `/api/slack/events`, which go to the frontend.
+Gateway routes: `/` → frontend, `/admin/*` → admin, `/api/*` → backend.
 
 ### Backend Modules
 
@@ -48,7 +48,7 @@ See `backend/BACKEND.md` for full endpoint tables, database schema, and business
 - **Snippet-based slots** — use `{@render children()}`, not `<slot>`.
 - **Stores** — `writable`/`derived` from `svelte/store` with `$` auto-subscription for caching layers.
 - **API calls** — always use the typed `api` client from `$lib/api` (openapi-fetch). Never use raw `fetch` for backend calls.
-- **Styling** — Tailwind CSS 4 via `@tailwindcss/vite` plugin. No separate tailwind config file. The frontend platform pages are currently unstyled semantic HTML skeletons; only the RSVP landing has styles (`frontend/src/lib/rsvp/rsvp.css`).
+- **Styling** — Tailwind CSS 4 via `@tailwindcss/vite` plugin. No separate tailwind config file. The frontend pages are currently unstyled semantic HTML skeletons.
 - **Typing** — TypeScript strict mode. Import types from the generated `schema.d.ts` as `components['schemas']['TypeName']`.
 
 ### Backend (NestJS)

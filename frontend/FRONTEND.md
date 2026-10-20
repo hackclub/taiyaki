@@ -1,51 +1,19 @@
 # Frontend
 
-The user-facing SvelteKit 5 application. Right now it serves two things:
+The user-facing SvelteKit 5 application, inherited from Horizons. Students use it to create projects, link Hackatime time tracking, submit projects for review, and browse the reward shop. Its pages are plain, unstyled skeletons for now (see [Design System](#design-system)).
 
-- **The Taiyaki RSVP landing** at `/`. This is the only public page until the platform launches.
-- **The platform** (inherited from Horizons). Students use it to create projects, link Hackatime time tracking, submit projects for review, and browse the reward shop. It is built and deployed but hidden, and its pages are plain, unstyled skeletons for now (see [Design System](#design-system)).
-
-## RSVP landing and the hidden platform
-
-| What | Where |
-|---|---|
-| RSVP page | `src/routes/+page.svelte`, with the form, parallax and styles in `src/lib/rsvp/` |
-| RSVP API | `POST /api/rsvp` (`src/routes/api/rsvp/+server.ts`): saves the email to Airtable (one per email), then invites people already in the Hack Club Slack to the Taiyaki channels |
-| Slack events | `POST /api/slack/events` (`src/routes/api/slack/events/+server.ts`): when someone joins one Taiyaki channel, adds them to the rest |
-| Slack/Airtable helpers | `src/lib/server/slack.ts` |
-| Assets | `static/hero/*.webp` (built from `static/taiyaki-hero.webp` by `scripts/split-hero.cjs`), `static/icon.png`, `static/apple-icon.png` |
-| One-off Slack backfill | `scripts/backfill-slack.mjs` (dry run by default) |
-
-All of this was ported from the Next.js site on `main`, with the same markup, CSS, endpoints and env vars. The gateway sends `/api/rsvp` and `/api/slack/events` here rather than to the backend, so the Slack app's request URL doesn't change.
-
-**The platform is hidden behind `PLATFORM_ENABLED`.**
-- Every platform page lives in the `src/routes/(platform)/` route group, which keeps the old Horizons URLs.
-- `src/hooks.server.ts` returns 404 for anything in that group unless `PLATFORM_ENABLED=true`.
-- The admin app and the gateway (for `/admin` and the backend API) use the same flag.
-- Turn it on in your local `.env` files to work on the platform. Leave it off in production until launch.
-- `app.html` marks the platform's Plausible analytics with `<!-- platform-only -->` comments, so the hook leaves it out of the RSVP page.
-
-**The platform landing page (a plain sign-up form) lives at `/home`**, because `/` belongs to the RSVP page.
-
-### Launch checklist
-
-1. **Make the platform landing the homepage.** Move `src/routes/(platform)/home/+page.svelte` back to `src/routes/(platform)/+page.svelte`, and delete `src/routes/+page.svelte` and `src/lib/rsvp/`.
-2. **Decide what happens to the RSVP endpoints.** Keep or delete `src/routes/api/rsvp`, `src/routes/api/slack/events`, `src/lib/server/slack.ts`, and their gateway route in `gateway/src/main.ts`.
-3. **Remove the gate.** Set `PLATFORM_ENABLED=true` everywhere, or delete the checks in `src/hooks.server.ts`, `admin/src/hooks.server.ts` and the gateway.
+Every page lives in the `src/routes/(platform)/` route group, which keeps the old Horizons URLs and shares one layout.
 
 ## Directory Structure
 
 ```
 frontend/src/
-├── app.html                        # Page shell; Plausible analytics between platform-only markers
-├── hooks.server.ts                 # PLATFORM_ENABLED gate
+├── app.html                        # Page shell; Plausible analytics
 ├── routes/
 │   ├── +layout.svelte              # Bare root layout
-│   ├── +page.svelte                # Taiyaki RSVP landing (public)
-│   ├── api/rsvp/, api/slack/events/ # RSVP + Slack events endpoints (public)
-│   └── (platform)/                 # Everything below 404s unless PLATFORM_ENABLED=true
+│   └── (platform)/                 # Every page
 │       ├── +layout.svelte          # Sets the page title and favicons, nothing else
-│       ├── home/+page.svelte       # Platform landing (sign-up form), / after launch
+│       ├── +page.svelte            # Landing at / (sign-up form)
 │       ├── faq/                    # FAQ list
 │       ├── projects/[id]/          # Public project page
 │       └── app/                    # Authenticated routes
@@ -95,10 +63,8 @@ frontend/src/
 │   │   ├── projectDetailCache.ts   # Project detail + submission store (3 min TTL)
 │   │   ├── userCache.ts            # userStore: name, roles, streaks
 │   │   └── announcementsCache.ts   # Announcements + read state
-│   ├── data/
-│   │   └── faq.yaml                # FAQ entries (empty until Taiyaki's FAQ is written)
-│   ├── rsvp/                       # RSVP landing form, parallax and CSS
-│   └── server/slack.ts             # RSVP Slack/Airtable helpers
+│   └── data/
+│       └── faq.yaml                # FAQ entries (empty until Taiyaki's FAQ is written)
 │
 └── static/                         # Public static assets
 ```
@@ -151,7 +117,7 @@ Each step is plain HTML (native `<form>`, inputs and buttons). The only shared f
 
 ## Design System
 
-There isn't one right now. Every page under `(platform)/` is plain semantic HTML with no CSS: no `<style>` blocks, classes or global stylesheet, and no custom fonts, animations or background art. Only the RSVP landing is styled (`lib/rsvp/rsvp.css`). The Tailwind Vite plugin is still installed but nothing uses it.
+There isn't one right now. Every page under `(platform)/` is plain semantic HTML with no CSS: no `<style>` blocks, classes or global stylesheet, and no custom fonts, animations or background art. The Tailwind Vite plugin is still installed but nothing uses it.
 
 ## API Integration
 

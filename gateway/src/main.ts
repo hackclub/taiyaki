@@ -13,7 +13,6 @@ const PORT = process.env.PORT || 3000;
 const SERVICE_URL = process.env.SERVICE_URL || 'http://localhost:3002';
 const UI_SERVICE_URL = process.env.UI_SERVICE_URL || 'http://localhost:5173';
 const ADMIN_UI_SERVICE_URL = process.env.ADMIN_UI_SERVICE_URL || 'http://localhost:5174';
-const PLATFORM_ENABLED = process.env.PLATFORM_ENABLED === 'true';
 
 app.use(cors());
 
@@ -24,31 +23,6 @@ const sendProxyError = (res: any, contentType: string, body: string) => {
   if (!res.headersSent) res.writeHead(500, { 'Content-Type': contentType });
   res.end(body);
 };
-
-// The RSVP landing's own endpoints are served by the frontend, not the backend.
-// Mounted before express.json() so the body reaches the frontend untouched:
-// Slack signs the raw bytes of every event it sends.
-app.use(
-  createProxyMiddleware({
-    target: UI_SERVICE_URL,
-    changeOrigin: true,
-    pathFilter: ['/api/rsvp', '/api/slack/events'],
-    on: {
-      error: (err: any, req: any, res: any) => {
-        console.error('[RSVP PROXY ERROR]', err.message);
-        sendProxyError(res, 'application/json', JSON.stringify({ error: 'frontend service unavailable' }));
-      },
-    },
-  }),
-);
-
-// Until launch only the RSVP landing is public: the backend API and the admin
-// app 404 unless PLATFORM_ENABLED=true. The frontend hides its own platform pages.
-if (!PLATFORM_ENABLED) {
-  app.use(['/api', '/admin'], (req, res) => {
-    res.status(404).json({ error: 'not found' });
-  });
-}
 
 app.use(express.json());
 
@@ -122,7 +96,5 @@ app.listen(PORT, () => {
   console.log(`   /           → UI (${UI_SERVICE_URL})`);
   console.log(`   /admin/*    → Admin UI (${ADMIN_UI_SERVICE_URL})`);
   console.log(`   /api/*      → Unified Service (${SERVICE_URL})`);
-  console.log(`   /api/rsvp, /api/slack/events → UI (${UI_SERVICE_URL})`);
-  if (!PLATFORM_ENABLED) console.log('   PLATFORM_ENABLED is off: /admin and the backend API return 404');
 });
 

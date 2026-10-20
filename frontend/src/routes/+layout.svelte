@@ -1,6 +1,5 @@
 <script lang="ts">
-	// Bare root layout. The RSVP landing at / brings its own styles, and every
-	// platform page gets its shell from (platform)/+layout.svelte.
+	// Bare root layout. Every page gets its shell from (platform)/+layout.svelte.
 	let { children } = $props();
 </script>
 

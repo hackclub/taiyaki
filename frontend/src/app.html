@@ -4,16 +4,12 @@
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		%sveltekit.head%
-		<!-- Everything between the platform-only markers is only sent on platform
-		     pages; hooks.server.ts strips it from the RSVP landing. Keep HTML
-		     comments out of those blocks. Below: privacy-friendly analytics by Plausible. -->
-		<!-- platform-only -->
+		<!-- Privacy-friendly analytics by Plausible -->
 		<script async src="https://plausible.io/js/pa--PRnWuPCssaccgCTy8gqx.js"></script>
 		<script>
 			window.plausible=window.plausible||function(){(plausible.q=plausible.q||[]).push(arguments)},plausible.init=plausible.init||function(i){plausible.o=i||{}};
 			plausible.init()
 		</script>
-		<!-- /platform-only -->
 	</head>
 	<body data-sveltekit-preload-data="hover">
 		<div style="display: contents">%sveltekit.body%</div>
