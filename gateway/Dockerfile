@@ -1,7 +1,10 @@
 FROM node:20-alpine AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable && corepack prepare pnpm@latest --activate
+# The gateway builds outside the workspace, so the root packageManager pin
+# doesn't apply. Keep this in sync with it: newer pnpm fails on esbuild's
+# ignored build script.
+RUN corepack enable && corepack prepare pnpm@10.19.0 --activate
 
 FROM base AS deps
 WORKDIR /app/gateway
