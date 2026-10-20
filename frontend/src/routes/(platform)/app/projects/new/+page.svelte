@@ -2,10 +2,9 @@
 	import { goto } from '$app/navigation';
 	import HackatimeLinkButton from '$lib/components/HackatimeLinkButton.svelte';
 	import { api, type components } from '$lib/api';
-	import { FormField, FormTextarea, FormSelect, FileUpload, FormCard, FormError, FormSubmitButton } from '$lib/components/form';
+	import { FileUpload } from '$lib/components/form';
 	import { invalidateAllProjectCaches } from '$lib/store/projectDetailCache';
 	import { userStore } from '$lib/store/userCache';
-	import BackButton from '$lib/components/BackButton.svelte';
 
 	type ProjectType = components['schemas']['CreateProjectDto']['projectType'];
 
@@ -31,13 +30,8 @@
 	userStore.load();
 	let agedOut = $derived($userStore.loaded && $userStore.agedOut);
 
-	function handleKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape') {
-			goto('/app/projects');
-		}
-	}
-
-	async function handleSubmit() {
+	async function handleSubmit(e: SubmitEvent) {
+		e.preventDefault();
 		if (!title.trim() || !description.trim() || !hackatimeLinked) {
 			errorMsg = 'Title, description, and Hackatime link are required';
 			return;
@@ -72,39 +66,41 @@
 	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<p><a href="/app/projects">Back to projects</a></p>
 
-<div class="relative size-full">
-	{#if agedOut}
-		<FormCard title="Create New Project" width="w-130">
-			<div class="flex flex-col gap-2 w-full">
-				<p class="text-sm opacity-80">
-					You've aged out of Hack Club, so you can't start new projects here.
-				</p>
-				<p class="text-sm opacity-80">
-					You can still finish and ship the projects you created before your 19th birthday, and spend your hours in the shop.
-				</p>
-			</div>
-		</FormCard>
-	{:else}
-	<FormCard title="Create New Project" width="w-130">
-		<div class="flex flex-col gap-2 w-full">
-			<FormField label="Title" id="title" placeholder="Horizons" maxlength={30} bind:value={title} />
-			<FormSelect label="Project Type" id="project-type" options={projectTypes} bind:value={projectType} />
-			<FormTextarea label="Description" id="description" placeholder="Describe what your project does..." maxlength={500} bind:value={description} />
-			<FileUpload label="Screenshot" bind:mediaUrl bind:mediaPreview onerror={(msg) => errorMsg = msg} />
+<h1>New project</h1>
 
-			<FormField label="Hackatime Link" id="hackatime-link">
-				<HackatimeLinkButton bind:linked={hackatimeLinked} />
-			</FormField>
+{#if agedOut}
+	<p>
+		You've aged out of Hack Club, so you can't start new projects here. You can still finish and
+		ship the projects you created before your 19th birthday.
+	</p>
+{:else}
+	<form onsubmit={handleSubmit}>
+		<div>
+			<label for="title">Title</label>
+			<input id="title" maxlength={30} bind:value={title} />
+		</div>
+		<div>
+			<label for="project-type">Project type</label>
+			<select id="project-type" bind:value={projectType}>
+				{#each projectTypes as type (type.value)}
+					<option value={type.value}>{type.label}</option>
+				{/each}
+			</select>
+		</div>
+		<div>
+			<label for="description">Description</label>
+			<textarea id="description" maxlength={500} rows={4} bind:value={description}></textarea>
+		</div>
+		<FileUpload label="Screenshot" bind:mediaUrl bind:mediaPreview onerror={(msg) => (errorMsg = msg)} />
+		<div>
+			<HackatimeLinkButton bind:linked={hackatimeLinked} />
 		</div>
 
-		<div class="flex flex-col gap-2 w-full mt-4">
-			<FormError message={errorMsg} />
-			<FormSubmitButton label="CREATE PROJECT" loadingLabel="CREATING..." onclick={handleSubmit} loading={submitting} />
-		</div>
-	</FormCard>
-	{/if}
-
-	<BackButton onclick={() => goto('/app/projects')} />
-</div>
+		{#if errorMsg}
+			<p role="alert">{errorMsg}</p>
+		{/if}
+		<button type="submit" disabled={submitting}>{submitting ? 'Creating…' : 'Create project'}</button>
+	</form>
+{/if}

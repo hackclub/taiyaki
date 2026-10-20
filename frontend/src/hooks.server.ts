@@ -6,7 +6,7 @@ import { env } from '$env/dynamic/private';
 // so the platform can be built and deployed without anyone stumbling onto it.
 const platformEnabled = () => env.PLATFORM_ENABLED === 'true';
 
-// app.html wraps the platform's loading screen and analytics in
+// app.html wraps the platform's analytics in
 // <!-- platform-only --> markers; pages outside the platform drop what's
 // between them. The markers themselves stay: SvelteKit warns when a
 // transform removes comments, since Svelte uses them for hydration.

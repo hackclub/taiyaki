@@ -1,1 +1,0 @@
-export type InputPromptType = 'WASD' | 'WS' | 'AD' | 'ESC' | 'Enter' | 'mouse' | 'mouse-scroll' | 'click';

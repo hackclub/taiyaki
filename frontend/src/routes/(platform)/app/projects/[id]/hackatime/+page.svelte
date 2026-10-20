@@ -2,44 +2,27 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { FormCard, FormError, FormSubmitButton, HackatimeSelect } from '$lib/components/form';
+	import { HackatimeSelect } from '$lib/components/form';
 	import { editDataStore, fetchEditData, invalidateProjectCaches } from '$lib/store/projectDetailCache';
 	import { invalidateCache } from '$lib/store/projectCache';
-	import BackButton from '$lib/components/BackButton.svelte';
 
 	const projectId = $derived(page.params.id!);
 
-	let editState = $state<{
-		project: any;
-		allHackatimeProjects: any[];
-		linkedHackatimeProjects: string[];
-		loading: boolean;
-		hackatimeLoading: boolean;
-		error: string | null;
-	}>({ project: null, allHackatimeProjects: [], linkedHackatimeProjects: [], loading: true, hackatimeLoading: true, error: null });
-	let unsubscribe: (() => void) | null = null;
-
 	$effect(() => {
-		unsubscribe = editDataStore.subscribe(state => {
-			editState = state;
-		});
-
 		fetchEditData(projectId).catch(() => {
 			// Error is already in store
 		});
-
-		return () => {
-			unsubscribe?.();
-		};
 	});
 
-	let loading = $derived(editState.loading);
-	let hackatimeLoading = $derived(editState.hackatimeLoading);
-	let allHackatimeProjects = $derived(editState.allHackatimeProjects);
+	let hackatimeLoading = $derived($editDataStore.hackatimeLoading);
 	let errorMsg = $state<string | null>(null);
 	let submitting = $state(false);
 	let refreshing = $state(false);
 	let selectedHackatimeNames = $state<Set<string>>(new Set());
+
+	$effect(() => {
+		selectedHackatimeNames = new Set($editDataStore.linkedHackatimeProjects ?? []);
+	});
 
 	async function refreshHackatimeProjects() {
 		if (refreshing || hackatimeLoading) return;
@@ -53,10 +36,6 @@
 		}
 	}
 
-	$effect(() => {
-		selectedHackatimeNames = new Set(editState.linkedHackatimeProjects ?? []);
-	});
-
 	function toggleHackatimeProject(name: string) {
 		const next = new Set(selectedHackatimeNames);
 		if (next.has(name)) {
@@ -67,13 +46,8 @@
 		selectedHackatimeNames = next;
 	}
 
-	function handleKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape') {
-			goto(`/app/projects/${projectId}`);
-		}
-	}
-
-	async function handleSubmit() {
+	async function handleSubmit(e: SubmitEvent) {
+		e.preventDefault();
 		if (selectedHackatimeNames.size === 0) {
 			errorMsg = 'Pick at least one Hackatime project to link.';
 			return;
@@ -100,37 +74,29 @@
 	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<p><a href="/app/projects/{projectId}">Back to project</a></p>
 
-<div class="relative size-full">
-	{#if loading}
-		<div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
-			<p class="font-cook text-[36px] font-semibold text-black m-0">LOADING...</p>
-		</div>
-	{:else}
-		<FormCard title="Link Hackatime" subtitle="Pick the Hackatime projects that track time for this project.">
-			<HackatimeSelect
-				projects={allHackatimeProjects}
-				selectedNames={selectedHackatimeNames}
-				onToggle={toggleHackatimeProject}
-				loading={hackatimeLoading}
-				variant="inline"
-				onRefresh={refreshHackatimeProjects}
-				{refreshing}
-			/>
+<h1>Link Hackatime</h1>
+<p>Pick the Hackatime projects that track time for this project.</p>
 
-			{@const linkDisabled = hackatimeLoading || selectedHackatimeNames.size === 0}
-			<FormError message={errorMsg} />
-			<FormSubmitButton
-				label="LINK HACKATIME"
-				loadingLabel="LINKING..."
-				onclick={handleSubmit}
-				loading={submitting}
-				disabled={linkDisabled}
-				blink={!linkDisabled && !submitting}
-			/>
-		</FormCard>
-	{/if}
+{#if $editDataStore.loading}
+	<p>Loading…</p>
+{:else}
+	<form onsubmit={handleSubmit}>
+		<HackatimeSelect
+			projects={$editDataStore.allHackatimeProjects}
+			selectedNames={selectedHackatimeNames}
+			onToggle={toggleHackatimeProject}
+			loading={hackatimeLoading}
+			onRefresh={refreshHackatimeProjects}
+			{refreshing}
+		/>
 
-	<BackButton onclick={() => goto(`/app/projects/${projectId}`)} />
-</div>
+		{#if errorMsg}
+			<p role="alert">{errorMsg}</p>
+		{/if}
+		<button type="submit" disabled={submitting || hackatimeLoading || selectedHackatimeNames.size === 0}>
+			{submitting ? 'Linking…' : 'Link Hackatime'}
+		</button>
+	</form>
+{/if}

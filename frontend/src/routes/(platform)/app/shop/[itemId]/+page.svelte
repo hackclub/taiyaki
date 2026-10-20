@@ -1,27 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import BackButton from '$lib/components/BackButton.svelte';
-	import CheckoutConfirmModal from '$lib/components/CheckoutConfirmModal.svelte';
-	import { EXIT_DURATION } from '$lib';
 	import { api } from '$lib/api';
+	import type { components } from '$lib/api';
 
-	interface ShopItem {
-		itemId: number;
-		shopSlug: string;
-		name: string;
-		description: string | null;
-		imageUrl: string | null;
-		cost: number;
-		regions: string[];
-		isActive: boolean;
-		maxPerUser: number | null;
-		enableDebt: boolean;
-		variants: { variantId: number; name: string; cost: number }[];
-	}
+	type ShopItem = components['schemas']['ShopItemResponse'];
+	type ShippingAddress = components['schemas']['ShippingAddressResponse'];
 
 	const MAX_QUANTITY = 50;
+	const ORDER_NOTES_MAX = 1000;
 
 	const itemId = $derived(Number(page.params.itemId));
 
@@ -33,19 +20,29 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let selectedVariantId = $state<number | null>(null);
+	let quantity = $state(1);
 
+	let confirming = $state(false);
 	let purchasing = $state(false);
 	let purchaseError = $state<string | null>(null);
 	let purchaseSuccess = $state(false);
-	let quantity = $state(1);
-	let confirming = $state(false);
+	let orderNotes = $state('');
+
+	let address = $state<ShippingAddress | null>(null);
+	let loadingAddress = $state(true);
+	let addressError = $state(false);
+	let refreshing = $state(false);
 
 	const selectedVariant = $derived(
 		item?.variants.find((v) => v.variantId === selectedVariantId) ?? null
 	);
 	const unitCost = $derived(selectedVariant?.cost ?? item?.cost ?? 0);
 	const allowsQuantity = $derived(!item?.maxPerUser);
-	const totalCost = $derived(unitCost * (allowsQuantity ? quantity : 1));
+	const orderQuantity = $derived(allowsQuantity ? quantity : 1);
+	const validQuantity = $derived(
+		Number.isInteger(orderQuantity) && orderQuantity >= 1 && orderQuantity <= MAX_QUANTITY
+	);
+	const totalCost = $derived(unitCost * orderQuantity);
 	const needsVariant = $derived((item?.variants.length ?? 0) > 0);
 	const canAfford = $derived(
 		item?.enableDebt || (balance !== null && balance >= totalCost)
@@ -56,6 +53,7 @@
 			!shopOpen ||
 			purchasing ||
 			purchaseSuccess ||
+			!validQuantity ||
 			!canAfford ||
 			(needsVariant && selectedVariantId == null)
 	);
@@ -64,15 +62,18 @@
 		if (item && !item.isActive) return 'Unavailable';
 		if (!shopOpen) return 'Shop closed';
 		if (needsVariant && selectedVariantId == null) return 'Select a variant';
+		if (!validQuantity) return `Quantity must be 1–${MAX_QUANTITY}`;
 		if (!canAfford) return 'Insufficient balance';
 		return `Purchase (${totalCost}h)`;
 	});
 
-	function adjustQuantity(delta: number) {
-		quantity = Math.max(1, Math.min(MAX_QUANTITY, quantity + delta));
-	}
-
-	let navigating = $state(false);
+	const balanceAfter = $derived(
+		balance === null ? null : Math.round((balance - totalCost) * 10) / 10
+	);
+	const recipient = $derived(
+		address ? [address.firstName, address.lastName].filter(Boolean).join(' ') : ''
+	);
+	const confirmDisabled = $derived(purchasing || loadingAddress || !address);
 
 	onMount(async () => {
 		try {
@@ -91,14 +92,14 @@
 			if (itemRes.error) {
 				error = 'Failed to load item';
 			} else {
-				item = itemRes.data as unknown as ShopItem;
+				item = itemRes.data ?? null;
 				if (item?.variants?.length) {
 					selectedVariantId = item.variants[0].variantId;
 				}
 			}
 
 			if (!balanceRes.error) {
-				balance = (balanceRes.data as unknown as { balance: number })?.balance ?? null;
+				balance = balanceRes.data?.balance ?? null;
 			}
 		} catch {
 			error = 'Failed to load item';
@@ -107,24 +108,38 @@
 		}
 	});
 
-	async function navigateTo(href: string) {
-		navigating = true;
-		await new Promise((resolve) => setTimeout(resolve, EXIT_DURATION + 350));
-		goto(href);
-	}
-
-	function goBack() {
-		navigateTo('/app/shop?back');
-	}
-
-	function openConfirm() {
+	async function openConfirm() {
 		if (!item || purchaseDisabled) return;
 		purchaseError = null;
+		orderNotes = '';
 		confirming = true;
+
+		loadingAddress = true;
+		addressError = false;
+		const { data, error: apiError } = await api.GET('/api/shop/auth/shipping-address');
+		if (apiError) {
+			addressError = true;
+		} else {
+			address = data?.address ?? null;
+		}
+		loadingAddress = false;
 	}
 
-	async function handlePurchase(orderNotes: string) {
-		if (!item || purchaseDisabled) return;
+	// HCA tokens aren't stored, so the address only refreshes through a new login.
+	async function refreshFromHackClub() {
+		refreshing = true;
+		const { data } = await api.POST('/api/user/auth/sync', {
+			body: { redirectPath: window.location.pathname },
+		});
+		if (data) {
+			window.location.href = data.url;
+			return;
+		}
+		refreshing = false;
+	}
+
+	async function handlePurchase() {
+		if (!item || purchaseDisabled || confirmDisabled) return;
 		purchasing = true;
 		purchaseError = null;
 		try {
@@ -146,10 +161,8 @@
 				return;
 			}
 
-			// openapi-fetch already parsed the error body into `error`; reading
-			// `response.json()` after that throws because the stream is consumed,
-			// and HTTP/2 in prod leaves statusText empty — that's the silent
-			// "Purchase failed." path.
+			// openapi-fetch already parsed the error body into `error` (reading
+			// `response.json()` again throws), and HTTP/2 leaves statusText empty.
 			const errBody = error as
 				| { error?: string | string[]; message?: string | string[] }
 				| undefined;
@@ -162,194 +175,134 @@
 			purchasing = false;
 		}
 	}
-
-	function calcDays(hours: number): number {
-		const fullWeeks = Math.floor(hours / 27);
-		const rem = hours % 27;
-
-		const extra = rem <= 0 ? 0
-			: rem <= 3 ? 1
-			: rem <= 6 ? 2
-			: rem <= 9 ? 3
-			: rem <= 12 ? 4
-			: rem <= 15 ? 5
-			: rem <= 21 ? 6
-			: 7;
-
-		return fullWeeks * 7 + extra;
-	}
-
-	function handleKeydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && !confirming) {
-			goBack();
-		}
-	}
 </script>
 
-<svelte:window onkeydown={handleKeydown} />
+<a href="/app/shop">Back to shop</a>
 
-<div class="detail-page relative size-full overflow-hidden flex items-center justify-center gap-16">
-	<!-- Product image on left -->
-	<div class="image-area w-[488px] h-[389px] flex items-center justify-center shrink-0" class:exiting={navigating}>
-		{#if item?.imageUrl}
-			<img
-				src={item.imageUrl}
-				alt={item.name}
-				class="max-w-full max-h-full object-contain"
-			/>
+<h1>{item ? item.name : 'Shop item'}</h1>
+
+{#if loading}
+	<p>Loading…</p>
+{:else if error}
+	<p>{error}</p>
+{:else if item}
+	{#if item.imageUrl}
+		<img src={item.imageUrl} alt={item.name} />
+	{/if}
+
+	{#if item.description}
+		<p>{item.description}</p>
+	{/if}
+
+	<dl>
+		<dt>Cost</dt>
+		<dd>{item.cost}h</dd>
+		{#if item.regions.length > 0}
+			<dt>Regions</dt>
+			<dd>{item.regions.join(', ')}</dd>
 		{/if}
-	</div>
+		<dt>Your balance</dt>
+		<dd>{balance !== null ? `${balance} hours` : '...'}</dd>
+	</dl>
 
-	<!-- Detail card on right -->
-	<div class="detail-card shrink-0" class:exiting={navigating}>
-		<div
-			class="border-4 border-black rounded-[20px] shadow-[4px_4px_0px_0px_black] overflow-hidden bg-[#f3e8d8] w-[480px] h-[569px] flex items-center justify-center"
-		>
-			{#if loading}
-				<p class="font-bricolage font-semibold text-[28px] text-black/50 m-0">LOADING...</p>
-			{:else if error}
-				<p class="font-bricolage font-semibold text-[28px] text-black/50 m-0">{error}</p>
-			{:else if item}
-				<div class="flex flex-col gap-6 items-start w-[447px]">
-					<div class="flex flex-col gap-2 text-black">
-						{#if item.shopSlug}
-							<span
-								class="font-bricolage text-xs font-bold px-2 py-0.5 rounded-full border-2 border-black w-fit bg-[#f3e8d8] capitalize"
-							>
-								{item.shopSlug}
-							</span>
-						{/if}
-						<p class="font-cook text-[36px] leading-normal m-0">{item.name}</p>
-						<p class="font-bricolage text-[18px] text-black/60 leading-normal m-0">
-							{item.cost}h · approx. {calcDays(item.cost)} days of coding
-						</p>
-						{#if item.regions.length > 0}
-							<div class="flex flex-wrap gap-1.5">
-								{#each item.regions as region}
-									<span class="font-bricolage text-sm font-semibold text-black border-2 border-black rounded-lg px-2 py-0.5 bg-black/10 w-fit">{region}</span>
-								{/each}
-							</div>
-						{/if}
-						{#if item.description}
-							<p class="font-bricolage text-[16px] leading-normal m-0 w-[415px]">{item.description}</p>
-						{/if}
-					</div>
-
-					<div class="bg-black/10 rounded-[8px] p-2 w-[431px]">
-						<p class="font-bricolage text-[16px] text-black leading-normal m-0">
-							Your balance: <span class="font-semibold">{balance !== null ? `${balance} hours` : '...'}</span>
-						</p>
-					</div>
-
-					{#if item.variants.length > 0}
-						<div class="flex flex-wrap gap-2">
-							{#each item.variants as variant (variant.variantId)}
-								<button
-									class="font-bricolage text-sm font-semibold text-black border-2 border-black rounded-lg px-3 py-1 cursor-pointer"
-									style="background-color: {selectedVariantId === variant.variantId ? 'var(--selected-color)' : '#f3e8d8'}; transition: background-color var(--selected-duration) ease;"
-									onclick={() => { selectedVariantId = variant.variantId; }}
-								>
-									{variant.name} ({variant.cost}h)
-								</button>
-							{/each}
-						</div>
-					{/if}
-
-					{#if allowsQuantity}
-						<div class="flex items-center gap-3">
-							<span class="font-bricolage text-sm font-semibold text-black">Qty</span>
-							<button
-								type="button"
-								class="qty-btn border-2 border-black rounded-lg w-8 h-8 font-bricolage text-base font-semibold text-black bg-[#f3e8d8] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-								disabled={quantity <= 1 || purchasing || purchaseSuccess}
-								onclick={() => adjustQuantity(-1)}
-								aria-label="Decrease quantity"
-							>
-								−
-							</button>
-							<span class="font-bricolage text-base font-semibold text-black w-6 text-center">{quantity}</span>
-							<button
-								type="button"
-								class="qty-btn border-2 border-black rounded-lg w-8 h-8 font-bricolage text-base font-semibold text-black bg-[#f3e8d8] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-								disabled={quantity >= MAX_QUANTITY || purchasing || purchaseSuccess}
-								onclick={() => adjustQuantity(1)}
-								aria-label="Increase quantity"
-							>
-								+
-							</button>
-						</div>
-					{/if}
-
-					<button
-						type="button"
-						class="purchase-btn border-2 border-black rounded-lg px-4 py-2 font-bricolage text-base font-semibold {purchaseDisabled
-							? 'bg-transparent text-black/50 cursor-not-allowed'
-							: 'bg-[#ffa936] text-black cursor-pointer'}"
-						disabled={purchaseDisabled}
-						onclick={openConfirm}
-					>
-						{purchasing ? 'Purchasing...' : purchaseLabel}
-					</button>
-				</div>
+	{#if confirming}
+		<h2>Confirm order</h2>
+		<p>
+			{item.name}{selectedVariant ? ` (${selectedVariant.name})` : ''}{orderQuantity > 1 ? ` × ${orderQuantity}` : ''}
+		</p>
+		<dl>
+			<dt>Total</dt>
+			<dd>{totalCost}h</dd>
+			{#if balanceAfter !== null}
+				<dt>Balance after</dt>
+				<dd>{balanceAfter}h</dd>
 			{/if}
-		</div>
-	</div>
-</div>
+		</dl>
 
-{#if confirming && item}
-	<CheckoutConfirmModal
-		itemName={item.name}
-		variantName={selectedVariant?.name ?? null}
-		quantity={allowsQuantity ? quantity : 1}
-		{totalCost}
-		{balance}
-		{purchasing}
-		error={purchaseError}
-		onConfirm={handlePurchase}
-		onClose={() => (confirming = false)}
-	/>
+		<h3>Shipping to</h3>
+		{#if loadingAddress}
+			<p>Loading address...</p>
+		{:else if addressError}
+			<p>Couldn't load your address. Cancel and try again.</p>
+		{:else if address}
+			<p>
+				{recipient}<br />
+				{address.line1}<br />
+				{#if address.line2}{address.line2}<br />{/if}
+				{address.city}, {address.state} {address.postalCode}<br />
+				{address.country}
+			</p>
+			{#if address.nameSource === 'account'}
+				<p>This is your account name. Refresh from Hack Club to use the name on your address instead.</p>
+			{/if}
+		{:else}
+			<p>You don't have a shipping address yet. Add one on Hack Club, then refresh.</p>
+		{/if}
+		<p>
+			We ship to the primary address on your Hack Club account, using the name on that address.
+			<a href="https://auth.hackclub.com/" target="_blank" rel="noopener noreferrer">Edit it on Hack Club</a>,
+			then
+			<button type="button" disabled={refreshing || purchasing} onclick={refreshFromHackClub}>
+				{refreshing ? 'redirecting...' : 'refresh from Hack Club'}
+			</button>.
+		</p>
+
+		<form
+			onsubmit={(e) => {
+				e.preventDefault();
+				handlePurchase();
+			}}
+		>
+			<label>
+				Order notes (optional)
+				<textarea maxlength={ORDER_NOTES_MAX} disabled={purchasing} bind:value={orderNotes}></textarea>
+			</label>
+
+			{#if purchaseError}
+				<p>{purchaseError}</p>
+			{/if}
+
+			<button type="button" disabled={purchasing} onclick={() => (confirming = false)}>Cancel</button>
+			<button type="submit" disabled={confirmDisabled}>
+				{purchasing ? 'Purchasing...' : `Confirm (${totalCost}h)`}
+			</button>
+		</form>
+	{:else}
+		<form
+			onsubmit={(e) => {
+				e.preventDefault();
+				openConfirm();
+			}}
+		>
+			{#if item.variants.length > 0}
+				<label>
+					Variant
+					<select bind:value={selectedVariantId} disabled={purchasing || purchaseSuccess}>
+						{#each item.variants as variant (variant.variantId)}
+							<option value={variant.variantId}>{variant.name} ({variant.cost}h)</option>
+						{/each}
+					</select>
+				</label>
+			{/if}
+
+			{#if allowsQuantity}
+				<label>
+					Quantity
+					<input
+						type="number"
+						min="1"
+						max={MAX_QUANTITY}
+						step="1"
+						required
+						disabled={purchasing || purchaseSuccess}
+						bind:value={quantity}
+					/>
+				</label>
+			{/if}
+
+			<button type="submit" disabled={purchaseDisabled}>
+				{purchasing ? 'Purchasing...' : purchaseLabel}
+			</button>
+		</form>
+	{/if}
 {/if}
-
-<!-- Fixed UI -->
-<BackButton
-	onclick={goBack}
-	exiting={false}
-	flyIn={false}
-/>
-
-<style>
-	@keyframes fly-left-enter {
-		from { transform: translateX(-120vw); }
-		to   { transform: translateX(0); }
-	}
-	@keyframes fly-left-exit {
-		from { transform: translateX(0); }
-		to   { transform: translateX(-120vw); }
-	}
-	@keyframes fly-right-enter {
-		from { transform: translateX(120vw); }
-		to   { transform: translateX(0); }
-	}
-	@keyframes fly-right-exit {
-		from { transform: translateX(0); }
-		to   { transform: translateX(120vw); }
-	}
-	.image-area {
-		animation: fly-left-enter var(--enter-duration) var(--enter-easing) both;
-	}
-	.image-area.exiting {
-		animation: fly-left-exit var(--exit-duration) var(--exit-easing) both;
-	}
-	.detail-card {
-		animation: fly-right-enter var(--enter-duration) var(--enter-easing) both;
-	}
-	.detail-card.exiting {
-		animation: fly-right-exit var(--exit-duration) var(--exit-easing) both;
-	}
-	.purchase-btn {
-		transition: transform var(--juice-duration) var(--juice-easing);
-	}
-	.purchase-btn:hover:not(:disabled) {
-		transform: scale(var(--juice-scale));
-	}
-</style>
