@@ -43,6 +43,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 | | `NODE_ENV`, `PORT`, `CORS_ORIGIN`, `COOKIE_DOMAIN` | Cookie flags and CORS |
 | | `FRONTEND_URL` | Links in Slack, emails and Airtable. Defaults to `https://horizons.hackclub.com`. |
 | Login | `HACKCLUB_CLIENT_ID`, `HACKCLUB_CLIENT_SECRET`, `HACKCLUB_REDIRECT_URI`, `STATE_SECRET` | Logging in at all. The redirect URI must be `<gateway origin>/api/user/auth/callback`. |
+| | `HACKCLUB_AUTH_URL`, `HACKCLUB_OAUTH_SCOPES` | Optional. The Hack Club Auth server (default `https://auth.hackclub.com`) and the space-separated scopes to request. Previews set both for the staging instance. |
 | Hackatime | `HACKATIME_CLIENT_ID`, `HACKATIME_CLIENT_SECRET`, `HACKATIME_REDIRECT_URI`, `HACKATIME_API_KEY`, `HACKATIME_CUTOFF_DATE` | Linking Hackatime, counting hours, shipping. **Set the cutoff explicitly**: the code's fallback defaults disagree (`2026-02-21` vs `2025-10-10`). |
 | Uploads | `HC_CDN_API_KEY` | Screenshot uploads (400 without it) |
 | Optional | `SLACK_*`, `LOOPS_*`, `YSWS_*` (Airtable), `JOE_*` (fraud), `MANIFEST_*`, `GITHUB_TOKENS`, `LAPSE_API_TOKEN`, `URL_CHECK_WORKER_*`, `HALCEON_*`, `POSTHOG_*`, `DD_*` | Each integration quietly no-ops or warns when unset. Without `JOE_*` the fraud gate counts as passed. |

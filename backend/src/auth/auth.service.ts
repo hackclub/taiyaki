@@ -64,7 +64,10 @@ interface HackClubIdTokenClaims {
 @Injectable()
 export class AuthService {
   private readonly SESSION_EXPIRY_MS = 21 * 24 * 60 * 60 * 1000;
-  private readonly HACKCLUB_AUTH_URL = 'https://auth.hackclub.com';
+  // Previews point this at a staging Hack Club Auth instance.
+  private readonly HACKCLUB_AUTH_URL = (
+    process.env.HACKCLUB_AUTH_URL || 'https://auth.hackclub.com'
+  ).replace(/\/+$/, '');
   private readonly STATE_TTL_MS = 600000; // 10 minutes
   private jwks: jose.JWTVerifyGetKey | null = null;
 
