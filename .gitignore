@@ -1,4 +1,11 @@
 node_modules
-.next
-*.tsbuildinfo
-.env*.local
+.env
+generated
+
+backend/mail-service/certs/
+*.p12
+*.pfx
+*.pem
+.DS_Store
+
+/scripts/

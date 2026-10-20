@@ -1,15 +1,27 @@
 {
-  "name": "taiyaki",
-  "version": "0.1.0",
-  "private": true,
+  "name": "horizon",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start"
+    "dev": "concurrently -n \"GATEWAY,UNIFIED-API,UI,ADMIN\" -c \"cyan,magenta,yellow,green\" \"pnpm --filter gateway dev\" \"pnpm --filter backend dev\" \"pnpm --filter frontend dev\" \"pnpm --filter admin dev\"",
+    "build": "pnpm -r build",
+    "clean": "pnpm -r clean"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
   },
   "dependencies": {
-    "next": "^15.5.3",
-    "react": "^19.1.1",
-    "react-dom": "^19.1.1"
-  }
+    "pnpm": "^10.33.0",
+    "prisma": "^7.6.0"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.19.0",
+  "workspaces": [
+    "frontend",
+    "backend",
+    "gateway"
+  ]
 }

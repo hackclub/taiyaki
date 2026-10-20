@@ -1,0 +1,628 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  userId Int @id @default(autoincrement()) @map("user_id")
+
+  hcaId              String    @unique @map("hca_id")
+  firstName          String    @map("first_name")
+  lastName           String    @map("last_name")
+  email              String    @unique
+  birthday           DateTime? @db.Date
+  slackUserId        String?   @unique @map("slack_user_id")
+  slackUsername      String?   @map("slack_username")
+  verificationStatus String?   @map("verification_status")
+  phoneNumber         String?  @map("phone_number")
+  phoneNumberVerified Boolean? @map("phone_number_verified")
+
+  roles String[] @default(["user"])
+
+  onboardComplete Boolean   @default(false) @map("onboard_complete")
+  onboardedAt     DateTime? @map("onboarded_at")
+
+  addressLine1 String? @map("address_line_1")
+  addressLine2 String? @map("address_line_2")
+  city         String?
+  state        String?
+  country      String?
+  zipCode      String? @map("zip_code")
+  // Recipient name on the primary HCA address (REST /api/v1/me), which the
+  // OIDC address claim omits. Shipping uses it over firstName/lastName.
+  addressFirstName String? @map("address_first_name")
+  addressLastName  String? @map("address_last_name")
+
+  airtableRecId String? @map("airtable_rec_id")
+
+  hackatimeAccount     String?   @map("hackatime_account")
+  hackatimeAccessToken String?   @map("hackatime_access_token")
+  hackatimeStartDate   DateTime? @map("hackatime_start_date")
+
+  referralCode     String? @unique @map("referral_code")
+  referredByUserId Int?    @map("referred_by_user_id")
+  referredBy       User?   @relation("Referrals", fields: [referredByUserId], references: [userId])
+  referrals        User[]  @relation("Referrals")
+  rafflePos        String? @map("raffle_pos")
+  utmSource        String? @map("utm_source")
+
+  isFraud      Boolean @default(false) @map("is_fraud")
+  isSus        Boolean @default(false) @map("is_sus")
+  ageOverride  Boolean @default(false) @map("age_override")
+  // Admin-set escape hatch: skips the HCA identity-verification eligibility
+  // check when creating a submission. IDV is enforced for everyone else.
+  bypassIdv    Boolean @default(false) @map("bypass_idv")
+  adminComment String? @map("admin_comment") @db.VarChar(1000)
+
+  // Reviewer payout flags — superadmin-set, admin-dashboard-only (never exposed
+  // to the user). payoutsEnabled gates payouts entirely; boostedRateEnabled
+  // upgrades post-cutoff reviews from 1h/15 to 1h/5 (see ReviewerPayoutsService).
+  reviewerPayoutsEnabled     Boolean @default(false) @map("reviewer_payouts_enabled")
+  reviewerBoostedRateEnabled Boolean @default(false) @map("reviewer_boosted_rate_enabled")
+
+  // Banned users are blocked at the AuthGuard: existing sessions are rejected
+  // and new logins are refused. bannedReason is admin-only context.
+  banned       Boolean   @default(false) @map("banned")
+  bannedAt     DateTime? @map("banned_at")
+  bannedReason String?   @map("banned_reason") @db.VarChar(1000)
+
+  timezone       String?   @map("timezone")
+  currentStreak  Int       @default(0) @map("current_streak")
+  longestStreak  Int       @default(0) @map("longest_streak")
+  lastActiveDate DateTime? @map("last_active_date") @db.Date
+
+  // Stamped once when we send the "you hit 15 approved hours — buy your ticket"
+  // Loops email. Null means the email hasn't been sent; we never re-send.
+  ticketQualifyEmailSentAt DateTime? @map("ticket_qualify_email_sent_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  projects           Project[]
+  sessions           UserSession[]
+  hackatimeLinkOtps  HackatimeLinkOtp[]
+  transactions       Transaction[]
+  pinnedItem         PinnedItem?
+  pinnedEvent        PinnedEvent?
+  claimedSubmissions Submission[]        @relation("SubmissionClaimedBy")
+  dailyActivity      UserDailyActivity[]
+  announcementReads  AnnouncementRead[]
+  reviewerPayouts    ReviewerPayout[]
+
+  @@index([currentStreak(sort: Desc), lastActiveDate(sort: Desc), userId], name: "users_streak_leaderboard_idx")
+  @@map("users")
+}
+
+model UserDailyActivity {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  localDate DateTime @map("local_date") @db.Date
+  seconds   Int
+  qualified Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@unique([userId, localDate])
+  @@index([userId, localDate(sort: Desc)])
+  @@map("user_daily_activity")
+}
+
+model Project {
+  projectId            Int          @id @default(autoincrement()) @map("project_id")
+  userId               Int          @map("user_id")
+  projectType          ProjectType  @map("project_type")
+  createdAt            DateTime     @default(now()) @map("created_at")
+  updatedAt            DateTime     @updatedAt @map("updated_at")
+  approvedHours        Float?       @map("approved_hours")
+  description          String?      @db.VarChar(500)
+  hoursJustification   String?      @map("hours_justification") @db.Text
+  nowHackatimeHours    Float?       @map("now_hackatime_hours")
+  nowHackatimeProjects String[]     @map("now_hackatime_projects")
+  playableUrl          String?      @map("playable_url")
+  projectTitle         String       @map("project_title") @db.VarChar(30)
+  repoUrl              String?      @map("repo_url")
+  readmeUrl            String?      @map("readme_url")
+  journalUrl           String?      @map("journal_url")
+  screenshotUrl        String?      @map("screenshot_url")
+  isLocked             Boolean      @default(false) @map("is_locked")
+  adminComment         String?      @map("admin_comment") @db.VarChar(1000)
+  // Fraud review integration: stores the external review platform's project UUID
+  joeProjectId         String?      @map("joe_project_id")
+  // null = not yet reviewed; true = passed; false = auto-rejected
+  joeFraudPassed       Boolean?     @map("joe_fraud_passed")
+  joeFraudReviewedAt   DateTime?    @map("joe_fraud_reviewed_at")
+  joeTrustScore        Float?       @map("joe_trust_score")
+  joeJustification     String?      @map("joe_justification") @db.Text
+  joeOutcomeStatus     String?      @map("joe_outcome_status")
+  joeOutcomeReason     String?      @map("joe_outcome_reason") @db.Text
+  joeOutcomeRecordedAt DateTime?    @map("joe_outcome_recorded_at")
+  // Secondary fraud review: when true, the project is permanently rejected and
+  // all further submissions / edits are blocked. The user-facing reason is the
+  // latest submission's hoursJustification (the existing reviewer-feedback
+  // field); audit (who/when) lives in SubmissionAuditLog.
+  permReject           Boolean      @default(false) @map("perm_reject")
+  // Soft delete: set when the owner deletes the project. The row is preserved
+  // for audit (fraud history, hour math reconciliation) but every list/stat
+  // query filters it out, and its Hackatime project links no longer block
+  // others from being claimed.
+  deletedAt            DateTime?    @map("deleted_at")
+  user                 User         @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  submissions          Submission[]
+
+  @@index([userId])
+  @@index([deletedAt])
+  @@map("projects")
+}
+
+model Submission {
+  submissionId       Int                  @id @default(autoincrement()) @map("submission_id")
+  projectId          Int                  @map("project_id")
+  playableUrl        String?              @map("playable_url")
+  screenshotUrl      String?              @map("screenshot_url")
+  description        String?              @db.VarChar(500)
+  repoUrl            String?              @map("repo_url")
+  approvedHours      Float?               @map("approved_hours")
+  hackatimeHours     Float?               @map("hackatime_hours")
+  // Hours Hackatime attributed to AI-assisted / non-coding categories at the
+  // moment of review (see HackatimeService.AI_BREAKDOWN_CATEGORIES). Snapshotted
+  // from the live breakdown so the justification can be rebuilt later without
+  // re-querying Hackatime (whose numbers drift as the user keeps coding).
+  aiHours            Float?               @map("ai_hours")
+  // Whether the reviewer left the "reduce AI hours to 1/3" checkbox ticked.
+  // null = unknown (pre-dates the checkbox, or reviewed without breakdown data).
+  aiReductionApplied Boolean?             @map("ai_reduction_applied")
+  hoursJustification String?              @map("hours_justification") @db.Text
+  // Reconciled final outcome of both gates (reviewer + fraud).
+  // Stays `pending` until the state machine finalizes via SubmissionApprovalService.
+  approvalStatus     ApprovalStatus       @default(pending) @map("approval_status")
+  // Reviewer's independent decision. null = undecided, true = approve, false = reject.
+  reviewPassed       Boolean?             @map("review_passed")
+  // Raw reviewer analysis text — wrapped with boilerplate at finalization to build project.hoursJustification.
+  reviewerAnalysis   String?              @map("reviewer_analysis") @db.Text
+  // Reviewer's intent to send an email on finalization (honored when fraud-delayed finalization fires).
+  pendingSendEmail   Boolean              @default(false) @map("pending_send_email")
+  // True when fraud failed (`joeFraudPassed=false`), meaning the submission was silently
+  // rejected without notifying the user. User-facing responses map such rows back to 'pending'
+  // so fraud actors receive no feedback.
+  silentReject       Boolean              @default(false) @map("silent_reject")
+  reviewedBy         String?              @map("reviewed_by")
+  reviewedAt         DateTime?            @map("reviewed_at")
+  // Reviewer escalation — "Second review" (send to admin) moves the submission
+  // out of the regular reviewer queue into a secondary admin-only queue. The note is the
+  // reviewer's required explanation of why an admin needs to look at it.
+  // Cleared when an admin returns the submission to the reviewer queue; left
+  // in place once a verdict finalizes (the queue only shows pending rows).
+  sentToAdminAt      DateTime?            @map("sent_to_admin_at")
+  sentToAdminById    Int?                 @map("sent_to_admin_by_id")
+  sentToAdminNote    String?              @map("sent_to_admin_note") @db.Text
+  // When approvalStatus transitioned from pending to approved/rejected.
+  finalizedAt        DateTime?            @map("finalized_at")
+  airtableRecId      String?              @map("airtable_rec_id")
+  // Reviewer claim/lock — tracks who currently has this submission open in
+  // the review UI. claimHeartbeatAt is bumped while the page is open; once it
+  // goes stale (no heartbeat for ~90s) the claim is treated as released so
+  // the next reviewer can pick it up without manual intervention.
+  claimedById        Int?                 @map("claimed_by_id")
+  claimedAt          DateTime?            @map("claimed_at")
+  claimHeartbeatAt   DateTime?            @map("claim_heartbeat_at")
+  // Set when this review was counted toward a reviewer payout. Null = unpaid.
+  reviewerPayoutId   Int?                 @map("reviewer_payout_id")
+  createdAt          DateTime             @default(now()) @map("created_at")
+  updatedAt          DateTime             @updatedAt @map("updated_at")
+  project            Project              @relation(fields: [projectId], references: [projectId], onDelete: Cascade)
+  claimedBy          User?                @relation("SubmissionClaimedBy", fields: [claimedById], references: [userId], onDelete: SetNull)
+  reviewerPayout     ReviewerPayout?      @relation(fields: [reviewerPayoutId], references: [id], onDelete: SetNull)
+  auditLogs          SubmissionAuditLog[]
+  checklist          ReviewerChecklist?
+
+  @@index([projectId])
+  @@index([claimedById])
+  @@index([reviewerPayoutId])
+  @@map("submissions")
+}
+
+// One row per reviewer payout action — the audit trail linking an
+// AdminAdjustment transaction to the exact reviews it paid for (via
+// Submission.reviewerPayoutId). Counts are split by the July 13 2026 rate
+// cutoff even when the unboosted single-pool rate was applied.
+model ReviewerPayout {
+  id                   Int          @id @default(autoincrement())
+  reviewerUserId       Int          @map("reviewer_user_id")
+  hours                Float
+  reviewsCountedBefore Int          @map("reviews_counted_before")
+  reviewsCountedAfter  Int          @map("reviews_counted_after")
+  // Whether the reviewer's boosted 1h/5 rate was active for this payout.
+  boostedRateApplied   Boolean      @map("boosted_rate_applied")
+  transactionId        Int          @unique @map("transaction_id")
+  // Plain int, no FK — matches SubmissionAuditLog.adminId so deleting an
+  // admin never disturbs payout history.
+  createdByUserId      Int          @map("created_by_user_id")
+  createdAt            DateTime     @default(now()) @map("created_at")
+  reviewer             User         @relation(fields: [reviewerUserId], references: [userId], onDelete: Cascade)
+  transaction          Transaction  @relation(fields: [transactionId], references: [transactionId], onDelete: Cascade)
+  submissions          Submission[]
+
+  @@index([reviewerUserId])
+  @@map("reviewer_payouts")
+}
+
+model SubmissionAuditLog {
+  id            Int        @id @default(autoincrement())
+  submissionId  Int        @map("submission_id")
+  adminId       Int        @map("admin_id")
+  action        String // "review" or "update"
+  newStatus     String?    @map("new_status") // "approved", "rejected", or null for non-status updates
+  approvedHours Float?     @map("approved_hours")
+  changes       Json? // snapshot of fields changed
+  createdAt     DateTime   @default(now()) @map("created_at")
+  submission    Submission @relation(fields: [submissionId], references: [submissionId], onDelete: Cascade)
+
+  @@index([submissionId])
+  @@index([adminId])
+  @@map("submission_audit_logs")
+}
+
+model UserSession {
+  id        String   @id @default(uuid())
+  userId    Int      @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_sessions")
+}
+
+/// @deprecated Belongs to the archived mail module (see backend/archive/mail/).
+/// No code currently writes or reads this table. Kept until the new emailing
+/// module either reuses it or supplies a replacement; drop via migration then.
+model EmailJob {
+  id             String    @id @default(uuid())
+  recipientEmail String
+  subject        String
+  status         String    @default("pending")
+  scheduledFor   DateTime?
+  sentAt         DateTime?
+  failedAt       DateTime?
+  errorMessage   String?
+  metadata       Json?
+  lockedBy       String?
+  lockedAt       DateTime?
+  attempts       Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status])
+  @@index([recipientEmail])
+  @@index([createdAt])
+  @@index([scheduledFor])
+  @@index([lockedBy])
+  @@map("email_jobs")
+}
+
+model StickerToken {
+  id         String    @id @default(uuid())
+  email      String
+  token      String    @unique
+  rsvpNumber Int
+  isUsed     Boolean   @default(false)
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([token])
+  @@index([email])
+  @@map("sticker_tokens")
+}
+
+model HackatimeLinkOtp {
+  id        String    @id @default(uuid())
+  userId    Int       @map("user_id")
+  email     String
+  otpCode   String    @map("otp_code")
+  expiresAt DateTime  @map("expires_at")
+  isUsed    Boolean   @default(false) @map("is_used")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([otpCode])
+  @@map("hackatime_link_otps")
+}
+
+enum ProjectType {
+  windows_playable
+  mac_playable
+  linux_playable
+  web_playable
+  cross_platform_playable
+  hardware
+  mobile_app
+}
+
+enum ApprovalStatus {
+  pending
+  approved
+  rejected
+}
+
+model UsersAirtable {
+  email     String    @unique @map("email")
+  firstName String?   @map("first_name")
+  lastName  String?   @map("last_name")
+  code      Int?
+  birthday  DateTime? @db.Date
+
+  @@map("users_airtable")
+}
+
+model Shop {
+  shopId      Int        @id @default(autoincrement()) @map("shop_id")
+  slug        String     @unique @db.VarChar(50)
+  description String?    @db.VarChar(500)
+  isActive    Boolean    @default(true) @map("is_active")
+  isPublic    Boolean    @default(true) @map("is_public")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+  items       ShopItem[]
+
+  @@map("shops")
+}
+
+model ShopItem {
+  itemId       Int               @id @default(autoincrement()) @map("item_id")
+  shopId       Int               @map("shop_id")
+  name         String            @db.VarChar(100)
+  description  String?           @db.VarChar(500)
+  imageUrl     String?           @map("image_url")
+  cost         Float
+  regions      String[]          @default([])
+  maxPerUser   Int?              @map("max_per_user")
+  enableDebt   Boolean           @default(false) @map("enable_debt")
+  isActive     Boolean           @default(true) @map("is_active")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  shop         Shop              @relation(fields: [shopId], references: [shopId], onDelete: Cascade)
+  transactions Transaction[]
+  variants     ShopItemVariant[]
+  pinnedBy     PinnedItem[]
+
+  @@index([shopId])
+  @@map("shop_items")
+}
+
+model ShopItemVariant {
+  variantId    Int           @id @default(autoincrement()) @map("variant_id")
+  itemId       Int           @map("item_id")
+  name         String        @db.VarChar(100)
+  cost         Float
+  isActive     Boolean       @default(true) @map("is_active")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  item         ShopItem      @relation(fields: [itemId], references: [itemId], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@index([itemId])
+  @@map("shop_item_variants")
+}
+
+model Transaction {
+  transactionId   Int              @id @default(autoincrement()) @map("transaction_id")
+  userId          Int              @map("user_id")
+  kind            TransactionKind  @default(ShopItem)
+  itemId          Int?             @map("item_id")
+  variantId       Int?             @map("variant_id")
+  eventId         Int?             @map("event_id")
+  itemDescription String           @map("item_description") @db.VarChar(500)
+  cost            Float
+  isFulfilled     Boolean          @default(false) @map("is_fulfilled")
+  fulfilledAt     DateTime?        @map("fulfilled_at")
+  refundedAt      DateTime?        @map("refunded_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  airtableRecId   String?          @map("airtable_rec_id")
+  orderNotes      String?          @map("order_notes") @db.VarChar(1000)
+  user            User             @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  item            ShopItem?        @relation(fields: [itemId], references: [itemId], onDelete: Cascade)
+  variant         ShopItemVariant? @relation(fields: [variantId], references: [variantId], onDelete: SetNull)
+  event           Event?           @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+  reviewerPayouts ReviewerPayout[]
+
+  @@unique([userId, eventId, kind], name: "uniq_user_event_kind")
+  @@index([userId])
+  @@index([itemId])
+  @@index([variantId])
+  @@index([eventId])
+  @@map("transactions")
+}
+
+enum TransactionKind {
+  ShopItem
+  EventRsvp
+  EventTicket
+  AdminAdjustment
+}
+
+model GiftCode {
+  id              String    @id @default(uuid())
+  code            String    @unique
+  email           String
+  firstName       String?   @map("first_name")
+  lastName        String?   @map("last_name")
+  itemDescription String    @map("item_description") @db.VarChar(500)
+  imageUrl        String    @map("image_url")
+  filloutUrl      String    @map("fillout_url")
+  isClaimed       Boolean   @default(false) @map("is_claimed")
+  claimedAt       DateTime? @map("claimed_at")
+  /// @deprecated Written by the archived mail module (see backend/archive/mail/).
+  /// No code currently writes this; the new emailing module should populate it
+  /// or supply a replacement timestamp. Drop via migration once decided.
+  emailSentAt     DateTime? @map("email_sent_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@index([code])
+  @@index([email])
+  @@map("gift_codes")
+}
+
+model ReviewerChecklist {
+  id           Int        @id @default(autoincrement())
+  submissionId Int        @unique @map("submission_id")
+  checkedItems Json       @default("[]") @map("checked_items") // array of checked item indices
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+  submission   Submission @relation(fields: [submissionId], references: [submissionId], onDelete: Cascade)
+
+  @@map("reviewer_checklists")
+}
+
+model PinnedItem {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique @map("user_id")
+  itemId    Int      @map("item_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  item      ShopItem @relation(fields: [itemId], references: [itemId], onDelete: Cascade)
+
+  @@index([itemId])
+  @@map("pinned_items")
+}
+
+model Event {
+  eventId         Int           @id @default(autoincrement()) @map("event_id")
+  slug            String        @unique @db.VarChar(100)
+  title           String        @db.VarChar(200)
+  description     String?       @db.VarChar(1000)
+  imageUrl        String?       @map("image_url")
+  location        String?       @db.VarChar(300)
+  country         String?       @db.VarChar(100)
+  startDate       DateTime      @map("start_date") @db.Date
+  endDate         DateTime      @map("end_date") @db.Date
+  hourCost        Float         @map("hour_cost")
+  // Minimum approved hours a user must have earned before they can buy a ticket.
+  // Column name preserved from the old two-step RSVP/ticket flow.
+  ticketThreshold Float?        @map("rsvp_cost")
+  ticketCost      Float?        @map("ticket_cost")
+  ticketEnabled   Boolean       @default(false) @map("ticket_enabled")
+  isActive        Boolean       @default(true) @map("is_active")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+  pinnedBy        PinnedEvent[]
+  transactions    Transaction[]
+
+  @@map("events")
+}
+
+model CommunityEvent {
+  communityEventId String   @id @default(uuid()) @map("community_event_id")
+  name             String   @db.VarChar(200)
+  start            DateTime @db.Timestamptz(6)
+  end              DateTime @db.Timestamptz(6)
+  tagline          String?  @db.VarChar(300)
+  joinInfo         String?  @map("join_info") @db.Text
+  actionUrl        String?  @map("action_url") @db.VarChar(2000)
+  actionLabel      String?  @map("action_label") @db.VarChar(100)
+  description      String?  @db.Text
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@index([start])
+  @@map("community_events")
+}
+
+model PinnedEvent {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique @map("user_id")
+  eventId   Int      @map("event_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  event     Event    @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
+
+  @@index([eventId])
+  @@map("pinned_events")
+}
+
+model Announcement {
+  announcementId Int      @id @default(autoincrement()) @map("announcement_id")
+  title          String   @db.VarChar(200)
+  previewText    String   @map("preview_text") @db.VarChar(500)
+  body           String   @db.Text
+  // Auto-open the detail modal on the user's next app load, until read.
+  showOnOpen     Boolean  @default(false) @map("show_on_open")
+  // Surface as the floating top-right tag (only the most recent one shows).
+  showAsTag      Boolean  @default(false) @map("show_as_tag")
+  // Unpublished announcements are hidden from users but kept for admins.
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  // Event tags by slug. Empty = global (shown to everyone); otherwise shown only
+  // to users whose pinned event slug is in this list. Stored as a scalar array
+  // (like Project.nowHackatimeProjects) — events are a small, stable set and we
+  // never query the reverse, so a join table isn't worth it.
+  eventSlugs String[] @map("event_slugs")
+
+  reads AnnouncementRead[]
+
+  @@index([isActive, createdAt(sort: Desc)])
+  @@map("announcements")
+}
+
+model AnnouncementRead {
+  id             Int          @id @default(autoincrement())
+  userId         Int          @map("user_id")
+  announcementId Int          @map("announcement_id")
+  readAt         DateTime     @default(now()) @map("read_at")
+  user           User         @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  announcement   Announcement @relation(fields: [announcementId], references: [announcementId], onDelete: Cascade)
+
+  @@unique([userId, announcementId])
+  @@index([announcementId])
+  @@map("announcement_reads")
+}
+
+model GlobalSettings {
+  id                  String    @id @default("global")
+  // "Submission freeze": blocks submissions for everyone EXCEPT users in
+  // submissionWhitelist.
+  submissionsFrozen   Boolean   @default(false) @map("submissions_frozen")
+  submissionsFrozenAt DateTime? @map("submissions_frozen_at")
+  submissionsFrozenBy String?   @map("submissions_frozen_by")
+  // "Total submission freeze": blocks submissions for EVERYONE, ignoring the
+  // whitelist. Takes precedence over submissionsFrozen.
+  totalSubmissionsFrozen   Boolean   @default(false) @map("total_submissions_frozen")
+  totalSubmissionsFrozenAt DateTime? @map("total_submissions_frozen_at")
+  totalSubmissionsFrozenBy String?   @map("total_submissions_frozen_by")
+  // User IDs allowed to submit while submissionsFrozen is on (superadmin-managed).
+  submissionWhitelist Int[]     @default([]) @map("submission_whitelist")
+  // "Shop disabled": blocks purchases for everyone EXCEPT users in
+  // shopWhitelist. Items stay browsable; only checkout is gated.
+  shopDisabled   Boolean   @default(false) @map("shop_disabled")
+  shopDisabledAt DateTime? @map("shop_disabled_at")
+  shopDisabledBy String?   @map("shop_disabled_by")
+  // User IDs allowed to purchase while shopDisabled is on (superadmin-managed).
+  shopWhitelist  Int[]     @default([]) @map("shop_whitelist")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  @@map("global_settings")
+}
+
+model HistoricalMetric {
+  id        Int      @id @default(autoincrement())
+  date      DateTime @db.Timestamptz(6)
+  metric    String   @db.VarChar(100)
+  value     Json
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([date, metric])
+  @@index([metric])
+  @@map("historical_metrics")
+}
