@@ -8,7 +8,8 @@ COPY backend/package.json ./backend/
 RUN pnpm install --frozen-lockfile --filter backend
 COPY backend/prisma ./backend/prisma
 COPY backend/prisma.config.ts ./backend/prisma.config.ts
-RUN pnpm --filter backend exec prisma generate
+# prisma.config.ts requires DATABASE_URL, but generate never connects: any URL will do.
+RUN DATABASE_URL=postgresql://build@localhost/build pnpm --filter backend exec prisma generate
 COPY backend/src ./backend/src
 COPY backend/tsconfig*.json ./backend/
 COPY backend/nest-cli.json ./backend/
