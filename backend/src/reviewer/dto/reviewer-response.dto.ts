@@ -23,17 +23,6 @@ export class ScopedUserResponse {
 
   @ApiProperty({ type: String, nullable: true })
   country: string | null;
-
-  /**
-   * Slug of the sub-event the user has pinned (their chosen cohort). Lets
-   * reviewers scope the gallery by event. Null when the user hasn't pinned one.
-   */
-  @ApiProperty({ type: String, nullable: true })
-  eventSlug: string | null;
-
-  /** Human-readable title for the pinned event; pairs with `eventSlug`. */
-  @ApiProperty({ type: String, nullable: true })
-  eventTitle: string | null;
 }
 
 class QueueProjectResponse {
@@ -136,18 +125,6 @@ export class QueueItemResponse {
 
   @ApiProperty({ type: QueueProjectResponse })
   project: QueueProjectResponse;
-
-  @ApiProperty({
-    description:
-      "True when the project owner holds an EventTicket transaction for their pinned event.",
-  })
-  boughtTicket: boolean;
-
-  @ApiProperty({
-    description:
-      "True when the owner hasn't bought yet but their approved+pending hours would clear the pinned event's ticket threshold.",
-  })
-  canBuyTicketIfApproved: boolean;
 
   @ApiProperty({ type: ClaimInfoResponse, nullable: true })
   claim: ClaimInfoResponse | null;

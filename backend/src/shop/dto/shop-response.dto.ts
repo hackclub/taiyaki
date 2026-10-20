@@ -152,20 +152,6 @@ class TransactionVariantSummary {
   name: string;
 }
 
-class TransactionEventSummary {
-  @ApiProperty()
-  eventId: number;
-
-  @ApiProperty()
-  title: string;
-
-  @ApiProperty()
-  slug: string;
-
-  @ApiPropertyOptional({ type: String, nullable: true })
-  imageUrl?: string | null;
-}
-
 class TransactionUserSummary {
   @ApiProperty()
   userId: number;
@@ -206,7 +192,7 @@ export class UserTransactionResponse {
   userId: number;
 
   @ApiProperty({
-    enum: ['ShopItem', 'EventRsvp', 'EventTicket', 'AdminAdjustment'],
+    enum: ['ShopItem', 'AdminAdjustment'],
   })
   kind: string;
 
@@ -216,11 +202,8 @@ export class UserTransactionResponse {
   @ApiProperty({ type: Number, nullable: true })
   variantId: number | null;
 
-  @ApiProperty({ type: Number, nullable: true })
-  eventId: number | null;
-
   // Denormalized label, always present — used as a fallback name for
-  // transactions without a linked shop item (event tickets, adjustments).
+  // transactions without a linked shop item (adjustments).
   @ApiProperty()
   itemDescription: string;
 
@@ -247,9 +230,6 @@ export class UserTransactionResponse {
 
   @ApiProperty({ type: TransactionVariantSummary, nullable: true })
   variant: TransactionVariantSummary | null;
-
-  @ApiProperty({ type: TransactionEventSummary, nullable: true })
-  event: TransactionEventSummary | null;
 }
 
 export class AdminTransactionResponse extends UserTransactionResponse {

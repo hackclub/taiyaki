@@ -33,7 +33,6 @@ export class AnnouncementsService {
         showOnOpen: dto.showOnOpen ?? false,
         showAsTag: dto.showAsTag ?? false,
         isActive: dto.isActive ?? true,
-        eventSlugs: dto.eventSlugs ?? [],
       },
     });
     return this.toAdminResponse(a);
@@ -55,8 +54,6 @@ export class AnnouncementsService {
         showOnOpen: dto.showOnOpen,
         showAsTag: dto.showAsTag,
         isActive: dto.isActive,
-        // Replace the whole tag set only when eventSlugs is explicitly provided.
-        ...(dto.eventSlugs !== undefined ? { eventSlugs: dto.eventSlugs } : {}),
       },
     });
     return this.toAdminResponse(a);
@@ -74,32 +71,13 @@ export class AnnouncementsService {
 
   // ---- User -----------------------------------------------------------------
 
-  /**
-   * Announcements visible to a user: active ones that are either global
-   * (no event tags) or tagged for the user's currently pinned event slug.
-   */
+  /** Active announcements, with the user's read state. */
   async listForUser(userId: number) {
-    const pinned = await this.prisma.pinnedEvent.findUnique({
-      where: { userId },
-      select: { event: { select: { slug: true } } },
-    });
-    const pinnedSlug = pinned?.event?.slug ?? null;
-
     const rows = await this.prisma.announcement.findMany({
-      where: {
-        isActive: true,
-        OR: [
-          { eventSlugs: { isEmpty: true } },
-          ...(pinnedSlug ? [{ eventSlugs: { has: pinnedSlug } }] : []),
-        ],
-      },
+      where: { isActive: true },
       orderBy: { createdAt: 'desc' },
       include: { reads: { where: { userId }, select: { id: true } } },
     });
-
-    // Resolve slug -> title for the event pills in one batch query.
-    const slugs = [...new Set(rows.flatMap((r) => r.eventSlugs))];
-    const titleMap = await this.slugTitleMap(slugs);
 
     return rows.map((a) => ({
       announcementId: a.announcementId,
@@ -109,7 +87,6 @@ export class AnnouncementsService {
       showOnOpen: a.showOnOpen,
       showAsTag: a.showAsTag,
       createdAt: a.createdAt,
-      events: a.eventSlugs.map((slug) => ({ slug, title: titleMap[slug] ?? slug })),
       isRead: a.reads.length > 0,
     }));
   }
@@ -130,15 +107,6 @@ export class AnnouncementsService {
 
   // ---- Helpers --------------------------------------------------------------
 
-  private async slugTitleMap(slugs: string[]): Promise<Record<string, string>> {
-    if (!slugs.length) return {};
-    const events = await this.prisma.event.findMany({
-      where: { slug: { in: slugs } },
-      select: { slug: true, title: true },
-    });
-    return Object.fromEntries(events.map((e) => [e.slug, e.title]));
-  }
-
   private toAdminResponse(a: any) {
     return {
       announcementId: a.announcementId,
@@ -150,7 +118,6 @@ export class AnnouncementsService {
       isActive: a.isActive,
       createdAt: a.createdAt,
       updatedAt: a.updatedAt,
-      eventSlugs: a.eventSlugs,
     };
   }
 }

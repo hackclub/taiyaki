@@ -11,7 +11,6 @@ import {
   ParseIntPipe,
   Delete,
   Post,
-  NotFoundException,
   UseInterceptors,
   UploadedFile,
   BadRequestException,
@@ -60,7 +59,6 @@ import {
   AdminStatsResponse,
   BackfillResponse,
   StreakBackfillResponse,
-  AdminEventStatsResponse,
   ImportCsvResponse,
   ProjectOwnerHackatimeProjectsResponse,
   FraudQueueResponse,
@@ -373,37 +371,13 @@ export class AdminController {
     return this.streakService.backfillAllUsers(fromYmd);
   }
 
-  @Get('events/:slug/stats')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.EventViewer)
-  @ApiOkResponse({ type: AdminEventStatsResponse })
-  async getEventStats(@Param('slug') slug: string) {
-    const stats = await this.adminService.getEventStats(slug);
-    if (!stats) throw new NotFoundException('Event not found');
-    return stats;
-  }
-
-  @Get('events/:slug/export.csv')
-  @UseGuards(RolesGuard)
-  @Roles(Role.Admin, Role.EventViewer)
-  @Header('Content-Type', 'text/csv')
-  @ApiProduces('text/csv')
-  async exportEventCsv(@Param('slug') slug: string, @Res() res: Response) {
-    const csv = await this.adminService.exportEventCsv(slug);
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="horizons-event-${slug}.csv"`,
-    );
-    res.send(csv);
-  }
-
   @Get('transactions')
   @UseGuards(RolesGuard)
   @Roles(Role.Admin)
   @ApiQuery({
     name: 'kind',
     required: false,
-    enum: ['ShopItem', 'EventTicket', 'AdminAdjustment'],
+    enum: ['ShopItem', 'AdminAdjustment'],
   })
   @ApiQuery({ name: 'userId', required: false, type: Number })
   @ApiQuery({ name: 'fulfilled', required: false, type: Boolean })
@@ -411,7 +385,7 @@ export class AdminController {
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiOkResponse({ type: LedgerResponse })
   async getTransactionLedger(
-    @Query('kind') kind?: 'ShopItem' | 'EventTicket' | 'AdminAdjustment',
+    @Query('kind') kind?: 'ShopItem' | 'AdminAdjustment',
     @Query('userId') userId?: string,
     @Query('fulfilled') fulfilled?: string,
     @Query('refunded') refunded?: string,
@@ -443,7 +417,7 @@ export class AdminController {
   @ApiQuery({
     name: 'kind',
     required: false,
-    enum: ['ShopItem', 'EventTicket', 'AdminAdjustment'],
+    enum: ['ShopItem', 'AdminAdjustment'],
   })
   @ApiQuery({ name: 'fulfilled', required: false, type: Boolean })
   @ApiQuery({ name: 'refunded', required: false, type: Boolean })
@@ -460,7 +434,7 @@ export class AdminController {
   @Header('Cache-Control', 'no-store')
   @ApiProduces('text/csv')
   async exportTransactionLedger(
-    @Query('kind') kind?: 'ShopItem' | 'EventTicket' | 'AdminAdjustment',
+    @Query('kind') kind?: 'ShopItem' | 'AdminAdjustment',
     @Query('fulfilled') fulfilled?: string,
     @Query('refunded') refunded?: string,
     @Query('q') q?: string,

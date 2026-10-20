@@ -1,13 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-export class AnnouncementEventTag {
-  @ApiProperty()
-  slug: string;
-
-  @ApiProperty()
-  title: string;
-}
-
 /** Admin-facing shape — full record including publish state. */
 export class AnnouncementResponse {
   @ApiProperty()
@@ -36,9 +28,6 @@ export class AnnouncementResponse {
 
   @ApiProperty()
   updatedAt: Date;
-
-  @ApiProperty({ type: [String] })
-  eventSlugs: string[];
 }
 
 /** User-facing shape — adds per-user `isRead`, omits publish/admin state. */
@@ -63,9 +52,6 @@ export class UserAnnouncementResponse {
 
   @ApiProperty()
   createdAt: Date;
-
-  @ApiProperty({ type: [AnnouncementEventTag] })
-  events: AnnouncementEventTag[];
 
   @ApiProperty()
   isRead: boolean;

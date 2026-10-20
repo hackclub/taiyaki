@@ -25,8 +25,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../auth/enums/role.enum';
 
-// User-facing: any authenticated user. Server scopes results to the caller's
-// pinned event, so no event identifier is accepted from the client.
+// User-facing: any authenticated user.
 @Controller('api/announcements/auth')
 export class AnnouncementsAuthController {
   constructor(private service: AnnouncementsService) {}

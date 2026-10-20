@@ -76,10 +76,6 @@ model User {
   longestStreak  Int       @default(0) @map("longest_streak")
   lastActiveDate DateTime? @map("last_active_date") @db.Date
 
-  // Stamped once when we send the "you hit 15 approved hours — buy your ticket"
-  // Loops email. Null means the email hasn't been sent; we never re-send.
-  ticketQualifyEmailSentAt DateTime? @map("ticket_qualify_email_sent_at")
-
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -88,7 +84,6 @@ model User {
   hackatimeLinkOtps  HackatimeLinkOtp[]
   transactions       Transaction[]
   pinnedItem         PinnedItem?
-  pinnedEvent        PinnedEvent?
   claimedSubmissions Submission[]        @relation("SubmissionClaimedBy")
   dailyActivity      UserDailyActivity[]
   announcementReads  AnnouncementRead[]
@@ -419,7 +414,6 @@ model Transaction {
   kind            TransactionKind  @default(ShopItem)
   itemId          Int?             @map("item_id")
   variantId       Int?             @map("variant_id")
-  eventId         Int?             @map("event_id")
   itemDescription String           @map("item_description") @db.VarChar(500)
   cost            Float
   isFulfilled     Boolean          @default(false) @map("is_fulfilled")
@@ -431,21 +425,16 @@ model Transaction {
   user            User             @relation(fields: [userId], references: [userId], onDelete: Cascade)
   item            ShopItem?        @relation(fields: [itemId], references: [itemId], onDelete: Cascade)
   variant         ShopItemVariant? @relation(fields: [variantId], references: [variantId], onDelete: SetNull)
-  event           Event?           @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
   reviewerPayouts ReviewerPayout[]
 
-  @@unique([userId, eventId, kind], name: "uniq_user_event_kind")
   @@index([userId])
   @@index([itemId])
   @@index([variantId])
-  @@index([eventId])
   @@map("transactions")
 }
 
 enum TransactionKind {
   ShopItem
-  EventRsvp
-  EventTicket
   AdminAdjustment
 }
 
@@ -495,31 +484,6 @@ model PinnedItem {
   @@map("pinned_items")
 }
 
-model Event {
-  eventId         Int           @id @default(autoincrement()) @map("event_id")
-  slug            String        @unique @db.VarChar(100)
-  title           String        @db.VarChar(200)
-  description     String?       @db.VarChar(1000)
-  imageUrl        String?       @map("image_url")
-  location        String?       @db.VarChar(300)
-  country         String?       @db.VarChar(100)
-  startDate       DateTime      @map("start_date") @db.Date
-  endDate         DateTime      @map("end_date") @db.Date
-  hourCost        Float         @map("hour_cost")
-  // Minimum approved hours a user must have earned before they can buy a ticket.
-  // Column name preserved from the old two-step RSVP/ticket flow.
-  ticketThreshold Float?        @map("rsvp_cost")
-  ticketCost      Float?        @map("ticket_cost")
-  ticketEnabled   Boolean       @default(false) @map("ticket_enabled")
-  isActive        Boolean       @default(true) @map("is_active")
-  createdAt       DateTime      @default(now()) @map("created_at")
-  updatedAt       DateTime      @updatedAt @map("updated_at")
-  pinnedBy        PinnedEvent[]
-  transactions    Transaction[]
-
-  @@map("events")
-}
-
 model CommunityEvent {
   communityEventId String   @id @default(uuid()) @map("community_event_id")
   name             String   @db.VarChar(200)
@@ -538,18 +502,6 @@ model CommunityEvent {
   @@map("community_events")
 }
 
-model PinnedEvent {
-  id        Int      @id @default(autoincrement())
-  userId    Int      @unique @map("user_id")
-  eventId   Int      @map("event_id")
-  createdAt DateTime @default(now()) @map("created_at")
-  user      User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
-  event     Event    @relation(fields: [eventId], references: [eventId], onDelete: Cascade)
-
-  @@index([eventId])
-  @@map("pinned_events")
-}
-
 model Announcement {
   announcementId Int      @id @default(autoincrement()) @map("announcement_id")
   title          String   @db.VarChar(200)
@@ -563,12 +515,6 @@ model Announcement {
   isActive       Boolean  @default(true) @map("is_active")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
-
-  // Event tags by slug. Empty = global (shown to everyone); otherwise shown only
-  // to users whose pinned event slug is in this list. Stored as a scalar array
-  // (like Project.nowHackatimeProjects) — events are a small, stable set and we
-  // never query the reverse, so a join table isn't worth it.
-  eventSlugs String[] @map("event_slugs")
 
   reads AnnouncementRead[]
 

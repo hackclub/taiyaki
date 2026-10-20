@@ -15,7 +15,6 @@ import { LoopsService } from '../loops/loops.service';
 import { BalanceService } from '../balance/balance.service';
 import { AirtableService } from '../airtable/airtable.service';
 import { AUDIT_ACTIONS } from '../submission-approval/audit-actions';
-import { computeUserTicketStatuses } from '../utils/ticket-status';
 import { Prisma } from '../../generated/prisma/client';
 import * as Papa from 'papaparse';
 
@@ -834,14 +833,11 @@ export class AdminService {
       ? Math.round(((avg7 - avgPrev7) / avgPrev7) * 10000) / 100
       : 0;
 
-    const dauPerEvent = await this.computeDauPerEvent();
-
     const dau = {
       yesterday: dauYesterday,
       avg7: Math.round(avg7 * 10) / 10,
       avg30: Math.round(avg30 * 10) / 10,
       growthPercent7: dauGrowthPercent,
-      perEvent: dauPerEvent,
     };
 
     return {
@@ -874,51 +870,6 @@ export class AdminService {
     };
   }
 
-  private async computeDauPerEvent() {
-    // Read yesterday's per-event DAU from the snapshot table. The snapshot job
-    // derives both top-level DAU and the per-event breakdown from the same
-    // Hackatime activity data, so per-event sums reconcile with the overall
-    // DAU. Showing today's value would be a partial mid-stream count and
-    // wouldn't match the Hackatime-based top metric.
-    const yesterdayStart = new Date();
-    yesterdayStart.setUTCHours(0, 0, 0, 0);
-    yesterdayStart.setUTCDate(yesterdayStart.getUTCDate() - 1);
-
-    const rows = await this.prisma.historicalMetric.findMany({
-      where: {
-        date: yesterdayStart,
-        metric: { startsWith: 'dau_event.' },
-      },
-    });
-
-    if (rows.length === 0) return [];
-
-    const slugToCount = new Map<string, number>();
-    for (const row of rows) {
-      const slug = row.metric.slice('dau_event.'.length);
-      const count = typeof row.value === 'number' ? row.value : Number(row.value) || 0;
-      if (count > 0) slugToCount.set(slug, count);
-    }
-
-    if (slugToCount.size === 0) return [];
-
-    const events = await this.prisma.event.findMany({
-      where: { slug: { in: [...slugToCount.keys()] } },
-      select: { eventId: true, title: true, slug: true, startDate: true, endDate: true },
-    });
-
-    return events
-      .map((e) => ({
-        eventId: e.eventId,
-        title: e.title,
-        slug: e.slug,
-        count: slugToCount.get(e.slug) ?? 0,
-        startDate: e.startDate?.toISOString() ?? null,
-        endDate: e.endDate?.toISOString() ?? null,
-      }))
-      .sort((a, b) => b.count - a.count);
-  }
-
   private async computeFunnel() {
     const [
       totalUsers,
@@ -930,10 +881,7 @@ export class AdminService {
       submitted10PlusHours,
       atLeast1ApprovedHour,
       approved10Plus,
-      canBuyTicket,
       approved60Plus,
-      boughtTicket,
-      perEvent,
     ] = await Promise.all([
       this.prisma.user.count(),
       this.prisma.user.count({ where: { hackatimeAccount: { not: null } } }),
@@ -952,17 +900,7 @@ export class AdminService {
         where: { projects: { some: { deletedAt: null, approvedHours: { gte: 1 } } } },
       }),
       this.countUsersWithApprovedHoursGte(10),
-      // "Can buy ticket" is scoped to each user's pinned event: their approved
-      // hours must clear that specific event's ticketThreshold (null = no gate).
-      // Users without a pinned event are excluded. Deliberately approved-hours
-      // based, unlike the live buyTicket gate (which uses balance) — the funnel
-      // needs Bought ⊆ CanBuy, and buying spends balance below the bar.
-      this.countUsersWhoCanBuyTheirPinnedTicket(),
       this.countUsersWithApprovedHoursGte(60),
-      this.prisma.user.count({
-        where: { transactions: { some: { kind: 'EventTicket' } } },
-      }),
-      this.computeFunnelPerEvent(),
     ]);
 
     return {
@@ -975,132 +913,8 @@ export class AdminService {
       submitted10PlusHours,
       atLeast1ApprovedHour,
       approved10Plus,
-      canBuyTicket,
       approved60Plus,
-      boughtTicket,
-      perEvent,
     };
-  }
-
-  private async computeFunnelPerEvent() {
-    // Same funnel as `computeFunnel`, but scoped to the users who pinned each
-    // event. Done in one query so the page doesn't need N round trips as more
-    // events are added. Ticket purchases are scoped to *this* event's tickets
-    // via the event_tickets CTE — buying a ticket to a different event
-    // shouldn't count for this row.
-    const rows = await this.prisma.$queryRaw<
-      Array<{
-        event_id: number;
-        title: string;
-        slug: string;
-        total_users: bigint;
-        has_hackatime: bigint;
-        created_project: bigint;
-        linked_hackatime_project: bigint;
-        project_10_plus_hours: bigint;
-        at_least_1_submission: bigint;
-        submitted_10_plus_hours: bigint;
-        at_least_1_approved_hour: bigint;
-        approved_10_plus: bigint;
-        can_buy_ticket: bigint;
-        approved_60_plus: bigint;
-        bought_ticket: bigint;
-      }>
-    >`
-      WITH user_metrics AS (
-        SELECT
-          u.user_id,
-          (u.hackatime_account IS NOT NULL) AS has_hackatime,
-          EXISTS (
-            SELECT 1 FROM projects p WHERE p.user_id = u.user_id AND p.deleted_at IS NULL
-          ) AS has_project,
-          EXISTS (
-            SELECT 1 FROM projects p
-            WHERE p.user_id = u.user_id
-              AND p.deleted_at IS NULL
-              AND COALESCE(array_length(p.now_hackatime_projects, 1), 0) > 0
-          ) AS linked_hackatime_project,
-          EXISTS (
-            SELECT 1 FROM projects p
-            WHERE p.user_id = u.user_id AND p.deleted_at IS NULL AND p.now_hackatime_hours >= 10
-          ) AS project_10h,
-          EXISTS (
-            SELECT 1 FROM projects p
-            INNER JOIN submissions s ON s.project_id = p.project_id
-            WHERE p.user_id = u.user_id AND p.deleted_at IS NULL
-          ) AS has_submission,
-          EXISTS (
-            SELECT 1 FROM projects p
-            WHERE p.user_id = u.user_id AND p.deleted_at IS NULL AND p.approved_hours >= 1
-          ) AS has_1h_approved,
-          COALESCE(
-            (
-              SELECT SUM(p.now_hackatime_hours)
-              FROM projects p
-              WHERE p.user_id = u.user_id
-                AND p.deleted_at IS NULL
-                AND EXISTS (
-                  SELECT 1 FROM submissions s
-                  WHERE s.project_id = p.project_id
-                    AND s.approval_status IN ('pending', 'approved')
-                )
-            ),
-            0
-          ) AS submitted_total,
-          COALESCE(
-            (SELECT SUM(p.approved_hours) FROM projects p WHERE p.user_id = u.user_id AND p.deleted_at IS NULL),
-            0
-          ) AS approved_total
-        FROM users u
-      ),
-      event_tickets AS (
-        SELECT DISTINCT user_id, event_id
-        FROM transactions
-        WHERE kind = 'EventTicket' AND event_id IS NOT NULL
-      )
-      SELECT
-        e.event_id,
-        e.title,
-        e.slug,
-        COUNT(*) AS total_users,
-        COUNT(*) FILTER (WHERE um.has_hackatime) AS has_hackatime,
-        COUNT(*) FILTER (WHERE um.has_project) AS created_project,
-        COUNT(*) FILTER (WHERE um.linked_hackatime_project) AS linked_hackatime_project,
-        COUNT(*) FILTER (WHERE um.project_10h) AS project_10_plus_hours,
-        COUNT(*) FILTER (WHERE um.has_submission) AS at_least_1_submission,
-        COUNT(*) FILTER (WHERE um.submitted_total >= 10) AS submitted_10_plus_hours,
-        COUNT(*) FILTER (WHERE um.has_1h_approved) AS at_least_1_approved_hour,
-        COUNT(*) FILTER (WHERE um.approved_total >= 10) AS approved_10_plus,
-        COUNT(*) FILTER (
-          WHERE e.rsvp_cost IS NULL OR um.approved_total >= e.rsvp_cost
-        ) AS can_buy_ticket,
-        COUNT(*) FILTER (WHERE um.approved_total >= 60) AS approved_60_plus,
-        COUNT(*) FILTER (WHERE et.user_id IS NOT NULL) AS bought_ticket
-      FROM pinned_events pe
-      INNER JOIN events e ON e.event_id = pe.event_id
-      INNER JOIN user_metrics um ON um.user_id = pe.user_id
-      LEFT JOIN event_tickets et ON et.user_id = pe.user_id AND et.event_id = e.event_id
-      GROUP BY e.event_id, e.title, e.slug
-      ORDER BY total_users DESC
-    `;
-
-    return rows.map((r) => ({
-      eventId: r.event_id,
-      title: r.title,
-      slug: r.slug,
-      totalUsers: Number(r.total_users),
-      hasHackatime: Number(r.has_hackatime),
-      createdProject: Number(r.created_project),
-      linkedHackatimeProject: Number(r.linked_hackatime_project),
-      project10PlusHours: Number(r.project_10_plus_hours),
-      atLeast1Submission: Number(r.at_least_1_submission),
-      submitted10PlusHours: Number(r.submitted_10_plus_hours),
-      atLeast1ApprovedHour: Number(r.at_least_1_approved_hour),
-      approved10Plus: Number(r.approved_10_plus),
-      canBuyTicket: Number(r.can_buy_ticket),
-      approved60Plus: Number(r.approved_60_plus),
-      boughtTicket: Number(r.bought_ticket),
-    }));
   }
 
   private async countUsersWithApprovedHoursGte(threshold: number): Promise<number> {
@@ -1142,20 +956,6 @@ export class AdminService {
     return Number(result[0]?.count ?? 0);
   }
 
-  private async countUsersWhoCanBuyTheirPinnedTicket(): Promise<number> {
-    const result = await this.prisma.$queryRaw<Array<{ count: bigint }>>`
-      SELECT COUNT(*) as count
-      FROM pinned_events pe
-      INNER JOIN events e ON e.event_id = pe.event_id
-      LEFT JOIN (
-        SELECT user_id, COALESCE(SUM(approved_hours), 0) AS approved_total
-        FROM projects WHERE deleted_at IS NULL GROUP BY user_id
-      ) ut ON ut.user_id = pe.user_id
-      WHERE e.rsvp_cost IS NULL OR COALESCE(ut.approved_total, 0) >= e.rsvp_cost
-    `;
-    return Number(result[0]?.count ?? 0);
-  }
-
   private async computeUserGrowth(thirtyDaysAgo: Date, sevenDaysAgo: Date) {
     const [totalUsers, newLast30Days, newLast7Days] = await Promise.all([
       this.prisma.user.count(),
@@ -1174,313 +974,7 @@ export class AdminService {
 
   private async computeSignups() {
     const total = await this.prisma.user.count();
-
-    const perEventResult = await this.prisma.$queryRaw<
-      Array<{
-        event_id: number;
-        title: string;
-        slug: string;
-        count: bigint;
-        start_date: Date | null;
-        end_date: Date | null;
-      }>
-    >`
-      SELECT e.event_id, e.title, e.slug, e.start_date, e.end_date, COUNT(pe.id) as count
-      FROM pinned_events pe
-      INNER JOIN events e ON e.event_id = pe.event_id
-      GROUP BY e.event_id, e.title, e.slug, e.start_date, e.end_date
-      ORDER BY count DESC
-    `;
-
-    // Per-event qualification funnel. Each bucket nests as a superset of the
-    // next so the stacked bar adds up cleanly. The right "engaged" umbrella
-    // depends on which chart mode the admin picks:
-    //   - Approved-only mode: Bought ⊆ CanBuy ⊆ Engaged (≥1 approved hour)
-    //   - Approved+pending mode: Bought ⊆ CanBuy ⊆ CanBuyWithPending ⊆ CouldBuy
-    //     ⊆ EngagedTracked (tracked any hour) ⊆ SignedUp
-    //
-    //   engaged                  — pinned users with ≥1 approved hour. Nests
-    //                              below CanBuy in approved-only mode.
-    //   engagedTracked           — pinned users who have tracked any hours on a
-    //                              Horizons project (sum of now_hackatime_hours
-    //                              > 0), regardless of submission state — the
-    //                              umbrella the approved+pending funnel needs
-    //                              since CouldBuy can include users with zero
-    //                              approved hours.
-    //   canBuyTicket             — pinned users whose approved hours clear this
-    //                              event's ticketThreshold (rsvp_cost column;
-    //                              null = no gate)
-    //   canBuyTicketWithPending  — same gate, but counts a pending submission's
-    //                              hackatime_hours snapshot in place of approved
-    //                              hours when the latest submission is still in
-    //                              review. Projects "what if all pending reviews
-    //                              approve at the submitted ceiling".
-    //   couldBuyTicket           — the most permissive projection:
-    //                              now_hackatime_hours for every project whose
-    //                              latest submission isn't rejected (and for
-    //                              projects with no submission at all). I.e.
-    //                              tracked + approved + pending − rejected.
-    //   boughtTicket             — pinned users with an EventTicket transaction
-    //                              for this event
-    const qualificationResult = await this.prisma.$queryRaw<
-      Array<{
-        event_id: number;
-        title: string;
-        slug: string;
-        signed_up: bigint;
-        engaged: bigint;
-        engaged_tracked: bigint;
-        can_buy_ticket: bigint;
-        can_buy_ticket_with_pending: bigint;
-        could_buy_ticket: bigint;
-        bought_ticket: bigint;
-      }>
-    >`
-      SELECT
-        e.event_id,
-        e.title,
-        e.slug,
-        COUNT(pe.id) AS signed_up,
-        COUNT(*) FILTER (WHERE COALESCE(ut.approved_total, 0) >= 1) AS engaged,
-        COUNT(*) FILTER (WHERE COALESCE(ut.tracked_total, 0) > 0) AS engaged_tracked,
-        COUNT(*) FILTER (
-          WHERE e.rsvp_cost IS NULL OR COALESCE(ut.approved_total, 0) >= e.rsvp_cost
-        ) AS can_buy_ticket,
-        COUNT(*) FILTER (
-          WHERE e.rsvp_cost IS NULL
-            OR COALESCE(ut.approved_plus_pending_total, 0) >= e.rsvp_cost
-        ) AS can_buy_ticket_with_pending,
-        COUNT(*) FILTER (
-          WHERE e.rsvp_cost IS NULL
-            OR COALESCE(ut.could_total, 0) >= e.rsvp_cost
-        ) AS could_buy_ticket,
-        COUNT(*) FILTER (WHERE et.user_id IS NOT NULL) AS bought_ticket
-      FROM pinned_events pe
-      INNER JOIN events e ON e.event_id = pe.event_id
-      LEFT JOIN (
-        SELECT
-          p.user_id,
-          -- Engaged umbrella: any tracked Hackatime hours on any of the user's
-          -- Horizons projects, regardless of submission state. Includes time on
-          -- projects whose latest sub was rejected — they still engaged.
-          SUM(COALESCE(p.now_hackatime_hours, 0)) AS tracked_total,
-          SUM(COALESCE(p.approved_hours, 0)) AS approved_total,
-          SUM(
-            CASE
-              -- Latest submission is pending: use that submission's
-              -- hackatime_hours snapshot (what the reviewer can actually
-              -- approve), not the project's live now_hackatime_hours. Tracking
-              -- added after the user hit Ship isn't part of the pending
-              -- review. GREATEST keeps earlier approved hours in play in case
-              -- a re-claim ever drops below them.
-              WHEN (
-                SELECT s.hackatime_hours FROM submissions s
-                WHERE s.project_id = p.project_id
-                  AND s.approval_status = 'pending'
-                  AND s.review_passed IS NULL
-                  AND s.created_at = (
-                    SELECT MAX(s2.created_at) FROM submissions s2
-                    WHERE s2.project_id = p.project_id
-                  )
-              ) IS NOT NULL
-              THEN GREATEST(
-                COALESCE(p.approved_hours, 0),
-                COALESCE((
-                  SELECT s.hackatime_hours FROM submissions s
-                  WHERE s.project_id = p.project_id
-                    AND s.approval_status = 'pending'
-                    AND s.review_passed IS NULL
-                    AND s.created_at = (
-                      SELECT MAX(s2.created_at) FROM submissions s2
-                      WHERE s2.project_id = p.project_id
-                    )
-                ), 0)
-              )
-              ELSE COALESCE(p.approved_hours, 0)
-            END
-          ) AS approved_plus_pending_total,
-          SUM(
-            CASE
-              WHEN EXISTS (
-                SELECT 1 FROM submissions s
-                WHERE s.project_id = p.project_id
-                  AND s.approval_status = 'rejected'
-                  AND s.created_at = (
-                    SELECT MAX(s2.created_at) FROM submissions s2
-                    WHERE s2.project_id = p.project_id
-                  )
-              )
-              -- Latest ship rejected: locked-in approved hours from earlier
-              -- approved submissions still count toward "could buy"; the
-              -- rejected re-submission's incremental ask doesn't.
-              THEN COALESCE(p.approved_hours, 0)
-              ELSE COALESCE(p.now_hackatime_hours, 0)
-            END
-          ) AS could_total
-        FROM projects p
-        WHERE p.deleted_at IS NULL
-        GROUP BY p.user_id
-      ) ut ON ut.user_id = pe.user_id
-      LEFT JOIN (
-        SELECT DISTINCT user_id, event_id
-        FROM transactions
-        WHERE kind = 'EventTicket' AND event_id IS NOT NULL
-      ) et ON et.user_id = pe.user_id AND et.event_id = e.event_id
-      GROUP BY e.event_id, e.title, e.slug
-      ORDER BY signed_up DESC
-    `;
-
-    // Origin country → destination event country routes for map
-    // Only require an origin country — events without a country still
-    // contribute their attendees to the origin choropleth. Empty event
-    // country is normalized to '' and skipped on the host-highlight side.
-    const routesResult = await this.prisma.$queryRaw<
-      Array<{
-        origin_country: string;
-        event_country: string | null;
-        event_title: string;
-        count: bigint;
-      }>
-    >`
-      SELECT u.country AS origin_country, e.country AS event_country, e.title AS event_title, COUNT(*) AS count
-      FROM pinned_events pe
-      INNER JOIN users u ON u.user_id = pe.user_id
-      INNER JOIN events e ON e.event_id = pe.event_id
-      WHERE u.country IS NOT NULL AND u.country != ''
-      GROUP BY u.country, e.country, e.title
-      ORDER BY count DESC
-    `;
-
-    const routes = routesResult.map((r) => ({
-      originCountry: r.origin_country,
-      eventCountry: r.event_country ?? '',
-      eventTitle: r.event_title,
-      count: Number(r.count),
-    }));
-
-    // Counts to surface as map warnings: pinned users with no country, and
-    // events that have pinned users but no country set themselves.
-    const [signupsMissingOriginRow, eventsMissingCountry] = await Promise.all([
-      this.prisma.$queryRaw<Array<{ count: bigint }>>`
-        SELECT COUNT(*) AS count
-        FROM pinned_events pe
-        INNER JOIN users u ON u.user_id = pe.user_id
-        WHERE u.country IS NULL OR u.country = ''
-      `,
-      this.prisma.event.findMany({
-        where: {
-          OR: [{ country: null }, { country: '' }],
-          pinnedBy: { some: {} },
-        },
-        select: { title: true },
-        orderBy: { title: 'asc' },
-      }),
-    ]);
-    const signupsMissingOrigin = Number(signupsMissingOriginRow[0]?.count ?? 0);
-
-    // Per-country participation breakdown, further split by event so the
-    // frontend can filter the country pie/table down to a single event. Same
-    // nesting rules as the per-event qualification funnel. Each row counts
-    // pinned (user, event) pairs for one (country, event) combination.
-    const participationByCountryResult = await this.prisma.$queryRaw<
-      Array<{
-        country: string;
-        event_id: number;
-        event_title: string;
-        event_slug: string;
-        signed_up: bigint;
-        could_buy_ticket: bigint;
-        can_buy_ticket: bigint;
-        bought_ticket: bigint;
-      }>
-    >`
-      SELECT
-        u.country,
-        e.event_id,
-        e.title AS event_title,
-        e.slug AS event_slug,
-        COUNT(pe.id) AS signed_up,
-        COUNT(*) FILTER (
-          WHERE e.rsvp_cost IS NULL
-            OR COALESCE(ut.could_total, 0) >= e.rsvp_cost
-        ) AS could_buy_ticket,
-        COUNT(*) FILTER (
-          WHERE e.rsvp_cost IS NULL
-            OR COALESCE(ut.approved_total, 0) >= e.rsvp_cost
-        ) AS can_buy_ticket,
-        COUNT(*) FILTER (WHERE et.user_id IS NOT NULL) AS bought_ticket
-      FROM pinned_events pe
-      INNER JOIN users u ON u.user_id = pe.user_id
-      INNER JOIN events e ON e.event_id = pe.event_id
-      LEFT JOIN (
-        SELECT
-          p.user_id,
-          SUM(COALESCE(p.approved_hours, 0)) AS approved_total,
-          SUM(
-            CASE
-              WHEN EXISTS (
-                SELECT 1 FROM submissions s
-                WHERE s.project_id = p.project_id
-                  AND s.approval_status = 'rejected'
-                  AND s.created_at = (
-                    SELECT MAX(s2.created_at) FROM submissions s2
-                    WHERE s2.project_id = p.project_id
-                  )
-              )
-              THEN COALESCE(p.approved_hours, 0)
-              ELSE COALESCE(p.now_hackatime_hours, 0)
-            END
-          ) AS could_total
-        FROM projects p
-        WHERE p.deleted_at IS NULL
-        GROUP BY p.user_id
-      ) ut ON ut.user_id = pe.user_id
-      LEFT JOIN (
-        SELECT DISTINCT user_id, event_id
-        FROM transactions
-        WHERE kind = 'EventTicket' AND event_id IS NOT NULL
-      ) et ON et.user_id = pe.user_id AND et.event_id = e.event_id
-      WHERE u.country IS NOT NULL AND u.country != ''
-      GROUP BY u.country, e.event_id, e.title, e.slug
-      ORDER BY signed_up DESC
-    `;
-
-    return {
-      total,
-      perEvent: perEventResult.map((r) => ({
-        eventId: r.event_id,
-        title: r.title,
-        slug: r.slug,
-        count: Number(r.count),
-        startDate: r.start_date ? r.start_date.toISOString() : null,
-        endDate: r.end_date ? r.end_date.toISOString() : null,
-      })),
-      qualification: qualificationResult.map((r) => ({
-        eventId: r.event_id,
-        title: r.title,
-        slug: r.slug,
-        signedUp: Number(r.signed_up),
-        engaged: Number(r.engaged),
-        engagedTracked: Number(r.engaged_tracked),
-        canBuyTicket: Number(r.can_buy_ticket),
-        canBuyTicketWithPending: Number(r.can_buy_ticket_with_pending),
-        couldBuyTicket: Number(r.could_buy_ticket),
-        boughtTicket: Number(r.bought_ticket),
-      })),
-      routes,
-      participationByCountry: participationByCountryResult.map((r) => ({
-        country: r.country,
-        eventId: r.event_id,
-        eventTitle: r.event_title,
-        eventSlug: r.event_slug,
-        signedUp: Number(r.signed_up),
-        couldBuyTicket: Number(r.could_buy_ticket),
-        canBuyTicket: Number(r.can_buy_ticket),
-        boughtTicket: Number(r.bought_ticket),
-      })),
-      signupsMissingOrigin,
-      eventsMissingCountry: eventsMissingCountry.map((e) => e.title),
-    };
+    return { total };
   }
 
   private async computeUtm() {
@@ -1523,197 +1017,6 @@ export class AdminService {
     };
   }
 
-
-  async getEventStats(slug: string) {
-    const event = await this.prisma.event.findUnique({
-      where: { slug },
-      include: { _count: { select: { pinnedBy: true } } },
-    });
-    if (!event) return null;
-
-    const eventId = event.eventId;
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setUTCDate(thirtyDaysAgo.getUTCDate() - 30);
-    const yesterdayStart = new Date();
-    yesterdayStart.setUTCHours(0, 0, 0, 0);
-    yesterdayStart.setUTCDate(yesterdayStart.getUTCDate() - 1);
-
-    // Pinned users who have/haven't met the hour goal
-    const pinnedUsers = await this.prisma.pinnedEvent.findMany({
-      where: { eventId },
-      include: {
-        user: {
-          include: {
-            projects: {
-              where: { deletedAt: null },
-              select: { approvedHours: true },
-            },
-          },
-        },
-      },
-    });
-
-    let metGoal = 0;
-    let notMetGoal = 0;
-    for (const pin of pinnedUsers) {
-      const totalApproved = pin.user.projects.reduce(
-        (sum, p) => sum + (p.approvedHours ?? 0),
-        0,
-      );
-      if (totalApproved >= event.hourCost) {
-        metGoal++;
-      } else {
-        notMetGoal++;
-      }
-    }
-
-    // Yesterday's DAU for this event — read from the snapshot table so the
-    // value is consistent with the dashboard top-level DAU and the per-event
-    // breakdown (both Hackatime-activity-derived). Today's value would be a
-    // partial mid-stream count and wouldn't reconcile.
-    const dauRow = await this.prisma.historicalMetric.findUnique({
-      where: { date_metric: { date: yesterdayStart, metric: `dau_event.${slug}` } },
-    });
-    const dauYesterday = dauRow
-      ? typeof dauRow.value === 'number'
-        ? dauRow.value
-        : Number(dauRow.value) || 0
-      : 0;
-
-    // Pinned over the last 30 days (daily counts from pinned_events.created_at)
-    const pinnedOverTime = await this.prisma.$queryRaw<
-      Array<{ date: Date; count: bigint }>
-    >`
-      SELECT DATE(pe.created_at) as date, COUNT(*) as count
-      FROM pinned_events pe
-      WHERE pe.event_id = ${eventId}
-        AND pe.created_at >= ${thirtyDaysAgo}
-      GROUP BY DATE(pe.created_at)
-      ORDER BY date ASC
-    `;
-
-    // Cumulative pinned count over time
-    let cumulative = event._count.pinnedBy - pinnedOverTime.reduce((s, d) => s + Number(d.count), 0);
-    const pinnedTimeline = pinnedOverTime.map((d) => {
-      cumulative += Number(d.count);
-      return {
-        date: d.date.toISOString().split('T')[0],
-        value: cumulative,
-      };
-    });
-
-    // DAU per event over 30 days from historical_metrics
-    const dauRows = await this.prisma.historicalMetric.findMany({
-      where: {
-        metric: `dau_event.${slug}`,
-        date: { gte: thirtyDaysAgo },
-      },
-      orderBy: { date: 'asc' },
-    });
-
-    const dauTimeline = dauRows.map((r) => ({
-      date: r.date.toISOString().split('T')[0],
-      value: typeof r.value === 'number' ? r.value : Number(r.value) || 0,
-    }));
-
-    // Qualification funnel for this event's pinned users.
-    // Mirrors computeSignupStats so the admin home stacked bar and the
-    // per-event pie chart agree on every count.
-    const qualificationRow = await this.prisma.$queryRaw<
-      Array<{
-        signed_up: bigint;
-        engaged: bigint;
-        rsvped: bigint;
-        qualified: bigint;
-        unshipped_engaged: bigint;
-        unshipped_rsvped: bigint;
-        unshipped_qualified: bigint;
-        shipped_engaged: bigint;
-        shipped_rsvped: bigint;
-        shipped_qualified: bigint;
-      }>
-    >`
-      SELECT
-        COUNT(pe.id) AS signed_up,
-        COUNT(*) FILTER (WHERE COALESCE(ut.approved_total, 0) >= 1) AS engaged,
-        COUNT(*) FILTER (WHERE COALESCE(ut.approved_total, 0) >= 15) AS rsvped,
-        COUNT(*) FILTER (WHERE COALESCE(ut.approved_total, 0) >= 30) AS qualified,
-        COUNT(*) FILTER (WHERE COALESCE(ut.unshipped_total, 0) >= 1) AS unshipped_engaged,
-        COUNT(*) FILTER (WHERE COALESCE(ut.unshipped_total, 0) >= 15) AS unshipped_rsvped,
-        COUNT(*) FILTER (WHERE COALESCE(ut.unshipped_total, 0) >= 30) AS unshipped_qualified,
-        COUNT(*) FILTER (WHERE COALESCE(ut.shipped_total, 0) >= 1) AS shipped_engaged,
-        COUNT(*) FILTER (WHERE COALESCE(ut.shipped_total, 0) >= 15) AS shipped_rsvped,
-        COUNT(*) FILTER (WHERE COALESCE(ut.shipped_total, 0) >= 30) AS shipped_qualified
-      FROM pinned_events pe
-      LEFT JOIN (
-        SELECT
-          p.user_id,
-          SUM(COALESCE(p.approved_hours, 0)) AS approved_total,
-          SUM(COALESCE(p.now_hackatime_hours, 0)) AS unshipped_total,
-          SUM(
-            CASE WHEN EXISTS (
-              SELECT 1 FROM submissions s
-              WHERE s.project_id = p.project_id
-                AND s.approval_status IN ('pending', 'approved')
-            ) THEN COALESCE(p.now_hackatime_hours, 0) ELSE 0 END
-          ) AS shipped_total
-        FROM projects p
-        WHERE p.deleted_at IS NULL
-        GROUP BY p.user_id
-      ) ut ON ut.user_id = pe.user_id
-      WHERE pe.event_id = ${eventId}
-    `;
-    const q = qualificationRow[0];
-    const qualification = {
-      signedUp: Number(q?.signed_up ?? 0),
-      engaged: Number(q?.engaged ?? 0),
-      rsvped: Number(q?.rsvped ?? 0),
-      qualified: Number(q?.qualified ?? 0),
-      modes: {
-        approved: {
-          engaged: Number(q?.engaged ?? 0),
-          rsvped: Number(q?.rsvped ?? 0),
-          qualified: Number(q?.qualified ?? 0),
-        },
-        shipped: {
-          engaged: Number(q?.shipped_engaged ?? 0),
-          rsvped: Number(q?.shipped_rsvped ?? 0),
-          qualified: Number(q?.shipped_qualified ?? 0),
-        },
-        unshipped: {
-          engaged: Number(q?.unshipped_engaged ?? 0),
-          rsvped: Number(q?.unshipped_rsvped ?? 0),
-          qualified: Number(q?.unshipped_qualified ?? 0),
-        },
-      },
-    };
-
-    return {
-      event: {
-        eventId: event.eventId,
-        slug: event.slug,
-        title: event.title,
-        description: event.description,
-        imageUrl: event.imageUrl,
-        location: event.location,
-        country: event.country,
-        startDate: event.startDate,
-        endDate: event.endDate,
-        hourCost: event.hourCost,
-        ticketThreshold: event.ticketThreshold,
-        ticketCost: event.ticketCost,
-        ticketEnabled: event.ticketEnabled,
-        isActive: event.isActive,
-      },
-      pinnedCount: event._count.pinnedBy,
-      metHourGoal: metGoal,
-      notMetHourGoal: notMetGoal,
-      dauYesterday,
-      pinnedTimeline,
-      dauTimeline,
-      qualification,
-    };
-  }
 
   async deleteProject(projectId: number) {
     const project = await this.prisma.project.findUnique({
@@ -3291,12 +2594,6 @@ export class AdminService {
           select: { createdAt: true, nowHackatimeProjects: true },
           orderBy: { createdAt: 'asc' },
         },
-        pinnedEvent: {
-          select: {
-            event: { select: { title: true } },
-            createdAt: true,
-          },
-        },
       },
     });
 
@@ -3325,7 +2622,7 @@ export class AdminService {
       hackatimeLinks.map((r) => [r.userId, r.usedAt]),
     );
 
-    // Per-user hour buckets — same definitions as exportEventCsv and
+    // Per-user hour buckets — same definitions as
     // MetricsService.computeReviewHours so totals reconcile with the dashboard:
     //   approvedHours      — approved_hours from the latest approved submission
     //                        per fraud-passed project.
@@ -3440,170 +2737,7 @@ export class AdminService {
       unsubmittedHours: unsubmittedHoursMap.get(user.userId) ?? 0,
       submittedHours: submittedHoursMap.get(user.userId) ?? 0,
       trackedHours: trackedHoursMap.get(user.userId) ?? 0,
-      pinnedEvent: user.pinnedEvent?.event?.title ?? '',
-      pinnedEventAt: user.pinnedEvent?.createdAt?.toISOString() ?? '',
     }));
-
-    return Papa.unparse(rows);
-  }
-
-  /**
-   * Per-event CSV export — restricted to users who have pinned the given event
-   * as their target. Hour buckets mirror the global export (see exportCsv) so
-   * totals reconcile with the dashboard.
-   */
-  async exportEventCsv(slug: string): Promise<string> {
-    const event = await this.prisma.event.findUnique({
-      where: { slug },
-      select: { eventId: true },
-    });
-    if (!event) throw new NotFoundException('Event not found');
-
-    const pins = await this.prisma.pinnedEvent.findMany({
-      where: { eventId: event.eventId },
-      select: {
-        user: {
-          select: {
-            userId: true,
-            email: true,
-            firstName: true,
-            lastName: true,
-            slackUserId: true,
-            country: true,
-            createdAt: true,
-            projects: {
-              where: { deletedAt: null },
-              select: { nowHackatimeProjects: true },
-            },
-          },
-        },
-      },
-    });
-
-    const userIds = pins.map((p) => p.user.userId);
-    if (userIds.length === 0) {
-      return Papa.unparse([], {
-        columns: [
-          'Slack ID',
-          'Email',
-          'Display Name',
-          'Signed up date',
-          'Approved hours',
-          'Hours in review',
-          'Un-submitted hours',
-          'Submitted hours',
-          'Tracked hours',
-          '# of projects without hackatime linked',
-          'Country',
-        ],
-      });
-    }
-
-    // Per-user hour buckets:
-    //   approvedHours      — approved_hours from the latest approved submission per
-    //                        fraud-passed project.
-    //   hoursInReview      — now_hackatime_hours for projects whose latest submission
-    //                        is still pending review.
-    //   unsubmittedHours   — now_hackatime_hours for projects that have never been
-    //                        submitted for review.
-    //   submittedHours     — now_hackatime_hours for projects with ≥1 submission of
-    //                        any status (assumes the user will keep iterating until
-    //                        approval). Overlaps with approved/in-review by design.
-    const [approvedHoursRows, hoursInReviewRows, unsubmittedHoursRows, submittedHoursRows, trackedHoursRows] =
-      await Promise.all([
-        this.prisma.$queryRaw<{ user_id: number; hours: number }[]>`
-          SELECT p.user_id, COALESCE(SUM(s.approved_hours), 0) AS hours
-          FROM submissions s
-          JOIN projects p ON p.project_id = s.project_id
-          WHERE p.user_id = ANY(${userIds}::int[])
-            AND p.deleted_at IS NULL
-            AND s.approval_status = 'approved'
-            AND p.joe_fraud_passed = true
-            AND s.created_at = (
-              SELECT MAX(s2.created_at) FROM submissions s2
-              WHERE s2.project_id = p.project_id
-                AND s2.approval_status = 'approved'
-            )
-          GROUP BY p.user_id
-        `,
-        this.prisma.$queryRaw<{ user_id: number; hours: number }[]>`
-          SELECT p.user_id, COALESCE(SUM(p.now_hackatime_hours), 0) AS hours
-          FROM projects p
-          WHERE p.user_id = ANY(${userIds}::int[])
-            AND p.deleted_at IS NULL
-            AND EXISTS (
-              SELECT 1 FROM submissions s
-              WHERE s.project_id = p.project_id
-                AND s.approval_status = 'pending'
-                AND s.review_passed IS NULL
-                AND s.created_at = (
-                  SELECT MAX(s2.created_at) FROM submissions s2
-                  WHERE s2.project_id = p.project_id
-                )
-            )
-          GROUP BY p.user_id
-        `,
-        this.prisma.$queryRaw<{ user_id: number; hours: number }[]>`
-          SELECT p.user_id, COALESCE(SUM(p.now_hackatime_hours), 0) AS hours
-          FROM projects p
-          WHERE p.user_id = ANY(${userIds}::int[])
-            AND p.deleted_at IS NULL
-            AND NOT EXISTS (
-              SELECT 1 FROM submissions s WHERE s.project_id = p.project_id
-            )
-          GROUP BY p.user_id
-        `,
-        this.prisma.$queryRaw<{ user_id: number; hours: number }[]>`
-          SELECT p.user_id, COALESCE(SUM(p.now_hackatime_hours), 0) AS hours
-          FROM projects p
-          WHERE p.user_id = ANY(${userIds}::int[])
-            AND p.deleted_at IS NULL
-            AND EXISTS (
-              SELECT 1 FROM submissions s WHERE s.project_id = p.project_id
-            )
-          GROUP BY p.user_id
-        `,
-        this.prisma.$queryRaw<{ user_id: number; hours: number }[]>`
-          SELECT user_id, COALESCE(SUM(now_hackatime_hours), 0) AS hours
-          FROM projects
-          WHERE user_id = ANY(${userIds}::int[])
-            AND deleted_at IS NULL
-          GROUP BY user_id
-        `,
-      ]);
-
-    const approvedHoursMap = new Map(approvedHoursRows.map((r) => [r.user_id, Number(r.hours)]));
-    const hoursInReviewMap = new Map(hoursInReviewRows.map((r) => [r.user_id, Number(r.hours)]));
-    const unsubmittedHoursMap = new Map(unsubmittedHoursRows.map((r) => [r.user_id, Number(r.hours)]));
-    const submittedHoursMap = new Map(submittedHoursRows.map((r) => [r.user_id, Number(r.hours)]));
-    const trackedHoursMap = new Map(trackedHoursRows.map((r) => [r.user_id, Number(r.hours)]));
-
-    const slackIds = pins
-      .map((p) => p.user.slackUserId)
-      .filter((id): id is string => !!id);
-    const displayNames = await this.slackService.getDisplayNames(slackIds);
-
-    const rows = pins.map(({ user }) => {
-      const slackDisplay =
-        (user.slackUserId && displayNames.get(user.slackUserId)) ||
-        `${user.firstName} ${user.lastName}`.trim();
-      const projectsMissingHackatime = user.projects.filter(
-        (p) => !p.nowHackatimeProjects?.length,
-      ).length;
-      return {
-        'Slack ID': user.slackUserId ?? '',
-        'Email': user.email,
-        'Display Name': slackDisplay,
-        'Signed up date': user.createdAt.toISOString(),
-        'Approved hours': approvedHoursMap.get(user.userId) ?? 0,
-        'Hours in review': hoursInReviewMap.get(user.userId) ?? 0,
-        'Un-submitted hours': unsubmittedHoursMap.get(user.userId) ?? 0,
-        'Submitted hours': submittedHoursMap.get(user.userId) ?? 0,
-        'Tracked hours': trackedHoursMap.get(user.userId) ?? 0,
-        '# of projects without hackatime linked': projectsMissingHackatime,
-        Country: user.country ?? '',
-      };
-    });
 
     return Papa.unparse(rows);
   }
@@ -3777,7 +2911,7 @@ export class AdminService {
   }
 
   async getTransactionLedger(filters: {
-    kind?: 'ShopItem' | 'EventTicket' | 'AdminAdjustment';
+    kind?: 'ShopItem' | 'AdminAdjustment';
     userId?: number;
     fulfilled?: boolean;
     refunded?: boolean;
@@ -3807,7 +2941,6 @@ export class AdminService {
           },
         },
         item: { select: { itemId: true, name: true } },
-        event: { select: { eventId: true, slug: true, title: true } },
       },
       orderBy: { createdAt: 'desc' },
       // No default cap — the admin ledger must show every transaction. An
@@ -3853,7 +2986,6 @@ export class AdminService {
       totalCount: 0,
       totalSpent: 0,
       shopCount: 0,
-      ticketCount: 0,
       adminAdjustmentCount: 0,
     };
     for (const row of allTotals) {
@@ -3862,7 +2994,6 @@ export class AdminService {
       summary.totalCount += count;
       summary.totalSpent += spent;
       if (row.kind === 'ShopItem') summary.shopCount = count;
-      else if (row.kind === 'EventTicket') summary.ticketCount = count;
       else if (row.kind === 'AdminAdjustment') summary.adminAdjustmentCount = count;
     }
     summary.totalSpent = Math.round(summary.totalSpent * 10) / 10;
@@ -3911,9 +3042,6 @@ export class AdminService {
           },
         },
         variant: { select: { variantId: true, name: true, cost: true } },
-        event: {
-          select: { eventId: true, slug: true, title: true, location: true },
-        },
       },
     });
 
@@ -3950,7 +3078,7 @@ export class AdminService {
   // fulfilment workflows. Mirrors getTransactionLedger's filters plus the
   // client-side search box, so "export what I'm looking at" holds server-side.
   async exportTransactionLedgerCsv(filters: {
-    kind?: 'ShopItem' | 'EventTicket' | 'AdminAdjustment';
+    kind?: 'ShopItem' | 'AdminAdjustment';
     fulfilled?: boolean;
     refunded?: boolean;
     q?: string;
@@ -3981,8 +3109,6 @@ export class AdminService {
         },
         { itemDescription: { contains: q, mode: 'insensitive' } },
         { item: { name: { contains: q, mode: 'insensitive' } } },
-        { event: { slug: { contains: q, mode: 'insensitive' } } },
-        { event: { title: { contains: q, mode: 'insensitive' } } },
       ];
     }
 
@@ -4010,7 +3136,6 @@ export class AdminService {
           },
         },
         item: { select: { itemId: true, name: true } },
-        event: { select: { eventId: true, slug: true, title: true } },
       },
     });
 
@@ -4041,7 +3166,6 @@ export class AdminService {
       'cost_hours',
       'item_description',
       'item_name',
-      'event_title',
       'user_id',
       'first_name',
       'last_name',
@@ -4076,7 +3200,6 @@ export class AdminService {
           t.cost,
           t.itemDescription,
           t.item?.name ?? '',
-          t.event?.title ?? '',
           t.user.userId,
           t.user.firstName,
           t.user.lastName,
@@ -4318,7 +3441,7 @@ export class AdminService {
 
   /**
    * Flat list of every submitted, non-deleted project for the admin
-   * fraud-review gallery. Shaped like the reviewer queue (type/event/hours)
+   * fraud-review gallery. Shaped like the reviewer queue (type/hours)
    * so the UI can reuse the same filters, plus `joeProjectId` for deep-linking
    * to Joe and the latest submission's status for the reviewed/unreviewed
    * filter. Returns reviewed and unreviewed projects alike.
@@ -4340,9 +3463,6 @@ export class AdminService {
             firstName: true,
             lastName: true,
             slackUserId: true,
-            pinnedEvent: {
-              select: { event: { select: { slug: true, title: true } } },
-            },
           },
         },
         submissions: {
@@ -4353,11 +3473,6 @@ export class AdminService {
       },
       orderBy: { createdAt: 'desc' },
     });
-
-    const ticketStatuses = await computeUserTicketStatuses(
-      this.prisma,
-      [...new Set(projects.map((p) => p.user.userId))],
-    );
 
     return projects.map((p) => {
       const latest = p.submissions[0] ?? null;
@@ -4377,7 +3492,6 @@ export class AdminService {
               : latest.approvalStatus === 'pending'
                 ? null
                 : latest.approvalStatus;
-      const ticket = ticketStatuses.get(p.user.userId);
       return {
         projectId: p.projectId,
         projectTitle: p.projectTitle,
@@ -4390,15 +3504,11 @@ export class AdminService {
         approvalStatus,
         reviewerVerdict,
         reviewed: reviewerVerdict !== null,
-        boughtTicket: ticket?.boughtTicket ?? false,
-        canBuyTicketIfApproved: ticket?.canBuyTicketIfApproved ?? false,
         user: {
           userId: p.user.userId,
           firstName: p.user.firstName,
           lastName: p.user.lastName,
           slackUserId: p.user.slackUserId,
-          eventSlug: p.user.pinnedEvent?.event.slug ?? null,
-          eventTitle: p.user.pinnedEvent?.event.title ?? null,
         },
       };
     });

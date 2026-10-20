@@ -124,7 +124,6 @@ export class MetricsSnapshotService implements OnModuleInit {
       funnelData,
       reviewHoursData,
       reviewProjectsData,
-      signupPerEvent,
       utmSources,
     ] = await Promise.all([
       this.prisma.user.count({ where: { createdAt: dateRange } }),
@@ -139,14 +138,8 @@ export class MetricsSnapshotService implements OnModuleInit {
       this.computeFunnel(dayEnd),
       this.metricsService.computeReviewHours(dayEnd),
       this.metricsService.computeReviewProjects(dayEnd),
-      this.computeSignupPerEvent(dayEnd),
       this.computeUtmSources(dayEnd),
     ]);
-
-    // Per-event DAU is derived from the same Hackatime activity as the
-    // top-level DAU so the per-event sums reconcile (an active user is
-    // attributed to their pinned event, if any).
-    const dauPerEvent = hackatimeDaily.dauPerEvent;
 
     const metrics: Record<string, unknown> = {
       dau: hackatimeDaily.dau,
@@ -163,14 +156,8 @@ export class MetricsSnapshotService implements OnModuleInit {
       funnel: funnelData,
       review_hours: reviewHoursData,
       review_projects: reviewProjectsData,
-      signup_per_event: signupPerEvent,
       utm_sources: utmSources,
     };
-
-    // Add per-event DAU as separate metric keys
-    for (const { slug, count } of dauPerEvent) {
-      metrics[`dau_event.${slug}`] = count;
-    }
 
     return metrics;
   }
@@ -186,10 +173,8 @@ export class MetricsSnapshotService implements OnModuleInit {
   ): Promise<{
     dau: number;
     totalHours: number;
-    dauPerEvent: Array<{ slug: string; count: number }>;
   }> {
-    // Fetch users who have linked Hackatime projects in Horizon, plus the
-    // pinned event slug used to attribute their DAU contribution.
+    // Fetch users who have linked Hackatime projects in Horizon.
     const usersWithProjects = await this.prisma.user.findMany({
       where: {
         hackatimeAccount: { not: null },
@@ -208,7 +193,6 @@ export class MetricsSnapshotService implements OnModuleInit {
           where: { deletedAt: null, nowHackatimeProjects: { isEmpty: false } },
           select: { nowHackatimeProjects: true },
         },
-        pinnedEvent: { select: { event: { select: { slug: true } } } },
       },
     });
 
@@ -219,14 +203,12 @@ export class MetricsSnapshotService implements OnModuleInit {
       allowedNames: new Set(
         user.projects.flatMap((p) => p.nowHackatimeProjects),
       ),
-      eventSlug: user.pinnedEvent?.event.slug ?? null,
     }));
 
     const dateStr = dayStart.toISOString().split('T')[0];
     const apiKey = process.env.HACKATIME_API_KEY;
     let activeCount = 0;
     let totalSeconds = 0;
-    const perEventCounts = new Map<string, number>();
 
     const batchSize = 10;
     for (let i = 0; i < userProjectNames.length; i += batchSize) {
@@ -238,7 +220,6 @@ export class MetricsSnapshotService implements OnModuleInit {
             hackatimeAccount,
             timezone,
             allowedNames,
-            eventSlug,
           }) => {
             try {
               const headers: Record<string, string> = {
@@ -255,7 +236,7 @@ export class MetricsSnapshotService implements OnModuleInit {
                 signal: AbortSignal.timeout(10000),
               });
 
-              if (!response.ok) return { userId, userSeconds: 0, timezone, eventSlug };
+              if (!response.ok) return { userId, userSeconds: 0, timezone };
               const data = await response.json();
 
               // Only sum seconds for Hackatime projects linked to Horizon projects
@@ -269,9 +250,9 @@ export class MetricsSnapshotService implements OnModuleInit {
                   }
                 }
               }
-              return { userId, userSeconds, timezone, eventSlug };
+              return { userId, userSeconds, timezone };
             } catch {
-              return { userId, userSeconds: 0, timezone, eventSlug };
+              return { userId, userSeconds: 0, timezone };
             }
           },
         ),
@@ -282,13 +263,8 @@ export class MetricsSnapshotService implements OnModuleInit {
       // would race against it and re-introduce the UTC-bucketing mismatch.
       for (const result of results) {
         if (result.status !== 'fulfilled') continue;
-        const { userSeconds, eventSlug } = result.value;
-        if (userSeconds > 0) {
-          activeCount++;
-          if (eventSlug) {
-            perEventCounts.set(eventSlug, (perEventCounts.get(eventSlug) ?? 0) + 1);
-          }
-        }
+        const { userSeconds } = result.value;
+        if (userSeconds > 0) activeCount++;
         totalSeconds += userSeconds;
       }
     }
@@ -296,7 +272,6 @@ export class MetricsSnapshotService implements OnModuleInit {
     return {
       dau: activeCount,
       totalHours: Math.round((totalSeconds / 3600) * 10) / 10,
-      dauPerEvent: Array.from(perEventCounts, ([slug, count]) => ({ slug, count })),
     };
   }
 
@@ -362,9 +337,7 @@ export class MetricsSnapshotService implements OnModuleInit {
       submitted10PlusHours,
       atLeast1ApprovedHour,
       approved10Plus,
-      canBuyTicket,
       approved60Plus,
-      boughtTicket,
     ] = await Promise.all([
       this.prisma.user.count({ where: { createdAt: beforeEnd } }),
       this.prisma.user.count({
@@ -399,19 +372,7 @@ export class MetricsSnapshotService implements OnModuleInit {
         },
       }),
       this.countUsersWithApprovedHoursGte(10, asOf),
-      // "Can buy ticket" is scoped to each user's pinned event: their approved
-      // hours must clear that specific event's ticketThreshold (null = no gate).
-      // Users without a pinned event are excluded. Deliberately approved-hours
-      // based, unlike the live buyTicket gate (which uses balance) — the funnel
-      // needs Bought ⊆ CanBuy, and buying spends balance below the bar.
-      this.countUsersWhoCanBuyTheirPinnedTicket(asOf),
       this.countUsersWithApprovedHoursGte(60, asOf),
-      this.prisma.user.count({
-        where: {
-          createdAt: beforeEnd,
-          transactions: { some: { kind: 'EventTicket', createdAt: beforeEnd } },
-        },
-      }),
     ]);
 
     return {
@@ -424,8 +385,6 @@ export class MetricsSnapshotService implements OnModuleInit {
       submitted10PlusHours,
       atLeast1ApprovedHour,
       approved10Plus,
-      canBuyTicket,
-      boughtTicket,
       approved60Plus,
     };
   }
@@ -475,50 +434,6 @@ export class MetricsSnapshotService implements OnModuleInit {
       ) sub
     `;
     return Number(result[0]?.count ?? 0);
-  }
-
-  private async countUsersWhoCanBuyTheirPinnedTicket(
-    asOf: Date,
-  ): Promise<number> {
-    const result = await this.prisma.$queryRaw<Array<{ count: bigint }>>`
-      SELECT COUNT(*) as count
-      FROM pinned_events pe
-      INNER JOIN events e ON e.event_id = pe.event_id
-      INNER JOIN users u ON u.user_id = pe.user_id
-      LEFT JOIN (
-        SELECT user_id, COALESCE(SUM(approved_hours), 0) AS approved_total
-        FROM projects WHERE deleted_at IS NULL GROUP BY user_id
-      ) ut ON ut.user_id = pe.user_id
-      WHERE u.created_at <= ${asOf}
-        AND (e.rsvp_cost IS NULL OR COALESCE(ut.approved_total, 0) >= e.rsvp_cost)
-    `;
-    return Number(result[0]?.count ?? 0);
-  }
-
-  private async computeSignupPerEvent(asOf: Date) {
-    const result = await this.prisma.$queryRaw<
-      Array<{
-        event_id: number;
-        title: string;
-        slug: string;
-        count: bigint;
-      }>
-    >`
-      SELECT e.event_id, e.title, e.slug, COUNT(pe.id) as count
-      FROM pinned_events pe
-      INNER JOIN events e ON e.event_id = pe.event_id
-      INNER JOIN users u ON u.user_id = pe.user_id
-      WHERE u.created_at <= ${asOf}
-      GROUP BY e.event_id, e.title, e.slug
-      ORDER BY count DESC
-    `;
-
-    return result.map((r) => ({
-      eventId: r.event_id,
-      title: r.title,
-      slug: r.slug,
-      count: Number(r.count),
-    }));
   }
 
   private async computeUtmSources(asOf: Date) {

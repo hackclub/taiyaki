@@ -33,22 +33,16 @@ import { SlackService } from '../slack/slack.service';
 import { HackatimeService } from '../hackatime/hackatime.service';
 import { MetricsService } from '../metrics/metrics.service';
 import { BalanceService } from '../balance/balance.service';
-import { computeUserTicketStatuses } from '../utils/ticket-status';
 
 // Scoped user fields — no PII like email, street address, birthday, or real name.
 // Country is exposed because reviewers use it for context (shipping eligibility,
 // regional norms) and it's coarse enough not to identify a user.
-// Pinned event surfaces the user's chosen sub-event so reviewers can scope the
-// gallery by event (e.g. only review submissions from a specific cohort).
 const SCOPED_USER_SELECT = {
   userId: true,
   slackUserId: true,
   birthday: true, // used to compute age only, never sent raw
   hackatimeStartDate: true,
   country: true,
-  pinnedEvent: {
-    select: { event: { select: { slug: true, title: true } } },
-  },
 } as const;
 
 @Injectable()
@@ -157,11 +151,6 @@ export class ReviewerService {
       submissions.map((s) => s.sentToAdminById),
     );
 
-    const ticketStatuses = await computeUserTicketStatuses(
-      this.prisma,
-      [...new Set(submissions.map((s) => s.project.user.userId))],
-    );
-
     // Flag resubmissions the viewer previously rejected, mirroring the Slack
     // re-review ping conditions in ProjectsService.notifyReviewerOfResubmission:
     // the immediately-prior submission must be a genuine reviewer rejection
@@ -204,7 +193,6 @@ export class ReviewerService {
     }
 
     return submissions.map((submission) => {
-      const ticket = ticketStatuses.get(submission.project.user.userId);
       const prior = priorByProject.get(submission.projectId);
       const myRereview =
         prior &&
@@ -227,8 +215,6 @@ export class ReviewerService {
           joeProjectId: isAdmin ? submission.project.joeProjectId : null,
           user: this.scopeUserData(submission.project.user, displayNameMap),
         },
-        boughtTicket: ticket?.boughtTicket ?? false,
-        canBuyTicketIfApproved: ticket?.canBuyTicketIfApproved ?? false,
         claim: this.buildClaimInfo(submission, viewerId),
         myRereview,
         sentToAdmin: this.buildSentToAdminInfo(submission, escalatorNameMap),
@@ -1431,17 +1417,6 @@ export class ReviewerService {
   }
 
   /**
-   * User-hours distribution scoped to an event (by pinned-event slug).
-   * Pass an empty/undefined slug to count all users — same shape as the
-   * field bundled into `getReviewStats`.
-   */
-  async getUserHoursDistribution(eventSlug?: string) {
-    return this.metricsService.computeUserHoursDistribution({
-      eventSlug: eventSlug && eventSlug !== 'all' ? eventSlug : undefined,
-    });
-  }
-
-  /**
    * List submissions a reviewer has voted on, newest first. Includes those
    * still pending fraud reconciliation (reviewPassed set, approvalStatus
    * stuck on pending) so opening such a project from the gallery can resolve
@@ -1672,9 +1647,6 @@ export class ReviewerService {
       birthday: Date | null;
       hackatimeStartDate: Date | null;
       country: string | null;
-      pinnedEvent: {
-        event: { slug: string; title: string };
-      } | null;
     },
     displayNameMap: Map<string, string>,
   ) {
@@ -1701,8 +1673,6 @@ export class ReviewerService {
       age,
       hackatimeStartDate: user.hackatimeStartDate,
       country: user.country,
-      eventSlug: user.pinnedEvent?.event.slug ?? null,
-      eventTitle: user.pinnedEvent?.event.title ?? null,
     };
   }
 

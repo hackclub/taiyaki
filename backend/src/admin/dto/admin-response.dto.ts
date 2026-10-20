@@ -692,25 +692,11 @@ export class AdminTransactionDetailVariantResponse {
   cost: number | null;
 }
 
-export class AdminTransactionDetailEventResponse {
-  @ApiProperty({ type: Number, nullable: true })
-  eventId: number | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  slug: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  title: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  location: string | null;
-}
-
 export class AdminTransactionDetailResponse {
   @ApiProperty()
   transactionId: number;
 
-  @ApiProperty({ enum: ['ShopItem', 'EventTicket', 'AdminAdjustment'] })
+  @ApiProperty({ enum: ['ShopItem', 'AdminAdjustment'] })
   kind: string;
 
   @ApiProperty()
@@ -745,9 +731,6 @@ export class AdminTransactionDetailResponse {
 
   @ApiProperty({ type: AdminTransactionDetailVariantResponse, nullable: true })
   variant: AdminTransactionDetailVariantResponse | null;
-
-  @ApiProperty({ type: AdminTransactionDetailEventResponse, nullable: true })
-  event: AdminTransactionDetailEventResponse | null;
 
   @ApiProperty({
     type: [AdminBalanceAdjustmentResponse],
@@ -1205,53 +1188,6 @@ export class RecalculateAllResponse {
 
 // --- Stats Dashboard DTOs ---
 
-class StatsFunnelEventEntry {
-  @ApiProperty()
-  eventId: number;
-
-  @ApiProperty()
-  title: string;
-
-  @ApiProperty()
-  slug: string;
-
-  @ApiProperty()
-  totalUsers: number;
-
-  @ApiProperty()
-  hasHackatime: number;
-
-  @ApiProperty()
-  createdProject: number;
-
-  @ApiProperty()
-  linkedHackatimeProject: number;
-
-  @ApiProperty()
-  project10PlusHours: number;
-
-  @ApiProperty()
-  atLeast1Submission: number;
-
-  @ApiProperty()
-  submitted10PlusHours: number;
-
-  @ApiProperty()
-  atLeast1ApprovedHour: number;
-
-  @ApiProperty()
-  approved10Plus: number;
-
-  @ApiProperty()
-  canBuyTicket: number;
-
-  @ApiProperty()
-  boughtTicket: number;
-
-  @ApiProperty()
-  approved60Plus: number;
-}
-
 class StatsFunnel {
   @ApiProperty()
   totalUsers: number;
@@ -1281,16 +1217,7 @@ class StatsFunnel {
   approved10Plus: number;
 
   @ApiProperty()
-  canBuyTicket: number;
-
-  @ApiProperty()
-  boughtTicket: number;
-
-  @ApiProperty()
   approved60Plus: number;
-
-  @ApiProperty({ type: [StatsFunnelEventEntry] })
-  perEvent: StatsFunnelEventEntry[];
 }
 
 class StatsUserGrowth {
@@ -1385,141 +1312,9 @@ class StatsReviewProjects {
   funnelMatrixHours: StatsFunnelMatrix;
 }
 
-class StatsSignupEventEntry {
-  @ApiProperty()
-  eventId: number;
-
-  @ApiProperty()
-  title: string;
-
-  @ApiProperty()
-  slug: string;
-
-  @ApiProperty()
-  count: number;
-
-  @ApiProperty({ format: 'date-time', nullable: true })
-  startDate: string | null;
-
-  @ApiProperty({ format: 'date-time', nullable: true })
-  endDate: string | null;
-}
-
-class StatsSignupRoute {
-  @ApiProperty()
-  originCountry: string;
-
-  @ApiProperty()
-  eventCountry: string;
-
-  @ApiProperty()
-  eventTitle: string;
-
-  @ApiProperty()
-  count: number;
-}
-
-class StatsSignupQualificationModeCounts {
-  @ApiProperty()
-  engaged: number;
-
-  @ApiProperty()
-  rsvped: number;
-
-  @ApiProperty()
-  qualified: number;
-}
-
-class StatsSignupQualificationModes {
-  @ApiProperty({ type: StatsSignupQualificationModeCounts })
-  approved: StatsSignupQualificationModeCounts;
-
-  @ApiProperty({ type: StatsSignupQualificationModeCounts })
-  shipped: StatsSignupQualificationModeCounts;
-
-  @ApiProperty({ type: StatsSignupQualificationModeCounts })
-  unshipped: StatsSignupQualificationModeCounts;
-}
-
-class StatsSignupQualificationEntry {
-  @ApiProperty()
-  eventId: number;
-
-  @ApiProperty()
-  title: string;
-
-  @ApiProperty()
-  slug: string;
-
-  @ApiProperty()
-  signedUp: number;
-
-  @ApiProperty()
-  engaged: number;
-
-  @ApiProperty()
-  engagedTracked: number;
-
-  @ApiProperty()
-  canBuyTicket: number;
-
-  @ApiProperty()
-  canBuyTicketWithPending: number;
-
-  @ApiProperty()
-  couldBuyTicket: number;
-
-  @ApiProperty()
-  boughtTicket: number;
-}
-
-class StatsSignupCountryEntry {
-  @ApiProperty()
-  country: string;
-
-  @ApiProperty()
-  eventId: number;
-
-  @ApiProperty()
-  eventTitle: string;
-
-  @ApiProperty()
-  eventSlug: string;
-
-  @ApiProperty()
-  signedUp: number;
-
-  @ApiProperty()
-  couldBuyTicket: number;
-
-  @ApiProperty()
-  canBuyTicket: number;
-
-  @ApiProperty()
-  boughtTicket: number;
-}
-
 class StatsSignups {
   @ApiProperty()
   total: number;
-
-  @ApiProperty({ type: [StatsSignupEventEntry] })
-  perEvent: StatsSignupEventEntry[];
-
-  @ApiProperty({ type: [StatsSignupQualificationEntry] })
-  qualification: StatsSignupQualificationEntry[];
-
-  @ApiProperty({ type: [StatsSignupRoute] })
-  routes: StatsSignupRoute[];
-
-  @ApiProperty({ type: [StatsSignupCountryEntry] })
-  participationByCountry: StatsSignupCountryEntry[];
-
-  @ApiProperty()
-  signupsMissingOrigin: number;
-
-  @ApiProperty({ type: [String] })
-  eventsMissingCountry: string[];
 }
 
 class StatsUtmEntry {
@@ -1581,26 +1376,6 @@ class StatsHistorical {
   medianFraudCheckTimeHours: HistoricalDataPoint[];
 }
 
-class StatsDauEventEntry {
-  @ApiProperty()
-  eventId: number;
-
-  @ApiProperty()
-  title: string;
-
-  @ApiProperty()
-  slug: string;
-
-  @ApiProperty()
-  count: number;
-
-  @ApiProperty({ format: 'date-time', nullable: true })
-  startDate: string | null;
-
-  @ApiProperty({ format: 'date-time', nullable: true })
-  endDate: string | null;
-}
-
 class StatsDau {
   @ApiProperty()
   yesterday: number;
@@ -1613,9 +1388,6 @@ class StatsDau {
 
   @ApiProperty()
   growthPercent7: number;
-
-  @ApiProperty({ type: [StatsDauEventEntry] })
-  perEvent: StatsDauEventEntry[];
 }
 
 class StatsProjectsHackatime {
@@ -1776,103 +1548,6 @@ export class TriggerAirtableHoursSyncResponse {
 
   @ApiProperty()
   message: string;
-}
-
-// --- Event Stats DTOs ---
-
-class EventStatsEventDetail {
-  @ApiProperty()
-  eventId: number;
-
-  @ApiProperty()
-  slug: string;
-
-  @ApiProperty()
-  title: string;
-
-  @ApiPropertyOptional({ type: String, nullable: true })
-  description: string | null;
-
-  @ApiPropertyOptional({ type: String, nullable: true })
-  imageUrl: string | null;
-
-  @ApiPropertyOptional({ type: String, nullable: true })
-  location: string | null;
-
-  @ApiPropertyOptional({ type: String, nullable: true })
-  country: string | null;
-
-  @ApiProperty()
-  startDate: Date;
-
-  @ApiProperty()
-  endDate: Date;
-
-  @ApiProperty()
-  hourCost: number;
-
-  @ApiPropertyOptional({ type: Number, nullable: true })
-  ticketThreshold: number | null;
-
-  @ApiPropertyOptional({ type: Number, nullable: true })
-  ticketCost: number | null;
-
-  @ApiProperty()
-  ticketEnabled: boolean;
-
-  @ApiProperty()
-  isActive: boolean;
-}
-
-class EventStatsPinnedTimelineEntry {
-  @ApiProperty()
-  date: string;
-
-  @ApiProperty()
-  value: number;
-}
-
-class EventStatsQualification {
-  @ApiProperty()
-  signedUp: number;
-
-  @ApiProperty()
-  engaged: number;
-
-  @ApiProperty()
-  rsvped: number;
-
-  @ApiProperty()
-  qualified: number;
-
-  @ApiProperty({ type: StatsSignupQualificationModes })
-  modes: StatsSignupQualificationModes;
-}
-
-export class AdminEventStatsResponse {
-  @ApiProperty({ type: EventStatsEventDetail })
-  event: EventStatsEventDetail;
-
-  @ApiProperty()
-  pinnedCount: number;
-
-  @ApiProperty()
-  metHourGoal: number;
-
-  @ApiProperty()
-  notMetHourGoal: number;
-
-  @ApiProperty()
-  dauYesterday: number;
-
-  @ApiProperty({ type: [EventStatsPinnedTimelineEntry] })
-  pinnedTimeline: EventStatsPinnedTimelineEntry[];
-
-  @ApiProperty({ type: [EventStatsPinnedTimelineEntry] })
-  dauTimeline: EventStatsPinnedTimelineEntry[];
-
-  @ApiProperty({ type: EventStatsQualification })
-  qualification: EventStatsQualification;
 }
 
 class FraudQueueProjectUserResponse {
@@ -2060,25 +1735,14 @@ export class LedgerEntryItemSummary {
   name: string;
 }
 
-export class LedgerEntryEventSummary {
-  @ApiProperty()
-  eventId: number;
-
-  @ApiProperty()
-  slug: string;
-
-  @ApiProperty()
-  title: string;
-}
-
 export class LedgerEntryResponse {
   @ApiProperty()
   transactionId: number;
 
   @ApiProperty({
-    enum: ['ShopItem', 'EventTicket', 'AdminAdjustment'],
+    enum: ['ShopItem', 'AdminAdjustment'],
   })
-  kind: 'ShopItem' | 'EventTicket' | 'AdminAdjustment';
+  kind: 'ShopItem' | 'AdminAdjustment';
 
   @ApiProperty()
   itemDescription: string;
@@ -2106,9 +1770,6 @@ export class LedgerEntryResponse {
 
   @ApiProperty({ type: LedgerEntryItemSummary, nullable: true })
   item: LedgerEntryItemSummary | null;
-
-  @ApiProperty({ type: LedgerEntryEventSummary, nullable: true })
-  event: LedgerEntryEventSummary | null;
 }
 
 export class LedgerSummaryResponse {
@@ -2120,9 +1781,6 @@ export class LedgerSummaryResponse {
 
   @ApiProperty()
   shopCount: number;
-
-  @ApiProperty()
-  ticketCount: number;
 
   @ApiProperty()
   adminAdjustmentCount: number;
@@ -2254,16 +1912,6 @@ class FraudGalleryUserResponse {
 
   @ApiProperty({ type: String, nullable: true })
   slackUserId: string | null;
-
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description: "Slug of the user's pinned event, for cohort scoping.",
-  })
-  eventSlug: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  eventTitle: string | null;
 }
 
 /**
@@ -2329,18 +1977,6 @@ export class FraudGalleryItemResponse {
       'True when a reviewer has decided on the latest submission (reviewerVerdict is set), even if fraud reconciliation is still pending.',
   })
   reviewed: boolean;
-
-  @ApiProperty({
-    description:
-      "True when the project owner holds an EventTicket transaction for their pinned event.",
-  })
-  boughtTicket: boolean;
-
-  @ApiProperty({
-    description:
-      "True when the owner hasn't bought yet but their approved+pending hours would clear the pinned event's ticket threshold.",
-  })
-  canBuyTicketIfApproved: boolean;
 
   @ApiProperty({ type: FraudGalleryUserResponse })
   user: FraudGalleryUserResponse;

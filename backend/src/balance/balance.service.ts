@@ -19,9 +19,8 @@ export class BalanceService {
     private airtableService: AirtableService,
   ) {}
 
-  // Whether this user may spend hours right now (shop items and event
-  // tickets). An admin can disable the shop globally; whitelisted users keep
-  // access.
+  // Whether this user may spend hours right now. An admin can disable the
+  // shop globally; whitelisted users keep access.
   async getShopAccess(userId: number): Promise<{ open: boolean }> {
     const settings = await this.prisma.globalSettings.findUnique({
       where: { id: 'global' },
@@ -75,7 +74,6 @@ export class BalanceService {
     itemDescription: string;
     itemId?: number | null;
     variantId?: number | null;
-    eventId?: number | null;
     quantity?: number;
     enforceBalance?: boolean;
     preCheck?: (tx: Prisma.TransactionClient) => Promise<void>;
@@ -88,7 +86,6 @@ export class BalanceService {
       itemDescription,
       itemId = null,
       variantId = null,
-      eventId = null,
       quantity = 1,
       enforceBalance = true,
       preCheck,
@@ -123,7 +120,6 @@ export class BalanceService {
           kind,
           itemId,
           variantId,
-          eventId,
           itemDescription,
           cost,
           orderNotes,

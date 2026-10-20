@@ -3,7 +3,6 @@ import { PrismaService } from '../prisma.service';
 import { AirtableService } from '../airtable/airtable.service';
 import { SlackService } from '../slack/slack.service';
 import { LoopsService } from '../loops/loops.service';
-import { TicketQualifyEmailService } from '../ticket-qualify-email/ticket-qualify-email.service';
 import { ReviewSubmissionDto } from '../reviewer/dto/review-submission.dto';
 import { AUDIT_ACTIONS } from './audit-actions';
 
@@ -306,7 +305,6 @@ export class SubmissionApprovalService {
     private airtableService: AirtableService,
     private slackService: SlackService,
     private loopsService: LoopsService,
-    private ticketQualifyEmailService: TicketQualifyEmailService,
   ) {}
 
   /**
@@ -846,28 +844,11 @@ export class SubmissionApprovalService {
           err,
         ),
       );
-    // Run the ticket-qualify check first so we can suppress the
-    // submission-approved email at the moment the user crosses the bar —
-    // sending both would feel like spam. tryNotify is awaited (vs.
-    // fire-and-forget) precisely to gate sendNotifications below.
-    // Slack notifications still go out regardless.
-    let qualifyEmailSent = false;
-    try {
-      qualifyEmailSent = await this.ticketQualifyEmailService.tryNotify(
-        submission.project.user.email,
-      );
-    } catch (err) {
-      console.error(
-        '[SubmissionApproval] ticket-qualify email check failed:',
-        err,
-      );
-    }
-
     await this.sendNotifications(submission, {
       approved: true,
       approvedHours: submission.approvedHours ?? undefined,
       feedback: submission.hoursJustification,
-      sendEmail: submission.pendingSendEmail && !qualifyEmailSent,
+      sendEmail: submission.pendingSendEmail,
       finalizedAt,
     });
   }
@@ -1030,11 +1011,7 @@ export class SubmissionApprovalService {
     try {
       const project = await this.prisma.project.findUnique({
         where: { projectId: submission.projectId },
-        include: {
-          user: {
-            include: { pinnedEvent: { include: { event: true } } },
-          },
-        },
+        include: { user: true },
       });
       if (!project) return;
 
@@ -1088,7 +1065,6 @@ export class SubmissionApprovalService {
             undefined,
           projectType: project.projectType,
           reviewedByName: await this.resolveReviewerName(submission.reviewedBy),
-          eventSubmittedTo: project.user.pinnedEvent?.event?.slug ?? undefined,
           adminProjectLink: `${adminBaseUrl()}/admin/projects/${submission.projectId}`,
         },
       };

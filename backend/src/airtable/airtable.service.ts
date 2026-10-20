@@ -187,7 +187,6 @@ export class AirtableService {
     approvedHours: number;
     hoursInReview: number;
     unsubmittedHours: number;
-    chosenEventSlug: string | null;
     country: string | null;
     slackUserId: string | null;
     slackUsername: string | null;
@@ -197,7 +196,6 @@ export class AirtableService {
       approvedAgg,
       unsubmittedAgg,
       hoursInReviewResult,
-      pinnedEvent,
       userProfile,
     ] = await Promise.all([
       this.prisma.project.aggregate({
@@ -236,10 +234,6 @@ export class AirtableService {
                 )
             )
         `,
-      this.prisma.pinnedEvent.findUnique({
-        where: { userId },
-        include: { event: { select: { slug: true } } },
-      }),
       this.prisma.user.findUnique({
         where: { userId },
         select: {
@@ -258,7 +252,6 @@ export class AirtableService {
         Math.round(Number(hoursInReviewResult[0]?.total_hours ?? 0) * 10) / 10,
       unsubmittedHours:
         Math.round((unsubmittedAgg._sum.nowHackatimeHours ?? 0) * 10) / 10,
-      chosenEventSlug: pinnedEvent?.event?.slug ?? null,
       country: userProfile?.country ?? null,
       slackUserId: userProfile?.slackUserId ?? null,
       slackUsername: userProfile?.slackUsername ?? null,
@@ -270,7 +263,6 @@ export class AirtableService {
     approvedHours: number;
     hoursInReview: number;
     unsubmittedHours: number;
-    chosenEventSlug: string | null;
     country: string | null;
     slackUserId: string | null;
     slackUsername: string | null;
@@ -280,7 +272,6 @@ export class AirtableService {
       'Approved Hours': stats.approvedHours,
       'Hours in Review': stats.hoursInReview,
       'Unsubmitted Hours': stats.unsubmittedHours,
-      'Chosen Event': stats.chosenEventSlug ?? '',
       Country: stats.country ?? '',
       'Slack ID': stats.slackUserId ?? '',
       'Slack Username': stats.slackUsername ?? '',
@@ -443,8 +434,7 @@ export class AirtableService {
       | 'authedWithHCA'
       | 'firstProjectCreated'
       | 'firstSubmit'
-      | 'onboardingCompleted'
-      | 'eventTicketPurchased',
+      | 'onboardingCompleted',
     dateOverride?: string,
   ): Promise<void> {
     if (!this.AIRTABLE_API_KEY || !this.YSWS_BASE_ID || !this.USERS_TABLE_ID) {
@@ -462,7 +452,6 @@ export class AirtableService {
       firstProjectCreated: 'Loops - horizonsFirstProjectCreatedAt',
       firstSubmit: 'Loops - horizonsFirstSubmitAt',
       onboardingCompleted: 'Loops - horizonsOnboardingCompletedAt',
-      eventTicketPurchased: 'Loops - horizonsEventTicketPurchasedAt',
     };
 
     const fieldName = fieldMap[event];
@@ -575,11 +564,10 @@ export class AirtableService {
   }
 
   /**
-   * Push the dynamic stats fields (approved/in-review/unsubmitted hours,
-   * chosen event slug) to an existing Airtable user record. No-op if the
-   * record doesn't exist yet — syncUserEvent is responsible for creating it.
-   * Callers should fire this whenever the underlying values change
-   * (submission lifecycle, pinned event changes).
+   * Push the dynamic stats fields (approved/in-review/unsubmitted hours) to
+   * an existing Airtable user record. No-op if the record doesn't exist yet —
+   * syncUserEvent is responsible for creating it. Callers should fire this
+   * whenever the underlying values change (submission lifecycle).
    */
   async syncUserStats(email: string): Promise<void> {
     if (!this.AIRTABLE_API_KEY || !this.YSWS_BASE_ID || !this.USERS_TABLE_ID) {
@@ -721,7 +709,6 @@ export class AirtableService {
       description?: string;
       projectType?: string;
       reviewedByName?: string;
-      eventSubmittedTo?: string;
       adminProjectLink?: string;
     };
   }): Promise<{ recordId: string }> {
@@ -853,10 +840,6 @@ export class AirtableService {
 
       if (data.project.reviewedByName) {
         fields['Reviewed By'] = data.project.reviewedByName;
-      }
-
-      if (data.project.eventSubmittedTo) {
-        fields['Event Submitted To'] = data.project.eventSubmittedTo;
       }
 
       if (data.project.adminProjectLink) {
@@ -1341,7 +1324,6 @@ export class AirtableService {
     },
     item: { select: { name: true } },
     variant: { select: { name: true } },
-    event: { select: { title: true } },
   } as const;
 
   // Always emits the full field set with explicit nulls — Airtable clears a
@@ -1363,7 +1345,6 @@ export class AirtableService {
     };
     item: { name: string } | null;
     variant: { name: string } | null;
-    event: { title: string } | null;
   }): Record<string, any> {
     return {
       'Transaction ID': txn.transactionId,
@@ -1376,7 +1357,6 @@ export class AirtableService {
       'Item Description': txn.itemDescription,
       'Item Name': txn.item?.name ?? '',
       'Variant Name': txn.variant?.name ?? '',
-      'Event Name': txn.event?.title ?? '',
       'Cost (Hours)': txn.cost,
       Fulfilled: txn.isFulfilled,
       'Fulfilled At': txn.fulfilledAt ? txn.fulfilledAt.toISOString() : null,
