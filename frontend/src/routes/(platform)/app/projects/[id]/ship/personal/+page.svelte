@@ -1,9 +1,13 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { env } from '$env/dynamic/public';
 	import { api } from '$lib/api';
 
 	const projectId = $derived(page.params.id!);
+	// TEMP: lets testing accounts without an address or IDV past this step.
+	// The backend needs SKIP_PERSONAL_INFO_CHECK=true too, or the final submit fails.
+	const canSkip = env.PUBLIC_SKIP_PERSONAL_INFO_CHECK === 'true';
 
 	let loading = $state(true);
 	let reauthing = $state(false);
@@ -61,4 +65,7 @@
 	<button type="button" onclick={handleReauth} disabled={reauthing}>
 		{reauthing ? 'Redirecting…' : 'Re-auth'}
 	</button>
+	{#if canSkip}
+		<a href={`/app/projects/${projectId}/ship/integrity`}>Skip for now (testing)</a>
+	{/if}
 {/if}

@@ -459,12 +459,19 @@ export class ProjectsService {
       );
     }
 
+    // TEMP: SKIP_PERSONAL_INFO_CHECK=true lets testing accounts without an
+    // address or IDV submit. Pairs with PUBLIC_SKIP_PERSONAL_INFO_CHECK in the
+    // frontend. Never set it in production.
+    const skipPersonalInfoCheck =
+      process.env.SKIP_PERSONAL_INFO_CHECK === 'true';
+
     if (
-      !user.addressLine1 ||
-      !user.city ||
-      !user.state ||
-      !user.country ||
-      !user.zipCode
+      !skipPersonalInfoCheck &&
+      (!user.addressLine1 ||
+        !user.city ||
+        !user.state ||
+        !user.country ||
+        !user.zipCode)
     ) {
       throw new ForbiddenException(
         "Oops! Looks like your address didn't get set. Please re-link your Hack Club Account.",
@@ -488,7 +495,7 @@ export class ProjectsService {
     // admin set bypassIdv on the user. Aged-out users are grandfathered past
     // it — the external check fails at 19+ and would block shipping projects
     // they created while eligible.
-    if (!user.bypassIdv) {
+    if (!user.bypassIdv && !skipPersonalInfoCheck) {
       await this.balanceService.verifyEligibility(
         userId,
         'Project Submission',

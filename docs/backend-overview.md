@@ -95,6 +95,8 @@ There is one call, `POST /api/projects/auth/submissions { projectId }`. It check
 2. Submissions aren't frozen, unless the user is whitelisted.
 3. The profile has names, email, birthday and a full address.
 4. Identity is `verified_eligible` (unless `bypassIdv` is set).
+
+Temporary, for testing: `SKIP_PERSONAL_INFO_CHECK=true` skips the address part of step 3 and all of step 4 for everyone. Never set it in production.
 5. Hackatime is linked.
 6. The title, description, playable URL, repo URL, README URL and screenshot are all set, and at least one Hackatime project is linked.
 7. No submission is already pending.

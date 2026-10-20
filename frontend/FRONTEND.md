@@ -109,7 +109,7 @@ The submission wizard (`/app/projects/[id]/ship/`) is a multi-step flow:
 
 1. **presubmit** - Pre-check validation
 2. **project** - Project metadata (URLs, description, screenshots)
-3. **personal** - Personal information
+3. **personal** - Personal information (shown only when the user has no address; temporary `PUBLIC_SKIP_PERSONAL_INFO_CHECK=true` adds a "Skip for now" link for testing, which needs the backend's `SKIP_PERSONAL_INFO_CHECK=true` too)
 4. **integrity** - Integrity pledge
 5. **finish** - Confirmation
 
