@@ -15,6 +15,7 @@
 	let showInvalidHint = $state(false);
 	let isReturningUser = $state(false);
 	let sending = $state(false);
+	let failed = $state(false);
 	const isValidEmail = $derived(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
 
 	async function goToApp() {
@@ -43,22 +44,27 @@
 			return;
 		}
 		showInvalidHint = false;
+		failed = false;
 		sending = true;
 
-		const response = await api.GET('/api/user/auth/login', {
-			params: {
-				query: {
-					email,
-					referralCode,
-					utm_source: utmSource
+		// a backend that is down throws instead of returning an error
+		const response = await api
+			.GET('/api/user/auth/login', {
+				params: {
+					query: {
+						email,
+						referralCode,
+						utm_source: utmSource
+					}
 				}
-			}
-		});
-		const authURL = response.data?.url;
+			})
+			.catch(() => null);
+		const authURL = response?.data?.url;
 		if (authURL) {
 			window.location = authURL as string & Location;
 		} else {
 			sending = false;
+			failed = true;
 		}
 	}
 </script>
@@ -110,13 +116,17 @@
 						placeholder="itsgotime@email.here"
 						class="rsvpInput"
 						bind:value={email}
-						oninput={() => (showInvalidHint = false)}
+						oninput={() => ((showInvalidHint = false), (failed = false))}
 					/>
 					<button type="submit" class="rsvpButton" disabled={sending}>
 						{sending ? '...' : 'submit'}
 					</button>
 					<p class="rsvpStatus" role="status" aria-live="polite">
-						{showInvalidHint ? 'hmm, that email looks off' : ''}
+						{showInvalidHint
+							? 'hmm, that email looks off'
+							: failed
+								? 'something broke, try again?'
+								: ''}
 					</p>
 				</form>
 			{/if}
