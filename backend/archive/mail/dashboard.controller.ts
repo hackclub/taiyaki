@@ -1,0 +1,112 @@
+import {
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+// import { PrismaClient } from '../../generated/prisma/client';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { Role } from '../auth/enums/role.enum';
+
+@Controller('admin/dashboard')
+@UseGuards(RolesGuard)
+@Roles(Role.Admin)
+export class DashboardController {
+  // private mailServicePrisma: PrismaClient;
+
+  constructor() {
+    const mailDbUrl =
+      process.env.MAIL_SERVICE_DATABASE_URL || process.env.DATABASE_URL;
+    if (!mailDbUrl) {
+      throw new Error(
+        'MAIL_SERVICE_DATABASE_URL or DATABASE_URL must be configured',
+      );
+    }
+
+    // this.mailServicePrisma = new PrismaClient({
+    //   datasources: {
+    //     db: {
+    //       url: mailDbUrl,
+    //     },
+    //   },
+    // });
+  }
+
+  @Get('email-jobs')
+  @HttpCode(200)
+  async getEmailJobs(
+    @Headers('cookie') cookies: string,
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ): Promise<any> {
+    console.log('getEmailJobs called with:', { status, page, limit });
+    // const token = this.extractTokenFromCookie(cookies);
+    // await this.adminService.validateSession(token);
+
+    // const pageNum = parseInt(page || '1', 10);
+    // const limitNum = parseInt(limit || '50', 10);
+    // const skip = (pageNum - 1) * limitNum;
+
+    // const where = status ? { status } : {};
+
+    // const [jobs, total] = await Promise.all([
+    //   this.mailServicePrisma.emailJob.findMany({
+    //     where,
+    //     orderBy: { createdAt: 'desc' },
+    //     skip,
+    //     take: limitNum,
+    //   }),
+    //   this.mailServicePrisma.emailJob.count({ where }),
+    // ]);
+
+    // return {
+    //   jobs,
+    //   pagination: {
+    //     total,
+    //     page: pageNum,
+    //     limit: limitNum,
+    //     totalPages: Math.ceil(total / limitNum),
+    //   },
+    // };
+    return { message: 'getEmailJobs logged' };
+  }
+
+  @Get('stats')
+  @HttpCode(200)
+  async getStats(@Headers('cookie') cookies: string): Promise<any> {
+    console.log('getStats called');
+    // const token = this.extractTokenFromCookie(cookies);
+    // await this.adminService.validateSession(token);
+
+    // const [total, pending, sent, failed] = await Promise.all([
+    //   this.mailServicePrisma.emailJob.count(),
+    //   this.mailServicePrisma.emailJob.count({ where: { status: 'pending' } }),
+    //   this.mailServicePrisma.emailJob.count({ where: { status: 'sent' } }),
+    //   this.mailServicePrisma.emailJob.count({ where: { status: 'failed' } }),
+    // ]);
+
+    // const recentJobs = await this.mailServicePrisma.emailJob.findMany({
+    //   orderBy: { createdAt: 'desc' },
+    //   take: 10,
+    // });
+
+    // return {
+    //   stats: {
+    //     total,
+    //     pending,
+    //     sent,
+    //     failed,
+    //   },
+    //   recentJobs,
+    // };
+    return { message: 'getStats logged' };
+  }
+
+  async onModuleDestroy() {
+    // await this.mailServicePrisma.$disconnect();
+  }
+}
