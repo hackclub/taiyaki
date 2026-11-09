@@ -2,6 +2,7 @@ import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { config } from 'dotenv';
 import { resolve } from 'path';
+import { clientIp, cloudflareHosts } from './client-ip';
 
 if (process.env.NODE_ENV !== 'production') {
   config({ path: resolve(__dirname, '../../.env') });
@@ -12,6 +13,8 @@ const PORT = process.env.PORT || 3000;
 const SERVICE_URL = process.env.SERVICE_URL || 'http://localhost:3002';
 const UI_SERVICE_URL = process.env.UI_SERVICE_URL || 'http://localhost:5173';
 const ADMIN_UI_SERVICE_URL = process.env.ADMIN_UI_SERVICE_URL || 'http://localhost:5174';
+// Read once: hosts where CF-Connecting-IP is Cloudflare's and not the client's.
+const CF_HOSTS = cloudflareHosts();
 
 app.disable('x-powered-by');
 
@@ -57,6 +60,11 @@ const createServiceProxy = (serviceName: string, targetUrl: string) => {
     on: {
       proxyReq: (proxyReq, req: any, res) => {
         console.log(`[${serviceName.toUpperCase()} →] ${req.method} ${logPath(req)}`);
+
+        // The backend rate-limits anonymous traffic on this. Only the gateway
+        // knows which public host the request came in on, so the trust
+        // decision lives here; setHeader replaces anything the client sent.
+        proxyReq.setHeader('X-Client-IP', clientIp(req, CF_HOSTS));
 
         if (req.body && Object.keys(req.body).length > 0) {
           const bodyData = JSON.stringify(req.body);

@@ -241,6 +241,6 @@ Privileged roles for the admin app: `admin`, `superadmin`, `reviewer`, `event_vi
 | HTTPS enforcement | `secure: true` cookie flag everywhere |
 | Session expiry | 21-day TTL, validated against database on every request |
 | State replay | 10-minute TTL on OAuth state tokens, plus a per-browser nonce cookie (HCA login and Hackatime link) |
-| Rate limiting | 600 req/min per signed-in user, or per client IP (`CF-Connecting-IP`) when signed out; tighter on login, uploads, purchases and gift codes |
+| Rate limiting | 600 req/min per signed-in user, or per client IP when signed out; tighter on login, uploads, purchases and gift codes. The gateway resolves the IP and forwards it as `X-Client-IP`: `CF-Connecting-IP` only on Cloudflare-fronted hosts (`CLOUDFLARE_HOSTS`, default `taiyaki.hackclub.com`), the last `X-Forwarded-For` hop everywhere else, since on the preview and per-service `*.k.hackclub.dev` hosts the Cloudflare header is client-supplied |
 | Role enforcement | Global `AuthGuard` + per-route `RolesGuard` |
 | PII scoping | Reviewer endpoints strip email, address, birthday |
