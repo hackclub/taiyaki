@@ -18,6 +18,7 @@ import { AUDIT_ACTIONS } from '../submission-approval/audit-actions';
 import { Prisma } from '../../generated/prisma/client';
 import * as Papa from 'papaparse';
 import { isOwnYsws } from '../utils/ysws';
+import { Role } from '../auth/enums/role.enum';
 
 export type AdminUserSort =
   | 'recent'
@@ -51,7 +52,6 @@ const projectAdminInclude = {
       country: true,
       zipCode: true,
       hackatimeAccount: true,
-      hackatimeAccessToken: true,
       hackatimeStartDate: true,
       slackUserId: true,
       referralCode: true,
@@ -64,6 +64,15 @@ const projectAdminInclude = {
   },
   submissions: {
     orderBy: { createdAt: 'desc' },
+  },
+} as const;
+
+// Hour recalculation needs the owner's Hackatime OAuth token. Load it only for
+// that, never for anything returned to the admin UI (docs/data-scoping.md).
+const projectRecalcInclude = {
+  ...projectAdminInclude,
+  user: {
+    select: { ...projectAdminInclude.user.select, hackatimeAccessToken: true },
   },
 } as const;
 
@@ -470,6 +479,7 @@ export class AdminService {
       where: { projectId },
       select: {
         projectId: true,
+        userId: true,
         nowHackatimeProjects: true,
         repoUrl: true,
         permReject: true,
@@ -483,6 +493,19 @@ export class AdminService {
 
     if (!existing) {
       throw new NotFoundException('Project not found');
+    }
+
+    // Same rule as the review paths: nobody credits hours to their own
+    // project, superadmin included. Everything else on your own project
+    // (title, links, notes) is fine to touch here.
+    if (
+      dto.approvedHours !== undefined &&
+      adminUserId !== undefined &&
+      existing.userId === adminUserId
+    ) {
+      throw new ForbiddenException(
+        "You can't change approved hours on your own project",
+      );
     }
 
     const data: Record<string, any> = {};
@@ -648,7 +671,7 @@ export class AdminService {
   async recalculateProjectHours(projectId: number, strict = true) {
     const project = await this.prisma.project.findUnique({
       where: { projectId },
-      include: projectAdminInclude,
+      include: projectRecalcInclude,
     });
 
     if (!project) {
@@ -667,7 +690,7 @@ export class AdminService {
   async recalculateAllProjects() {
     const projects = await this.prisma.project.findMany({
       where: { deletedAt: null },
-      include: projectAdminInclude,
+      include: projectRecalcInclude,
     });
 
     const updated: Array<{ projectId: number; nowHackatimeHours: number }> = [];
@@ -1135,6 +1158,9 @@ export class AdminService {
     const [users, earnedRows, spentRows] = await Promise.all([
       this.prisma.user.findMany({
         where: { userId: { in: ids } },
+        // Rows are spread into the response; the OAuth token never leaves
+        // the Hackatime service.
+        omit: { hackatimeAccessToken: true },
         include: {
           projects: {
             select: {
@@ -1320,7 +1346,38 @@ export class AdminService {
     return leaderboard;
   }
 
-  async toggleUserFraudFlag(userId: number, isFraud: boolean) {
+  /**
+   * Bans, fraud/sus flags and IDV bypass can't target yourself, and only a
+   * superadmin can apply them to an admin or superadmin. Mirrors the guards
+   * on updateUserRoles — otherwise an admin could lock out the people able
+   * to demote them, or clear their own flags.
+   */
+  private assertCanModerate(
+    target: { userId: number; roles: string[] },
+    actorId: number,
+    actorRoles: string[] | undefined,
+  ) {
+    if (target.userId === actorId) {
+      throw new BadRequestException(
+        "You can't change this on your own account",
+      );
+    }
+    const targetIsPrivileged =
+      target.roles.includes(Role.Admin) ||
+      target.roles.includes(Role.Superadmin);
+    if (targetIsPrivileged && !actorRoles?.includes(Role.Superadmin)) {
+      throw new ForbiddenException(
+        'Only a superadmin can change this for an admin',
+      );
+    }
+  }
+
+  async toggleUserFraudFlag(
+    userId: number,
+    isFraud: boolean,
+    actorId: number,
+    actorRoles: string[] | undefined,
+  ) {
     const user = await this.prisma.user.findUnique({
       where: { userId },
     });
@@ -1328,6 +1385,7 @@ export class AdminService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
+    this.assertCanModerate(user, actorId, actorRoles);
 
     const updatedUser = await this.prisma.user.update({
       where: { userId },
@@ -1344,7 +1402,12 @@ export class AdminService {
     return updatedUser;
   }
 
-  async toggleUserSusFlag(userId: number, isSus: boolean) {
+  async toggleUserSusFlag(
+    userId: number,
+    isSus: boolean,
+    actorId: number,
+    actorRoles: string[] | undefined,
+  ) {
     const user = await this.prisma.user.findUnique({
       where: { userId },
     });
@@ -1352,6 +1415,7 @@ export class AdminService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
+    this.assertCanModerate(user, actorId, actorRoles);
 
     const updatedUser = await this.prisma.user.update({
       where: { userId },
@@ -1368,7 +1432,12 @@ export class AdminService {
     return updatedUser;
   }
 
-  async toggleUserBypassIdv(userId: number, bypassIdv: boolean) {
+  async toggleUserBypassIdv(
+    userId: number,
+    bypassIdv: boolean,
+    actorId: number,
+    actorRoles: string[] | undefined,
+  ) {
     const user = await this.prisma.user.findUnique({
       where: { userId },
     });
@@ -1376,6 +1445,7 @@ export class AdminService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
+    this.assertCanModerate(user, actorId, actorRoles);
 
     const updatedUser = await this.prisma.user.update({
       where: { userId },
@@ -1392,7 +1462,13 @@ export class AdminService {
     return updatedUser;
   }
 
-  async setUserBan(userId: number, banned: boolean, reason?: string | null) {
+  async setUserBan(
+    userId: number,
+    banned: boolean,
+    reason: string | null | undefined,
+    actorId: number,
+    actorRoles: string[] | undefined,
+  ) {
     const user = await this.prisma.user.findUnique({
       where: { userId },
     });
@@ -1400,6 +1476,7 @@ export class AdminService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
+    this.assertCanModerate(user, actorId, actorRoles);
 
     const updatedUser = await this.prisma.user.update({
       where: { userId },
@@ -1498,7 +1575,7 @@ export class AdminService {
 
     const projects = await this.prisma.project.findMany({
       where: { userId, deletedAt: null },
-      include: projectAdminInclude,
+      include: projectRecalcInclude,
     });
 
     let recalculatedProjects = 0;

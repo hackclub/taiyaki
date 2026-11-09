@@ -6,18 +6,24 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
-import { UploadsService, UploadableFile } from './uploads.service';
+import {
+  UploadsService,
+  UploadableFile,
+  MAX_UPLOAD_BYTES,
+} from './uploads.service';
 
 @Controller('api/uploads')
 export class UploadsController {
   constructor(private uploadsService: UploadsService) {}
 
   @Post()
-  @Throttle({ default: { limit: 2, ttl: 60 } })
+  // ttl is in milliseconds in @nestjs/throttler v6.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @UseInterceptors(
     FileInterceptor('file', {
       limits: {
-        fileSize: 100 * 1024 * 1024,
+        fileSize: MAX_UPLOAD_BYTES,
+        files: 1,
       },
     }),
   )

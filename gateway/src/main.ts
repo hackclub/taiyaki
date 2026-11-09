@@ -1,8 +1,8 @@
 import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
-import cors from 'cors';
 import { config } from 'dotenv';
 import { resolve } from 'path';
+import { clientIp, cloudflareHosts } from './client-ip';
 
 if (process.env.NODE_ENV !== 'production') {
   config({ path: resolve(__dirname, '../../.env') });
@@ -13,8 +13,30 @@ const PORT = process.env.PORT || 3000;
 const SERVICE_URL = process.env.SERVICE_URL || 'http://localhost:3002';
 const UI_SERVICE_URL = process.env.UI_SERVICE_URL || 'http://localhost:5173';
 const ADMIN_UI_SERVICE_URL = process.env.ADMIN_UI_SERVICE_URL || 'http://localhost:5174';
+// Read once: hosts where CF-Connecting-IP is Cloudflare's and not the client's.
+const CF_HOSTS = cloudflareHosts();
 
-app.use(cors());
+app.disable('x-powered-by');
+
+// The backend owns CORS for /api (credentialed, with an origin allow-list);
+// a wildcard here would just mask it. Pages get basic hardening: no framing
+// by other sites (the admin verdict UI is a clickjacking target), no MIME
+// sniffing. /api responses already get the full helmet set from the backend.
+app.use((req, res, next) => {
+  if (!req.path.startsWith('/api')) {
+    res.setHeader(
+      'Content-Security-Policy',
+      "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+    );
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  }
+  next();
+});
+
+// Query strings carry OAuth codes and emails — keep them out of the logs.
+const logPath = (req: any) => String(req.originalUrl ?? req.url).split('?')[0];
 
 // Proxy error responses. For websocket upgrades (Vite's hot reload) `res` is the
 // raw socket, which has no writeHead: close it rather than crash the gateway.
@@ -37,22 +59,26 @@ const createServiceProxy = (serviceName: string, targetUrl: string) => {
     },
     on: {
       proxyReq: (proxyReq, req: any, res) => {
-        console.log(`[${serviceName.toUpperCase()} →] ${req.method} ${req.url} -> ${targetUrl}${req.url}`);
+        console.log(`[${serviceName.toUpperCase()} →] ${req.method} ${logPath(req)}`);
+
+        // The backend rate-limits anonymous traffic on this. Only the gateway
+        // knows which public host the request came in on, so the trust
+        // decision lives here; setHeader replaces anything the client sent.
+        proxyReq.setHeader('X-Client-IP', clientIp(req, CF_HOSTS));
 
         if (req.body && Object.keys(req.body).length > 0) {
           const bodyData = JSON.stringify(req.body);
           proxyReq.setHeader('Content-Type', 'application/json');
           proxyReq.setHeader('Content-Length', Buffer.byteLength(bodyData));
           proxyReq.write(bodyData);
-          console.log(`[${serviceName.toUpperCase()}] Body:`, req.body);
         }
       },
       proxyRes: (proxyRes, req: any, res) => {
         const statusCode = proxyRes.statusCode || 0;
         if (statusCode >= 400) {
-          console.log(`[${serviceName.toUpperCase()} ←] ${req.method} ${req.url} <- ${statusCode} ❌ Error`);
+          console.log(`[${serviceName.toUpperCase()} ←] ${req.method} ${logPath(req)} <- ${statusCode} ❌ Error`);
         } else {
-          console.log(`[${serviceName.toUpperCase()} ←] ${req.method} ${req.url} <- ${statusCode} ✓ Success`);
+          console.log(`[${serviceName.toUpperCase()} ←] ${req.method} ${logPath(req)} <- ${statusCode} ✓ Success`);
         }
       },
       error: (err, req: any, res: any) => {

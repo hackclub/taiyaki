@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiOkResponse, ApiCreatedResponse, ApiQuery } from '@nestjs/swagger';
 import { Request } from 'express';
+import { Throttle } from '@nestjs/throttler';
 import { ShopService } from './shop.service';
 import { CreateItemDto } from './dto/create-item.dto';
 import { UpdateItemDto } from './dto/update-item.dto';
@@ -84,6 +85,8 @@ export class ShopAuthController {
   }
 
   @Post('purchase')
+  // Every attempt round-trips identity.hackclub.com, so keep it bounded.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiCreatedResponse({ type: PurchaseResponse })
   async purchaseItem(
     @Body() purchaseItemDto: PurchaseItemDto,

@@ -10,11 +10,12 @@ Landing Page
   ▼
 GET /api/user/auth/login ──► Hack Club Auth (OAuth)
   │                                    │
-  │  (signed state token, 10min TTL)   │  (user logs in)
-  │                                    │
+  │  (signed state token, 10min TTL,   │  (user logs in)
+  │   + hca_oauth_nonce cookie)        │
   │                                    ▼
   │                          GET /api/user/auth/callback
   │                            ├─ verify state signature + TTL
+  │                            ├─ state nonce must match the cookie
   │                            ├─ exchange code for tokens
   │                            ├─ fetch user info from HCA
   │                            ├─ find or create user in DB
@@ -40,12 +41,18 @@ App Layout (frontend or admin)
 
 The login URL includes a signed state token to prevent CSRF:
 
-- **Signing**: HMAC-SHA256 using `STATE_SECRET` env var
+- **Signing**: HMAC-SHA256 using `STATE_SECRET` env var, compared in constant time
 - **Encoding**: base64url
 - **TTL**: 10 minutes
-- **Payload**: `{ referralCode, timestamp, redirectPath }`
+- **Payload**: `{ referralCode, timestamp, redirectPath, utmSource, nonce }`
 
 The callback verifies the signature and checks the timestamp hasn't expired before proceeding.
+
+**Browser binding.** A signed state on its own is replayable from any browser (login CSRF: get a victim to finish *your* login). So `GET /api/user/auth/login` and `POST /api/user/auth/sync` also set a random `hca_oauth_nonce` cookie (httpOnly, Secure, `SameSite=Lax`, path `/api/user/auth/callback`, 10 min, same domain rule as `sessionId`) and put the same nonce in the state. The callback reads and clears the cookie and refuses the state unless they match. Lax rather than Strict because the callback is a top-level redirect from HCA, which is cross-site for staging HCA and localhost.
+
+The Hackatime link flow (`GET /api/hackatime/link` → `GET /api/hackatime/callback`) works the same way with a `hackatime_oauth_nonce` cookie, so only the browser that started linking can finish it. Without that, anyone could send their own link URL to someone else and get that person's Hackatime account (and hours) attached to their Taiyaki user.
+
+`GET /api/user/auth/login` rejects an `email` that isn't a valid address (it's forwarded to Airtable) and is limited to 120 requests/min per client IP — high enough for a classroom behind one school NAT, low enough to bound Airtable writes from one source.
 
 ### Post-login Redirect
 
@@ -60,7 +67,7 @@ The admin login page uses this to return reviewers to the exact admin page they 
 
 On callback (`GET /api/user/auth/callback?code=...&state=...`):
 
-1. Verify state signature and TTL
+1. Verify state signature, TTL and the nonce cookie
 2. Exchange authorization code for tokens via `POST https://auth.hackclub.com/oauth/token`
 3. Fetch user profile via `GET https://auth.hackclub.com/oauth/userinfo`
 4. Create or update user record
@@ -106,7 +113,7 @@ On every request, the global `AuthGuard` (unless `@Public()`):
 
 **Lookup order**:
 1. By `hcaId` (Hack Club Auth subject ID) — primary identifier
-2. By `email` — secondary, catches users who existed before HCA linking
+2. By `email` — secondary, catches users who existed before HCA linking. Only adopts a row with no `hcaId` (or the `import-…` placeholder the admin CSV import writes), and refuses when HCA says `email_verified: false`. A row already tied to a different HCA account is never logged into by email.
 
 **New user defaults**:
 - `role: 'user'`
@@ -119,7 +126,7 @@ On every request, the global `AuthGuard` (unless `@Public()`):
 **Existing user updates**:
 - `firstName`, `lastName`, `slackUserId`, `verificationStatus`, `birthday` updated if changed
 - Address replaced as a unit from the HCA claim (all six fields, including clearing a dropped line 2); skipped when the claim has no street address so a transiently empty claim never wipes a stored address
-- `hcaId`, `referralCode` set only if previously missing
+- `hcaId`, `referralCode` set only if previously missing (an `import-…` placeholder `hcaId` counts as missing)
 
 **Address recipient name** (`syncAddressName`, every login): the OIDC address claim has no name, so the callback also calls HCA's REST `GET /api/v1/me` with the access token (5s timeout) and stores the primary address's `first_name`/`last_name` in `addressFirstName`/`addressLastName`. Shipping uses these over the account name, so users can ship under a name other than their preferred one. Both are set to null when the `address` scope is granted but no primary address exists (HCA omits an empty `addresses` array). A failed request keeps the stored values and never blocks login. HCA tokens aren't stored, so the name only refreshes on the next login (or `POST /api/user/auth/sync`).
 
@@ -233,6 +240,7 @@ Privileged roles for the admin app: `admin`, `superadmin`, `reviewer`, `event_vi
 | CSRF protection | `sameSite: strict` in production + HMAC-signed state tokens |
 | HTTPS enforcement | `secure: true` cookie flag everywhere |
 | Session expiry | 21-day TTL, validated against database on every request |
-| State replay | 10-minute TTL on OAuth state tokens |
+| State replay | 10-minute TTL on OAuth state tokens, plus a per-browser nonce cookie (HCA login and Hackatime link) |
+| Rate limiting | 600 req/min per signed-in user, or per client IP when signed out; tighter on login, uploads, purchases and gift codes. The gateway resolves the IP and forwards it as `X-Client-IP`: `CF-Connecting-IP` only on Cloudflare-fronted hosts (`CLOUDFLARE_HOSTS`, default `taiyaki.hackclub.com`), the last `X-Forwarded-For` hop everywhere else, since on the preview and per-service `*.k.hackclub.dev` hosts the Cloudflare header is client-supplied |
 | Role enforcement | Global `AuthGuard` + per-route `RolesGuard` |
 | PII scoping | Reviewer endpoints strip email, address, birthday |

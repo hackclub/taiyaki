@@ -84,13 +84,17 @@ export class GiftCodesService {
       throw new NotFoundException('Gift code not found');
     }
 
-    await this.prisma.giftCode.update({
-      where: { code },
-      data: {
-        isClaimed: true,
-        claimedAt: new Date(),
-      },
-    });
+    // The route is public, so a replay must not move claimedAt: the first
+    // claim is the one that counts.
+    if (!giftCode.isClaimed) {
+      await this.prisma.giftCode.updateMany({
+        where: { code, isClaimed: false },
+        data: {
+          isClaimed: true,
+          claimedAt: new Date(),
+        },
+      });
+    }
 
     return {
       success: true,

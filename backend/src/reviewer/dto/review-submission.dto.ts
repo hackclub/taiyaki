@@ -19,6 +19,7 @@ export class ReviewSubmissionDto {
   approvalStatus?: 'pending' | 'approved' | 'rejected';
 
   @IsNumber()
+  @Min(0)
   @IsOptional()
   approvedHours?: number;
 
@@ -83,6 +84,7 @@ export class QuickApproveDto {
   hoursJustification?: string;
 
   @IsNumber()
+  @Min(0)
   @IsOptional()
   approvedHours?: number;
 }
@@ -94,6 +96,7 @@ export class PreviewSlackMessageDto {
   userFeedback?: string;
 
   @IsNumber()
+  @Min(0)
   @IsOptional()
   approvedHours?: number;
 

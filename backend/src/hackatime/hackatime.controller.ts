@@ -16,10 +16,16 @@ import {
   ApiQuery,
   ApiParam,
 } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 import { HackatimeService } from './hackatime.service';
 import { Public } from '../auth/public.decorator';
+import {
+  HACKATIME_CALLBACK_PATH,
+  HACKATIME_NONCE_COOKIE,
+  newOAuthNonce,
+  setOAuthNonceCookie,
+  takeOAuthNonceCookie,
+} from '../auth/oauth-nonce';
 import {
   HackatimeLinkUrlResponse,
   HackatimeUnlinkResponse,
@@ -39,9 +45,20 @@ export class HackatimeController {
   @Get('link')
   @ApiOperation({ summary: 'Get Hackatime OAuth URL to link account' })
   @ApiOkResponse({ type: HackatimeLinkUrlResponse })
-  async getLinkUrl(@Req() req: Request): Promise<HackatimeLinkUrlResponse> {
+  getLinkUrl(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): HackatimeLinkUrlResponse {
     const userId = req.user.userId;
-    return this.hackatimeService.getLinkUrl(userId);
+    const nonce = newOAuthNonce();
+    const result = this.hackatimeService.getLinkUrl(userId, nonce);
+    setOAuthNonceCookie(
+      res,
+      HACKATIME_NONCE_COOKIE,
+      HACKATIME_CALLBACK_PATH,
+      nonce,
+    );
+    return result;
   }
 
   @Get('callback')
@@ -52,9 +69,16 @@ export class HackatimeController {
   async handleCallback(
     @Query('code') code: string,
     @Query('state') state: string,
+    @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
-    await this.hackatimeService.handleCallback(code, state);
+    const cookieNonce = takeOAuthNonceCookie(
+      req,
+      res,
+      HACKATIME_NONCE_COOKIE,
+      HACKATIME_CALLBACK_PATH,
+    );
+    await this.hackatimeService.handleCallback(code, state, cookieNonce);
     res.setHeader('Content-Type', 'text/html');
     res.send(
       '<html><body><script>window.close();</script><p>Linked! You can close this tab.</p></body></html>',
@@ -185,7 +209,6 @@ export class HackatimeController {
   }
 
   @Get('account')
-  @Throttle({ default: { ttl: 3600000, limit: 1000000 } })
   @HttpCode(200)
   @ApiOperation({ summary: 'Check Hackatime account status for current user' })
   @ApiOkResponse({
