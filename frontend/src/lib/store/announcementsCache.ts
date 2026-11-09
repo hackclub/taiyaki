@@ -1,5 +1,5 @@
 import { writable, derived } from 'svelte/store';
-import { api } from '$lib/api';
+import { api } from '#lib/api/index.ts';
 
 export interface UserAnnouncement {
 	announcementId: number;

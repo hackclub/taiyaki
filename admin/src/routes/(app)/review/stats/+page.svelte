@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { base } from '$app/paths';
-	import { theme, toggleTheme } from '$lib/themeStore';
-	import { api, type components } from '$lib/api';
-	import { ensureUser } from '$lib/auth';
-	import { hasRole } from '$lib/roles';
+	import { resolve } from '$app/paths';
+	import { theme, toggleTheme } from '#lib/themeStore.ts';
+	import { api, type components } from '#lib/api/index.ts';
+	import { ensureUser } from '#lib/auth.ts';
+	import { hasRole } from '#lib/roles.ts';
 	import type * as EChartsModule from 'echarts';
-	import { Skeleton } from '$lib/components';
+	import { Skeleton } from '#lib/components/index.ts';
 	import StatCard from './StatCard.svelte';
 
 	type ReviewStats = components['schemas']['ReviewStatsResponse'];
@@ -153,13 +153,13 @@
 		echartsReady = import('echarts').then((mod) => (echarts = mod));
 		const me = await ensureUser();
 		if (!me) {
-			goto(`${base}/login`);
+			goto(resolve('login'));
 			return;
 		}
 		if (!hasRole(me.roles, 'admin', 'reviewer')) {
 			// event_viewer can use the app but not review stats — keep them
 			// inside the admin app instead of bouncing to the participant site.
-			goto(`${base}/home`);
+			goto(resolve('home'));
 			return;
 		}
 		await loadStats();

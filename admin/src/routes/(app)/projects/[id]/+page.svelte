@@ -1,14 +1,14 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { page } from '$app/state';
-    import { base } from '$app/paths';
+    import { resolve } from '$app/paths';
     import { afterNavigate, goto } from '$app/navigation';
-    import { env } from '$env/dynamic/public';
-    import { api, type components } from '$lib/api';
-    import { ensureUser } from '$lib/auth';
-    import { hasRole } from '$lib/roles';
-    import { addToast } from '$lib/toastStore';
-    import { Skeleton } from '$lib/components';
+    import * as env from '$app/env/public';
+    import { api, type components } from '#lib/api/index.ts';
+    import { ensureUser } from '#lib/auth.ts';
+    import { hasRole } from '#lib/roles.ts';
+    import { addToast } from '#lib/toastStore.ts';
+    import { Skeleton } from '#lib/components/index.ts';
     import { Pencil, Timer, Send, CircleCheck, CircleX, Hourglass, ExternalLink, History, ChevronsRight } from 'lucide-svelte';
     import NoteCard from './NoteCard.svelte';
     import { timeAgo } from '../../review/utils';
@@ -559,7 +559,7 @@
                 addToast(errorMessage(error, 'Failed to delete project'), 'error');
                 return;
             }
-            goto(`${base}/projects`);
+            goto(resolve('projects'));
         } catch {
             addToast('Failed to delete project', 'error');
         } finally {
@@ -984,7 +984,7 @@
         <div class="flex flex-col items-center justify-center h-screen gap-3 px-6">
             <p class="text-rv-text text-[15px] m-0">Couldn't load project #{projectId}.</p>
             <p class="text-[12px] text-rv-dim m-0">{loadError || 'Project not found.'}</p>
-            <a href="{base}/projects" class="{btn} mt-2 no-underline">← Back to Projects</a>
+            <a href={resolve('projects')} class="{btn} mt-2 no-underline">← Back to Projects</a>
         </div>
     {:else}
         {#if project.deletedAt}
@@ -996,7 +996,7 @@
         <div class="grid grid-cols-[340px_1fr_auto] flex-1 overflow-hidden">
             <!-- ═══ LEFT COLUMN: everything project-level ═══ -->
             <div class="bg-rv-surface border-r border-rv-border overflow-y-auto p-4 flex flex-col gap-4">
-                <a href="{base}/projects" class="{btnSm} no-underline self-start">← Projects</a>
+                <a href={resolve('projects')} class="{btnSm} no-underline self-start">← Projects</a>
 
                 {#if selectedSubmissionNumber != null}
                     <div class="-mt-2 rounded-md border border-rv-accent/40 bg-rv-tag-bg px-2.5 py-1.5 text-[12px] font-semibold text-rv-accent">
@@ -1115,7 +1115,7 @@
                         {/if}
                         <a href="/app/projects/{project.projectId}" target="_blank" rel="noreferrer">Taiyaki ↗</a>
                         <a
-                            href="{base}/review/{project.projectId}{selectedSubmission ? `?submissionId=${selectedSubmission.submissionId}` : ''}"
+                            href={resolve(`review/${project.projectId}${selectedSubmission ? `?submissionId=${selectedSubmission.submissionId}` : ''}`)}
                         >Review Dash →</a>
                     </div>
                 </div>
@@ -1177,7 +1177,7 @@
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="text-[14px] font-semibold">By {fullName(project.user)}</span>
                         <a
-                            href="{base}/users?q={encodeURIComponent(project.user.email)}"
+                            href={resolve(`users?q=${encodeURIComponent(project.user.email)}`)}
                             class="inline-flex items-center gap-0.5 text-[10px] text-rv-blue underline"
                         >
                             view user <ExternalLink size={9} />

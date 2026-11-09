@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { User, Package } from 'lucide-svelte';
-	import { Button, TextField, Tab, Card, Select } from '$lib/components';
-	import { api } from '$lib/api';
+	import { Button, TextField, Tab, Card, Select } from '#lib/components/index.ts';
+	import { api } from '#lib/api/index.ts';
 
 	type Kind = 'ShopItem' | 'AdminAdjustment';
 
@@ -683,7 +683,7 @@
 			<tr class="border-b border-ds-border/60 hover:bg-ds-surface2/30">
 				<td class="px-3 py-2 font-mono text-xs text-ds-text-secondary">
 					<a
-						href="{base}/transactions/{e.transactionId}"
+						href={resolve(`transactions/${e.transactionId}`)}
 						class="hover:text-ds-text hover:underline"
 						title="Open transaction detail"
 					>#{e.transactionId}</a>

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { goto, beforeNavigate } from '$app/navigation';
-	import { base } from '$app/paths';
-	import { page } from '$app/stores';
+	import { asset, resolve } from '$app/paths';
+	import { page } from '$app/state';
 
 	import TopBar from '../components/TopBar.svelte';
 	import UserInfo from '../components/UserInfo.svelte';
@@ -21,12 +21,12 @@
 	import ManifestLookup from '../components/ManifestLookup.svelte';
 	import ClaimConflictModal from '../components/ClaimConflictModal.svelte';
 	import { createClaimManager } from '../claimManager';
-	import { api, type components } from '$lib/api';
-	import { ensureUser } from '$lib/auth';
-	import { hasRole } from '$lib/roles';
-	import { getQueue, getPastReviews, getFraudRejected, invalidateReviewData } from '$lib/reviewCache';
+	import { api, type components } from '#lib/api/index.ts';
+	import { ensureUser } from '#lib/auth.ts';
+	import { hasRole } from '#lib/roles.ts';
+	import { getQueue, getPastReviews, getFraudRejected, invalidateReviewData } from '#lib/reviewCache.ts';
 	import { get } from 'svelte/store';
-	import { afterVerdict } from '$lib/reviewSettingsStore';
+	import { afterVerdict } from '#lib/reviewSettingsStore.ts';
 	import confetti from 'canvas-confetti';
 
 	type QueueItem = components['schemas']['QueueItemResponse'];
@@ -36,7 +36,7 @@
 	type ClaimInfo = components['schemas']['ClaimInfoResponse'];
 	type SentToAdminInfo = components['schemas']['SentToAdminInfoResponse'];
 
-	let projectId = $derived(Number($page.params.projectId));
+	let projectId = $derived(Number(page.params.projectId));
 
 	// Current user role — gates superadmin-only verdict overrides on finalized
 	// submissions (approved↔rejected flips).
@@ -247,7 +247,7 @@
 	});
 
 	function playFraudAudio() {
-		if (!fraudAudio) fraudAudio = new Audio(`${base}/wholikestofraudy.mp3`);
+		if (!fraudAudio) fraudAudio = new Audio(asset('wholikestofraudy.mp3'));
 		void fraudAudio.play().then(
 			() => { fraudAudioBlocked = false; },
 			() => { fraudAudioBlocked = true; },
@@ -260,7 +260,7 @@
 		if (fraudCelebrationFiredFor === currentSubmission.submissionId) return;
 		fraudCelebrationFiredFor = currentSubmission.submissionId;
 
-		fraudAudio = new Audio(`${base}/wholikestofraudy.mp3`);
+		fraudAudio = new Audio(asset('wholikestofraudy.mp3'));
 		// Browsers block autoplay without a recent user gesture. Try anyway —
 		// the navigation click usually counts — and on failure surface a
 		// "click to hear" button on the fraud page so reviewers can opt in.
@@ -319,7 +319,7 @@
 		// submission (e.g. an older resubmission) rather than always landing
 		// on the latest. The id is enough to fetch — start immediately and let
 		// the queue position resolve in the background.
-		const queryParam = $page.url.searchParams.get('submissionId');
+		const queryParam = page.url.searchParams.get('submissionId');
 		if (queryParam) {
 			const qId = Number(queryParam);
 			if (!Number.isNaN(qId)) {
@@ -373,7 +373,7 @@
 		if (submissionId === currentSubmission?.submissionId) return;
 		// Keep the URL in sync without triggering a full navigation so in-memory
 		// state (notes, checklist) reloads cleanly via loadSubmissionDetail.
-		const url = new URL($page.url);
+		const url = new URL(page.url.href);
 		url.searchParams.set('submissionId', String(submissionId));
 		history.replaceState(history.state, '', url);
 		await loadSubmissionDetail(submissionId);
@@ -416,7 +416,7 @@
 
 	function dismissClaimConflict() {
 		conflictClaim = null;
-		goto(`${base}/review`);
+		goto(resolve('review'));
 	}
 
 	onDestroy(() => {
@@ -438,7 +438,7 @@
 	beforeNavigate(({ cancel, to }) => {
 		if (skipLeavePrompt) return;
 		// Same-page param-only changes (e.g. ?submissionId=…) shouldn't prompt.
-		if (to && to.url.pathname === $page.url.pathname) return;
+		if (to && to.url.pathname === page.url.pathname) return;
 		if (!confirm(LEAVE_PROMPT_MESSAGE)) cancel();
 	});
 
@@ -625,13 +625,13 @@
 
 	// Navigation
 	function goBack() {
-		goto(`${base}/review`);
+		goto(resolve('review'));
 	}
 
 	async function navigateTo(index: number) {
 		if (index < 0 || index >= queue.length) return;
 		currentIndex = index;
-		goto(`${base}/review/${queue[index].projectId}`);
+		goto(resolve(`review/${queue[index].projectId}`));
 	}
 
 	async function navigateNext() {

@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { base } from '$app/paths';
-	import { theme, toggleTheme } from '$lib/themeStore';
-	import { api } from '$lib/api';
-	import { clearUser } from '$lib/auth';
-	import { hasRole } from '$lib/roles';
+	import { page } from '$app/state';
+	import { asset, resolve } from '$app/paths';
+	import { theme, toggleTheme } from '#lib/themeStore.ts';
+	import { api } from '#lib/api/index.ts';
+	import { clearUser } from '#lib/auth.ts';
+	import { hasRole } from '#lib/roles.ts';
 	import {
 		Home,
 		PlaySquare,
@@ -29,6 +29,7 @@
 
 	type NavItem = {
 		href: string;
+		url: string;
 		label: string;
 		icon: typeof Home;
 		tint?: 'accent' | 'settings' | 'lilac';
@@ -50,17 +51,17 @@
 	const isSuperadmin = $derived(!!user?.roles?.includes('superadmin'));
 
 	const allNavItems: NavItem[] = [
-		{ href: '/home', label: 'Home', icon: Home },
-		{ href: '/review', label: 'Review', icon: PlaySquare, tint: 'accent' },
-		{ href: '/fraud-review', label: 'Fraud Gallery', icon: ShieldAlert, tint: 'lilac' },
-		{ href: '/projects', label: 'Projects', icon: FolderKanban },
-		{ href: '/users', label: 'Users', icon: Users },
-		{ href: '/shop', label: 'Shop', icon: ShoppingBag },
-		{ href: '/giftcodes', label: 'Gift Codes', icon: Gift },
-		{ href: '/transactions', label: 'Transactions', icon: Receipt },
-		{ href: '/reviewer-payouts', label: 'Reviewer Payouts', icon: HandCoins },
-		{ href: '/community-events', label: 'Community Events', icon: CalendarDays },
-		{ href: '/announcements', label: 'Announcements', icon: Megaphone }
+		{ href: '/home', url: resolve('home'), label: 'Home', icon: Home },
+		{ href: '/review', url: resolve('review'), label: 'Review', icon: PlaySquare, tint: 'accent' },
+		{ href: '/fraud-review', url: resolve('fraud-review'), label: 'Fraud Gallery', icon: ShieldAlert, tint: 'lilac' },
+		{ href: '/projects', url: resolve('projects'), label: 'Projects', icon: FolderKanban },
+		{ href: '/users', url: resolve('users'), label: 'Users', icon: Users },
+		{ href: '/shop', url: resolve('shop'), label: 'Shop', icon: ShoppingBag },
+		{ href: '/giftcodes', url: resolve('giftcodes'), label: 'Gift Codes', icon: Gift },
+		{ href: '/transactions', url: resolve('transactions'), label: 'Transactions', icon: Receipt },
+		{ href: '/reviewer-payouts', url: resolve('reviewer-payouts'), label: 'Reviewer Payouts', icon: HandCoins },
+		{ href: '/community-events', url: resolve('community-events'), label: 'Community Events', icon: CalendarDays },
+		{ href: '/announcements', url: resolve('announcements'), label: 'Announcements', icon: Megaphone }
 	];
 
 	// event_viewer is scoped to homepage stats + announcements; hide everything else.
@@ -72,13 +73,14 @@
 
 	const settingsItem: NavItem = {
 		href: '/settings',
+		url: resolve('settings'),
 		label: 'Org Settings',
 		icon: Settings,
 		tint: 'settings'
 	};
 
 	function isActive(href: string): boolean {
-		const path = $page.url.pathname.replace(/^\/admin/, '');
+		const path = page.url.pathname.replace(/^\/admin/, '');
 		if (href === '/') return path === '' || path === '/';
 		return path === href || path.startsWith(href + '/');
 	}
@@ -96,7 +98,7 @@
 			// Session may already be dead server-side — proceed to login anyway.
 		}
 		clearUser();
-		window.location.href = `${base}/login`;
+		window.location.href = resolve('login');
 	}
 
 	function navItemClass(active: boolean, tint?: string): string {
@@ -116,7 +118,7 @@
 >
 	<!-- Logo + collapse toggle -->
 	<div class="flex items-center px-3 pb-2 pt-4 {collapsed ? 'justify-center' : 'justify-between'}">
-		<img src="{base}/logos/taiyaki.png" alt="Taiyaki" class="size-6" />
+		<img src={asset('logos/taiyaki.png')} alt="Taiyaki" class="size-6" />
 		{#if !collapsed}
 			<button
 				class="rounded p-0.5 text-ds-text-placeholder hover:text-ds-text"
@@ -146,7 +148,7 @@
 			{#each navItems as item}
 				{@const active = isActive(item.href)}
 				<a
-					href="{base}{item.href}"
+					href={item.url}
 					class="flex items-center rounded-lg transition-[border-color,box-shadow,background-color] duration-200
 						{collapsed ? 'justify-center p-2' : 'gap-1.5 p-2 text-xs'}
 						{navItemClass(active, item.tint)}"
@@ -181,7 +183,7 @@
 			<!-- Settings link (admin/superadmin only) -->
 			{#if !isEventViewerOnly}
 				<a
-					href="{base}{settingsItem.href}"
+					href={settingsItem.url}
 					class="flex items-center rounded-lg border border-transparent transition-[border-color,box-shadow,background-color] duration-200
 						{collapsed ? 'justify-center p-2' : 'gap-1.5 p-2 text-xs'}
 						{isActive(settingsItem.href)
@@ -199,7 +201,7 @@
 			<!-- Superadmin-only links -->
 			{#if isSuperadmin}
 				<a
-					href="{base}/manage-admins"
+					href={resolve('manage-admins')}
 					class="flex items-center rounded-lg border border-transparent transition-[border-color,box-shadow,background-color] duration-200
 						{collapsed ? 'justify-center p-2' : 'gap-1.5 p-2 text-xs'}
 						{isActive('/manage-admins')
@@ -213,7 +215,7 @@
 					{/if}
 				</a>
 				<a
-					href="{base}/import"
+					href={resolve('import')}
 					class="flex items-center rounded-lg border border-transparent transition-[border-color,box-shadow,background-color] duration-200
 						{collapsed ? 'justify-center p-2' : 'gap-1.5 p-2 text-xs'}
 						{isActive('/import')

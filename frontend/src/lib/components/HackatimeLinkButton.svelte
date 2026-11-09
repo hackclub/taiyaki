@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { api } from '$lib/api';
-	import { invalidateAllProjectCaches } from '$lib/store/projectDetailCache';
+	import { api } from '#lib/api/index.ts';
+	import { invalidateAllProjectCaches } from '#lib/store/projectDetailCache.ts';
 
 	interface Props {
 		linked?: boolean;

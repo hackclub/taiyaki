@@ -1,11 +1,11 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { afterNavigate } from '$app/navigation';
-    import { base } from '$app/paths';
+    import { resolve } from '$app/paths';
     import { page as pageState } from '$app/state';
-    import { api, type components } from '$lib/api';
-    import { ensureUser } from '$lib/auth';
-    import { Button, TextField, Card } from '$lib/components';
+    import { api, type components } from '#lib/api/index.ts';
+    import { ensureUser } from '#lib/auth.ts';
+    import { Button, TextField, Card } from '#lib/components/index.ts';
     import NoteCard from '../projects/[id]/NoteCard.svelte';
 
     type AdminUserResponse = components['schemas']['AdminUserResponse'];
@@ -462,14 +462,14 @@
                                 </p>
                                 <span class="flex flex-wrap gap-3">
                                     <a
-                                        href="{base}/projects?field=user&q={encodeURIComponent(user.email)}"
+                                        href={resolve(`projects?field=user&q=${encodeURIComponent(user.email)}`)}
                                         class="text-sm text-ds-link hover:underline"
                                         title="Open the projects page filtered to this user"
                                     >
                                         Open in Projects →
                                     </a>
                                     <a
-                                        href="{base}/transactions?q={encodeURIComponent(user.email)}"
+                                        href={resolve(`transactions?q=${encodeURIComponent(user.email)}`)}
                                         class="text-sm text-ds-link hover:underline"
                                         title="Open the transactions ledger filtered to this user"
                                     >
@@ -787,7 +787,7 @@
                                                     <p
                                                         class="font-medium"
                                                     >
-                                                        <a href="{base}/projects/{project.projectId}" class="hover:underline">{project.projectTitle}</a>
+                                                        <a href={resolve(`projects/${project.projectId}`)} class="hover:underline">{project.projectTitle}</a>
                                                         <span class="text-xs font-normal text-ds-text-placeholder">#{project.projectId}</span>
                                                     </p>
                                                     <p

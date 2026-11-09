@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { base } from '$app/paths';
-	import { type components } from '$lib/api';
-	import { ensureUser } from '$lib/auth';
-	import { hasRole } from '$lib/roles';
-	import { getFraudRejected, getPriorityQueue, getPastReviews } from '$lib/reviewCache';
+	import { resolve } from '$app/paths';
+	import { type components } from '#lib/api/index.ts';
+	import { ensureUser } from '#lib/auth.ts';
+	import { hasRole } from '#lib/roles.ts';
+	import { getFraudRejected, getPriorityQueue, getPastReviews } from '#lib/reviewCache.ts';
 	import { timeAgo, waitingFor } from '../utils';
-	import { Skeleton, Highlight } from '$lib/components';
-	import { matchesScopedQuery } from '$lib/search';
+	import { Skeleton, Highlight } from '#lib/components/index.ts';
+	import { matchesScopedQuery } from '#lib/search.ts';
 	import { LayoutGrid, List, ChevronRight } from 'lucide-svelte';
 	type QueueItem = components['schemas']['QueueItemResponse'];
 	type PastReview = components['schemas']['PastReviewEntry'];
@@ -764,7 +764,7 @@
 								? item.claim
 								: null}
 						<a
-							href="{base}/review/{item.project.projectId}"
+							href={resolve(`review/${item.project.projectId}`)}
 							class="flex flex-col gap-1.5 p-5 bg-rv-surface border rounded-[10px] cursor-pointer transition-all duration-150 text-left no-underline font-inherit color-inherit hover:bg-rv-surface2 {activeOtherClaim ? 'border-yellow-500/50 hover:border-yellow-500' : 'border-rv-border hover:border-rv-accent'}"
 							title={activeOtherClaim ? `Currently being reviewed by ${activeOtherClaim.firstName} ${activeOtherClaim.lastName}` : undefined}
 						>
@@ -865,7 +865,7 @@
 							{#each filteredItems as item (item.submissionId)}
 								{@const activeOtherClaim = item.claim && !item.claim.isMine && !item.claim.isStale ? item.claim : null}
 								<a
-									href="{base}/review/{item.project.projectId}"
+									href={resolve(`review/${item.project.projectId}`)}
 									class="grid grid-cols-[minmax(150px,2fr)_minmax(100px,1.5fr)_minmax(100px,1.2fr)_minmax(100px,1fr)_80px_minmax(120px,1.5fr)] gap-3 items-center p-3 border-b border-rv-border last:border-b-0 cursor-pointer transition-all duration-150 no-underline text-inherit hover:bg-rv-surface2 {activeOtherClaim ? 'bg-yellow-500/5' : ''}"
 									title={activeOtherClaim ? `Currently being reviewed by ${activeOtherClaim.firstName} ${activeOtherClaim.lastName}` : undefined}
 								>
@@ -1006,7 +1006,7 @@
 				<div class="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] content-start gap-4">
 					{#each adminQueueItems as item (item.submissionId)}
 						<a
-							href="{base}/review/{item.project.projectId}"
+							href={resolve(`review/${item.project.projectId}`)}
 							class="flex flex-col gap-1.5 p-5 bg-rv-surface border border-amber-500/40 rounded-[10px] cursor-pointer transition-all duration-150 text-left no-underline font-inherit hover:border-amber-500 hover:bg-rv-surface2"
 						>
 							<p class="text-[15px] font-semibold text-rv-text m-0">
@@ -1061,7 +1061,7 @@
 				<div class="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] content-start gap-4">
 					{#each filteredFraudRejected as item (item.submissionId)}
 						<a
-							href="{base}/review/{item.projectId}"
+							href={resolve(`review/${item.projectId}`)}
 							class="flex flex-col gap-1.5 p-5 bg-rv-surface border border-red-500/40 rounded-[10px] cursor-pointer transition-all duration-150 text-left no-underline font-inherit hover:border-red-500 hover:bg-rv-surface2"
 						>
 							<p class="text-[15px] font-semibold text-rv-text m-0">
@@ -1111,7 +1111,7 @@
 				<div class="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] content-start gap-4">
 					{#each myPastReviews as review (review.submissionId)}
 						<a
-							href="{base}/review/{review.projectId}"
+							href={resolve(`review/${review.projectId}`)}
 							class="flex flex-col gap-1.5 p-5 bg-rv-surface border border-rv-border rounded-[10px] cursor-pointer transition-all duration-150 text-left no-underline font-inherit hover:border-rv-accent hover:bg-rv-surface2"
 						>
 							<p class="text-[15px] font-semibold text-rv-text m-0">
@@ -1181,7 +1181,7 @@
 				<div class="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] content-start gap-4">
 					{#each allPastReviews as review (review.submissionId)}
 						<a
-							href="{base}/review/{review.projectId}"
+							href={resolve(`review/${review.projectId}`)}
 							class="flex flex-col gap-1.5 p-5 bg-rv-surface border border-rv-border rounded-[10px] cursor-pointer transition-all duration-150 text-left no-underline font-inherit hover:border-rv-accent hover:bg-rv-surface2"
 						>
 							<p class="text-[15px] font-semibold text-rv-text m-0">

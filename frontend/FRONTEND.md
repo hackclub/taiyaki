@@ -165,7 +165,7 @@ The Tailwind Vite plugin is still installed but nothing uses it.
 The frontend communicates with the backend via a typed openapi-fetch client:
 
 ```typescript
-import { api } from '$lib/api';
+import { api } from '#lib/api/index.ts';
 
 // GET with params
 const { data, error } = await api.GET('/api/projects/{id}', {

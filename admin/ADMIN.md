@@ -98,17 +98,17 @@ let success = $state<Record<number, string>>({});
 
 ### Authentication
 
-The admin app is auth-self-contained — see `docs/auth-flow.md` § Admin Panel. `/admin/login` starts the HCA OAuth flow with `redirect=<intended admin path>`; the `(app)` layout gates on a single `ensureUser()` from the shared `$lib/auth` store (pages read `$currentUser` instead of refetching `/me`); a global 401 middleware in `$lib/api/client.ts` bounces expired sessions to the login page with a `next` param; the sidebar has sign-out.
+The admin app is auth-self-contained — see `docs/auth-flow.md` § Admin Panel. `/admin/login` starts the HCA OAuth flow with `redirect=<intended admin path>`; the `(app)` layout gates on a single `ensureUser()` from the shared `#lib/auth.ts` store (pages read `$currentUser` instead of refetching `/me`); a global 401 middleware in `#lib/api/client.ts` bounces expired sessions to the login page with a `next` param; the sidebar has sign-out.
 
 ### Data Loading
 
-Shared, slow, or cross-page data goes through the stale-while-revalidate cache (`$lib/swr.ts` + `$lib/reviewCache.ts`) — the review queue, past-reviews, fraud-rejected, and priority-queue are cached so gallery ↔ project navigation doesn't refetch them; verdicts must call `invalidateReviewData()`.
+Shared, slow, or cross-page data goes through the stale-while-revalidate cache (`#lib/swr.ts` + `#lib/reviewCache.ts`) — the review queue, past-reviews, fraud-rejected, and priority-queue are cached so gallery ↔ project navigation doesn't refetch them; verdicts must call `invalidateReviewData()`.
 
 Pages otherwise use client-side loading via `onMount`:
 
 ```typescript
 import { onMount } from 'svelte';
-import { api } from '$lib/api';
+import { api } from '#lib/api/index.ts';
 
 let data = $state([]);
 let loading = $state(true);
@@ -183,11 +183,11 @@ The review page at `/admin/review` is a specialized interface for processing sub
 ## Configuration
 
 ### Base Path
-The admin app is served under `/admin` (configured in `svelte.config.js`). All routes are relative to this base path.
+The admin app is served under `/admin` (`paths.base` in the `sveltekit()` plugin options in `vite.config.ts`). All routes are relative to this base path: build links with `resolve('review')` and static files with `asset('logos/taiyaki.png')` from `$app/paths` (SvelteKit 3 removed `base`).
 
 ### Key Files
-- `svelte.config.js` - adapter-node, `/admin` base path
-- `vite.config.ts` - Tailwind CSS plugin, dev server on port 5174
+- `vite.config.ts` - SvelteKit config (adapter-node, `/admin` base path), Tailwind CSS plugin, dev server on port 5174
+- `src/env.ts` - declares the `PUBLIC_*` env vars read via `$app/env/public`
 - `.env` - `PUBLIC_API_URL`, `PUBLIC_HACKATIME_CUTOFF_DATE`, `PUBLIC_ENABLE_ONBOARDING`
 
 ### API Endpoints Used

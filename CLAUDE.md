@@ -49,7 +49,8 @@ See `backend/BACKEND.md` for full endpoint tables, database schema, and business
 - **Svelte 5 runes only** — use `$state()`, `$derived()`, `$props()`, `$bindable()`, `$effect()`. No legacy `let` reactivity or `export let` props.
 - **Snippet-based slots** — use `{@render children()}`, not `<slot>`.
 - **Stores** — `writable`/`derived` from `svelte/store` with `$` auto-subscription for caching layers.
-- **API calls** — always use the typed `api` client from `$lib/api` (openapi-fetch). Never use raw `fetch` for backend calls.
+- **API calls** — always use the typed `api` client from `#lib/api/index.ts` (openapi-fetch). Never use raw `fetch` for backend calls.
+- **SvelteKit 3** — config lives in the `sveltekit()` plugin in `vite.config.ts` (no `svelte.config.js`). Import from `#lib/…` with file extensions (not `$lib`), use `$app/state` (not `$app/stores`), `$app/env` (not `$app/environment`), `resolve()`/`asset()` from `$app/paths` (no `base`), and declare env vars in `src/env.ts`, read via `$app/env/public`.
 - **Styling** — Tailwind CSS 4 via `@tailwindcss/vite` plugin. No separate tailwind config file. The frontend pages are currently unstyled semantic HTML skeletons.
 - **Typing** — TypeScript strict mode. Import types from the generated `schema.d.ts` as `components['schemas']['TypeName']`.
 
@@ -82,7 +83,7 @@ OAuth via Hack Club Auth, session cookies, three roles (`user`, `admin`, `review
 Every endpoint must respect role-based data scoping. Users must never see other users' data, fraud/sus flags, admin comments, or raw address fields. Reviewers must never see email, raw birthday, or address — only computed age via `scopeUserData()`. See `docs/data-scoping.md` for the full breakdown and guidelines for new endpoints.
 
 ### Admin Base Path
-The admin app is mounted at `/admin` via `svelte.config.js` `paths.base`. All admin routes are relative to this.
+The admin app is mounted at `/admin` via `paths.base` in the `sveltekit()` options in `admin/vite.config.ts`. All admin routes are relative to this.
 
 ## Common Pitfalls
 

@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { base } from '$app/paths';
+	import { asset, resolve } from '$app/paths';
 	import { onMount, onDestroy, tick } from 'svelte';
-	import { api, type components } from '$lib/api';
-	import { ensureUser } from '$lib/auth';
-	import { hasRole } from '$lib/roles';
-	import { Button } from '$lib/components';
-	import { theme } from '$lib/themeStore';
+	import { api, type components } from '#lib/api/index.ts';
+	import { ensureUser } from '#lib/auth.ts';
+	import { hasRole } from '#lib/roles.ts';
+	import { Button } from '#lib/components/index.ts';
+	import { theme } from '#lib/themeStore.ts';
 	import type * as EChartsModule from 'echarts';
 	import StatCard from '../review/stats/StatCard.svelte';
 
@@ -619,10 +619,10 @@
 	<div
 		class="pointer-events-none absolute -inset-x-full -inset-y-[200%] -rotate-[19.5deg] opacity-15"
 		class:invert={$theme === 'dark'}
-		style="background-image: url('{base}/content/bg-pattern.svg'); background-size: 1000px 1000px; background-repeat: repeat;"
+		style="background-image: url('{asset('content/bg-pattern.svg')}'); background-size: 1000px 1000px; background-repeat: repeat;"
 	></div>
 	<img
-		src="{base}/logos/taiyaki.png"
+		src={asset('logos/taiyaki.png')}
 		alt="Taiyaki"
 		class="absolute bottom-[25px] left-[24px] h-[45px] w-auto"
 	/>
@@ -633,7 +633,7 @@
 		{#if hasRole(userRoles, 'admin', 'reviewer')}
 			<div class="flex justify-end">
 				<a
-					href="{base}/review/stats"
+					href={resolve('review/stats')}
 					class="inline-flex items-center gap-2 rounded-md border border-ds-border bg-ds-surface px-4 py-2 text-sm font-medium text-ds-text no-underline shadow-[var(--color-ds-shadow)] transition-colors hover:border-ds-accent hover:text-ds-accent"
 				>
 					Review Stats

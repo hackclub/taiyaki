@@ -1,4 +1,4 @@
-import { api } from '$lib/api';
+import { api } from '#lib/api/index.ts';
 
 export async function requireAuth() {
 	const response = await api.GET('/api/user/auth/me');

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import '$lib/theme/theme.css';
+	import '#lib/theme/theme.css';
 	import { page } from '$app/state';
 
 	let { children } = $props();

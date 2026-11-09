@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { api, type components } from '$lib/api';
-	import FileUpload from '$lib/components/form/FileUpload.svelte';
-	import HackatimeSelect from '$lib/components/form/HackatimeSelect.svelte';
-	import { invalidateProjectCaches } from '$lib/store/projectDetailCache';
-	import { invalidateCache } from '$lib/store/projectCache';
+	import { api, type components } from '#lib/api/index.ts';
+	import FileUpload from '#lib/components/form/FileUpload.svelte';
+	import HackatimeSelect from '#lib/components/form/HackatimeSelect.svelte';
+	import { invalidateProjectCaches } from '#lib/store/projectDetailCache.ts';
+	import { invalidateCache } from '#lib/store/projectCache.ts';
 
 	type ProjectType = components['schemas']['CreateProjectDto']['projectType'];
 	type UrlStatus = 'idle' | 'checking' | 'ok' | 'error';

@@ -1,4 +1,4 @@
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
@@ -9,9 +9,12 @@ COPY frontend/package.json ./frontend/
 RUN pnpm install --frozen-lockfile --filter frontend
 
 COPY frontend ./frontend
-RUN pnpm --filter frontend run build
+# SvelteKit 3's adapter-node reads the public origin at build time
+# (paths.origin in vite.config.ts) instead of from ORIGIN at runtime.
+ARG ORIGIN=https://taiyaki.hackclub.com
+RUN ORIGIN=$ORIGIN pnpm --filter frontend run build
 
-FROM node:20-alpine
+FROM node:22-alpine
 
 WORKDIR /app
 

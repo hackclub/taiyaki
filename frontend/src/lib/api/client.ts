@@ -1,6 +1,6 @@
 import createClient from 'openapi-fetch';
 import type { paths } from './schema';
-import { env } from '$env/dynamic/public';
+import * as env from '$app/env/public';
 
 const getBaseUrl = () => {
 	return env.PUBLIC_API_URL || 'http://localhost:3002';
