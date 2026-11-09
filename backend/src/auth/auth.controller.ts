@@ -59,27 +59,24 @@ export class AuthController {
   ): Promise<void> {
     const result = await this.authService.handleCallback(code, state);
 
-    const cookieOptions = {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite:
-        process.env.NODE_ENV === 'production'
-          ? ('strict' as const)
-          : ('lax' as const),
-      path: '/',
-      domain:
-        process.env.COOKIE_DOMAIN ||
-        (process.env.NODE_ENV === 'production' ? undefined : 'localhost'),
-    };
-
+    // Secure is always on: browsers treat http://localhost as secure, so
+    // local dev still gets the cookie.
     res.cookie('sessionId', result.sessionId, {
-      ...cookieOptions,
+      httpOnly: true,
+      secure: true,
+      sameSite: this.cookieSameSite(),
+      path: '/',
+      domain: this.cookieDomain(),
       maxAge: this.SESSION_EXPIRY_MS,
     });
 
     if (result.isNewUser) {
       res.cookie('email', result.user.email, {
-        ...cookieOptions,
+        httpOnly: true,
+        secure: true,
+        sameSite: this.cookieSameSite(),
+        path: '/',
+        domain: this.cookieDomain(),
         maxAge: 10 * 60 * 1000,
       });
     }
@@ -91,14 +88,35 @@ export class AuthController {
     const redirectPath = result.isNewUser
       ? defaultPath
       : (result.redirectPath ?? defaultPath);
-    // Prevent open redirect: only allow relative paths starting with /
-    const destination =
-      typeof redirectPath === 'string' &&
-      redirectPath.startsWith('/') &&
-      !redirectPath.startsWith('//')
-        ? redirectPath
-        : '/app';
-    res.redirect(destination);
+    res.redirect(this.safeRedirectPath(redirectPath));
+  }
+
+  /**
+   * Prevent open redirects: only same-site paths. Resolving against a dummy
+   * origin also catches tricks like `/\evil.com`, which browsers treat as
+   * `//evil.com`.
+   */
+  private safeRedirectPath(path: unknown): string {
+    if (typeof path !== 'string' || !path.startsWith('/')) return '/app';
+    try {
+      const base = 'https://taiyaki.invalid';
+      const url = new URL(path, base);
+      if (url.origin !== base) return '/app';
+      return `${url.pathname}${url.search}${url.hash}`;
+    } catch {
+      return '/app';
+    }
+  }
+
+  private cookieSameSite(): 'strict' | 'lax' {
+    return process.env.NODE_ENV === 'production' ? 'strict' : 'lax';
+  }
+
+  private cookieDomain(): string | undefined {
+    return (
+      process.env.COOKIE_DOMAIN ||
+      (process.env.NODE_ENV === 'production' ? undefined : 'localhost')
+    );
   }
 
   @Get('me')
@@ -126,15 +144,10 @@ export class AuthController {
 
     const cookieOptions = {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite:
-        process.env.NODE_ENV === 'production'
-          ? ('strict' as const)
-          : ('lax' as const),
+      secure: true,
+      sameSite: this.cookieSameSite(),
       path: '/',
-      domain:
-        process.env.COOKIE_DOMAIN ||
-        (process.env.NODE_ENV === 'production' ? undefined : 'localhost'),
+      domain: this.cookieDomain(),
     };
 
     res.clearCookie('sessionId', cookieOptions);

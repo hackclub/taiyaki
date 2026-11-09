@@ -70,8 +70,11 @@ export class SlackInteractivityController {
             ? 'already left!'
             : 'removed ya!';
 
-      if (payload.response_url) {
-        await fetch(payload.response_url, {
+      // response_url comes from the (signed) payload, but only ever post back
+      // to Slack's own webhook host.
+      const responseUrl = this.slackResponseUrl(payload.response_url);
+      if (responseUrl) {
+        await fetch(responseUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -86,6 +89,19 @@ export class SlackInteractivityController {
     }
 
     return { ok: true };
+  }
+
+  private slackResponseUrl(raw: string | undefined): URL | null {
+    if (!raw) return null;
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== 'https:' || url.host !== 'hooks.slack.com') {
+        return null;
+      }
+      return new URL(`${url.pathname}${url.search}`, 'https://hooks.slack.com');
+    } catch {
+      return null;
+    }
   }
 
   private verifySignature(req: RawBodyRequest<Request>) {

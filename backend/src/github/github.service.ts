@@ -87,18 +87,35 @@ export class GitHubService implements OnModuleInit {
     return headers;
   }
 
-  /** Make an authenticated GitHub API request */
+  /** Make an authenticated GitHub API request. Only ever talks to api.github.com. */
   private async githubFetch(url: string): Promise<Response> {
-    return fetch(url, { headers: this.buildHeaders() });
+    const target = new URL(url);
+    if (target.protocol !== 'https:' || target.host !== 'api.github.com') {
+      throw new Error(`Refusing to fetch non-GitHub API URL: ${target.host}`);
+    }
+    return fetch(target, { headers: this.buildHeaders() });
   }
 
-  /** Parse owner/repo from a GitHub URL. Returns null if invalid. */
+  /**
+   * Parse owner/repo from a GitHub URL. Returns null if invalid.
+   * Both parts are checked against GitHub's own name rules, since they end up
+   * in request URLs: nothing that could change the path or host gets through.
+   */
   private parseRepoUrl(
     repoUrl: string,
   ): { owner: string; repo: string } | null {
-    const match = repoUrl.match(/github\.com\/([^/]+)\/([^/]+)/);
+    const match = repoUrl.match(/github\.com\/([^/?#]+)\/([^/?#]+)/);
     if (!match) return null;
-    return { owner: match[1], repo: match[2].replace(/\.git$/, '') };
+    const owner = match[1];
+    const repo = match[2].replace(/\.git$/, '');
+    if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(owner)) return null;
+    if (!/^[A-Za-z0-9._-]{1,100}$/.test(repo) || /^\.+$/.test(repo)) {
+      return null;
+    }
+    return {
+      owner: encodeURIComponent(owner),
+      repo: encodeURIComponent(repo),
+    };
   }
 
   /**
@@ -228,8 +245,11 @@ export class GitHubService implements OnModuleInit {
       );
       const details = await Promise.all(
         batch.map((c: any) =>
-          this.githubFetch(
-            `https://api.github.com/repos/${owner}/${repo}/commits/${c.sha}`,
+          (/^[0-9a-f]{7,64}$/i.test(String(c.sha))
+            ? this.githubFetch(
+                `https://api.github.com/repos/${owner}/${repo}/commits/${c.sha}`,
+              )
+            : Promise.reject(new Error(`unexpected commit sha ${c.sha}`))
           )
             .then((r) => {
               if (!r.ok) {
@@ -284,7 +304,11 @@ export class GitHubService implements OnModuleInit {
     for (const branch of branches) {
       for (const filename of filenames) {
         try {
-          const url = `https://raw.githubusercontent.com/${owner}/${repo}/refs/heads/${branch}/${filename}`;
+          const url = new URL(
+            `/${owner}/${repo}/refs/heads/${branch}/${filename}`,
+            'https://raw.githubusercontent.com',
+          );
+          if (url.host !== 'raw.githubusercontent.com') continue;
           const response = await fetch(url);
           if (response.ok) return response.text();
         } catch {
