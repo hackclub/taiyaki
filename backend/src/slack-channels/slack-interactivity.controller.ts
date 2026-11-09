@@ -91,17 +91,18 @@ export class SlackInteractivityController {
     return { ok: true };
   }
 
-  private slackResponseUrl(raw: string | undefined): URL | null {
-    if (!raw) return null;
-    try {
-      const url = new URL(raw);
-      if (url.protocol !== 'https:' || url.host !== 'hooks.slack.com') {
-        return null;
-      }
-      return new URL(`${url.pathname}${url.search}`, 'https://hooks.slack.com');
-    } catch {
-      return null;
-    }
+  /**
+   * Slack response URLs look like
+   * https://hooks.slack.com/actions/T0123/456789/abcDEF. Rebuild the URL from
+   * just those three checked parts so nothing in it can point elsewhere.
+   */
+  private slackResponseUrl(raw: string | undefined): string | null {
+    const match = raw?.match(
+      /^https:\/\/hooks\.slack\.com\/actions\/([A-Za-z0-9]+)\/([0-9]+)\/([A-Za-z0-9]+)$/,
+    );
+    if (!match) return null;
+    const [, team, id, token] = match;
+    return `https://hooks.slack.com/actions/${team}/${id}/${token}`;
   }
 
   private verifySignature(req: RawBodyRequest<Request>) {
