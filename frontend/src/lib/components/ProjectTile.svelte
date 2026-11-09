@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { components } from '#lib/api/index.ts';
+	import { SHIPPING_ENABLED } from '#lib/shipping.ts';
 
 	interface Props {
 		project: components['schemas']['ProjectResponse'];
@@ -51,13 +52,26 @@
 
 	{#if shippable}
 		<div class="ship">
-			{#if hasEnoughHours}
+			{#if hasEnoughHours && SHIPPING_ENABLED}
 				<a
 					href="/app?window=ship&project={project.projectId}&step=presubmit"
 					class="tk-button tk-button--grass ship-button"
 				>
 					{status === 'rejected' ? 're-ship it!' : 'ship it!'}
 				</a>
+			{:else if hasEnoughHours}
+				<!-- shipping is paused for now (lib/shipping.ts), same as the project window -->
+				<span class="tk-tip">
+					<button
+						type="button"
+						class="tk-button--grass ship-button"
+						disabled
+						aria-describedby="ship-soon-{project.projectId}"
+					>
+						{status === 'rejected' ? 're-ship it!' : 'ship it!'}
+					</button>
+					<span class="tk-tooltip" role="tooltip" id="ship-soon-{project.projectId}">coming soon!</span>
+				</span>
 			{:else}
 				<p class="tk-muted ship-note">track 3 hours to ship</p>
 			{/if}
