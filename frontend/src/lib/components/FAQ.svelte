@@ -1,7 +1,7 @@
 <script lang="ts">
 	import yaml from 'js-yaml';
-	import faqRaw from '$lib/data/faq.yaml?raw';
-	import { parseInlineMarkdown } from '$lib/markdown';
+	import faqRaw from '#lib/data/faq.yaml?raw';
+	import { parseInlineMarkdown } from '#lib/markdown.ts';
 
 	const items = (yaml.load(faqRaw) ?? []) as { question: string; answer: string }[];
 </script>

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { base } from '$app/paths';
-	import { api } from '$lib/api';
-	import { Button } from '$lib/components';
+	import { resolve } from '$app/paths';
+	import { api } from '#lib/api/index.ts';
+	import { Button } from '#lib/components/index.ts';
 	import AnnouncementForm, { type AnnouncementFormState } from '../AnnouncementForm.svelte';
 
 	let form = $state<AnnouncementFormState>({
@@ -40,7 +40,7 @@
 				return;
 			}
 			formSuccess = 'Announcement created. Redirecting...';
-			setTimeout(() => goto(`${base}/announcements`), 700);
+			setTimeout(() => goto(resolve('announcements')), 700);
 		} catch (err) {
 			formError = err instanceof Error ? err.message : 'Failed to create announcement';
 		} finally {
@@ -51,7 +51,7 @@
 
 <div class="p-6">
 	<div class="mx-auto max-w-3xl space-y-6">
-		<a href="{base}/announcements" class="text-xs text-ds-text-secondary hover:text-ds-text">
+		<a href={resolve('announcements')} class="text-xs text-ds-text-secondary hover:text-ds-text">
 			&larr; Back to Announcements
 		</a>
 
@@ -65,7 +65,7 @@
 					<Button variant="approve" onclick={create} disabled={saving || !isFormValid}>
 						{saving ? 'Creating...' : 'Create Announcement'}
 					</Button>
-					<Button variant="ghost" onclick={() => goto(`${base}/announcements`)}>Cancel</Button>
+					<Button variant="ghost" onclick={() => goto(resolve('announcements'))}>Cancel</Button>
 					{#if formError}
 						<span class="text-sm text-ds-red">{formError}</span>
 					{/if}

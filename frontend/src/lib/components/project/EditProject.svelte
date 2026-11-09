@@ -2,10 +2,10 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { untrack } from 'svelte';
-	import { api, type components } from '$lib/api';
-	import { FileUpload, HackatimeSelect } from '$lib/components/form';
-	import { editDataStore, fetchEditData, invalidateProjectCaches } from '$lib/store/projectDetailCache';
-	import { invalidateCache } from '$lib/store/projectCache';
+	import { api, type components } from '#lib/api/index.ts';
+	import { FileUpload, HackatimeSelect } from '#lib/components/form/index.ts';
+	import { editDataStore, fetchEditData, invalidateProjectCaches } from '#lib/store/projectDetailCache.ts';
+	import { invalidateCache } from '#lib/store/projectCache.ts';
 
 	type ProjectType = components['schemas']['CreateProjectDto']['projectType'];
 	type UrlCheck = { status: 'idle' | 'checking' | 'ok' | 'error'; error: string | null };

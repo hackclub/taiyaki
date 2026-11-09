@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { components } from '$lib/api';
+	import type { components } from '#lib/api/index.ts';
 	import Markdown from '../announcements/Markdown.svelte';
 
 	type Devlog = components['schemas']['DevlogResponse'];

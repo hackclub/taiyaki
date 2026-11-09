@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { base } from '$app/paths';
-	import { page } from '$app/stores';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
-	import { Button } from '$lib/components';
+	import { api } from '#lib/api/index.ts';
+	import { Button } from '#lib/components/index.ts';
 	import AnnouncementForm, { type AnnouncementFormState } from '../AnnouncementForm.svelte';
 
-	const id = Number($page.params.id);
+	const id = Number(page.params.id);
 
 	let loading = $state(true);
 	let notFound = $state(false);
@@ -86,7 +86,7 @@
 				formError = (error as any)?.message ?? 'Failed to delete';
 				return;
 			}
-			goto(`${base}/announcements`);
+			goto(resolve('announcements'));
 		} catch (err) {
 			formError = err instanceof Error ? err.message : 'Failed to delete';
 		} finally {
@@ -97,7 +97,7 @@
 
 <div class="p-6">
 	<div class="mx-auto max-w-3xl space-y-6">
-		<a href="{base}/announcements" class="text-xs text-ds-text-secondary hover:text-ds-text">
+		<a href={resolve('announcements')} class="text-xs text-ds-text-secondary hover:text-ds-text">
 			&larr; Back to Announcements
 		</a>
 
@@ -116,7 +116,7 @@
 						<Button variant="approve" onclick={save} disabled={saving || !isFormValid}>
 							{saving ? 'Saving...' : 'Save Changes'}
 						</Button>
-						<Button variant="ghost" onclick={() => goto(`${base}/announcements`)}>Cancel</Button>
+						<Button variant="ghost" onclick={() => goto(resolve('announcements'))}>Cancel</Button>
 
 						{#if confirmingDelete}
 							<Button variant="reject" onclick={remove} disabled={deleting}>

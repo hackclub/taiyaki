@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api, type components } from '$lib/api';
-	import { pollWhileVisible } from '$lib/perf';
-	import { parseInlineMarkdown } from '$lib/markdown';
+	import { api, type components } from '#lib/api/index.ts';
+	import { pollWhileVisible } from '#lib/perf.ts';
+	import { parseInlineMarkdown } from '#lib/markdown.ts';
 
 	type CommunityEvent = components['schemas']['CommunityEventResponse'];
 

@@ -2,23 +2,23 @@
 	import { page } from '$app/state';
 	import { afterNavigate, pushState, replaceState } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
-	import { userStore } from '$lib/store/userCache';
-	import Window from '$lib/components/Window.svelte';
-	import FAQ from '$lib/components/FAQ.svelte';
-	import ProjectsList from '$lib/components/ProjectsList.svelte';
-	import ProjectDetail from '$lib/components/ProjectDetail.svelte';
-	import NewProjectForm from '$lib/components/NewProjectForm.svelte';
-	import EditProject from '$lib/components/project/EditProject.svelte';
-	import LinkHackatime from '$lib/components/project/LinkHackatime.svelte';
-	import ShipPresubmit from '$lib/components/project/ShipPresubmit.svelte';
-	import ShipProject from '$lib/components/project/ShipProject.svelte';
-	import ShipPersonal from '$lib/components/project/ShipPersonal.svelte';
-	import ShipIntegrity from '$lib/components/project/ShipIntegrity.svelte';
-	import ShipFinish from '$lib/components/project/ShipFinish.svelte';
-	import ShopList from '$lib/components/ShopList.svelte';
-	import ReferPanel from '$lib/components/ReferPanel.svelte';
-	import CommunityEvents from '$lib/components/CommunityEvents.svelte';
+	import { api } from '#lib/api/index.ts';
+	import { userStore } from '#lib/store/userCache.ts';
+	import Window from '#lib/components/Window.svelte';
+	import FAQ from '#lib/components/FAQ.svelte';
+	import ProjectsList from '#lib/components/ProjectsList.svelte';
+	import ProjectDetail from '#lib/components/ProjectDetail.svelte';
+	import NewProjectForm from '#lib/components/NewProjectForm.svelte';
+	import EditProject from '#lib/components/project/EditProject.svelte';
+	import LinkHackatime from '#lib/components/project/LinkHackatime.svelte';
+	import ShipPresubmit from '#lib/components/project/ShipPresubmit.svelte';
+	import ShipProject from '#lib/components/project/ShipProject.svelte';
+	import ShipPersonal from '#lib/components/project/ShipPersonal.svelte';
+	import ShipIntegrity from '#lib/components/project/ShipIntegrity.svelte';
+	import ShipFinish from '#lib/components/project/ShipFinish.svelte';
+	import ShopList from '#lib/components/ShopList.svelte';
+	import ReferPanel from '#lib/components/ReferPanel.svelte';
+	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
 
 	type WindowName = NonNullable<App.PageState['window']>;
 	type ShipStep = NonNullable<App.PageState['step']>;
@@ -97,6 +97,8 @@
 	// address is plain /app again, so running twice does nothing.
 	onMount(openFromAddress);
 	afterNavigate((nav) => {
+		// SvelteKit 3 also runs this for our own shallow pushState/replaceState
+		if (nav.shallow) return;
 		if (nav.type !== 'popstate') openFromAddress();
 	});
 

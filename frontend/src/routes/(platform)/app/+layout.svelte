@@ -3,13 +3,13 @@
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { fade } from 'svelte/transition';
-	import Announcements from '$lib/components/announcements/Announcements.svelte';
-	import LoadingScene from '$lib/components/LoadingScene.svelte';
-	import { preloadProjects } from '$lib/store/projectCache';
-	import { userStore } from '$lib/store/userCache';
-	import { requireAuth } from '$lib/auth';
-	import { api } from '$lib/api';
-	import { env } from '$env/dynamic/public';
+	import Announcements from '#lib/components/announcements/Announcements.svelte';
+	import LoadingScene from '#lib/components/LoadingScene.svelte';
+	import { preloadProjects } from '#lib/store/projectCache.ts';
+	import { userStore } from '#lib/store/userCache.ts';
+	import { requireAuth } from '#lib/auth.ts';
+	import { api } from '#lib/api/index.ts';
+	import * as env from '$app/env/public';
 
 	let authed = $state(false);
 	// The loading screen stays up for at least this long and then fades, so a

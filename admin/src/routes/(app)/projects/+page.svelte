@@ -1,11 +1,11 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { base } from '$app/paths';
-    import { page } from '$app/stores';
-    import { api, type components } from '$lib/api';
+    import { resolve } from '$app/paths';
+    import { page } from '$app/state';
+    import { api, type components } from '#lib/api/index.ts';
     import { Play, Snowflake, LoaderCircle, ListFilter } from 'lucide-svelte';
-    import { Button, TextField, Card, Checkbox, Select, FilterTag } from '$lib/components';
-    import { normalizeSearchQuery } from '$lib/search';
+    import { Button, TextField, Card, Checkbox, Select, FilterTag } from '#lib/components/index.ts';
+    import { normalizeSearchQuery } from '#lib/search.ts';
 
     type AdminProject = components['schemas']['AdminProjectListItemResponse'];
     type AdminProjectUser = AdminProject['user'];
@@ -497,7 +497,7 @@
         // Deep-link support: ?q= seeds the search box and ?field= the scope
         // (e.g. the users page links here with field=user&q=<email>). Applied
         // immediately — skipping the debounce — so the list opens pre-filtered.
-        const params = $page.url.searchParams;
+        const params = page.url.searchParams;
         const q = params.get('q');
         const field = params.get('field');
         if (q) {
@@ -797,7 +797,7 @@
                         {@const status = projectStatus(project)}
                         {@const latest = latestSubmission(project)}
                         <a
-                            href="{base}/projects/{project.projectId}"
+                            href={resolve(`projects/${project.projectId}`)}
                             class="block rounded-lg border border-ds-border bg-ds-surface2 p-4 shadow-[var(--color-ds-shadow)] hover:border-ds-text-secondary hover:bg-ds-surface-deselected transition-colors space-y-3 cursor-pointer outline-none focus-visible:border-ds-text-secondary"
                         >
                             <div class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">

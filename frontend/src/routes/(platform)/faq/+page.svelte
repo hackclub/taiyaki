@@ -1,6 +1,6 @@
 <script lang="ts">
-	import FAQ from '$lib/components/FAQ.svelte';
-	import { api } from '$lib/api';
+	import FAQ from '#lib/components/FAQ.svelte';
+	import { api } from '#lib/api/index.ts';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -20,7 +20,7 @@
 				// Signed-in users read the FAQ in the dashboard's guides window.
 				// This page is for visitors coming from the landing.
 				isAuthed = true;
-				goto('/app?window=guides', { replaceState: true });
+				goto('/app?window=guides', { replace: true });
 			}
 		});
 	});

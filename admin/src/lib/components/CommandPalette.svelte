@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { tick, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { base } from '$app/paths';
-	import { api, type components } from '$lib/api';
-	import { currentUser } from '$lib/auth';
-	import { hasRole } from '$lib/roles';
-	import { cachedGet, peek } from '$lib/swr';
-	import { matchesScopedQuery, normalizeSearchQuery } from '$lib/search';
+	import { resolve } from '$app/paths';
+	import { api, type components } from '#lib/api/index.ts';
+	import { currentUser } from '#lib/auth.ts';
+	import { hasRole } from '#lib/roles.ts';
+	import { cachedGet, peek } from '#lib/swr.ts';
+	import { matchesScopedQuery, normalizeSearchQuery } from '#lib/search.ts';
 	import Highlight from './Highlight.svelte';
 	import { Search, CornerDownLeft, ArrowLeft, ArrowRight, ArrowUp, ArrowDown } from 'lucide-svelte';
 
@@ -194,7 +194,7 @@
 						key: `p${p.projectId}`,
 						title: p.projectTitle,
 						subtitle: `${fullName(p.user)}${slackHit ? ` · ${slackHit}` : ''} · ${p.user.email} · #${p.projectId}${recHit ? ` · ${recHit}` : ''}`,
-						href: `${base}/projects/${p.projectId}`,
+						href: resolve(`projects/${p.projectId}`),
 					};
 				});
 		}
@@ -224,7 +224,7 @@
 					key: `t${e.transactionId}`,
 					title: e.itemDescription,
 					subtitle: `${fullName(e.user)}${slackQ !== null && e.user.slackUsername ? ` · @${e.user.slackUsername}` : ''} · ${e.user.email} · #${e.transactionId}`,
-					href: `${base}/transactions?q=${e.transactionId}`,
+					href: resolve(`transactions?q=${e.transactionId}`),
 				}));
 		}
 		// users — already filtered server-side (matches Slack display name too)
@@ -238,7 +238,7 @@
 			]
 				.filter(Boolean)
 				.join(' · '),
-			href: `${base}/users?q=${encodeURIComponent(u.email)}`,
+			href: resolve(`users?q=${encodeURIComponent(u.email)}`),
 		}));
 	});
 

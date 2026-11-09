@@ -1,14 +1,14 @@
 <script lang="ts">
 	// Landing page. The artwork and layout match taiyaki.hackclub.com (see $lib/rsvp),
 	// but the email box starts the platform's Hack Club Auth sign-up.
-	import '$lib/rsvp/rsvp.css';
-	import { parallax } from '$lib/rsvp/parallax';
+	import '#lib/rsvp/rsvp.css';
+	import { parallax } from '#lib/rsvp/parallax.ts';
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
+	import { api } from '#lib/api/index.ts';
 	import { page } from '$app/state';
-	import { env } from '$env/dynamic/public';
-	import Window from '$lib/components/Window.svelte';
-	import FAQ from '$lib/components/FAQ.svelte';
+	import * as env from '$app/env/public';
+	import Window from '#lib/components/Window.svelte';
+	import FAQ from '#lib/components/FAQ.svelte';
 
 	let faqOpen = $state(false);
 

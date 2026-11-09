@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { projectsStore, fetchProjects } from '$lib/store/projectCache';
-	import { fetchProjectDetail, submissionStatusMap } from '$lib/store/projectDetailCache';
-	import ProjectTile from '$lib/components/ProjectTile.svelte';
+	import { projectsStore, fetchProjects } from '#lib/store/projectCache.ts';
+	import { fetchProjectDetail, submissionStatusMap } from '#lib/store/projectDetailCache.ts';
+	import ProjectTile from '#lib/components/ProjectTile.svelte';
 
 	$effect(() => {
 		fetchProjects().catch(() => {

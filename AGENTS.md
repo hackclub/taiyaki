@@ -61,7 +61,7 @@ The backend (`backend/src/`) is organized into NestJS feature modules:
 ### Svelte (frontend + admin)
 - Use **Svelte 5 runes**: `$state()`, `$derived()`, `$props()`, `$bindable()`, `$effect()`. Do not use legacy `let` reactivity or `export let`.
 - Use **snippet-based slots**: `{@render children()}`, not `<slot>`.
-- Use the **typed `api` client** from `$lib/api` (openapi-fetch) for all backend calls. Never use raw `fetch`.
+- Use the **typed `api` client** from `#lib/api/index.ts` (openapi-fetch) for all backend calls. Never use raw `fetch`.
 - Use **Tailwind CSS 4** for styling. There is no separate tailwind config file; it runs via the Vite plugin. The frontend pages are currently unstyled semantic HTML skeletons.
 - Import API types from the generated schema: `components['schemas']['TypeName']`.
 - Admin app has a **`/admin` base path** — use `base` from `$app/paths` when building URLs.
