@@ -8,6 +8,7 @@
 
 	let loading = $state(true);
 	let reauthing = $state(false);
+	let reauthError = $state<string | null>(null);
 
 	async function init(id: string) {
 		loading = true;
@@ -29,12 +30,18 @@
 
 	async function handleReauth() {
 		reauthing = true;
-		const { data } = await api.POST('/api/user/auth/sync', {
-			body: { redirectPath: window.location.pathname },
-		});
+		// Come back to this ship step, not the bare dashboard: the ship window
+		// lives in the query string (?window=ship&project=…&step=personal).
+		const { data } = await api
+			.POST('/api/user/auth/sync', {
+				body: { redirectPath: `${window.location.pathname}${window.location.search}` },
+			})
+			.catch(() => ({ data: undefined }));
 		if (data) {
 			window.location.href = data.url;
+			return;
 		}
+		reauthError = "Couldn't start signing in again. Please try again.";
 		reauthing = false;
 	}
 </script>
@@ -63,5 +70,8 @@
 		<button type="button" onclick={handleReauth} disabled={reauthing}>
 			{reauthing ? 'Redirecting…' : 'Re-auth'}
 		</button>
+		{#if reauthError}
+			<p role="alert">{reauthError}</p>
+		{/if}
 	{/if}
 </div>
