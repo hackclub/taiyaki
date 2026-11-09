@@ -412,7 +412,7 @@ User-URL reachability checks for the project ship/edit flows.
 
 **Why this is a thin forwarder.** The backend does *not* fetch user-submitted URLs directly. Any outbound request whose host comes from user input is sent to an isolated [Cloudflare Worker](#cloudflare-url-check-worker) which runs the fetch on Cloudflare's edge — a network with no path to the backend's VPC or internal services. This removes the SSRF surface from the application entirely; the backend's responsibility shrinks to: parse the URL for basic UX errors, forward to the Worker over a bearer-authed POST, relay the JSON response.
 
-**Required env vars:** `URL_CHECK_WORKER_URL` (deployed Worker URL), `URL_CHECK_WORKER_SECRET` (matches the Worker's `SHARED_SECRET`).
+**Env vars:** `URL_CHECK_WORKER_URL` (deployed Worker URL), `URL_CHECK_WORKER_SECRET` (matches the Worker's `SHARED_SECRET`). If either is unset, the endpoint skips the check and returns `{ ok: true, status: 0, embeddable: null }` (with a warning in the log), so the ship and edit forms aren't blocked. Reviewers still open each link themselves.
 
 **If you add a feature that fetches a user-supplied URL** (link preview, OG image, webhook verification, "import from URL", favicon probe — anything where the host comes from user input), **route it through the Worker too.** Do not call `fetch()` directly on a user URL from backend code. The pattern is one POST to the Worker; everything else stays the same.
 
