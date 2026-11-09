@@ -186,12 +186,10 @@ Every replica runs every job, since there is no Redis lock.
 
 ## Known bugs and risks
 
-- **Upload throttle:** set to `{ limit: 2, ttl: 60 }` (`uploads/uploads.controller.ts:16`). The throttler uses milliseconds, so this is 2 uploads per 60 ms, not per minute.
 - **Hackatime callback page:** uses an inline `window.close()` script, which Helmet's CSP probably blocks, so the tab may not close. Untested.
 - **State-changing GET:** `GET /api/hackatime/unlink` unlinks Hackatime.
 - **Onboarding status crash:** `GET /api/user/auth/onboarding-status` returns 500 when the user has no birthday.
 - **Gift codes:** `POST /api/gift-codes/:code/claim` is public and doesn't check whether the code was already claimed.
-- **`backend/start.sh`** runs `prisma db push --accept-data-loss`. Don't use it; the Dockerfile doesn't.
 - **Dead code:** RSVP (`user/`), the archived mail module, and the `StickerToken`, `EmailJob`, `HackatimeLinkOtp` and `UsersAirtable` models.
 
 ## Docs that are out of date

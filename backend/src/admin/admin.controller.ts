@@ -500,8 +500,14 @@ export class AdminController {
   async toggleUserFraudFlag(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: ToggleFraudFlagDto,
+    @Req() req: Request,
   ) {
-    return this.adminService.toggleUserFraudFlag(id, body.isFraud);
+    return this.adminService.toggleUserFraudFlag(
+      id,
+      body.isFraud,
+      req.user.userId,
+      req.user.roles,
+    );
   }
 
   @Put('users/:id/sus-flag')
@@ -511,8 +517,14 @@ export class AdminController {
   async toggleUserSusFlag(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: ToggleSusFlagDto,
+    @Req() req: Request,
   ) {
-    return this.adminService.toggleUserSusFlag(id, body.isSus);
+    return this.adminService.toggleUserSusFlag(
+      id,
+      body.isSus,
+      req.user.userId,
+      req.user.roles,
+    );
   }
 
   @Put('users/:id/bypass-idv')
@@ -522,8 +534,14 @@ export class AdminController {
   async toggleUserBypassIdv(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: ToggleBypassIdvDto,
+    @Req() req: Request,
   ) {
-    return this.adminService.toggleUserBypassIdv(id, body.bypassIdv);
+    return this.adminService.toggleUserBypassIdv(
+      id,
+      body.bypassIdv,
+      req.user.userId,
+      req.user.roles,
+    );
   }
 
   @Put('users/:id/ban')
@@ -533,8 +551,15 @@ export class AdminController {
   async setUserBan(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: ToggleBanDto,
+    @Req() req: Request,
   ) {
-    return this.adminService.setUserBan(id, body.banned, body.reason);
+    return this.adminService.setUserBan(
+      id,
+      body.banned,
+      body.reason,
+      req.user.userId,
+      req.user.roles,
+    );
   }
 
   @Put('users/:id/slack')

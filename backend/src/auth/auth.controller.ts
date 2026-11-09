@@ -6,10 +6,17 @@ import {
   ApiQuery,
   ApiBody,
 } from '@nestjs/swagger';
-import { SkipThrottle } from '@nestjs/throttler';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { Public } from './public.decorator';
+import {
+  HCA_CALLBACK_PATH,
+  HCA_NONCE_COOKIE,
+  newOAuthNonce,
+  setOAuthNonceCookie,
+  takeOAuthNonceCookie,
+} from './oauth-nonce';
 import {
   AuthUrlResponse,
   AuthCallbackResponse,
@@ -36,7 +43,12 @@ export class AuthController {
   @ApiQuery({ name: 'utm_source', required: false })
   @ApiQuery({ name: 'redirect', required: false })
   @ApiOkResponse({ type: AuthUrlResponse })
+  // Per client IP. Students sign up from school networks that share one
+  // public address, so this has to absorb a classroom clicking at once while
+  // still capping Airtable writes from a single source.
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   async getAuthUrl(
+    @Res({ passthrough: true }) res: Response,
     @Query('referralCode') referralCode?: string,
     @Query('email') email?: string,
     @Query('utm_source') utmSource?: string,
@@ -44,7 +56,16 @@ export class AuthController {
   ): Promise<AuthUrlResponse> {
     // `redirect` rides in the signed state and the callback enforces
     // relative-paths-only, so a tampered value can't leave the origin.
-    return this.authService.getAuthUrl(email, referralCode, redirect, utmSource);
+    const nonce = newOAuthNonce();
+    const result = this.authService.getAuthUrl(
+      nonce,
+      email,
+      referralCode,
+      redirect,
+      utmSource,
+    );
+    setOAuthNonceCookie(res, HCA_NONCE_COOKIE, HCA_CALLBACK_PATH, nonce);
+    return result;
   }
 
   @Get('callback')
@@ -55,9 +76,20 @@ export class AuthController {
   async handleCallback(
     @Query('code') code: string,
     @Query('state') state: string | undefined,
+    @Req() req: Request,
     @Res() res: Response,
   ): Promise<void> {
-    const result = await this.authService.handleCallback(code, state);
+    const cookieNonce = takeOAuthNonceCookie(
+      req,
+      res,
+      HCA_NONCE_COOKIE,
+      HCA_CALLBACK_PATH,
+    );
+    const result = await this.authService.handleCallback(
+      code,
+      state,
+      cookieNonce,
+    );
 
     // Secure is always on: browsers treat http://localhost as secure, so
     // local dev still gets the cookie.
@@ -211,12 +243,17 @@ export class AuthController {
   })
   async syncHcaData(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Body() body: { redirectPath?: string },
   ): Promise<AuthUrlResponse> {
-    return this.authService.getAuthUrl(
+    const nonce = newOAuthNonce();
+    const result = this.authService.getAuthUrl(
+      nonce,
       req.user.email,
       undefined,
       body?.redirectPath,
     );
+    setOAuthNonceCookie(res, HCA_NONCE_COOKIE, HCA_CALLBACK_PATH, nonce);
+    return result;
   }
 }

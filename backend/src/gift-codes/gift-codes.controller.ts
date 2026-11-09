@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Body, Param, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiCreatedResponse } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { GiftCodesService } from './gift-codes.service';
 import { SendGiftCodesDto } from './dto/send-gift-codes.dto';
 import {
@@ -15,6 +16,7 @@ import { Role } from '../auth/enums/role.enum';
 
 @Controller('api/gift-codes')
 @Public()
+@Throttle({ default: { limit: 10, ttl: 60_000 } })
 export class GiftCodesController {
   constructor(private giftCodesService: GiftCodesService) {}
 

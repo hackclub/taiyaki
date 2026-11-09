@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { UserModule } from './user/user.module';
 import { AuthModule } from './auth/auth.module';
 import { ProjectsModule } from './projects/projects.module';
@@ -28,16 +28,19 @@ import { StreakModule } from './streaks/streak.module';
 import { LoopsModule } from './loops/loops.module';
 import { QuestionOfTheDayModule } from './question-of-the-day/question-of-the-day.module';
 import { AuthGuard } from './auth/auth.guard';
+import { AppThrottlerGuard } from './auth/app-throttler.guard';
 import { PrismaService } from './prisma.service';
 
 @Module({
   imports: [
     ConfigModule.forRoot(),
     ScheduleModule.forRoot(),
+    // Per user when signed in, per client IP otherwise (see AppThrottlerGuard).
+    // Sensitive routes set tighter limits with @Throttle.
     ThrottlerModule.forRoot([
       {
-        ttl: 3600000,
-        limit: 1000000,
+        ttl: 60_000,
+        limit: 600,
       },
     ]),
     UserModule,
@@ -67,13 +70,14 @@ import { PrismaService } from './prisma.service';
   ],
   providers: [
     PrismaService,
-    {
-      provide: APP_GUARD,
-      useClass: ThrottlerGuard,
-    },
+    // Order matters: AuthGuard sets req.user, which the throttler keys on.
     {
       provide: APP_GUARD,
       useClass: AuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: AppThrottlerGuard,
     },
   ],
 })

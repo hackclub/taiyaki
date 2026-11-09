@@ -99,6 +99,11 @@ export class ProjectsService {
     | 'sentToAdminAt'
     | 'sentToAdminById'
     | 'sentToAdminNote'
+    | 'claimedById'
+    | 'claimedAt'
+    | 'claimHeartbeatAt'
+    | 'reviewedAt'
+    | 'reviewerPayoutId'
   > & { verifyingHours: boolean } {
     const {
       reviewPassed: _rp,
@@ -115,6 +120,13 @@ export class ProjectsService {
       sentToAdminAt: _sa,
       sentToAdminById: _sb,
       sentToAdminNote: _sn,
+      // Which reviewer has it open (live) and payout bookkeeping are just
+      // as internal as reviewedBy.
+      claimedById: _cb,
+      claimedAt: _ca,
+      claimHeartbeatAt: _ch,
+      reviewedAt: _rat,
+      reviewerPayoutId: _rpi,
       ...rest
     } = submission as any;
     const approvalStatus = submission.silentReject
