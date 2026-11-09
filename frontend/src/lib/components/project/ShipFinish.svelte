@@ -4,7 +4,8 @@
 	import { api } from '$lib/api';
 	import { invalidateProjectCaches } from '$lib/store/projectDetailCache';
 
-	const projectId = $derived(page.params.id!);
+	// Shown in a dashboard window; the old /app/projects/[id]/… address redirects there.
+	let { projectId }: { projectId: string } = $props();
 
 	let submitting = $state(false);
 	let errorMsg = $state<string | null>(null);
@@ -20,7 +21,7 @@
 
 		if (!error) {
 			invalidateProjectCaches(projectId);
-			goto(`/app/projects/${projectId}`);
+			goto(`/app?window=project&project=${projectId}`);
 		} else {
 			const err = error as { error?: string; message?: string } | undefined;
 			errorMsg = err?.error ?? err?.message ?? 'Failed to submit project. Please try again.';
@@ -30,20 +31,22 @@
 	}
 </script>
 
-<h1>Submit project</h1>
+<div>
+	<h1>Submit project</h1>
 
-<p>
-	You won't be able to make any changes until your project is reviewed. You can resubmit your project once it's
-	reviewed.
-</p>
+	<p>
+		You won't be able to make any changes until your project is reviewed. You can resubmit your project once it's
+		reviewed.
+	</p>
 
-<form onsubmit={handleSubmit}>
-	{#if errorMsg}
-		<p role="alert">{errorMsg}</p>
-	{/if}
+	<form onsubmit={handleSubmit}>
+		{#if errorMsg}
+			<p role="alert">{errorMsg}</p>
+		{/if}
 
-	<a href={`/app/projects/${projectId}/ship/integrity`}>Back</a>
-	<button type="submit" disabled={submitting}>
-		{submitting ? 'Submitting…' : 'Submit'}
-	</button>
-</form>
+		<a href={`/app?window=ship&project=${projectId}&step=integrity`}>Back</a>
+		<button type="submit" disabled={submitting}>
+			{submitting ? 'Submitting…' : 'Submit'}
+		</button>
+	</form>
+</div>

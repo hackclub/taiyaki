@@ -7,6 +7,10 @@
 	import { api } from '$lib/api';
 	import { page } from '$app/state';
 	import { env } from '$env/dynamic/public';
+	import Window from '$lib/components/Window.svelte';
+	import FAQ from '$lib/components/FAQ.svelte';
+
+	let faqOpen = $state(false);
 
 	let referralCode = $derived(page.url.searchParams.get('ref') ?? undefined);
 	let utmSource = $derived(page.url.searchParams.get('utm_source') ?? undefined);
@@ -106,7 +110,6 @@
 				<button type="button" class="rsvpButton" onclick={goToApp}>go!</button>
 			{:else}
 				<form onsubmit={handleSignup} novalidate>
-					<h2 class="rsvpTitle">RSVP</h2>
 					<label class="sr-only" for="signup-email">Email address</label>
 					<input
 						id="signup-email"
@@ -131,13 +134,37 @@
 				</form>
 			{/if}
 
-			<a href="/faq" class="faqLink">FAQ</a>
+			<!-- opens the FAQ in a window; the href still works for a new tab -->
+			<a
+				href="/faq"
+				class="faqLink"
+				onclick={(e) => {
+					if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+					e.preventDefault();
+					faqOpen = true;
+				}}>see the faq</a
+			>
 
 			<div class="boxPsst" aria-hidden="true"></div>
 			<div class="boxAge" aria-hidden="true"></div>
 			<p class="psst">psst! wanna star in our reality show?</p>
-			<p class="headline">gamedev for sixty hours &amp; we'll take ya to japan :D</p>
+			<!-- data-text feeds the white outline drawn behind it (rsvp.css); the
+			     page is drawn lowercase, so the D is kept capital on purpose -->
+			<p class="headline" data-text="gamedev for sixty hours & we'll take ya to japan :D">
+				gamedev for sixty hours &amp; we'll take ya to japan :<span class="keepCase">D</span>
+			</p>
 			<p class="age">for teens 13-18 that wanna build, break, &amp; make</p>
 		</div>
 	</section>
 </main>
+
+{#if faqOpen}
+	<!-- display: contents gives the window the platform theme's styles (.tk)
+	     without the platform's full-page background -->
+	<div class="tk" style:display="contents">
+		<Window label="FAQ" onclose={() => (faqOpen = false)}>
+			<h1 data-text="FAQ">FAQ</h1>
+			<FAQ />
+		</Window>
+	</div>
+{/if}

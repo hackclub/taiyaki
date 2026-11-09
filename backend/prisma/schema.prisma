@@ -80,6 +80,7 @@ model User {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   projects           Project[]
+  devlogs            Devlog[]
   sessions           UserSession[]
   hackatimeLinkOtps  HackatimeLinkOtp[]
   transactions       Transaction[]
@@ -149,10 +150,32 @@ model Project {
   deletedAt            DateTime?    @map("deleted_at")
   user                 User         @relation(fields: [userId], references: [userId], onDelete: Cascade)
   submissions          Submission[]
+  devlogs              Devlog[]
 
   @@index([userId])
   @@index([deletedAt])
   @@map("projects")
+}
+
+// A progress update the owner posts on a project. hackatimeHours snapshots the
+// project's tracked hours at posting, so the timeline can show time spent
+// between devlogs without re-querying Hackatime.
+model Devlog {
+  devlogId       Int       @id @default(autoincrement()) @map("devlog_id")
+  projectId      Int       @map("project_id")
+  userId         Int       @map("user_id")
+  content        String    @db.Text
+  mediaUrl       String?   @map("media_url")
+  hackatimeHours Float?    @map("hackatime_hours")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  // Soft delete, like projects: kept for review/fraud history, hidden everywhere else.
+  deletedAt      DateTime? @map("deleted_at")
+  project        Project   @relation(fields: [projectId], references: [projectId], onDelete: Cascade)
+  user           User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@map("devlogs")
 }
 
 model Submission {

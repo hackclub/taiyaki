@@ -4,9 +4,19 @@
 
 	interface Props {
 		linked?: boolean;
+		// what it says before and after linking, and whether it reads as an
+		// underlined link inside a sentence
+		label?: string;
+		linkedLabel?: string;
+		inline?: boolean;
 	}
 
-	let { linked = $bindable(false) }: Props = $props();
+	let {
+		linked = $bindable(false),
+		label = 'Link Hackatime',
+		linkedLabel = 'Hackatime linked',
+		inline = false,
+	}: Props = $props();
 
 	let status = $state<'loading' | 'unlinked' | 'linked' | 'invalid'>('loading');
 	let linking = $state(false);
@@ -77,16 +87,43 @@
 	});
 </script>
 
-<button type="button" onclick={handleClick} disabled={status === 'loading' || status === 'linked'}>
-	{#if status === 'loading'}
-		Checking Hackatime…
-	{:else if status === 'linked'}
-		Hackatime linked
-	{:else if linking}
-		Waiting… finish linking in the new tab
-	{:else if status === 'invalid'}
-		Hackatime token expired, click to relink
-	{:else}
-		Link Hackatime
-	{/if}
-</button>
+{#if inline && status === 'linked'}
+	<span class="done">{linkedLabel}</span>
+{:else}
+	<button
+		type="button"
+		class="tk-plain"
+		class:inline
+		onclick={handleClick}
+		disabled={status === 'loading' || status === 'linked'}
+	>
+		{#if status === 'loading'}
+			Checking Hackatime…
+		{:else if status === 'linked'}
+			{linkedLabel}
+		{:else if linking}
+			Waiting… finish linking in the new tab
+		{:else if status === 'invalid'}
+			Hackatime token expired, click to relink
+		{:else}
+			{label}
+		{/if}
+	</button>
+{/if}
+
+<style>
+	/* sits in a sentence like a link */
+	.inline {
+		display: inline;
+		padding: 0;
+		margin: 0;
+		font: inherit;
+		color: var(--ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.done {
+		color: var(--ink);
+	}
+</style>

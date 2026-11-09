@@ -14,6 +14,7 @@ A small slice of project data is exposed unauthenticated for sharing via permali
 | Author Slack display name | Yes | Resolved server-side from Slack; no real first/last name, userId, email, or raw Slack ID |
 | All submission state | **No** | No approval status, no review hours, no timeline |
 | `approvedHours`, `nowHackatimeHours`, hours justification | **No** | Review/work state |
+| Devlogs (content, screenshot, date) | Yes | `GET /api/projects/:projectId/devlogs`, same visibility rule as the project. `hackatimeHours` is nulled; no author fields |
 | Admin/fraud fields | **No** | Same exclusions as user-facing |
 
 Drafts (no submissions) and fraud-flagged projects return 404, identically — so a public viewer cannot distinguish "not yet shipped" from "fraud rejected".
@@ -41,6 +42,7 @@ Users can only see **their own data**. All project/submission endpoints check `u
 |------|---------|-------|
 | Project fields (title, description, URLs, hours) | Yes | |
 | Submissions (status, hours) | Yes | |
+| Devlogs (incl. `hackatimeHours` snapshot) | Yes | Owner-only list/post/delete; soft-deleted rows are hidden |
 | Project `hoursJustification` | **No** | Stripped via `excludeAdminFields()` |
 | Submission `hoursJustification` (reviewer feedback) | Only once finalized | Reviewers save feedback drafts here before issuing a verdict. `scopeSubmissionForUser()` nulls it while the user-visible `approvalStatus` is `pending` (which includes silent-rejects), so users only see feedback on approved or rejected submissions. |
 | Fraud review fields (`joeFraudPassed`, `joeTrustScore`, `joeJustification`, etc.) | **No** | Stripped via `excludeAdminFields()` |
@@ -197,6 +199,7 @@ const projectAdminInclude = {
 | Hours justification | No | No | Read/write | Read/write |
 | Audit logs | No | No | No | Yes |
 | Own projects/submissions | — | Yes | — | — |
+| Devlogs | Content/screenshot/date on shipped projects (no hours) | Own, with hours | — | — |
 | Other projects (shipped, not fraud) | Title/desc/links/screenshot only | No | Queue only | Yes |
 | All projects/submissions | No | No | Queue only | Yes |
 

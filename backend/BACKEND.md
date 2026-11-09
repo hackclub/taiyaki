@@ -19,6 +19,7 @@ backend/src/
 ├── auth/                        # Authentication & session management
 ├── user/                        # User profile service
 ├── projects/                    # Project CRUD & submission creation
+├── devlogs/                     # Per-project progress posts (devlogs)
 ├── reviewer/                    # Submission review queue & actions
 ├── admin/                       # Admin dashboard operations
 ├── shop/                        # Shop, items, variants, transactions
@@ -113,6 +114,28 @@ User-facing project creation, editing, submission, and Hackatime linking.
 - `createSubmission()` recalculates hours from Hackatime API before submitting
 - `updateHackatimeProjects()` validates projects aren't linked to other users
 - Hackatime hours are calculated from a configurable cutoff date
+
+---
+
+### Devlogs (`/api/projects/.../devlogs`)
+
+Progress posts the owner writes on a project, shown as a timeline on the project page. Content is markdown (the frontend renders it sanitized), up to 2000 characters, with an optional Hack Club CDN screenshot.
+
+**Endpoints:**
+
+| Method | Route | Auth | Description |
+|--------|-------|------|-------------|
+| GET | `/api/projects/auth/:projectId/devlogs` | Owner | List devlogs, newest first |
+| POST | `/api/projects/auth/:projectId/devlogs` | Owner | Post a devlog (`content`, optional `mediaUrl`) |
+| DELETE | `/api/projects/auth/:projectId/devlogs/:devlogId` | Owner | Soft-delete a devlog |
+| GET | `/api/projects/:projectId/devlogs` | Public | Timeline for the public project page |
+
+**Key logic:**
+- Each devlog snapshots the project's `nowHackatimeHours` into `hackatimeHours` when posted. The frontend shows the difference from the previous devlog as "+Xh"; nothing calls Hackatime at post time.
+- Posting is blocked on deleted and permanently rejected projects. Other users get 403, the same as other project routes.
+- Deletes are soft (`deletedAt`), matching projects, so reviewers and fraud checks can still see history in the DB.
+- The public list uses the same visibility rule as `GET /api/projects/:id`: drafts (no submissions), fraud-flagged and deleted projects return 404.
+- Responses carry no user fields. The public list also nulls `hackatimeHours`, since tracked hours are never public (see `docs/data-scoping.md`).
 
 ---
 
@@ -473,6 +496,7 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 |-------|------------|---------|
 | **User** | hcaId, email, firstName, lastName, birthday, address fields, role, onboardComplete, hackatimeAccount, hackatimeAccessToken, rafflePos, airtableRecId, isFraud, isSus, banned, bannedReason, bannedAt, reviewerPayoutsEnabled, reviewerBoostedRateEnabled | Student profiles |
 | **Project** | userId, projectTitle, projectType, description, approvedHours, nowHackatimeHours, nowHackatimeProjects[], URLs, isLocked, joeFraudPassed, joeTrustScore (+ other joe\*) | Student projects |
+| **Devlog** | projectId, userId, content (markdown), mediaUrl, hackatimeHours (snapshot at posting), deletedAt | Owner's progress posts on a project |
 | **Submission** | projectId, approvalStatus (reconciled final outcome), reviewPassed (reviewer gate), approvedHours, hackatimeHours, hoursJustification, reviewerAnalysis, pendingSendEmail, reviewedBy, reviewedAt, finalizedAt, airtableRecId, reviewerPayoutId (null = review not yet paid), sentToAdminAt/ById/Note (reviewer escalation to the admin queue — never exposed to users) | Per-project submissions |
 | **SubmissionAuditLog** | submissionId, adminId, action, newStatus, approvedHours, changes (JSON) | Review audit trail |
 | **ReviewerPayout** | reviewerUserId, hours, reviewsCountedBefore/After (split at the July 13 2026 rate cutoff), boostedRateApplied, transactionId (unique, the AdminAdjustment credit), createdByUserId | Audit trail linking a reviewer payout transaction to the exact reviews it paid (via Submission.reviewerPayoutId) |
@@ -538,8 +562,8 @@ The backend never makes outbound HTTP requests against user-supplied URLs. The o
 |---------|---------|--------|
 | **Hack Club Auth** | OAuth login (OpenID Connect) | `HACKCLUB_CLIENT_ID`, `HACKCLUB_CLIENT_SECRET`, `HACKCLUB_REDIRECT_URI` |
 | **Hackatime** | Time tracking OAuth + hours API | `HACKATIME_CLIENT_ID`, `HACKATIME_CLIENT_SECRET`, `HACKATIME_API_KEY` |
-| **Airtable** | Record sync for users, approved projects, and transactions | `YSWS_AIRTABLE_API_KEY`, `YSWS_BASE_ID`, `YSWS_USERS_TABLE_ID`, `YSWS_APPROVED_PROJECTS_TABLE_ID`, `YSWS_TRANSACTIONS_TABLE_ID` |
-| **Slack** | DM notifications to students; daily reviewer leaderboard (UTC midnight) | `SLACK_BOT_TOKEN`, `SLACK_REVIEWER_LEADERBOARD_CHANNEL` (optional — channel ID; leaderboard cron no-ops if unset) |
+| **Airtable** | Record sync for users, approved projects, and transactions; question-of-the-day queue | `YSWS_AIRTABLE_API_KEY`, `YSWS_BASE_ID`, `YSWS_USERS_TABLE_ID`, `YSWS_APPROVED_PROJECTS_TABLE_ID`, `YSWS_TRANSACTIONS_TABLE_ID`, `YSWS_QOTD_TABLE_ID` |
+| **Slack** | DM notifications to students; daily reviewer leaderboard (UTC midnight); daily question of the day (11:00 New York time, next unposted row from the Airtable Questions of the Day table, see `airtable/SCHEMA.md`) | `SLACK_BOT_TOKEN`, `SLACK_REVIEWER_LEADERBOARD_CHANNEL` (optional — channel ID; leaderboard cron no-ops if unset), `SLACK_QOTD_CHANNEL` (optional — channel ID; question cron no-ops if unset) |
 | **Loops** | Transactional emails (submission reviewed) | `LOOPS_API_KEY`, `LOOPS_TID_SUBMISSION_APPROVED`, `LOOPS_TID_SUBMISSION_DENIED` |
 | **GitHub** | Repo info and README for reviewers | `GITHUB_TOKENS` (comma-separated pool) |
 | **Lapse** | Timelapse recordings for reviewers | `LAPSE_API_TOKEN` (needs Lapse admin permissions) |

@@ -2,7 +2,9 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
+	import { fade } from 'svelte/transition';
 	import Announcements from '$lib/components/announcements/Announcements.svelte';
+	import LoadingScene from '$lib/components/LoadingScene.svelte';
 	import { preloadProjects } from '$lib/store/projectCache';
 	import { userStore } from '$lib/store/userCache';
 	import { requireAuth } from '$lib/auth';
@@ -10,6 +12,42 @@
 	import { env } from '$env/dynamic/public';
 
 	let authed = $state(false);
+	// The loading screen stays up for at least this long and then fades, so a
+	// fast sign-in doesn't flash it on and off.
+	const MIN_LOADING_MS = 900;
+	let minLoadingDone = $state(false);
+	// It also waits for the fonts and the dashboard's art, so the page appears
+	// complete in one go (no fallback-font flash, no pictures popping in). If
+	// something is slow or missing, it stops waiting after this long.
+	const MAX_ASSET_WAIT_MS = 8000;
+	let assetsReady = $state(false);
+	const ready = $derived(authed && minLoadingDone && assetsReady);
+
+	const FONTS = ['1em "Taiyaki"', '1em "Taiyaki Outline"'];
+	const IMAGES = [
+		'/hero/scene/sky.webp',
+		'/hero/scene/grass.webp',
+		'/hero/scene/sign.png',
+		'/hero/nav/full-outline.png',
+		'/hero/nav/full-filled.png',
+		'/hero/window.webp',
+		'/hero/close.webp',
+	];
+
+	function loadImage(src: string) {
+		const img = new Image();
+		img.src = src;
+		return img.decode().catch(() => {});
+	}
+
+	function loadAssets() {
+		const everything = Promise.all([
+			...FONTS.map((font) => document.fonts.load(font).catch(() => {})),
+			...IMAGES.map(loadImage),
+		]);
+		const giveUp = new Promise((resolve) => setTimeout(resolve, MAX_ASSET_WAIT_MS));
+		return Promise.race([everything, giveUp]).then(() => (assetsReady = true));
+	}
 
 	let { children } = $props();
 
@@ -19,12 +57,16 @@
 			!/^\/app\/projects\/[^/]+\/ship(\/|$)/.test(page.url.pathname),
 	);
 
-	async function logout() {
-		await api.POST('/api/user/auth/logout');
-		window.location.href = '/';
-	}
+	// The dashboard is a full-screen scene with the nav drawn into it, so it
+	// skips the header. Other pages keep just the logo as the way home.
+	const isHome = $derived(page.url.pathname === '/app');
+	// Onboarding also fills the screen with its own scene and window.
+	const fullScene = $derived(isHome || page.url.pathname.startsWith('/app/onboarding'));
 
 	onMount(async () => {
+		setTimeout(() => (minLoadingDone = true), MIN_LOADING_MS);
+		loadAssets();
+
 		// Check auth and onboarding in parallel
 		const [authResult, onboardingRes] = await Promise.all([
 			requireAuth(),
@@ -37,42 +79,50 @@
 
 		// If onboarding is disabled, redirect away from onboarding pages
 		if (env.PUBLIC_ENABLE_ONBOARDING !== 'true' && page.url.pathname.startsWith('/app/onboarding')) {
-			goto('/app');
-			return;
+			await goto('/app');
 		}
 
 		// Redirect to onboarding if not completed
 		if (onboardingRes && onboardingRes.data && !onboardingRes.data.onboardComplete) {
-			goto('/app/onboarding');
-			return;
+			await goto('/app/onboarding');
 		}
 
+		// This layout stays mounted through those redirects (they're all under
+		// /app), so this runs only once: the user is signed in either way, and
+		// the page they land on can show.
 		authed = true;
 		userStore.load();
 		preloadProjects();
 	});
 </script>
 
-{#if authed}
-	{#if showNav}
-		<nav>
-			<ul>
-				<li><a href="/app">Home</a></li>
-				<li><a href="/app/projects">Projects</a></li>
-				<li><a href="/app/shop">Shop</a></li>
-				<li><a href="/app/refer">Refer a friend</a></li>
-				<li><a href="/app/community">Community</a></li>
-				<li><a href="/faq">FAQ</a></li>
-			</ul>
-			<p>
-				Signed in as {$userStore.userName}
-				{#if $userStore.currentStreak > 0}({$userStore.currentStreak}-day streak){/if}
-				<button type="button" onclick={logout}>Log out</button>
-			</p>
-		</nav>
-		<Announcements />
-	{/if}
-	<main>
-		{@render children()}
-	</main>
+{#if ready && !fullScene}
+<header class="tk-header">
+	<a href="/app" class="tk-logo"><img src="/hero/logo.webp" alt="Taiyaki home" /></a>
+</header>
 {/if}
+
+<main class:tk-main={ready && !fullScene}>
+	{#if ready}
+		{#if showNav && !isHome}
+			<Announcements />
+		{/if}
+		{@render children()}
+	{:else}
+		<div class="loading" out:fade={{ duration: 400 }}>
+			<LoadingScene />
+		</div>
+	{/if}
+</main>
+
+<style>
+	/* The loading scene (sky, grass, a cat and a bouncing "loading...") covers
+	   everything while signing in and while the fonts and art load, then fades
+	   out over the dashboard instead of blinking off. */
+	.loading {
+		position: fixed;
+		inset: 0;
+		z-index: 20;
+		pointer-events: none;
+	}
+</style>

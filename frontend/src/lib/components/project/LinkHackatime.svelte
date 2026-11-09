@@ -6,7 +6,8 @@
 	import { editDataStore, fetchEditData, invalidateProjectCaches } from '$lib/store/projectDetailCache';
 	import { invalidateCache } from '$lib/store/projectCache';
 
-	const projectId = $derived(page.params.id!);
+	// Shown in a dashboard window; the old /app/projects/[id]/… address redirects there.
+	let { projectId }: { projectId: string } = $props();
 
 	$effect(() => {
 		fetchEditData(projectId).catch(() => {
@@ -64,7 +65,7 @@
 		if (data) {
 			invalidateProjectCaches(projectId);
 			invalidateCache();
-			goto(`/app/projects/${projectId}`);
+			goto(`/app?window=project&project=${projectId}`);
 		} else {
 			const err = error as any;
 			errorMsg = err?.message ?? err?.error ?? 'Failed to link Hackatime projects. Please try again.';
@@ -74,29 +75,31 @@
 	}
 </script>
 
-<p><a href="/app/projects/{projectId}">Back to project</a></p>
+<div>
+	<a href="/app?window=project&project={projectId}" class="tk-back">← back to project</a>
 
-<h1>Link Hackatime</h1>
-<p>Pick the Hackatime projects that track time for this project.</p>
+	<h1>Link Hackatime</h1>
+	<p>Pick the Hackatime projects that track time for this project.</p>
 
-{#if $editDataStore.loading}
-	<p>Loading…</p>
-{:else}
-	<form onsubmit={handleSubmit}>
-		<HackatimeSelect
-			projects={$editDataStore.allHackatimeProjects}
-			selectedNames={selectedHackatimeNames}
-			onToggle={toggleHackatimeProject}
-			loading={hackatimeLoading}
-			onRefresh={refreshHackatimeProjects}
-			{refreshing}
-		/>
+	{#if $editDataStore.loading}
+		<p>Loading…</p>
+	{:else}
+		<form onsubmit={handleSubmit}>
+			<HackatimeSelect
+				projects={$editDataStore.allHackatimeProjects}
+				selectedNames={selectedHackatimeNames}
+				onToggle={toggleHackatimeProject}
+				loading={hackatimeLoading}
+				onRefresh={refreshHackatimeProjects}
+				{refreshing}
+			/>
 
-		{#if errorMsg}
-			<p role="alert">{errorMsg}</p>
-		{/if}
-		<button type="submit" disabled={submitting || hackatimeLoading || selectedHackatimeNames.size === 0}>
-			{submitting ? 'Linking…' : 'Link Hackatime'}
-		</button>
-	</form>
-{/if}
+			{#if errorMsg}
+				<p role="alert">{errorMsg}</p>
+			{/if}
+			<button type="submit" disabled={submitting || hackatimeLoading || selectedHackatimeNames.size === 0}>
+				{submitting ? 'Linking…' : 'Link Hackatime'}
+			</button>
+		</form>
+	{/if}
+</div>

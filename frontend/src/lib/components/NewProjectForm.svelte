@@ -52,7 +52,8 @@
 		if (data) {
 			// Invalidate all caches since we created a new project
 			invalidateAllProjectCaches();
-			goto(`/app/projects/${data.projectId}`);
+			// swap this window for the new project's window
+			goto(`/app?window=project&project=${data.projectId}`, { replaceState: true });
 		} else {
 			let message = response.statusText || 'An unknown error occurred';
 			try {
@@ -66,7 +67,7 @@
 	}
 </script>
 
-<p><a href="/app/projects">Back to projects</a></p>
+<a href="/app?window=projects" class="tk-back">← back to projects</a>
 
 <h1>New project</h1>
 

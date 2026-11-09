@@ -1,0 +1,121 @@
+/*
+  Taiyaki, the site's handwritten font (static/fonts/taiyaki.woff2). It has one
+  weight and no italic, so bold and italic text are faked by the browser.
+  Characters it doesn't have (# $ * < > [ ] { } and so on) fall back to Judson,
+  which every font stack lists next.
+
+  font-display: block keeps text hidden for a moment (up to ~3s) while the
+  font loads, instead of flashing it in Judson, which looks like Times New
+  Roman. app.html preloads both font files so that moment is very short.
+*/
+@font-face {
+  font-family: "Taiyaki";
+  src: url(/fonts/taiyaki.woff2) format("woff2");
+  font-display: block;
+}
+
+/*
+  The backing copy for outlined text (big headings, the dashboard nav). It's
+  the same font except the "e" and "p" have no holes, so the solid copy drawn
+  behind the real letters fills their middles with the outline colour. Nothing
+  ever shows in this font directly.
+*/
+@font-face {
+  font-family: "Taiyaki Outline";
+  src: url(/fonts/taiyaki-outline.woff2) format("woff2");
+  font-display: block;
+}
+
+:root {
+  --font-taiyaki: "Taiyaki";
+  --font-taiyaki-outline: "Taiyaki Outline";
+  /* drawn cursors (static/cursors, 40px); the numbers are the click point:
+     the triangle's tip and the hand's fingertip */
+  --cursor-arrow: url(/cursors/arrow.png) 2 1, auto;
+  --cursor-hand: url(/cursors/hand.png) 14 1, pointer;
+}
+
+html {
+  cursor: var(--cursor-arrow);
+}
+
+/* Scrollbars in the theme's browns: a rounded thumb on a clear track.
+   scrollbar-color covers Firefox; the ::-webkit rules shape it in Chrome,
+   Edge and Safari. */
+* {
+  scrollbar-color: #e1b779 transparent;
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #e1b779;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #c69a60;
+}
+
+a,
+button,
+summary,
+select,
+label[for],
+[role="button"],
+input[type="file"],
+input[type="checkbox"],
+input[type="radio"] {
+  cursor: var(--cursor-hand);
+}
+
+/* images and buttons are never part of a text selection (select-all would
+   tint them), and images can't be dragged off the page */
+img,
+button,
+.tk-button {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+img {
+  -webkit-user-drag: none;
+}
+
+button:disabled {
+  cursor: var(--cursor-arrow);
+}
+
+input:not([type="file"], [type="checkbox"], [type="radio"]),
+textarea {
+  cursor: text;
+}
+
+/* The whole site is shown in lowercase. It's only how text is drawn, so the
+   words in the code keep their capitals. What people type, and code, stay as
+   written so links, emails and the like still read exactly. */
+body {
+  text-transform: lowercase;
+}
+
+/* browsers reset buttons to normal case, so pass the lowercase on */
+button {
+  text-transform: inherit;
+}
+
+input,
+textarea,
+select,
+code,
+pre {
+  text-transform: none;
+}

@@ -4,6 +4,8 @@
 	import HackatimeLinkButton from '$lib/components/HackatimeLinkButton.svelte';
 	import { FileUpload } from '$lib/components/form';
 	import { invalidateAllProjectCaches } from '$lib/store/projectDetailCache';
+	import SceneBackdrop from '$lib/components/SceneBackdrop.svelte';
+	import Window from '$lib/components/Window.svelte';
 
 	let step = $state(1);
 	let hackatimeLinked = $state(false);
@@ -50,38 +52,73 @@
 	}
 </script>
 
-<h1>Your first project</h1>
+<!-- the dashboard's world behind a window that can't be closed until
+     onboarding is done -->
+<SceneBackdrop />
+<Window label="Your first project" width="min(860px, 92vw)">
+	<section>
+		<a href="/app/onboarding" class="tk-back">← back</a>
+		<h1 class="title">Your first project</h1>
 
-{#if step === 1}
-	<h2>Step 1: Set up your coding environment</h2>
-	<p>
-		Install an IDE (recommended).
-		<a href="https://code.visualstudio.com/docs/setup/setup-overview" target="_blank" rel="noopener">Set up VS Code</a>
-	</p>
-	<p>Set up Hackatime (required).</p>
-	<HackatimeLinkButton bind:linked={hackatimeLinked} />
-	<button type="button" onclick={() => step++} disabled={!hackatimeLinked}>Continue</button>
-{:else if step === 2}
-	<h2>Step 2: Pick a project you want to work on</h2>
-	<p>Once you've figured out what type of project you want to make, continue.</p>
-	<button type="button" onclick={() => step++}>Continue</button>
-{:else}
-	<h2>Step 3: Create your project</h2>
-	<p>You don't need a completed project. You can just put an idea for a new one, and change all of this later.</p>
-	<form onsubmit={handleProjectSubmit}>
-		<label for="title">Title</label>
-		<input id="title" maxlength={30} bind:value={projectTitle} />
+		<ol class="tk-steps" aria-label="Step {step} of 3">
+			{#each [1, 2, 3] as s (s)}
+				<li class:done={s < step} class:current={s === step}></li>
+			{/each}
+		</ol>
 
-		<label for="description">Description</label>
-		<textarea id="description" maxlength={500} rows={4} bind:value={projectDescription}></textarea>
+		{#if step === 1}
+			<h2>Set up your coding environment</h2>
+			<p>
+				Install an editor (recommended).
+				<a href="https://code.visualstudio.com/docs/setup/setup-overview" target="_blank" rel="noopener">Set up VSCode</a>
+			</p>
+			<p>
+				Then, set up Hackatime (required). It tracks the hours you spend coding.
+				<HackatimeLinkButton
+					bind:linked={hackatimeLinked}
+					inline
+					label="Link it now!"
+					linkedLabel="Your Hackatime's linked! awesome"
+				/>
+			</p>
+			<div class="tk-actions">
+				<button type="button" onclick={() => step++} disabled={!hackatimeLinked}>continue</button>
+			</div>
+		{:else if step === 2}
+			<h2>Pick something to make</h2>
+			<p>
+				Any game! Arcade game, rhythm game, FPS, cookie clicker type game, party games, anything! Take a sec
+				to brainstorm !!
+			</p>
+			<button type="button" onclick={() => step++}>i've got my idea!</button>
+		{:else}
+			<h2>Create your project</h2>
+			<p>You'll be able to change this later! Just write down anything you've got now.</p>
+			<form onsubmit={handleProjectSubmit}>
+				<label for="title">Title</label>
+				<input id="title" maxlength={30} bind:value={projectTitle} />
 
-		<FileUpload label="Screenshot (optional)" hideHint bind:mediaUrl onerror={(msg) => (projectError = msg)} />
+				<label for="description">Description</label>
+				<textarea id="description" maxlength={500} rows={4} bind:value={projectDescription}></textarea>
 
-		{#if projectError}
-			<p>{projectError}</p>
+				<FileUpload label="Screenshot (optional)" hideHint bind:mediaUrl onerror={(msg) => (projectError = msg)} />
+
+				{#if projectError}
+					<p role="alert">{projectError}</p>
+				{/if}
+				<button type="submit" disabled={projectSubmitting}>
+					{projectSubmitting ? 'creating…' : 'create project'}
+				</button>
+			</form>
 		{/if}
-		<button type="submit" disabled={projectSubmitting}>
-			{projectSubmitting ? 'Creating…' : 'Create project'}
-		</button>
-	</form>
-{/if}
+	</section>
+</Window>
+
+<style>
+	/* one line, sitting close under the back link */
+	section h1.title {
+		margin-top: 4px;
+		font-size: clamp(26px, 5vw, 64px);
+		white-space: nowrap;
+	}
+</style>

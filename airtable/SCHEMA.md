@@ -13,7 +13,7 @@ documented in [`docs/airtable-sync.md`](../docs/airtable-sync.md).
 | [Users](#users) | `tbllA6fQqE20YQ2rS` | backend `AirtableService` | `YSWS_USERS_TABLE_ID` |
 | [Approved Projects](#approved-projects) | `tblvhjDHvC2h8GpMa` | backend `AirtableService` | `YSWS_APPROVED_PROJECTS_TABLE_ID` |
 | [Transactions](#transactions) | `tbluR4S2Cdro2AQbc` | backend `AirtableService` | `YSWS_TRANSACTIONS_TABLE_ID` |
-
+| [Questions of the Day](#questions-of-the-day) | not created yet | people (questions); backend `QuestionOfTheDayService` (`Posted At`) | `YSWS_QOTD_TABLE_ID` |
 Add extra Airtable-only columns freely. Nothing writes to fields it doesn't
 know.
 
@@ -145,3 +145,17 @@ Notes:
 - Deleting a record in Airtable is self-healing: the next PATCH attempt gets a
   404, the backend nulls its `airtable_rec_id`, and the sweep recreates the
   record.
+
+## Questions of the Day
+
+The queue the bot draws from for its daily 11:00 (New York time) question in
+the Taiyaki channel. Add a row to queue a question. Each day the bot posts the
+unposted row with the lowest `Order` (rows without an `Order` go after, oldest
+first) and stamps its `Posted At`. Clear `Posted At` to ask a question again.
+An empty queue means no post that day.
+
+| Field name | Airtable type | Source |
+|---|---|---|
+| Question | Long text (primary) | people; Slack mrkdwn works |
+| Order | Number, integer | people; optional, lower posts sooner |
+| Posted At | Date, include time | stamped by the backend when posted |

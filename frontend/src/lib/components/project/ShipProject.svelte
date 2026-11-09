@@ -20,7 +20,8 @@
 		{ label: 'Mobile App', value: 'mobile_app' },
 	];
 
-	const projectId = $derived(page.params.id!);
+	// Shown in a dashboard window; the old /app/projects/[id]/… address redirects there.
+	let { projectId }: { projectId: string } = $props();
 	let ignoreUrlErrors = $state(page.url.searchParams.get('bypass') === 'demo');
 
 	let loading = $state(true);
@@ -468,7 +469,7 @@
 		if (projectRes.data && hackatimeRes.data) {
 			invalidateProjectCaches(projectId);
 			invalidateCache();
-			goto(`/app/projects/${projectId}/ship/personal`);
+			goto(`/app?window=ship&project=${projectId}&step=personal`);
 		} else if (!projectRes.data) {
 			errorMsg = apiErrorMessage(projectRes.error, 'Failed to save project. Please try again.');
 		} else {
@@ -479,143 +480,145 @@
 	}
 </script>
 
-{#snippet urlCheck(status: UrlStatus, error: string | null)}
-	{#if status === 'checking'}
-		<p>Checking link…</p>
-	{:else if status === 'error' && error}
-		<p>
-			{error}
-			{#if !ignoreUrlErrors}
-				<button type="button" onclick={() => (ignoreUrlErrors = true)}>Bypass link check</button>
-			{/if}
-		</p>
-	{/if}
-{/snippet}
+<div>
+	{#snippet urlCheck(status: UrlStatus, error: string | null)}
+		{#if status === 'checking'}
+			<p>Checking link…</p>
+		{:else if status === 'error' && error}
+			<p>
+				{error}
+				{#if !ignoreUrlErrors}
+					<button type="button" onclick={() => (ignoreUrlErrors = true)}>Bypass link check</button>
+				{/if}
+			</p>
+		{/if}
+	{/snippet}
 
-<h1>Project details</h1>
+	<h1>Project details</h1>
 
-{#if loading}
-	<p>Loading…</p>
-{:else}
-	<p>Fill out this information and make sure it looks correct.</p>
+	{#if loading}
+		<p>Loading…</p>
+	{:else}
+		<p>Fill out this information and make sure it looks correct.</p>
 
-	{#if hasApprovedSubmission}
-		<p>This is an update to an approved project. Note what was added or changed in your description.</p>
-	{/if}
-	{#if hasPriorYswsSubmission}
-		<p>
-			This project was already submitted to another YSWS{#if priorYswsNames.length > 0}
-				({formatYswsList(priorYswsNames)}){/if}. If this is an update to that project, say what was added or
-			changed in your description.
-		</p>
-	{/if}
+		{#if hasApprovedSubmission}
+			<p>This is an update to an approved project. Note what was added or changed in your description.</p>
+		{/if}
+		{#if hasPriorYswsSubmission}
+			<p>
+				This project was already submitted to another YSWS{#if priorYswsNames.length > 0}
+					({formatYswsList(priorYswsNames)}){/if}. If this is an update to that project, say what was added or
+				changed in your description.
+			</p>
+		{/if}
 
-	<form onsubmit={handleNext} novalidate>
-		<label>
-			Title
-			<input
-				type="text"
-				bind:value={title}
-				aria-invalid={missingFields.has('title')}
-				onblur={() => handleFieldBlur('title')}
-			/>
-		</label>
-
-		<label>
-			Project type
-			<select bind:value={projectType}>
-				{#each projectTypes as option (option.value)}
-					<option value={option.value}>{option.label}</option>
-				{/each}
-			</select>
-		</label>
-
-		<label>
-			Description
-			<textarea
-				bind:value={description}
-				aria-invalid={missingFields.has('description')}
-				onblur={() => handleFieldBlur('description')}
-			></textarea>
-		</label>
-		<p>If this is a resubmission, note what was updated since your previous submission.</p>
-
-		<FileUpload
-			bind:mediaUrl
-			bind:mediaPreview
-			onerror={(msg) => (errorMsg = msg)}
-			onupload={() => handleFieldBlur('media')}
-		/>
-
-		<label>
-			Demo URL
-			<input
-				type="url"
-				placeholder="https://username.itch.io/mygame"
-				bind:value={demoUrl}
-				aria-invalid={missingFields.has('demo-url') || demoUrlStatus === 'error'}
-				onblur={handleDemoUrlBlur}
-				oninput={handleDemoUrlInput}
-			/>
-		</label>
-		{@render urlCheck(demoUrlStatus, demoUrlError)}
-
-		<label>
-			Code URL
-			<input
-				type="url"
-				placeholder="https://github.com/username/myproject"
-				bind:value={codeUrl}
-				aria-invalid={missingFields.has('code-url') || codeUrlStatus === 'error'}
-				onblur={handleCodeUrlBlur}
-				oninput={handleCodeUrlInput}
-			/>
-		</label>
-		{@render urlCheck(codeUrlStatus, codeUrlError)}
-
-		<label>
-			README URL
-			<input
-				type="url"
-				placeholder="https://github.com/username/myproject/blob/main/README.md"
-				bind:value={readmeUrl}
-				aria-invalid={missingFields.has('readme-url') || readmeUrlStatus === 'error'}
-				onblur={handleReadmeUrlBlur}
-				oninput={handleReadmeUrlInput}
-			/>
-		</label>
-		{@render urlCheck(readmeUrlStatus, readmeUrlError)}
-
-		{#if isHardware}
+		<form onsubmit={handleNext} novalidate>
 			<label>
-				JOURNAL.md URL
+				Title
 				<input
-					type="url"
-					placeholder="https://github.com/username/repo/blob/main/JOURNAL.md"
-					bind:value={journalUrl}
-					aria-invalid={missingFields.has('journal-url')}
-					onblur={() => handleFieldBlur('journal-url')}
+					type="text"
+					bind:value={title}
+					aria-invalid={missingFields.has('title')}
+					onblur={() => handleFieldBlur('title')}
 				/>
 			</label>
-		{/if}
 
-		<HackatimeSelect
-			projects={allHackatimeProjects}
-			selectedNames={selectedHackatimeNames}
-			onToggle={(name) => {
-				toggleHackatimeProject(name);
-				handleFieldBlur('hackatime');
-			}}
-			loading={hackatimeLoading}
-		/>
+			<label>
+				Project type
+				<select bind:value={projectType}>
+					{#each projectTypes as option (option.value)}
+						<option value={option.value}>{option.label}</option>
+					{/each}
+				</select>
+			</label>
 
-		{#if errorMsg}
-			<p role="alert">{errorMsg}</p>
-		{/if}
+			<label>
+				Description
+				<textarea
+					bind:value={description}
+					aria-invalid={missingFields.has('description')}
+					onblur={() => handleFieldBlur('description')}
+				></textarea>
+			</label>
+			<p>If this is a resubmission, note what was updated since your previous submission.</p>
 
-		<a href={`/app/projects/${projectId}/ship/presubmit`}>Back</a>
-		<button type="submit" disabled={submitting || hasUrlErrors || urlsChecking}>
-			{submitting ? 'Saving…' : 'Next'}
-		</button>
-	</form>
-{/if}
+			<FileUpload
+				bind:mediaUrl
+				bind:mediaPreview
+				onerror={(msg) => (errorMsg = msg)}
+				onupload={() => handleFieldBlur('media')}
+			/>
+
+			<label>
+				Demo URL
+				<input
+					type="url"
+					placeholder="https://username.itch.io/mygame"
+					bind:value={demoUrl}
+					aria-invalid={missingFields.has('demo-url') || demoUrlStatus === 'error'}
+					onblur={handleDemoUrlBlur}
+					oninput={handleDemoUrlInput}
+				/>
+			</label>
+			{@render urlCheck(demoUrlStatus, demoUrlError)}
+
+			<label>
+				Code URL
+				<input
+					type="url"
+					placeholder="https://github.com/username/myproject"
+					bind:value={codeUrl}
+					aria-invalid={missingFields.has('code-url') || codeUrlStatus === 'error'}
+					onblur={handleCodeUrlBlur}
+					oninput={handleCodeUrlInput}
+				/>
+			</label>
+			{@render urlCheck(codeUrlStatus, codeUrlError)}
+
+			<label>
+				README URL
+				<input
+					type="url"
+					placeholder="https://github.com/username/myproject/blob/main/README.md"
+					bind:value={readmeUrl}
+					aria-invalid={missingFields.has('readme-url') || readmeUrlStatus === 'error'}
+					onblur={handleReadmeUrlBlur}
+					oninput={handleReadmeUrlInput}
+				/>
+			</label>
+			{@render urlCheck(readmeUrlStatus, readmeUrlError)}
+
+			{#if isHardware}
+				<label>
+					JOURNAL.md URL
+					<input
+						type="url"
+						placeholder="https://github.com/username/repo/blob/main/JOURNAL.md"
+						bind:value={journalUrl}
+						aria-invalid={missingFields.has('journal-url')}
+						onblur={() => handleFieldBlur('journal-url')}
+					/>
+				</label>
+			{/if}
+
+			<HackatimeSelect
+				projects={allHackatimeProjects}
+				selectedNames={selectedHackatimeNames}
+				onToggle={(name) => {
+					toggleHackatimeProject(name);
+					handleFieldBlur('hackatime');
+				}}
+				loading={hackatimeLoading}
+			/>
+
+			{#if errorMsg}
+				<p role="alert">{errorMsg}</p>
+			{/if}
+
+			<a href={`/app?window=ship&project=${projectId}&step=presubmit`}>Back</a>
+			<button type="submit" disabled={submitting || hasUrlErrors || urlsChecking}>
+				{submitting ? 'Saving…' : 'Next'}
+			</button>
+		</form>
+	{/if}
+</div>

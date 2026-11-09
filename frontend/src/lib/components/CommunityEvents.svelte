@@ -41,37 +41,47 @@
 	});
 </script>
 
-<p><a href="/app">Back</a></p>
+<!-- shown in the dashboard's community window; /app/community redirects there -->
+<div>
+	<h1 class="title">Community events</h1>
 
-<h1>Community events</h1>
+	{#if !loaded}
+		<p>Loading…</p>
+	{:else if events.length === 0}
+		<p>No upcoming events</p>
+	{:else}
+		<ul>
+			{#each events as event (event.communityEventId)}
+				<li>
+					<h2>{event.name}{isLive(event) ? ' (live now)' : ''}</h2>
+					<p>{formatWhen(event)}</p>
+					{#if event.tagline}
+						<p>{event.tagline}</p>
+					{/if}
+					{#if event.description}
+						<p>{@html parseInlineMarkdown(event.description)}</p>
+					{/if}
+					{#if event.joinInfo}
+						<p>{@html parseInlineMarkdown(event.joinInfo)}</p>
+					{/if}
+					{#if event.actionUrl && isLive(event)}
+						<p>
+							<a href={event.actionUrl} target="_blank" rel="noopener noreferrer">
+								{event.actionLabel || 'Join now'}
+							</a>
+						</p>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+</div>
 
-{#if !loaded}
-	<p>Loading…</p>
-{:else if events.length === 0}
-	<p>No upcoming events</p>
-{:else}
-	<ul>
-		{#each events as event (event.communityEventId)}
-			<li>
-				<h2>{event.name}{isLive(event) ? ' (live now)' : ''}</h2>
-				<p>{formatWhen(event)}</p>
-				{#if event.tagline}
-					<p>{event.tagline}</p>
-				{/if}
-				{#if event.description}
-					<p>{@html parseInlineMarkdown(event.description)}</p>
-				{/if}
-				{#if event.joinInfo}
-					<p>{@html parseInlineMarkdown(event.joinInfo)}</p>
-				{/if}
-				{#if event.actionUrl && isLive(event)}
-					<p>
-						<a href={event.actionUrl} target="_blank" rel="noopener noreferrer">
-							{event.actionLabel || 'Join now'}
-						</a>
-					</p>
-				{/if}
-			</li>
-		{/each}
-	</ul>
-{/if}
+<style>
+	/* smaller than the usual window heading, so it stays on one line in the
+	   narrow window */
+	.title {
+		font-size: clamp(32px, 3.6vw, 48px);
+		white-space: nowrap;
+	}
+</style>

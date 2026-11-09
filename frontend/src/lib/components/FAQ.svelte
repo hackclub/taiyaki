@@ -7,7 +7,8 @@
 </script>
 
 {#if items.length === 0}
-	<p>No questions yet.</p>
+	<!-- the site draws everything lowercase; these keep their capitals -->
+	<p>we'll have this soon <span style:text-transform="none">TM :D</span></p>
 {:else}
 	<dl>
 		{#each items as item, i (i)}

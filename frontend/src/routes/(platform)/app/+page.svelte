@@ -1,191 +1,527 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import { afterNavigate, pushState, replaceState } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { api, type components } from '$lib/api';
+	import { api } from '$lib/api';
 	import { userStore } from '$lib/store/userCache';
-	import { projectsStore, fetchProjects } from '$lib/store/projectCache';
-	import { pollWhileVisible } from '$lib/perf';
-	import { hasRole } from '$lib/roles';
-	import type { PageData } from './$types';
+	import Window from '$lib/components/Window.svelte';
+	import FAQ from '$lib/components/FAQ.svelte';
+	import ProjectsList from '$lib/components/ProjectsList.svelte';
+	import ProjectDetail from '$lib/components/ProjectDetail.svelte';
+	import NewProjectForm from '$lib/components/NewProjectForm.svelte';
+	import EditProject from '$lib/components/project/EditProject.svelte';
+	import LinkHackatime from '$lib/components/project/LinkHackatime.svelte';
+	import ShipPresubmit from '$lib/components/project/ShipPresubmit.svelte';
+	import ShipProject from '$lib/components/project/ShipProject.svelte';
+	import ShipPersonal from '$lib/components/project/ShipPersonal.svelte';
+	import ShipIntegrity from '$lib/components/project/ShipIntegrity.svelte';
+	import ShipFinish from '$lib/components/project/ShipFinish.svelte';
+	import ShopList from '$lib/components/ShopList.svelte';
+	import ReferPanel from '$lib/components/ReferPanel.svelte';
+	import CommunityEvents from '$lib/components/CommunityEvents.svelte';
 
-	type CommunityEvent = components['schemas']['CommunityEventResponse'];
-	type LeaderboardEntry = components['schemas']['StreakLeaderboardEntry'];
+	type WindowName = NonNullable<App.PageState['window']>;
+	type ShipStep = NonNullable<App.PageState['step']>;
 
-	let { data }: { data: PageData } = $props();
+	const WINDOWS: WindowName[] = [
+		'projects',
+		'guides',
+		'shop',
+		'refer',
+		'new-project',
+		'project',
+		'edit',
+		'hackatime',
+		'ship',
+		'profile',
+		'community',
+	];
+	// windows that are about one project and need its id
+	const PROJECT_WINDOWS: WindowName[] = ['project', 'edit', 'hackatime', 'ship'];
+	const SHIP_STEPS: ShipStep[] = ['presubmit', 'project', 'personal', 'integrity', 'finish'];
 
-	const HUDDLE_CHANNEL = 'C0AGKQ6K476';
-	const HUDDLE_HREF = `https://hackclub.enterprise.slack.com/archives/${HUDDLE_CHANNEL}`;
+	// The sidebar is drawn twice (static/hero/nav): outlined icons, and the same
+	// icons filled in for hover. Both are 1920×1080 canvases with the sidebar at
+	// x 103–371, y 116–911; only that part is shown. Each icon's box is in px
+	// from the sidebar's top left (8px of slack around the drawing). Each link
+	// keeps a real href so a middle-click or new tab still works.
+	const SRC = { w: 1920, h: 1080 };
+	const BAR = { x: 103, y: 116, w: 269, h: 796 };
+	const navLinks: { window: WindowName; label: string; box: [number, number, number, number] }[] = [
+		{ window: 'projects', label: 'projs', box: [38, 66, 217, 190] },
+		{ window: 'shop', label: 'shop', box: [35, 237, 218, 368] },
+		// no guides page yet, so this opens the FAQ too
+		{ window: 'guides', label: 'guides', box: [55, 402, 224, 546] },
+		{ window: 'guides', label: 'faq', box: [47, 569, 232, 736] },
+	];
 
-	let loaded = $state(false);
-	let completedHours = $state(0);
-	let approvedHours = $state(0);
-	let leaderboard = $state<LeaderboardEntry[] | null>(null);
-	let todayMinutesLeft = $state<number | null>(null);
-	let activeCodersToday = $state<number | null>(null);
-	let huddleActive = $state(false);
-	let huddleMembers = $state(0);
+	const pct = (n: number) => `${+(n * 100).toFixed(3)}%`;
 
-	const now = new Date();
-	const isAdmin = $derived(hasRole($userStore.roles, 'admin', 'reviewer', 'event_viewer'));
-	const upcomingEvents = $derived(
-		(data.communityEvents ?? [])
-			.filter((e) => new Date(e.end) >= now)
-			.sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())
-	);
-
-	function isLive(event: CommunityEvent) {
-		return new Date(event.start) <= now && new Date(event.end) >= now;
+	// Shows just the part of a full 1920×1080 drawing inside a box (x, y, w, h in
+	// canvas px): the drawing is scaled so that box fills the element.
+	function crop(x: number, y: number, w: number, h: number) {
+		return {
+			size: `${pct(SRC.w / w)} ${pct(SRC.h / h)}`,
+			position: `${pct(x / (SRC.w - w))} ${pct(y / (SRC.h - h))}`,
+		};
 	}
 
-	function formatEventTime(event: CommunityEvent) {
-		const start = new Date(event.start);
-		const end = new Date(event.end);
-		const day = start.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-		const from = start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-		const to = end.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
-		return `${day}, ${from} – ${to}`;
+	const barCrop = crop(BAR.x, BAR.y, BAR.w, BAR.h);
+
+	function iconStyle([x0, y0, x1, y1]: [number, number, number, number]) {
+		const w = x1 - x0;
+		const h = y1 - y0;
+		const fill = crop(BAR.x + x0, BAR.y + y0, w, h);
+		return [
+			`left: ${pct(x0 / BAR.w)}`,
+			`top: ${pct(y0 / BAR.h)}`,
+			`width: ${pct(w / BAR.w)}`,
+			`height: ${pct(h / BAR.h)}`,
+			`--fill-size: ${fill.size}`,
+			`--fill-position: ${fill.position}`,
+			// the label starts just past the sidebar's right edge
+			`--label-left: calc(${pct((BAR.w - x0) / w)} + 14px)`,
+		].join('; ');
 	}
 
-	async function fetchHours() {
-		const [totalRes, approvedRes] = await Promise.all([
-			api.GET('/api/hackatime/hours/total'),
-			api.GET('/api/hackatime/hours/approved'),
-		]);
-		if (totalRes.data) {
-			completedHours = Math.round((totalRes.data.totalNowHackatimeHours ?? 0) * 10) / 10;
-		}
-		if (approvedRes.data) {
-			approvedHours = Math.round((approvedRes.data.totalApprovedHours ?? 0) * 10) / 10;
-		}
-	}
+	const openWindow = $derived(page.state.window);
+	const projectId = $derived(page.state.projectId ? String(page.state.projectId) : null);
 
-	async function fetchHuddleStatus() {
-		try {
-			const res = await api.GET('/api/huddles/status', {
-				params: { query: { channel: HUDDLE_CHANNEL } },
-			});
-			if (res.data) {
-				huddleActive = !!res.data.active;
-				huddleMembers = res.data.memberCount ?? 0;
-			}
-		} catch {
-			huddleActive = false;
-		}
-	}
-
-	onMount(() => {
-		Promise.all([userStore.load(), fetchHours()])
-			.then(() => {
-				// Pulls today's Hackatime activity into the streak.
-				userStore.refreshStreak().catch(() => {});
-			})
-			.catch(() => {})
-			.finally(() => {
-				loaded = true;
-			});
-
-		fetchProjects().catch(() => {});
-
-		api.GET('/api/hackatime/active-coders-today')
-			.then((res) => {
-				if (res.data) activeCodersToday = res.data.count;
-			})
-			.catch(() => {});
-
-		api.GET('/api/streaks/leaderboard', { params: { query: { limit: 7 } } })
-			.then((res) => {
-				leaderboard = res.data ?? [];
-			})
-			.catch(() => {
-				leaderboard = [];
-			});
-
-		api.GET('/api/streaks/today')
-			.then((res) => {
-				if (!res.data || res.data.qualified) return;
-				const remaining = Math.max(0, res.data.qualifyingSeconds - res.data.todaySeconds);
-				todayMinutesLeft = Math.max(1, Math.ceil(remaining / 60));
-			})
-			.catch(() => {});
-
-		fetchHuddleStatus();
-		return pollWhileVisible(fetchHuddleStatus, 60_000);
+	// Links can't set page state, so anything that wants a window (other pages,
+	// links inside windows) goes to /app?window=…&project=…&step=… instead.
+	// After that navigation lands, swap the address for real state so the back
+	// button closes the window. Going back never re-reads the address, or a
+	// window would reopen every time you went back past where it was opened.
+	// The dashboard only mounts once sign-in is checked, which is after the
+	// navigation that brought us here, so check on mount too. Once handled the
+	// address is plain /app again, so running twice does nothing.
+	onMount(openFromAddress);
+	afterNavigate((nav) => {
+		if (nav.type !== 'popstate') openFromAddress();
 	});
+
+	function openFromAddress() {
+		const params = page.url.searchParams;
+		const name = params.get('window') as WindowName | null;
+		if (!name || !WINDOWS.includes(name)) return;
+		const id = Number(params.get('project')) || undefined;
+		if (PROJECT_WINDOWS.includes(name) && !id) return;
+		const stepParam = params.get('step') as ShipStep | null;
+		const step = name === 'ship' ? (stepParam && SHIP_STEPS.includes(stepParam) ? stepParam : 'presubmit') : undefined;
+		replaceState('/app', {});
+		pushState('', { window: name, projectId: id, step });
+	}
+
+	function open(e: MouseEvent, name: WindowName) {
+		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+		e.preventDefault();
+		pushState('', { window: name });
+	}
+
+	function close() {
+		if (page.state.window) history.back();
+	}
+
+	// The bean balance shown on the sign, next to the fish.
+	let balance = $state<number | null>(null);
+	onMount(() => {
+		api
+			.GET('/api/shop/auth/balance')
+			.then(({ data }) => {
+				if (data) balance = data.balance;
+			})
+			.catch(() => {});
+	});
+
+	async function logout() {
+		await api.POST('/api/user/auth/logout');
+		window.location.href = '/';
+	}
+
+	// Parallax: the mouse position, from -1 to 1 across the screen. Each layer
+	// moves by its own depth, so nearer layers shift more.
+	let px = $state(0);
+	let py = $state(0);
+	const reducedMotion =
+		typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	function onPointerMove(e: PointerEvent) {
+		if (reducedMotion || e.pointerType === 'touch') return;
+		px = (e.clientX / innerWidth) * 2 - 1;
+		py = (e.clientY / innerHeight) * 2 - 1;
+	}
 </script>
 
-<h1>Taiyaki</h1>
+<svelte:head>
+	<!-- so the window frame is ready the first time one opens -->
+	<link rel="preload" href="/hero/window.webp" as="image" />
+</svelte:head>
 
-{#if !loaded}
-	<p>Loading…</p>
-{:else}
-	<dl>
-		<dt>Name</dt>
-		<dd>{$userStore.userName}</dd>
-		<dt>Hours tracked</dt>
-		<dd>{completedHours}</dd>
-		<dt>Hours approved</dt>
-		<dd>{approvedHours}</dd>
-		<dt>Current streak</dt>
-		<dd>{$userStore.currentStreak} days</dd>
-		<dt>Longest streak</dt>
-		<dd>{$userStore.longestStreak} days</dd>
-	</dl>
-{/if}
+<svelte:window onpointermove={onPointerMove} />
 
-{#if todayMinutesLeft !== null}
-	<p>Code {todayMinutesLeft} more minutes today to keep your streak.</p>
-{/if}
+<div class="stage">
+	<!-- The sky fills the whole screen on its own; cropping a gradient doesn't show. -->
+	<img class="sky" style:--px={px} style:--py={py} src="/hero/scene/sky.webp" alt="" />
 
-{#if huddleActive}
-	<p>
-		A Slack huddle is live ({huddleMembers} {huddleMembers === 1 ? 'person' : 'people'}).
-		<a href={HUDDLE_HREF} target="_blank" rel="noopener noreferrer">Join</a>
-	</p>
-{/if}
+	<div class="scene" style:--px={px} style:--py={py}>
+		<!-- back to front; --depth is how far each layer shifts, in % of the scene.
+		     The sign sits behind the grass, and the grass and cat move together. -->
+		<div class="layer" style:--depth="0.5">
+			<!-- the grass covers this, but the drawings let clicks through. It comes
+			     first so hovering it can grow the sign art right after it. -->
+			<button type="button" class="spot sign" onclick={(e) => open(e, 'profile')}>
+				<span class="sr-only">{$userStore.userName || 'your profile'}</span>
+			</button>
+			<div class="sign-art">
+				<img src="/hero/scene/sign.png" alt="" />
+				<!-- written on the sign: the name above the fish, the balance to its left -->
+				<p class="sign-name">{$userStore.userName}</p>
+				{#if balance !== null}
+					<p class="sign-beans" aria-label="{balance} beans">{balance}</p>
+				{/if}
+			</div>
+		</div>
 
-{#if isAdmin}
-	<p><a href="/admin" data-sveltekit-reload>Admin</a></p>
-{/if}
+		<div class="layer" style:--depth="0.9">
+			<!-- the grass drawing includes the cat and blanket -->
+			<img src="/hero/scene/grass.webp" alt="" />
+		</div>
+	</div>
 
-<h2>Your projects</h2>
-{#if $projectsStore.loading}
-	<p>Loading…</p>
-{:else if $projectsStore.error}
-	<p>Couldn't load projects.</p>
-{:else if $projectsStore.projects.length === 0}
-	<p>No projects yet.</p>
-{:else}
-	<ul>
-		{#each $projectsStore.projects as project (project.projectId)}
-			<li>{project.projectTitle}: {(project.nowHackatimeHours ?? 0).toFixed(1)} hours tracked</li>
+	<nav
+		class="sidebar"
+		aria-label="Main"
+		style:--bar-size={barCrop.size}
+		style:--bar-position={barCrop.position}
+	>
+		{#each navLinks as link (link.label)}
+			<a
+				href="/app?window={link.window}"
+				class="icon"
+				style={iconStyle(link.box)}
+				onclick={(e) => open(e, link.window)}
+			>
+				<span class="fill" aria-hidden="true"></span>
+				<span class="label" data-text={link.label}>{link.label}</span>
+			</a>
 		{/each}
-	</ul>
-{/if}
-{#if activeCodersToday !== null}
-	<p>{activeCodersToday} {activeCodersToday === 1 ? 'person' : 'people'} coding today.</p>
+	</nav>
+</div>
+
+{#if openWindow === 'projects'}
+	<Window label="Projects" onclose={close}><ProjectsList /></Window>
+{:else if openWindow === 'new-project'}
+	<Window label="New project" onclose={close}><NewProjectForm /></Window>
+{:else if projectId && openWindow === 'project'}
+	{#key projectId}
+		<Window label="Project" onclose={close}><ProjectDetail {projectId} /></Window>
+	{/key}
+{:else if projectId && openWindow === 'edit'}
+	{#key projectId}
+		<Window label="Edit project" onclose={close}><EditProject {projectId} /></Window>
+	{/key}
+{:else if projectId && openWindow === 'hackatime'}
+	{#key projectId}
+		<Window label="Link Hackatime" onclose={close}><LinkHackatime {projectId} /></Window>
+	{/key}
+{:else if projectId && openWindow === 'ship'}
+	{#key `${projectId}-${page.state.step}`}
+		<Window label="Ship your project" onclose={close}>
+			{#if page.state.step === 'project'}
+				<ShipProject {projectId} />
+			{:else if page.state.step === 'personal'}
+				<ShipPersonal {projectId} />
+			{:else if page.state.step === 'integrity'}
+				<ShipIntegrity {projectId} />
+			{:else if page.state.step === 'finish'}
+				<ShipFinish {projectId} />
+			{:else}
+				<ShipPresubmit {projectId} />
+			{/if}
+		</Window>
+	{/key}
+{:else if openWindow === 'guides'}
+	<Window label="FAQ" onclose={close}>
+		<h1>FAQ</h1>
+		<FAQ />
+	</Window>
+{:else if openWindow === 'shop'}
+	<Window label="Shop" onclose={close}><ShopList /></Window>
+{:else if openWindow === 'refer'}
+	<Window label="Refer a friend" narrow onclose={close}><ReferPanel /></Window>
+{:else if openWindow === 'community'}
+	<Window label="Community events" narrow onclose={close}><CommunityEvents /></Window>
+{:else if openWindow === 'profile'}
+	<Window label="Profile" narrow onclose={close}>
+		<h1>{$userStore.userName}</h1>
+		<ul class="tk-list profile-links">
+			<li><a href="/app?window=refer">refer a friend</a></li>
+			<li><a href="/app?window=community">community events</a></li>
+		</ul>
+		<button type="button" class="tk-button--ghost" onclick={logout}>log out</button>
+	</Window>
 {/if}
 
-<h2>Streaks leaderboard</h2>
-{#if leaderboard === null}
-	<p>Loading…</p>
-{:else if leaderboard.length === 0}
-	<p>No streaks yet.</p>
-{:else}
-	<ol>
-		{#each leaderboard as entry (entry.rank)}
-			<li value={entry.rank}>{entry.displayName}: {entry.currentStreak} day streak</li>
-		{/each}
-	</ol>
-{/if}
+<style>
+	/* the scene is art, not text, so select-all skips it */
+	.stage {
+		position: fixed;
+		inset: 0;
+		overflow: hidden;
+		user-select: none;
+		background: #8ecdef;
+	}
 
-<h2>Upcoming community events</h2>
-{#if data.communityEvents === null}
-	<p>Couldn't load community events.</p>
-{:else if upcomingEvents.length === 0}
-	<p>No upcoming events.</p>
-{:else}
-	<ul>
-		{#each upcomingEvents as event (event.communityEventId)}
-			<li>{event.name}: {formatEventTime(event)}{isLive(event) ? ' (live now)' : ''}</li>
-		{/each}
-	</ul>
-{/if}
+	/* The sky covers the whole screen, like a background photo. It's a soft
+	   gradient, so whatever gets cropped off it doesn't show. */
+	.sky {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		pointer-events: none;
+		transform: translate(calc(var(--px) * -0.3%), calc(var(--py) * -0.2%)) scale(1.02);
+		transition: transform 300ms ease-out;
+	}
+
+	/* The rest of the scene always spans the full width and sits on the bottom
+	   edge, so there are never bars at the sides. On a screen 16:9 or taller the
+	   whole scene shows with sky above it; on a wider one, a strip off the top of
+	   the scene is lost instead. */
+	.scene {
+		position: absolute;
+		bottom: 0;
+		left: 0;
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		/* lets text on the scene size itself in cqw, so it scales with the art */
+		container-type: inline-size;
+	}
+
+	/* Every layer is a full 16:9 copy of the scene, scaled up just enough (2%,
+	   so 1% each side) that its edges never show while it shifts. Depths stay
+	   at 1 or under to fit inside that. */
+	.layer {
+		position: absolute;
+		inset: 0;
+		display: block;
+		width: 100%;
+		height: 100%;
+		transform: translate(calc(var(--px) * var(--depth) * -1%), calc(var(--py) * var(--depth) * -0.6%))
+			scale(1.02);
+		transition: transform 300ms ease-out;
+	}
+
+	/* stacked drawings inside a layer; clicks pass through to anything behind */
+	/* layers and their drawings let clicks through to anything behind; only
+	   the clickable spots catch them */
+	.layer,
+	.layer img {
+		pointer-events: none;
+	}
+
+	.layer .spot {
+		pointer-events: auto;
+	}
+
+	.layer img {
+		position: absolute;
+		inset: 0;
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+
+	/*
+	  Text written on the sign, placed around the fish in sign.png (x 1591–1653,
+	  y 551–584 of 1920×1080). The name ends where the fish ends and sits just
+	  above it, no wider than the board to its left; the balance ends just left
+	  of the fish, centred on it. Both use the sign's darkest brown (its frame
+	  and fish).
+	*/
+	.sign-name,
+	.sign-beans {
+		position: absolute;
+		margin: 0;
+		color: #cc9655;
+		line-height: 1;
+		white-space: nowrap;
+		text-align: right;
+		pointer-events: none;
+	}
+
+	.sign-name {
+		/* a little in from the photo frame (x 1675) */
+		right: 14%;
+		bottom: 49.4%;
+		max-width: 13.6%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		font-size: 3.6cqw;
+	}
+
+	.sign-beans {
+		right: 17.9%;
+		top: 53%;
+		transform: translateY(-50%);
+		font-size: 1.5cqw;
+	}
+
+	.spot {
+		position: absolute;
+		display: block;
+		padding: 0;
+		border: 0;
+		border-radius: 24px;
+		background: none;
+		box-shadow: none;
+		cursor: var(--cursor-hand);
+	}
+
+	.spot:focus-visible {
+		outline: 4px dashed var(--ink);
+		outline-offset: 2px;
+	}
+
+	/* where the sign (board and legs) is in sign.png: x 1354–1831, y 420–800
+	   of 1920×1080, in percent. Above the sign art so it still gets the click
+	   while the art grows. */
+	.sign {
+		left: 70.5%;
+		top: 38.9%;
+		width: 24.8%;
+		height: 35.2%;
+		z-index: 1;
+	}
+
+	/* The sign drawing and everything written on it, grown a little from the
+	   sign's centre on hover or keyboard focus. */
+	.sign-art {
+		position: absolute;
+		inset: 0;
+		transform-origin: 82.9% 56.5%;
+		transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+
+	.sign:hover + .sign-art,
+	.sign:focus-visible + .sign-art {
+		transform: scale(1.05);
+	}
+
+	/* The drawn sidebar, on the screen's left (not the scene, so cropping never
+	   hides it and it doesn't drift with the parallax). Only the sidebar's part
+	   of the outline drawing is shown. */
+	.sidebar {
+		position: absolute;
+		left: clamp(16px, 2.5vw, 48px);
+		top: 50%;
+		/* on a tall phone screen the height alone would make it half the
+		   screen wide, so it's capped by the width too */
+		height: min(78svh, 720px, 75vw);
+		aspect-ratio: 269 / 796;
+		transform: translateY(-50%);
+		background: url(/hero/nav/full-outline.png) var(--bar-position) / var(--bar-size) no-repeat;
+	}
+
+	/* Each icon is a link over its drawing. The filled version sits on top,
+	   hidden, and shows (a little bigger) on hover or keyboard focus. */
+	.icon {
+		position: absolute;
+		display: block;
+		text-decoration: none;
+		cursor: var(--cursor-hand);
+	}
+
+	.fill {
+		position: absolute;
+		inset: 0;
+		background: url(/hero/nav/full-filled.png) var(--fill-position) / var(--fill-size) no-repeat;
+		opacity: 0;
+		transition:
+			opacity 120ms ease,
+			transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+
+	.icon:hover .fill,
+	.icon:focus-visible .fill {
+		opacity: 1;
+		transform: scale(1.12);
+	}
+
+	.icon:focus-visible {
+		outline: none;
+	}
+
+	/* The name pops out to the right of the sidebar, white with a beige outline
+	   to match the sidebar (a solid copy behind it, in the outline font whose e
+	   and p have no holes). */
+	.label {
+		--size: clamp(40px, 4.8vw, 84px);
+		position: absolute;
+		left: var(--label-left);
+		top: 50%;
+		isolation: isolate;
+		font: var(--size) / 1.1 var(--font-taiyaki), var(--font-judson), Georgia, serif;
+		color: #fff;
+		white-space: nowrap;
+		pointer-events: none;
+		opacity: 0;
+		transform: translate(-10px, -50%);
+		transition:
+			opacity 140ms ease,
+			transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+
+	.label::before {
+		content: attr(data-text);
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		font-family: var(--font-taiyaki-outline), var(--font-taiyaki), var(--font-judson), Georgia, serif;
+		/* the sidebar's beige wood */
+		color: #e1b778;
+		-webkit-text-stroke: 10px #e1b778;
+	}
+
+	.icon:hover .label,
+	.icon:focus-visible .label {
+		opacity: 1;
+		transform: translate(0, -50%);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.sky,
+		.layer,
+		.sign-art,
+		.fill,
+		.label {
+			transition: none;
+		}
+	}
+
+	/* the profile's links don't need the dashed rules between rows */
+	:global(.profile-links > li) {
+		border-bottom: 0;
+		/* tighter than the usual list rows */
+		padding: 2px 0;
+	}
+
+	:global(.profile-links a) {
+		text-decoration: none;
+	}
+
+	/* room between the links and the log out button */
+	:global(.profile-links) {
+		margin-bottom: 28px !important;
+	}
+
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+</style>

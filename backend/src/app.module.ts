@@ -6,6 +6,7 @@ import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { UserModule } from './user/user.module';
 import { AuthModule } from './auth/auth.module';
 import { ProjectsModule } from './projects/projects.module';
+import { DevlogsModule } from './devlogs/devlogs.module';
 import { AdminModule } from './admin/admin.module';
 import { ReviewerModule } from './reviewer/reviewer.module';
 import { HealthModule } from './health/health.module';
@@ -25,6 +26,7 @@ import { ManifestModule } from './manifest/manifest.module';
 import { IntegrationsModule } from './integrations/integrations.module';
 import { StreakModule } from './streaks/streak.module';
 import { LoopsModule } from './loops/loops.module';
+import { QuestionOfTheDayModule } from './question-of-the-day/question-of-the-day.module';
 import { AuthGuard } from './auth/auth.guard';
 import { PrismaService } from './prisma.service';
 
@@ -41,6 +43,7 @@ import { PrismaService } from './prisma.service';
     UserModule,
     AuthModule,
     ProjectsModule,
+    DevlogsModule,
     AdminModule,
     ReviewerModule,
     HealthModule,
@@ -60,6 +63,7 @@ import { PrismaService } from './prisma.service';
     IntegrationsModule,
     StreakModule,
     LoopsModule,
+    QuestionOfTheDayModule,
   ],
   providers: [
     PrismaService,

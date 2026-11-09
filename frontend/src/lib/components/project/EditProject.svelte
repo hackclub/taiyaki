@@ -29,7 +29,8 @@
 		{ label: 'Mobile App', value: 'mobile_app' },
 	];
 
-	const projectId = $derived(page.params.id!);
+	// Shown in a dashboard window; the old /app/projects/[id]/… address redirects there.
+	let { projectId }: { projectId: string } = $props();
 
 	$effect(() => {
 		fetchEditData(projectId).catch(() => {
@@ -249,7 +250,7 @@
 			// fresh data loads when navigating back
 			invalidateProjectCaches(projectId);
 			invalidateCache();
-			goto(`/app/projects/${projectId}`);
+			goto(`/app?window=project&project=${projectId}`);
 		} else if (!projectRes.data) {
 			errorMsg = extractApiError(projectRes.error, 'Failed to update project. Please try again.');
 		} else {
@@ -260,105 +261,107 @@
 	}
 </script>
 
-{#snippet urlCheckStatus(check: UrlCheck)}
-	{#if check.status === 'checking'}
-		<p>Checking…</p>
-	{:else if check.status === 'error' && check.error}
-		<p>
-			{check.error}
-			{#if !ignoreUrlErrors}
-				<button type="button" onclick={() => (ignoreUrlErrors = true)}>Bypass link check</button>
-			{/if}
-		</p>
-	{/if}
-{/snippet}
+<div>
+	{#snippet urlCheckStatus(check: UrlCheck)}
+		{#if check.status === 'checking'}
+			<p>Checking…</p>
+		{:else if check.status === 'error' && check.error}
+			<p>
+				{check.error}
+				{#if !ignoreUrlErrors}
+					<button type="button" onclick={() => (ignoreUrlErrors = true)}>Bypass link check</button>
+				{/if}
+			</p>
+		{/if}
+	{/snippet}
 
-<p><a href="/app/projects/{projectId}">Back to project</a></p>
+	<a href="/app?window=project&project={projectId}" class="tk-back">← back to project</a>
 
-<h1>Edit project</h1>
+	<h1>Edit project</h1>
 
-{#if $editDataStore.loading}
-	<p>Loading…</p>
-{:else if $editDataStore.error}
-	<p role="alert">{$editDataStore.error}</p>
-{:else}
-	<form onsubmit={handleSubmit}>
-		<div>
-			<label for="title">Title</label>
-			<input id="title" bind:value={title} />
-		</div>
-		<div>
-			<label for="project-type">Project type</label>
-			<select id="project-type" bind:value={projectType}>
-				{#each projectTypes as type (type.value)}
-					<option value={type.value}>{type.label}</option>
-				{/each}
-			</select>
-		</div>
-		<div>
-			<label for="description">Description</label>
-			<textarea id="description" rows={4} bind:value={description}></textarea>
-		</div>
-		<FileUpload bind:mediaUrl bind:mediaPreview onerror={(msg) => (errorMsg = msg)} />
-		<div>
-			<label for="demo-url">Demo URL</label>
-			<input
-				id="demo-url"
-				type="url"
-				placeholder="https://username.itch.io/mygame"
-				bind:value={demoUrl}
-				onblur={demoChecker.onblur}
-				oninput={demoChecker.oninput}
-			/>
-			{@render urlCheckStatus(demoCheck)}
-		</div>
-		<div>
-			<label for="code-url">Code URL</label>
-			<input
-				id="code-url"
-				type="url"
-				placeholder="https://github.com/username/myproject"
-				bind:value={codeUrl}
-				onblur={codeChecker.onblur}
-				oninput={codeChecker.oninput}
-			/>
-			{@render urlCheckStatus(codeCheck)}
-		</div>
-		<div>
-			<label for="readme-url">README URL</label>
-			<input
-				id="readme-url"
-				type="url"
-				placeholder="https://github.com/username/myproject/blob/main/README.md"
-				bind:value={readmeUrl}
-				onblur={readmeChecker.onblur}
-				oninput={readmeChecker.oninput}
-			/>
-			{@render urlCheckStatus(readmeCheck)}
-		</div>
-		{#if isHardware}
+	{#if $editDataStore.loading}
+		<p>Loading…</p>
+	{:else if $editDataStore.error}
+		<p role="alert">{$editDataStore.error}</p>
+	{:else}
+		<form onsubmit={handleSubmit}>
 			<div>
-				<label for="journal-url">JOURNAL.md URL</label>
-				<input
-					id="journal-url"
-					type="url"
-					placeholder="https://github.com/username/repo/blob/main/JOURNAL.md"
-					bind:value={journalUrl}
-				/>
+				<label for="title">Title</label>
+				<input id="title" bind:value={title} />
 			</div>
-		{/if}
-		<HackatimeSelect
-			projects={$editDataStore.allHackatimeProjects}
-			selectedNames={selectedHackatimeNames}
-			onToggle={toggleHackatimeProject}
-			loading={$editDataStore.hackatimeLoading}
-		/>
+			<div>
+				<label for="project-type">Project type</label>
+				<select id="project-type" bind:value={projectType}>
+					{#each projectTypes as type (type.value)}
+						<option value={type.value}>{type.label}</option>
+					{/each}
+				</select>
+			</div>
+			<div>
+				<label for="description">Description</label>
+				<textarea id="description" rows={4} bind:value={description}></textarea>
+			</div>
+			<FileUpload bind:mediaUrl bind:mediaPreview onerror={(msg) => (errorMsg = msg)} />
+			<div>
+				<label for="demo-url">Demo URL</label>
+				<input
+					id="demo-url"
+					type="url"
+					placeholder="https://username.itch.io/mygame"
+					bind:value={demoUrl}
+					onblur={demoChecker.onblur}
+					oninput={demoChecker.oninput}
+				/>
+				{@render urlCheckStatus(demoCheck)}
+			</div>
+			<div>
+				<label for="code-url">Code URL</label>
+				<input
+					id="code-url"
+					type="url"
+					placeholder="https://github.com/username/myproject"
+					bind:value={codeUrl}
+					onblur={codeChecker.onblur}
+					oninput={codeChecker.oninput}
+				/>
+				{@render urlCheckStatus(codeCheck)}
+			</div>
+			<div>
+				<label for="readme-url">README URL</label>
+				<input
+					id="readme-url"
+					type="url"
+					placeholder="https://github.com/username/myproject/blob/main/README.md"
+					bind:value={readmeUrl}
+					onblur={readmeChecker.onblur}
+					oninput={readmeChecker.oninput}
+				/>
+				{@render urlCheckStatus(readmeCheck)}
+			</div>
+			{#if isHardware}
+				<div>
+					<label for="journal-url">JOURNAL.md URL</label>
+					<input
+						id="journal-url"
+						type="url"
+						placeholder="https://github.com/username/repo/blob/main/JOURNAL.md"
+						bind:value={journalUrl}
+					/>
+				</div>
+			{/if}
+			<HackatimeSelect
+				projects={$editDataStore.allHackatimeProjects}
+				selectedNames={selectedHackatimeNames}
+				onToggle={toggleHackatimeProject}
+				loading={$editDataStore.hackatimeLoading}
+			/>
 
-		{#if errorMsg}
-			<p role="alert">{errorMsg}</p>
-		{/if}
-		<button type="submit" disabled={submitting || hasUrlErrors || urlsChecking}>
-			{submitting ? 'Saving…' : 'Save changes'}
-		</button>
-	</form>
-{/if}
+			{#if errorMsg}
+				<p role="alert">{errorMsg}</p>
+			{/if}
+			<button type="submit" disabled={submitting || hasUrlErrors || urlsChecking}>
+				{submitting ? 'Saving…' : 'Save changes'}
+			</button>
+		</form>
+	{/if}
+</div>

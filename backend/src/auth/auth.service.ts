@@ -912,8 +912,10 @@ export class AuthService {
       throw new UnauthorizedException('User not found');
     }
 
+    // birthday is optional, so a missing one counts the same as the placeholder
     const defaultBirthday = new Date('2000-01-01');
-    const needsBirthday = user.birthday.getTime() === defaultBirthday.getTime();
+    const needsBirthday =
+      !user.birthday || user.birthday.getTime() === defaultBirthday.getTime();
     const isTemporaryUser = user.firstName === 'Temporary';
 
     return {

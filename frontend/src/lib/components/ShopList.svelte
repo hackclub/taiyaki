@@ -75,55 +75,96 @@
 	}
 </script>
 
-<a href="/app">Back</a>
-
-<h1>Shop</h1>
-
-<p>Your balance: {balance !== null ? `${balance} hours` : '...'}</p>
+<section class="hero">
+	<div class="title">
+		<h1>Shop</h1>
+		<p class="balance">you've got {balance ?? '…'} beans!</p>
+	</div>
+	<p class="tk-onSky">Spend your approved hours on prizes.</p>
+</section>
 
 {#if !shopOpen}
-	<p>The shop is closed right now. You can still browse, but purchases are paused.</p>
+	<p class="tk-card" style:margin-bottom="40px">
+		The shop is closed right now. You can still browse, but purchases are paused.
+	</p>
 {/if}
 
 {#if loading}
-	<p>Loading…</p>
+	<p class="tk-onSky">Loading…</p>
 {:else if error}
-	<p>{error}</p>
+	<p class="tk-card" role="alert">{error}</p>
 {:else if items.length === 0}
-	<p>No items yet.</p>
+	<p class="tk-onSky">No items yet. Check back soon!</p>
 {:else}
-	<ul>
+	<div class="tk-grid">
 		{#each items as item (item.itemId)}
-			<li>
+			<svelte:element
+				this={item.isActive ? 'a' : 'div'}
+				href={item.isActive ? `/app/shop/${item.itemId}` : undefined}
+				class="tk-tile"
+				class:unavailable={!item.isActive}
+			>
 				{#if item.imageUrl}
-					<img src={item.imageUrl} alt={item.name} />
+					<img src={item.imageUrl} alt="" class="tk-tile-cover" />
 				{/if}
-				{#if item.isActive}
-					<a href="/app/shop/{item.itemId}">{item.name}</a>
-				{:else}
-					{item.name} (unavailable)
-				{/if}
-				— {item.cost}h
-			</li>
+				<div class="tk-tile-body">
+					<h3>{item.name}</h3>
+					<p class="tk-row">
+						<span class="tk-tag tk-tag--grass">{item.cost}h</span>
+						{#if !item.isActive}<span class="tk-tag tk-tag--danger">unavailable</span>{/if}
+					</p>
+				</div>
+			</svelte:element>
 		{/each}
-	</ul>
+	</div>
 {/if}
 
-<section>
+<section class="tk-card" style:margin-top="56px">
 	<h2>Your orders</h2>
 	{#if ordersLoading}
-		<p>Loading…</p>
+		<p class="tk-muted">Loading…</p>
 	{:else if ordersError}
-		<p>{ordersError}</p>
+		<p role="alert">{ordersError}</p>
 	{:else if orders.length === 0}
-		<p>No orders yet.</p>
+		<p class="tk-muted">No orders yet.</p>
 	{:else}
-		<ul>
+		<ul class="tk-list">
 			{#each orders as order (order.transactionId)}
 				<li>
-					{orderName(order)} — {order.cost}h — {formatDate(order.createdAt)} — {orderStatus(order)}
+					<span><strong>{orderName(order)}</strong> <span class="tk-muted">{formatDate(order.createdAt)}</span></span>
+					<span class="tk-row">
+						<span class="tk-tag">{order.cost}h</span>
+						<span class="tk-tag" class:tk-tag--grass={orderStatus(order) === 'Fulfilled'}>{orderStatus(order)}</span>
+					</span>
 				</li>
 			{/each}
 		</ul>
 	{/if}
 </section>
+
+<style>
+	/* the subtitle sits close to the items (or "no items yet") below it */
+	.hero {
+		margin-bottom: 8px;
+	}
+
+	/* the heading on the left, the balance as plain text on the right */
+	.title {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		flex-wrap: wrap;
+	}
+
+	/* kept clear of the window's x on the right */
+	.balance {
+		margin: 0 32px 0 0;
+		font-size: 26px;
+		color: var(--text-accent);
+	}
+
+	.unavailable {
+		opacity: 0.6;
+	}
+</style>

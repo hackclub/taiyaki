@@ -566,6 +566,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/auth/{projectId}/devlogs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List devlogs on your project, newest first */
+        get: operations["DevlogsAuthController_list"];
+        put?: never;
+        /** Post a devlog on your project */
+        post: operations["DevlogsAuthController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/auth/{projectId}/devlogs/{devlogId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of your devlogs */
+        delete: operations["DevlogsAuthController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/devlogs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public devlog timeline for a shipped project */
+        get: operations["DevlogsPublicController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/submissions": {
         parameters: {
             query?: never;
@@ -2684,6 +2736,25 @@ export interface components {
             hackatimeAccountId?: string | null;
             /** @description Whether the stored access token is valid */
             tokenValid: boolean;
+        };
+        DevlogResponse: {
+            devlogId: number;
+            projectId: number;
+            content: string;
+            mediaUrl?: string | null;
+            /** @description Project's tracked Hackatime hours when the devlog was posted (owner only; null on the public timeline) */
+            hackatimeHours?: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateDevlogDto: {
+            /** @description What changed since the last devlog */
+            content: string;
+            /** @description Screenshot or clip URL (Hack Club CDN only) */
+            mediaUrl?: string;
+        };
+        DeleteDevlogResponse: {
+            success: boolean;
         };
         AdminSubmissionProjectUserResponse: {
             userId: number;
@@ -5393,6 +5464,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HackatimeAccountStatusResponse"];
+                };
+            };
+        };
+    };
+    DevlogsAuthController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project ID */
+                projectId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevlogResponse"][];
+                };
+            };
+        };
+    };
+    DevlogsAuthController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project ID */
+                projectId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDevlogDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevlogResponse"];
+                };
+            };
+        };
+    };
+    DevlogsAuthController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project ID */
+                projectId: number;
+                /** @description Devlog ID */
+                devlogId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteDevlogResponse"];
+                };
+            };
+        };
+    };
+    DevlogsPublicController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project ID */
+                projectId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevlogResponse"][];
                 };
             };
         };

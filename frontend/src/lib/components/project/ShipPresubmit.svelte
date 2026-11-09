@@ -2,7 +2,8 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 
-	const projectId = $derived(page.params.id!);
+	// Shown in a dashboard window; the old /app/projects/[id]/… address redirects there.
+	let { projectId }: { projectId: string } = $props();
 
 	const checklistItems = [
 		'You have an experienceable link (a URL where anyone can try your project now).',
@@ -18,24 +19,26 @@
 	function handleNext(e: SubmitEvent) {
 		e.preventDefault();
 		if (!allChecked) return;
-		goto(`/app/projects/${projectId}/ship/project`);
+		goto(`/app?window=ship&project=${projectId}&step=project`);
 	}
 </script>
 
-<h1>Ready to submit?</h1>
-<p>Every project must be fully shipped. Confirm each item below.</p>
+<div>
+	<h1>Ready to submit?</h1>
+	<p>Every project must be fully shipped. Confirm each item below.</p>
 
-<form onsubmit={handleNext}>
-	<fieldset>
-		<legend>Shipped project requirements</legend>
-		{#each checklistItems as item, i (item)}
-			<label>
-				<input type="checkbox" bind:checked={checked[i]} />
-				{item}
-			</label>
-		{/each}
-	</fieldset>
+	<form onsubmit={handleNext}>
+		<fieldset>
+			<legend>Shipped project requirements</legend>
+			{#each checklistItems as item, i (item)}
+				<label>
+					<input type="checkbox" bind:checked={checked[i]} />
+					{item}
+				</label>
+			{/each}
+		</fieldset>
 
-	<a href={`/app/projects/${projectId}`}>Back</a>
-	<button type="submit" disabled={!allChecked}>Next</button>
-</form>
+		<a href={`/app?window=project&project=${projectId}`}>Back</a>
+		<button type="submit" disabled={!allChecked}>Next</button>
+	</form>
+</div>

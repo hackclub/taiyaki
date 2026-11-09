@@ -6,9 +6,13 @@
 	import HackatimeLinkButton from '$lib/components/HackatimeLinkButton.svelte';
 	import { invalidateAllProjectCaches } from '$lib/store/projectDetailCache';
 	import { fetchProjects } from '$lib/store/projectCache';
+	import SceneBackdrop from '$lib/components/SceneBackdrop.svelte';
+	import Window from '$lib/components/Window.svelte';
 
 	let hasProjects = $state<boolean | null>(null);
-	let step = $state<'experience' | 'hackatime' | 'project'>('experience');
+	const STEPS = ['experience', 'hackatime', 'project'] as const;
+	let step = $state<(typeof STEPS)[number]>('experience');
+	const stepIndex = $derived(STEPS.indexOf(step));
 
 	onMount(async () => {
 		const projects = await fetchProjects().catch(() => []);
@@ -63,39 +67,77 @@
 	}
 </script>
 
-<h1>Welcome to Taiyaki</h1>
+<!-- the dashboard's world behind a window that can't be closed until
+     onboarding is done -->
+<SceneBackdrop />
+<Window label="It's Taiyaki time!" narrow>
+	<section>
+		<h1 class="title">It's Taiyaki time!</h1>
 
-{#if hasProjects === null}
-	<p>Loading…</p>
-{:else if hasProjects}
-	<p>You already have a project, so you're all set.</p>
-	<button type="button" onclick={completeOnboarding}>Continue</button>
-{:else if step === 'experience'}
-	<p>Have you built a project before?</p>
-	<button type="button" onclick={() => (step = 'hackatime')}>Yes</button>
-	<button type="button" onclick={() => goto('/app/onboarding/tutorial')}>No, this is my first time</button>
-{:else if step === 'hackatime'}
-	<h2>Set up Hackatime</h2>
-	<p>Install the Hackatime extension and link your Hackatime account to continue.</p>
-	<HackatimeLinkButton bind:linked={hackatimeLinked} />
-	<button type="button" onclick={() => (step = 'project')} disabled={!hackatimeLinked}>Continue</button>
-{:else}
-	<h2>Create your project</h2>
-	<p>You can use an existing project or the idea for a new one. You can change all of this later.</p>
-	<form onsubmit={handleProjectSubmit}>
-		<label for="title">Title</label>
-		<input id="title" maxlength={30} bind:value={projectTitle} />
+		{#if hasProjects === null}
+			<p class="tk-muted">Loading…</p>
+		{:else if hasProjects}
+			<p>You already have a project, so you're all set :)</p>
+			<button type="button" onclick={completeOnboarding}>let's go!</button>
+		{:else}
+			<ol class="tk-steps" aria-label="Step {stepIndex + 1} of {STEPS.length}">
+				{#each STEPS as s, i (s)}
+					<li class:done={i < stepIndex} class:current={i === stepIndex}></li>
+				{/each}
+			</ol>
 
-		<label for="description">Description</label>
-		<textarea id="description" maxlength={500} rows={4} bind:value={projectDescription}></textarea>
+			{#if step === 'experience'}
+				<h2>Have you built a project before?</h2>
+				<p>If this is your first one, we'll walk you through it.</p>
+				<div class="tk-actions">
+					<button type="button" onclick={() => (step = 'hackatime')}>yep!</button>
+					<button type="button" class="tk-button--ghost" onclick={() => goto('/app/onboarding/tutorial')}>
+						nope, first time
+					</button>
+				</div>
+			{:else if step === 'hackatime'}
+				<h2>Set up Hackatime</h2>
+				<p>
+					Hackatime counts the hours you spend coding. Install the extension in your editor, then link
+					your account so Taiyaki can see your time.
+					<HackatimeLinkButton
+						bind:linked={hackatimeLinked}
+						inline
+						label="Link it now!"
+						linkedLabel="Your Hackatime's linked! awesome"
+					/>
+				</p>
+				<div class="tk-actions">
+					<button type="button" onclick={() => (step = 'project')} disabled={!hackatimeLinked}>continue</button>
+				</div>
+			{:else}
+				<h2>Create your project</h2>
+				<p>You can use an existing project or the idea for a new one. You can change all of this later.</p>
+				<form onsubmit={handleProjectSubmit}>
+					<label for="title">Title</label>
+					<input id="title" maxlength={30} bind:value={projectTitle} />
 
-		<FileUpload label="Screenshot (optional)" hideHint bind:mediaUrl onerror={(msg) => (projectError = msg)} />
+					<label for="description">Description</label>
+					<textarea id="description" maxlength={500} rows={4} bind:value={projectDescription}></textarea>
 
-		{#if projectError}
-			<p>{projectError}</p>
+					<FileUpload label="Screenshot (optional)" hideHint bind:mediaUrl onerror={(msg) => (projectError = msg)} />
+
+					{#if projectError}
+						<p role="alert">{projectError}</p>
+					{/if}
+					<button type="submit" disabled={projectSubmitting}>
+						{projectSubmitting ? 'creating…' : 'create project'}
+					</button>
+				</form>
+			{/if}
 		{/if}
-		<button type="submit" disabled={projectSubmitting}>
-			{projectSubmitting ? 'Creating…' : 'Create project'}
-		</button>
-	</form>
-{/if}
+	</section>
+</Window>
+
+<style>
+	/* sized to fit on one line in the narrow window */
+	.title {
+		font-size: clamp(26px, 4.6vw, 54px);
+		white-space: nowrap;
+	}
+</style>

@@ -177,132 +177,134 @@
 	}
 </script>
 
-<a href="/app/shop">Back to shop</a>
+<div class="tk-paper">
+	<a href="/app?window=shop" class="tk-button tk-button--ghost">back to shop</a>
 
-<h1>{item ? item.name : 'Shop item'}</h1>
+	<h1>{item ? item.name : 'Shop item'}</h1>
 
-{#if loading}
-	<p>Loading…</p>
-{:else if error}
-	<p>{error}</p>
-{:else if item}
-	{#if item.imageUrl}
-		<img src={item.imageUrl} alt={item.name} />
-	{/if}
-
-	{#if item.description}
-		<p>{item.description}</p>
-	{/if}
-
-	<dl>
-		<dt>Cost</dt>
-		<dd>{item.cost}h</dd>
-		{#if item.regions.length > 0}
-			<dt>Regions</dt>
-			<dd>{item.regions.join(', ')}</dd>
+	{#if loading}
+		<p>Loading…</p>
+	{:else if error}
+		<p>{error}</p>
+	{:else if item}
+		{#if item.imageUrl}
+			<img src={item.imageUrl} alt={item.name} />
 		{/if}
-		<dt>Your balance</dt>
-		<dd>{balance !== null ? `${balance} hours` : '...'}</dd>
-	</dl>
 
-	{#if confirming}
-		<h2>Confirm order</h2>
-		<p>
-			{item.name}{selectedVariant ? ` (${selectedVariant.name})` : ''}{orderQuantity > 1 ? ` × ${orderQuantity}` : ''}
-		</p>
+		{#if item.description}
+			<p>{item.description}</p>
+		{/if}
+
 		<dl>
-			<dt>Total</dt>
-			<dd>{totalCost}h</dd>
-			{#if balanceAfter !== null}
-				<dt>Balance after</dt>
-				<dd>{balanceAfter}h</dd>
+			<dt>Cost</dt>
+			<dd>{item.cost}h</dd>
+			{#if item.regions.length > 0}
+				<dt>Regions</dt>
+				<dd>{item.regions.join(', ')}</dd>
 			{/if}
+			<dt>Your balance</dt>
+			<dd>{balance !== null ? `${balance} hours` : '...'}</dd>
 		</dl>
 
-		<h3>Shipping to</h3>
-		{#if loadingAddress}
-			<p>Loading address...</p>
-		{:else if addressError}
-			<p>Couldn't load your address. Cancel and try again.</p>
-		{:else if address}
+		{#if confirming}
+			<h2>Confirm order</h2>
 			<p>
-				{recipient}<br />
-				{address.line1}<br />
-				{#if address.line2}{address.line2}<br />{/if}
-				{address.city}, {address.state} {address.postalCode}<br />
-				{address.country}
+				{item.name}{selectedVariant ? ` (${selectedVariant.name})` : ''}{orderQuantity > 1 ? ` × ${orderQuantity}` : ''}
 			</p>
-			{#if address.nameSource === 'account'}
-				<p>This is your account name. Refresh from Hack Club to use the name on your address instead.</p>
+			<dl>
+				<dt>Total</dt>
+				<dd>{totalCost}h</dd>
+				{#if balanceAfter !== null}
+					<dt>Balance after</dt>
+					<dd>{balanceAfter}h</dd>
+				{/if}
+			</dl>
+
+			<h3>Shipping to</h3>
+			{#if loadingAddress}
+				<p>Loading address...</p>
+			{:else if addressError}
+				<p>Couldn't load your address. Cancel and try again.</p>
+			{:else if address}
+				<p>
+					{recipient}<br />
+					{address.line1}<br />
+					{#if address.line2}{address.line2}<br />{/if}
+					{address.city}, {address.state} {address.postalCode}<br />
+					{address.country}
+				</p>
+				{#if address.nameSource === 'account'}
+					<p>This is your account name. Refresh from Hack Club to use the name on your address instead.</p>
+				{/if}
+			{:else}
+				<p>You don't have a shipping address yet. Add one on Hack Club, then refresh.</p>
 			{/if}
+			<p>
+				We ship to the primary address on your Hack Club account, using the name on that address.
+				<a href="https://auth.hackclub.com/" target="_blank" rel="noopener noreferrer">Edit it on Hack Club</a>,
+				then
+				<button type="button" disabled={refreshing || purchasing} onclick={refreshFromHackClub}>
+					{refreshing ? 'redirecting...' : 'refresh from Hack Club'}
+				</button>.
+			</p>
+
+			<form
+				onsubmit={(e) => {
+					e.preventDefault();
+					handlePurchase();
+				}}
+			>
+				<label>
+					Order notes (optional)
+					<textarea maxlength={ORDER_NOTES_MAX} disabled={purchasing} bind:value={orderNotes}></textarea>
+				</label>
+
+				{#if purchaseError}
+					<p>{purchaseError}</p>
+				{/if}
+
+				<button type="button" disabled={purchasing} onclick={() => (confirming = false)}>Cancel</button>
+				<button type="submit" disabled={confirmDisabled}>
+					{purchasing ? 'Purchasing...' : `Confirm (${totalCost}h)`}
+				</button>
+			</form>
 		{:else}
-			<p>You don't have a shipping address yet. Add one on Hack Club, then refresh.</p>
+			<form
+				onsubmit={(e) => {
+					e.preventDefault();
+					openConfirm();
+				}}
+			>
+				{#if item.variants.length > 0}
+					<label>
+						Variant
+						<select bind:value={selectedVariantId} disabled={purchasing || purchaseSuccess}>
+							{#each item.variants as variant (variant.variantId)}
+								<option value={variant.variantId}>{variant.name} ({variant.cost}h)</option>
+							{/each}
+						</select>
+					</label>
+				{/if}
+
+				{#if allowsQuantity}
+					<label>
+						Quantity
+						<input
+							type="number"
+							min="1"
+							max={MAX_QUANTITY}
+							step="1"
+							required
+							disabled={purchasing || purchaseSuccess}
+							bind:value={quantity}
+						/>
+					</label>
+				{/if}
+
+				<button type="submit" disabled={purchaseDisabled}>
+					{purchasing ? 'Purchasing...' : purchaseLabel}
+				</button>
+			</form>
 		{/if}
-		<p>
-			We ship to the primary address on your Hack Club account, using the name on that address.
-			<a href="https://auth.hackclub.com/" target="_blank" rel="noopener noreferrer">Edit it on Hack Club</a>,
-			then
-			<button type="button" disabled={refreshing || purchasing} onclick={refreshFromHackClub}>
-				{refreshing ? 'redirecting...' : 'refresh from Hack Club'}
-			</button>.
-		</p>
-
-		<form
-			onsubmit={(e) => {
-				e.preventDefault();
-				handlePurchase();
-			}}
-		>
-			<label>
-				Order notes (optional)
-				<textarea maxlength={ORDER_NOTES_MAX} disabled={purchasing} bind:value={orderNotes}></textarea>
-			</label>
-
-			{#if purchaseError}
-				<p>{purchaseError}</p>
-			{/if}
-
-			<button type="button" disabled={purchasing} onclick={() => (confirming = false)}>Cancel</button>
-			<button type="submit" disabled={confirmDisabled}>
-				{purchasing ? 'Purchasing...' : `Confirm (${totalCost}h)`}
-			</button>
-		</form>
-	{:else}
-		<form
-			onsubmit={(e) => {
-				e.preventDefault();
-				openConfirm();
-			}}
-		>
-			{#if item.variants.length > 0}
-				<label>
-					Variant
-					<select bind:value={selectedVariantId} disabled={purchasing || purchaseSuccess}>
-						{#each item.variants as variant (variant.variantId)}
-							<option value={variant.variantId}>{variant.name} ({variant.cost}h)</option>
-						{/each}
-					</select>
-				</label>
-			{/if}
-
-			{#if allowsQuantity}
-				<label>
-					Quantity
-					<input
-						type="number"
-						min="1"
-						max={MAX_QUANTITY}
-						step="1"
-						required
-						disabled={purchasing || purchaseSuccess}
-						bind:value={quantity}
-					/>
-				</label>
-			{/if}
-
-			<button type="submit" disabled={purchaseDisabled}>
-				{purchasing ? 'Purchasing...' : purchaseLabel}
-			</button>
-		</form>
 	{/if}
-{/if}
+</div>

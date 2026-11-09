@@ -1,6 +1,6 @@
 # Frontend
 
-The user-facing SvelteKit 5 application, inherited from Horizons. Students use it to create projects, link Hackatime time tracking, submit projects for review, and browse the reward shop. Its pages are plain, unstyled skeletons for now (see [Design System](#design-system)).
+The user-facing SvelteKit 5 application, inherited from Horizons. Students use it to create projects, link Hackatime time tracking, submit projects for review, and browse the reward shop. The logged-in platform is a hand-drawn scene where everything opens in framed windows (see [Dashboard](#dashboard)).
 
 Every page lives in the `src/routes/(platform)/` route group, which keeps the old Horizons URLs and shares one layout.
 
@@ -12,20 +12,20 @@ frontend/src/
 ├── routes/
 │   ├── +layout.svelte              # Bare root layout
 │   └── (platform)/                 # Every page
-│       ├── +layout.svelte          # Sets the page title and favicons, nothing else
+│       ├── +layout.svelte          # Title, favicons, Judson font; wraps every page but the landing in the themed shell (.tk)
 │       ├── +page.svelte            # Landing at / (sign-up form)
 │       ├── faq/                    # FAQ list
 │       ├── projects/[id]/          # Public project page
 │       └── app/                    # Authenticated routes
-│           ├── +layout.svelte      # Auth + onboarding redirect, plain nav, announcements
-│           ├── +page.svelte        # Home: hours, streak, projects, leaderboard, community events
-│           ├── onboarding/         # First-time user flow
-│           │   └── tutorial/       # Tutorial walkthrough
+│           ├── +layout.svelte      # Auth + onboarding redirect, loading screen, announcements
+│           ├── +page.svelte        # Dashboard: the full-screen scene, drawn nav, name sign and every window
+│           ├── onboarding/         # First-time flow, a window that can't be closed over the scene
+│           │   └── tutorial/       # Walkthrough for first-timers (editor, Hackatime, idea, first project)
 │           ├── projects/
-│           │   ├── +page.svelte    # Project list
-│           │   ├── new/            # Create project form
+│           │   ├── +page.ts        # Redirects to the dashboard's projects window (lib/components/ProjectsList.svelte)
+│           │   ├── new/            # Redirects to the dashboard's new project window (lib/components/NewProjectForm.svelte)
 │           │   └── [id]/
-│           │       ├── +page.svelte # Project detail
+│           │       ├── +page.ts    # Redirects to the dashboard's project window (lib/components/ProjectDetail.svelte)
 │           │       ├── edit/       # Edit project form
 │           │       ├── hackatime/  # Link Hackatime projects
 │           │       └── ship/       # Multi-step submission flow
@@ -35,10 +35,10 @@ frontend/src/
 │           │           ├── integrity/  # Integrity pledge step
 │           │           └── finish/     # Confirmation step
 │           ├── shop/
-│           │   ├── +page.svelte    # Item list, balance, your orders
+│           │   ├── +page.ts        # Redirects to the dashboard's shop window (lib/components/ShopList.svelte)
 │           │   └── [itemId]/       # Item detail; Purchase shows an inline confirm step (address, order notes)
-│           ├── refer/              # Referral link
-│           └── community/          # Community events list
+│           ├── refer/              # Redirects to the dashboard's refer window (lib/components/ReferPanel.svelte)
+│           └── community/          # Redirects to the dashboard's community window (lib/components/CommunityEvents.svelte)
 │
 ├── lib/
 │   ├── api/
@@ -49,7 +49,21 @@ frontend/src/
 │   ├── perf.ts                     # pollWhileVisible()
 │   ├── roles.ts                    # hasRole(), mirrors the backend helper
 │   ├── markdown.ts                 # Inline markdown for FAQ answers and community events
+│   ├── theme/
+│   │   └── theme.css               # Platform theme (scoped under .tk), see Design System
+│   ├── rsvp/                       # Landing-only styles + parallax action
+│   ├── fonts.css                   # Taiyaki fonts, cursors, lowercase text, scrollbars
 │   ├── components/
+│   │   ├── Window.svelte           # Framed modal window (optionally can't be closed)
+│   │   ├── SceneBackdrop.svelte    # Sky + grass behind loading and onboarding
+│   │   ├── LoadingScene.svelte     # Loading screen with the bouncing "loading..."
+│   │   ├── ProjectsList.svelte, ProjectDetail.svelte, NewProjectForm.svelte, ShopList.svelte,
+│   │   │   ReferPanel.svelte, CommunityEvents.svelte  # Window contents
+│   │   ├── project/                # Edit, Hackatime and ship-step window contents
+│   │   ├── ProjectTile.svelte      # Project card (cover, hours, status)
+│   │   ├── devlogs/
+│   │   │   ├── DevlogComposer.svelte # Post form (markdown text + optional screenshot)
+│   │   │   └── DevlogTimeline.svelte # Newest-first timeline with "+Xh" between entries
 │   │   ├── form/
 │   │   │   ├── FileUpload.svelte   # Image upload
 │   │   │   └── HackatimeSelect.svelte  # Hackatime project picker
@@ -73,9 +87,31 @@ frontend/src/
 
 ### App Layout and Nav
 
-`routes/(platform)/app/+layout.svelte` wraps every `/app` page. On mount it calls `requireAuth()`, sends users who haven't finished onboarding to `/app/onboarding` (when `PUBLIC_ENABLE_ONBOARDING=true`), then loads `userStore` and preloads the project list. Nothing renders until that's done.
+`routes/(platform)/app/+layout.svelte` wraps every `/app` page. On mount it calls `requireAuth()`, sends users who haven't finished onboarding to `/app/onboarding` (when `PUBLIC_ENABLE_ONBOARDING=true`), then loads `userStore` and preloads the project list.
 
-It then renders a plain `<nav>`: links (Home, Projects, Shop, Refer a friend, Community, FAQ), the signed-in name, the current streak and a Log out button. The announcements list sits under it. Focused flows (onboarding and the ship steps) hide both.
+Until that's done, and until the fonts and the dashboard's art have loaded (or 8 seconds pass), it shows `LoadingScene`: the sky and grass with a cat and a bouncing "loading...". It stays up for at least 900 ms and fades out, so nothing flashes in a fallback font or pops in late. Fonts use `font-display: block` and are preloaded in `app.html` for the same reason.
+
+There's no nav bar. The dashboard and onboarding fill the screen with their own scene; other `/app` pages get a header with just the logo, which links back to the dashboard. The announcements list sits at the top of those pages. Focused flows (onboarding and the ship steps) hide the announcements.
+
+### Dashboard
+
+The dashboard (`/app`) is a full-screen scene with no header and no scrolling: `static/hero/scene/sky.webp` covers the screen, and a 16:9 scene (`grass.webp` with the cat and blanket, `sign.png`) sits on the bottom edge at full width. Each layer shifts a little with the mouse by its own depth (`--depth`) for parallax; touch screens and reduced motion skip it. Text on the scene is sized in container units (`cqw`) so it scales with the art.
+
+- **Nav:** a drawn sidebar on the left (`static/hero/nav/full-outline.png`, with `full-filled.png` showing on hover and a name popping out to the right): projs, shop, guides and faq. It's capped by screen width too, so it stays small on phones.
+- **The sign** shows the username and bean balance, grows a little on hover, and opens the profile window (refer a friend, community, log out).
+- **Windows:** everything opens as a window over the scene: projects, new project, project, edit, Hackatime, ship steps, guides/faq, shop, refer, community and profile. Links use `/app?window=…&project=…&step=…`, which the dashboard swaps for page state. The old routes (`/app/projects`, `/app/shop`, `/app/refer`, …) redirect there.
+
+Windows use `lib/components/Window.svelte`, a modal `<dialog>` framed with `static/hero/window.webp` via `border-image`, so the frame stretches to any size without distorting its border. Opening one calls `pushState` with `page.state.window` (typed in `app.d.ts`), so the back button closes it, as do Escape, the x button and clicking outside. Inside a window, the theme's blues become the frame's tan (`#e1b779`, its outline color) by overriding the sky color variables. `narrow` halves the width and `width` sets any other. Without `onclose` the window can't be closed: no x, no backdrop, and Escape does nothing.
+
+### Onboarding
+
+`/app/onboarding` and `/app/onboarding/tutorial` show `SceneBackdrop` (the sky and grass) with a window that can't be closed. Returning builders ("yep!") link Hackatime and create a project; first-timers go through the tutorial (editor, Hackatime, brainstorm, first project). Hackatime is linked inline with `HackatimeLinkButton inline`, and continue stays locked until it's linked. Someone who already has a project just sees "let's go!", which completes onboarding.
+
+### Devlogs
+
+The project detail page (`/app/projects/[id]`) loads `GET /api/projects/auth/:projectId/devlogs` and shows `DevlogComposer` above `DevlogTimeline`. A new post is prepended locally; delete asks for confirmation, then removes the entry. Permanently rejected projects hide the composer.
+
+Each devlog stores the project's tracked hours when it was posted, and the timeline shows the difference from the previous devlog as "+Xh". Content is markdown, rendered with the same sanitized `announcements/Markdown.svelte`. The public project page (`/projects/[id]`) shows a read-only timeline from `GET /api/projects/:projectId/devlogs`.
 
 ### Announcements
 
@@ -117,7 +153,12 @@ Each step is plain HTML (native `<form>`, inputs and buttons). The only shared f
 
 ## Design System
 
-There isn't one right now. Every page under `(platform)/` is plain semantic HTML with no CSS: no `<style>` blocks, classes or global stylesheet, and no custom fonts, animations or background art. The Tailwind Vite plugin is still installed but nothing uses it.
+Every page except the landing uses the landing's look, from `lib/theme/theme.css`: the Judson font, the sky-tile background pinned to the viewport, a grass strip at the bottom, and white blocks with hard offset blue shadows. The landing keeps its own `lib/rsvp/rsvp.css`.
+
+- **Scoping:** `(platform)/+layout.svelte` wraps non-landing pages in `.tk`, and every theme rule is scoped under it. `rsvp.css` has global `html`/`body`/`main` rules that can stick around after client-side navigation from the landing, so `.tk` resets them.
+- **Plain elements are styled** (headings, buttons, inputs, `dl`, `details`, `fieldset`), so a bare page inside `<div class="tk-paper">` already looks right.
+- **Building blocks:** `tk-paper` (the main white panel), `tk-card` / `tk-card--grass`, `tk-grid`, `tk-split` (2:1 columns), `tk-stack`, `tk-stats` / `tk-stat`, `tk-tile` (cover card), `tk-list`, `tk-tag` (`--grass`, `--warn`, `--danger`), `tk-steps` (wizard progress), `tk-onSky` (white text straight on the sky), `tk-back`, and button variants `tk-button`, `tk-button--grass`, `--ghost` and `--danger`.
+The Tailwind Vite plugin is still installed but nothing uses it.
 
 ## API Integration
 

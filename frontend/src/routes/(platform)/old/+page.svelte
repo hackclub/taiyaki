@@ -51,22 +51,24 @@
 	}
 </script>
 
-<h1>Taiyaki</h1>
+<div class="tk-paper">
+	<h1>Taiyaki</h1>
 
-<form onsubmit={handleSignup} novalidate>
-	<label for="signup-email">Email</label>
-	<input
-		id="signup-email"
-		type="email"
-		name="email"
-		autocomplete="email"
-		bind:value={email}
-		oninput={() => (showInvalidHint = false)}
-	/>
-	<button type="submit">Join now</button>
-	{#if showInvalidHint}
-		<p>Please enter a valid email</p>
-	{/if}
-</form>
+	<form onsubmit={handleSignup} novalidate>
+		<label for="signup-email">Email</label>
+		<input
+			id="signup-email"
+			type="email"
+			name="email"
+			autocomplete="email"
+			bind:value={email}
+			oninput={() => (showInvalidHint = false)}
+		/>
+		<button type="submit">Join now</button>
+		{#if showInvalidHint}
+			<p>Please enter a valid email</p>
+		{/if}
+	</form>
 
-<p><a href="/faq">FAQ</a></p>
+	<p><a href="/faq">FAQ</a></p>
+</div>

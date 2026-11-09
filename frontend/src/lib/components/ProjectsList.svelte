@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { projectsStore, fetchProjects } from '$lib/store/projectCache';
 	import { fetchProjectDetail, submissionStatusMap } from '$lib/store/projectDetailCache';
+	import ProjectTile from '$lib/components/ProjectTile.svelte';
 
 	$effect(() => {
 		fetchProjects().catch(() => {
@@ -22,38 +23,17 @@
 	});
 </script>
 
-<h1>Projects</h1>
+<h1>Your projects</h1>
 
 {#if $projectsStore.loading}
-	<p>Loading…</p>
+	<p class="tk-onSky">Loading…</p>
 {:else if $projectsStore.error}
-	<p role="alert">{$projectsStore.error}</p>
+	<p class="tk-card" role="alert">{$projectsStore.error}</p>
 {:else}
-	{#if $projectsStore.projects.length === 0}
-		<p>No projects yet.</p>
-	{/if}
-	<ul>
+	<div class="tk-grid">
 		{#each $projectsStore.projects as project (project.projectId)}
-			{@const status = $submissionStatusMap[String(project.projectId)]}
-			<li>
-				<a href="/app/projects/{project.projectId}">{project.projectTitle}</a>
-				{#if project.description}
-					<p>{project.description}</p>
-				{/if}
-				<p>
-					{(project.nowHackatimeHours ?? 0) === 0
-						? 'Not linked to Hackatime'
-						: `${project.nowHackatimeHours} hrs tracked`}
-					{#if (project.approvedHours ?? 0) > 0}
-						· {project.approvedHours} hrs approved
-					{/if}
-					{#if status}
-						· {status}
-					{/if}
-				</p>
-			</li>
+			<ProjectTile {project} status={$submissionStatusMap[String(project.projectId)]} />
 		{/each}
-	</ul>
-
-	<a href="/app/projects/new">Create project</a>
+		<a href="/app?window=new-project" class="tk-tile tk-tile--new">+ new project</a>
+	</div>
 {/if}

@@ -33,19 +33,17 @@
 	}
 </script>
 
-<a href="/app">Back</a>
+<h1 class="title">Refer your friends</h1>
 
-<h1>Refer your friends</h1>
+<label for="referral-link">Your referral link</label>
+<div class="link-row">
+	<input id="referral-link" type="text" readonly value={shareUrl || '...'} />
+	<button type="button" disabled={!shareUrl} onclick={copyLink}>
+		{copied ? 'Copied!' : 'Copy'}
+	</button>
+</div>
 
-<label>
-	Your referral link
-	<input type="text" readonly value={shareUrl || '...'} />
-</label>
-<button type="button" disabled={!shareUrl} onclick={copyLink}>
-	{copied ? 'Copied!' : 'Copy'}
-</button>
-
-<h2>Your referrals ({referrals.length})</h2>
+<h2 class="referrals">Your referrals ({referrals.length})</h2>
 
 {#if loading}
 	<p>Loading…</p>
@@ -60,3 +58,36 @@
 		{/each}
 	</ul>
 {/if}
+
+<style>
+	/* the link and its copy button side by side */
+	.link-row {
+		display: flex;
+		align-items: center;
+		gap: 18px;
+		margin-top: 8px;
+	}
+
+	/* the theme's field rule is more specific and adds a bottom margin, which
+	   would lift the field off the button's line */
+	.link-row input {
+		flex: 1;
+		margin: 0 !important;
+	}
+
+	.link-row button {
+		flex: none;
+		margin: 0;
+	}
+
+	/* smaller than the usual window heading, to fit the narrow window */
+	.title {
+		font-size: clamp(34px, 4vw, 52px);
+	}
+
+	/* the window frame's border brown, so it doesn't look washed out */
+	.referrals {
+		margin-top: 40px;
+		color: #e1b777;
+	}
+</style>

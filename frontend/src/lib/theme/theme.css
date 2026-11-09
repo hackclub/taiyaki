@@ -1,0 +1,630 @@
+/*
+  Platform theme: the landing's look (Judson, sky + grass, white blocks with
+  hard offset shadows) for every page except the landing. (platform)/+layout
+  wraps those pages in .tk, so everything here is scoped under it. The landing
+  imports $lib/rsvp/rsvp.css, whose global html/body/main rules can linger
+  after client-side navigation, so .tk resets what it needs.
+*/
+:root {
+  --font-judson: "Judson";
+  --sky: #6dc0f5;
+  --sky-deep: #0092ec;
+  --sky-link: #72c3f8;
+  --sky-pale: #eaf6fe;
+  --grass: #a6d668;
+  --grass-bg: #b9eb8d;
+  --grass-deep: #5f9e22;
+  /* body text: dark enough to read on cream and white, still in the beige family */
+  --ink: #7a5a30;
+  --ink-soft: #a07c4a;
+  --danger: #d9534f;
+  /* accent text (headings, links, labels); windows use their own lighter brown */
+  --text-accent: #c69a60;
+}
+
+.tk {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  /* pinned to the viewport so long pages never run past the bottom of the clouds */
+  background: var(--sky) url(/hero/sky-tile.webp) repeat-x top / auto 100vh fixed;
+  font-family: var(--font-taiyaki), var(--font-judson), Georgia, serif;
+  font-size: 20px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+/* without this the browser's default 8px margin makes every page scroll */
+body:has(> div > .tk) { margin: 0; }
+
+.tk *,
+.tk *::before,
+.tk *::after { box-sizing: border-box; }
+
+/* rsvp.css sizes main to the viewport for the landing stage */
+.tk main {
+  height: auto;
+  container-type: normal;
+}
+
+/* ---------- header ---------- */
+.tk-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  max-width: 1160px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 20px 16px 8px;
+}
+
+.tk .tk-logo img {
+  display: block;
+  height: 96px;
+  width: auto;
+}
+
+.tk-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tk .tk-nav a {
+  font-size: 24px;
+  font-style: italic;
+  color: #fff;
+  text-decoration: none;
+  text-shadow: -3px 2px 0 var(--sky-deep);
+}
+
+.tk .tk-nav a:hover,
+.tk .tk-nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+.tk-user {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 0 auto;
+  color: #fff;
+  font-style: italic;
+  text-shadow: -2px 2px 0 var(--sky-deep);
+}
+
+.tk-streak {
+  padding: 2px 12px;
+  background: var(--grass);
+  color: #fff;
+  font-weight: 700;
+  font-style: normal;
+  text-shadow: -2px 1px 0 var(--grass-deep);
+  box-shadow: -6px 4px 0 var(--grass-deep);
+}
+
+/* ---------- page body ---------- */
+.tk-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+
+/* the paper panel most pages sit on */
+.tk-main > .tk-paper,
+.tk-paper {
+  --box-fill: #fff;
+  --box-shadow: -12px 8px 0 var(--sky-deep);
+  padding: 36px clamp(18px, 4vw, 44px) 30px;
+  margin-left: 12px;
+}
+
+.tk-ground {
+  height: 180px;
+  background: url(/hero/ground-tile.webp) repeat-x bottom / auto 720px;
+  pointer-events: none;
+}
+
+/* ---------- type ---------- */
+.tk h1,
+.tk h2,
+.tk h3 {
+  margin: 0 0 0.4em;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+/* blue fill over a white outline (like the landing headline) reads on clouds and on paper */
+.tk h1 {
+  position: relative;
+  isolation: isolate;
+  font-size: clamp(44px, 6vw, 72px);
+  color: var(--text-accent);
+}
+
+/*
+  The outline is a solid white copy of the heading drawn behind it (the text
+  comes from data-text, filled in by (platform)/+layout). It uses the outline
+  copy of the font, whose "e" has no hole, so the e's middle fills with white.
+  The real letters on top get no stroke, so nothing glitches when zoomed in.
+*/
+.tk h1[data-text]::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  font-family: var(--font-taiyaki-outline), var(--font-taiyaki), var(--font-judson), Georgia, serif;
+  color: #fff;
+  -webkit-text-stroke: 12px #fff;
+  pointer-events: none;
+}
+
+.tk h2 {
+  font-size: 34px;
+  color: var(--text-accent);
+}
+
+.tk h3 {
+  font-size: 26px;
+  color: var(--ink);
+}
+
+/* headings sitting straight on the sky stay white */
+.tk .tk-onSky,
+.tk .tk-onSky h2 {
+  color: #fff;
+  text-shadow: -3px 2px 0 var(--sky-deep), 0 0 8px rgb(0 80 140 / 0.45);
+}
+
+.tk h2.tk-onSky {
+  -webkit-text-stroke: 0;
+}
+
+/* inside a white block the outline would vanish, so use the sky-pale shadow */
+.tk-paper h1,
+.tk-card h1 {
+  text-shadow: -4px 3px 0 var(--sky-pale);
+}
+
+.tk-paper h1::before,
+.tk-card h1::before {
+  content: none;
+}
+
+.tk p { margin: 0 0 0.8em; }
+
+.tk a { color: var(--text-accent); }
+
+.tk-muted {
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.tk [role="alert"],
+.tk-error {
+  color: var(--danger);
+  font-style: italic;
+}
+
+.tk .tk-back {
+  display: inline-block;
+  margin-bottom: 16px;
+  font-style: italic;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.tk .tk-paper .tk-back,
+.tk .tk-card .tk-back {
+  color: var(--text-accent);
+  text-shadow: none;
+}
+
+/* ---------- controls ---------- */
+.tk button,
+.tk .tk-button {
+  display: inline-block;
+  padding: 11px 26px 7px;
+  border: 0;
+  border-radius: 0;
+  --box-fill: var(--sky-deep);
+  --box-shadow: -6px 5px 0 var(--sky);
+  font: italic 24px/1.3 var(--font-taiyaki), var(--font-judson), Georgia, serif;
+  color: var(--sky-pale);
+  text-decoration: none;
+  cursor: var(--cursor-hand);
+  margin: 0 12px 14px 14px;
+}
+
+.tk button:hover,
+.tk .tk-button:hover { filter: drop-shadow(var(--box-shadow)) brightness(1.08); }
+
+.tk button:focus-visible,
+.tk .tk-button:focus-visible,
+.tk a:focus-visible {
+  outline: 3px solid var(--sky-deep);
+  outline-offset: 4px;
+}
+
+.tk button:disabled {
+  cursor: default;
+  filter: drop-shadow(var(--box-shadow)) saturate(0.4);
+  opacity: 0.7;
+}
+
+.tk .tk-button--grass {
+  --box-fill: var(--grass);
+  --box-shadow: -6px 5px 0 var(--grass-deep);
+  color: #fff;
+  text-shadow: -2px 1px 0 var(--grass-deep);
+}
+
+.tk .tk-button--ghost {
+  --box-fill: #fff;
+  --box-shadow: -6px 5px 0 var(--sky-deep);
+  color: var(--ink);
+}
+
+.tk .tk-button--danger {
+  --box-fill: var(--danger);
+  --box-shadow: -6px 5px 0 #f3b9b7;
+  color: #fff;
+}
+
+/* a button that reads as a text link, with no box behind it */
+.tk .tk-plain {
+  --box-fill: none;
+  --box-shadow: 0 0 0 transparent;
+  /* clears the browser's grey button background too */
+  background: none;
+  padding: 0;
+  margin: 0;
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+
+.tk .tk-plain::before {
+  content: none;
+}
+
+.tk form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 640px;
+}
+
+.tk form > button,
+.tk form > .tk-actions { align-self: flex-start; margin-top: 14px; }
+
+.tk label {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.tk input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.tk textarea,
+.tk select {
+  width: 100%;
+  padding: 14px 18px 10px;
+  border: 0;
+  border-radius: 0;
+  /* the drawn boxes' soft corners (see "drawn boxes" below), without the
+     tilt so typed text stays level */
+  background: var(--sky-pale);
+  border-radius: 11px 9px 10px 12px / 10px 12px 9px 11px;
+  font: italic 22px var(--font-taiyaki), var(--font-judson), Georgia, serif;
+  color: var(--ink);
+  margin: 0 0 14px 10px;
+}
+
+.tk input::placeholder,
+.tk textarea::placeholder {
+  color: var(--sky-link);
+  opacity: 1;
+}
+
+/* the rectangle would cut off an outline, so focus brightens the field instead */
+.tk input:focus,
+.tk textarea:focus,
+.tk select:focus {
+  outline: none;
+  background: #fff;
+}
+
+.tk input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--sky-deep);
+  flex: none;
+  margin: 3px 0 0;
+}
+
+.tk fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tk legend {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text-accent);
+  margin-bottom: 10px;
+}
+
+.tk fieldset > label {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  font-weight: 400;
+  padding: 15px 16px 10px;
+  --box-fill: var(--sky-pale);
+}
+
+.tk img { max-width: 100%; height: auto; }
+
+/* ---------- lists and data ---------- */
+.tk dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 24px;
+  margin: 0 0 1em;
+}
+
+.tk dt {
+  font-weight: 700;
+  color: var(--text-accent);
+}
+
+.tk dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tk-paper ul,
+.tk-paper ol,
+.tk-card ul,
+.tk-card ol {
+  padding-left: 1.2em;
+}
+
+.tk details {
+  padding: 13px 16px 9px;
+  --box-fill: var(--sky-pale);
+  margin-bottom: 10px;
+}
+
+.tk summary {
+  cursor: var(--cursor-hand);
+  font-weight: 700;
+  color: var(--text-accent);
+}
+
+/* ---------- layout pieces ---------- */
+.tk-card {
+  --box-fill: #fff;
+  --box-shadow: -9px 6px 0 var(--sky-deep);
+  padding: 28px 26px 22px;
+  margin-left: 10px;
+}
+
+.tk-card--grass { --box-shadow: -9px 6px 0 var(--grass); }
+
+.tk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 40px 28px;
+}
+
+.tk-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+.tk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 4px;
+}
+
+.tk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 4px;
+  margin-top: 8px;
+}
+
+.tk-split {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 40px 36px;
+  align-items: start;
+}
+
+@media (max-width: 820px) {
+  .tk-split { grid-template-columns: 1fr; }
+}
+
+/* stat tiles: big number over a small italic label */
+.tk .tk-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 28px 24px;
+  margin: 0;
+}
+
+.tk-stat {
+  --box-fill: #fff;
+  --box-shadow: -6px 5px 0 var(--sky-deep);
+  padding: 20px 20px 14px;
+  margin-left: 6px;
+}
+
+.tk-stat strong {
+  display: block;
+  font-size: 44px;
+  line-height: 1;
+  color: var(--text-accent);
+}
+
+.tk-stat span {
+  font-style: italic;
+  color: var(--ink-soft);
+}
+
+/* a plain list of rows separated by dashed rules */
+.tk .tk-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tk-list > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 2px dashed var(--sky-pale);
+}
+
+.tk-list > li:last-child { border-bottom: 0; }
+
+/* little coloured label */
+.tk-tag {
+  display: inline-block;
+  padding: 3px 10px 0;
+  /* its own drawn box, but no shadow copy behind it */
+  --box-fill: var(--sky-pale);
+  --box-shadow: 0 0 0 transparent;
+  color: var(--text-accent);
+  font-size: 17px;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.tk-tag--grass { --box-fill: var(--grass-bg); color: var(--grass-deep); }
+.tk-tag--warn { --box-fill: #fff1c9; color: #9a6b00; }
+.tk-tag--danger { --box-fill: #fbe0df; color: var(--danger); }
+
+/* project / shop item card with a cover on top */
+.tk .tk-tile {
+  display: flex;
+  flex-direction: column;
+  --box-fill: #fff;
+  --box-shadow: -9px 6px 0 var(--sky-deep);
+  margin-left: 10px;
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.12s ease;
+}
+
+a.tk-tile:hover { transform: translate(3px, -3px); }
+
+.tk-tile-cover {
+  aspect-ratio: 16 / 10;
+  width: 100%;
+  object-fit: cover;
+  background: var(--sky-pale);
+}
+
+.tk-tile-body { padding: 20px 20px 18px; }
+
+.tk-tile-body h3 { margin-bottom: 6px; }
+
+.tk-tile-body p:last-child { margin-bottom: 0; }
+
+.tk .tk-tile--new {
+  align-items: center;
+  justify-content: center;
+  min-height: 260px;
+  background: transparent;
+  box-shadow: none;
+  outline: 4px dashed #fff;
+  outline-offset: -4px;
+  /* same soft corners and tilt as the drawn boxes */
+  border-radius: 11px 9px 10px 12px / 10px 12px 9px 11px;
+  transform: rotate(-0.3deg);
+  color: #fff;
+  font-size: 30px;
+  font-style: italic;
+  text-shadow: -3px 2px 0 var(--sky-deep);
+}
+
+/* step dots for onboarding and ship flows */
+.tk .tk-steps {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.tk-steps li {
+  width: 46px;
+  height: 10px;
+  background: var(--sky-pale);
+}
+
+.tk-steps li.done { background: var(--sky); }
+.tk-steps li.current { background: var(--sky-deep); }
+
+/* ---------- drawn boxes ---------- */
+/*
+  Every plain box (panels, cards, tiles, buttons, tags, details) copies the hand-drawn
+  rectangle (static/hero/box.webp): soft corners that each differ a little and
+  a slight tilt, measured from the drawing (its top edge rises about 9px across
+  1730px). It's drawn in code, not with the image, so it stays crisp at any
+  size and zoom. Each box sets --box-fill and --box-shadow; the shape sits in a
+  ::before layer behind the content and the shadow is a copy of it, offset.
+*/
+.tk-paper,
+.tk-card,
+.tk-stat,
+.tk .tk-tile:not(.tk-tile--new),
+.tk button:not(.spot, .close, .tk-plain),
+.tk .tk-button,
+.tk-tag,
+.tk details,
+.tk fieldset > label {
+  position: relative;
+  isolation: isolate;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(var(--box-shadow, 0 0 0 transparent));
+}
+
+.tk-paper::before,
+.tk-card::before,
+.tk-stat::before,
+.tk .tk-tile:not(.tk-tile--new)::before,
+.tk button:not(.spot, .close, .tk-plain)::before,
+.tk .tk-button::before,
+.tk-tag::before,
+.tk details::before,
+.tk fieldset > label::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--box-fill, #fff);
+  border-radius: 11px 9px 10px 12px / 10px 12px 9px 11px;
+  transform: rotate(-0.3deg);
+  pointer-events: none;
+}

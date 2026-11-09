@@ -3,6 +3,7 @@
 	import { api } from '$lib/api';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 
 	let isAuthed = $state(false);
 
@@ -16,7 +17,10 @@
 	onMount(() => {
 		api.GET('/api/user/auth/me').then((response) => {
 			if (response.data && response.data.hcaId) {
+				// Signed-in users read the FAQ in the dashboard's guides window.
+				// This page is for visitors coming from the landing.
 				isAuthed = true;
+				goto('/app?window=guides', { replaceState: true });
 			}
 		});
 	});
@@ -26,8 +30,10 @@
 	<title>FAQ</title>
 </svelte:head>
 
-<p><a href={backPath}>Back</a></p>
+<div class="tk-paper">
+	<a href={backPath} class="tk-back">← back</a>
 
-<h1>FAQ</h1>
+	<h1>FAQ</h1>
 
-<FAQ />
+	<FAQ />
+</div>

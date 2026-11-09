@@ -43,9 +43,12 @@ export const userStore = {
 				]);
 
 				const slackDisplayName = userRes.data?.slackDisplayName as string | null | undefined;
+				// The Slack name needs the backend's Slack token; without one (like
+				// local dev) fall back to the first name from Hack Club Auth.
+				const firstName = userRes.data?.firstName as string | null | undefined;
 
 				store.set({
-					userName: slackDisplayName || 'you',
+					userName: slackDisplayName || firstName || 'you',
 					referralCode: referralRes.data?.referralCode ?? '',
 					roles: (userRes.data?.roles as string[]) ?? [],
 					currentStreak: (userRes.data?.currentStreak as number) ?? 0,

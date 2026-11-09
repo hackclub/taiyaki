@@ -4,7 +4,10 @@
 	import { api, type components } from '$lib/api';
 	import { hasRole } from '$lib/roles';
 
+	import DevlogTimeline from '$lib/components/devlogs/DevlogTimeline.svelte';
+
 	type PublicProject = components['schemas']['PublicProjectResponse'];
+	type Devlog = components['schemas']['DevlogResponse'];
 
 	const projectId = $derived(page.params.id!);
 
@@ -12,6 +15,7 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let canReview = $state(false);
+	let devlogs = $state<Devlog[] | null>(null);
 
 	onMount(() => {
 		// Best-effort: reviewers/admins get a link into the review tool. A 401
@@ -34,6 +38,14 @@
 		loading = true;
 		error = null;
 		project = null;
+		devlogs = null;
+		// Same visibility rule as the project itself, so a 404 here just means no timeline.
+		api
+			.GET('/api/projects/{projectId}/devlogs', { params: { path: { projectId: id } } })
+			.then(({ data }) => {
+				devlogs = data ?? null;
+			})
+			.catch(() => {});
 		api
 			.GET('/api/projects/{id}', { params: { path: { id } } })
 			.then((res) => {
@@ -90,50 +102,57 @@
 	{/if}
 </svelte:head>
 
-{#if loading}
-	<p>Loading…</p>
-{:else if error || !project}
-	<p role="alert">{error ?? 'Project not found'}</p>
-{:else}
-	<h1>{project.projectTitle}</h1>
+<div class="tk-paper">
+	{#if loading}
+		<p>Loading…</p>
+	{:else if error || !project}
+		<p role="alert">{error ?? 'Project not found'}</p>
+	{:else}
+		<h1>{project.projectTitle}</h1>
 
-	{#if project.screenshotUrl}
-		<img src={project.screenshotUrl} alt={project.projectTitle} />
-	{/if}
-
-	<dl>
-		{#if project.projectType}
-			<dt>Type</dt>
-			<dd>{formatType(project.projectType)}</dd>
+		{#if project.screenshotUrl}
+			<img src={project.screenshotUrl} alt={project.projectTitle} />
 		{/if}
-		{#if project.user.displayName}
-			<dt>By</dt>
-			<dd>{project.user.displayName}</dd>
+
+		<dl>
+			{#if project.projectType}
+				<dt>Type</dt>
+				<dd>{formatType(project.projectType)}</dd>
+			{/if}
+			{#if project.user.displayName}
+				<dt>By</dt>
+				<dd>{project.user.displayName}</dd>
+			{/if}
+		</dl>
+
+		{#if project.description}
+			<p>{project.description}</p>
 		{/if}
-	</dl>
 
-	{#if project.description}
-		<p>{project.description}</p>
-	{/if}
+		{#if project.playableUrl || project.repoUrl || project.readmeUrl || project.journalUrl}
+			<ul>
+				{#if project.playableUrl}
+					<li><a href={project.playableUrl} target="_blank" rel="noopener noreferrer">Demo</a></li>
+				{/if}
+				{#if project.repoUrl}
+					<li><a href={project.repoUrl} target="_blank" rel="noopener noreferrer">Code</a></li>
+				{/if}
+				{#if project.readmeUrl}
+					<li><a href={project.readmeUrl} target="_blank" rel="noopener noreferrer">README</a></li>
+				{/if}
+				{#if project.journalUrl}
+					<li><a href={project.journalUrl} target="_blank" rel="noopener noreferrer">Journal</a></li>
+				{/if}
+			</ul>
+		{/if}
 
-	{#if project.playableUrl || project.repoUrl || project.readmeUrl || project.journalUrl}
-		<ul>
-			{#if project.playableUrl}
-				<li><a href={project.playableUrl} target="_blank" rel="noopener noreferrer">Demo</a></li>
-			{/if}
-			{#if project.repoUrl}
-				<li><a href={project.repoUrl} target="_blank" rel="noopener noreferrer">Code</a></li>
-			{/if}
-			{#if project.readmeUrl}
-				<li><a href={project.readmeUrl} target="_blank" rel="noopener noreferrer">README</a></li>
-			{/if}
-			{#if project.journalUrl}
-				<li><a href={project.journalUrl} target="_blank" rel="noopener noreferrer">Journal</a></li>
-			{/if}
-		</ul>
-	{/if}
+		{#if canReview}
+			<p><a href="/admin/review/{project.projectId}">Open in review</a></p>
+		{/if}
 
-	{#if canReview}
-		<p><a href="/admin/review/{project.projectId}">Open in review</a></p>
+		{#if devlogs && devlogs.length > 0}
+			<h2 style:margin-top="32px">Devlogs</h2>
+			<DevlogTimeline {devlogs} />
+		{/if}
 	{/if}
-{/if}
+</div>

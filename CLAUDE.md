@@ -24,6 +24,7 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `auth/` — HCA OAuth login, session management, global AuthGuard, role decorators
 - `user/` — User profile service (RSVP system currently disabled)
 - `projects/` — Project CRUD, submission creation, Hackatime project linking
+- `devlogs/` — Owner-posted progress updates on a project (timeline), plus a public read-only list
 - `reviewer/` — Review queue, approve/reject flow, notes, checklist (PII-scoped)
 - `admin/` — Metrics, user/project management, fraud flags, settings, Slack lookup
 - `shop/` — Shops, items, variants, purchases, transaction fulfillment
@@ -35,6 +36,7 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `uploads/` — Image upload to Hack Club CDN
 - `loops/` — Loops transactional email client (replaces archived `mail/` module; see `backend/archive/mail/`)
 - `slack/` — Slack DM notifications (internal service, no controller)
+- `question-of-the-day/` — Daily 11:00 ET question posted to the Taiyaki channel from an Airtable queue (cron only, no controller)
 - `airtable/` — Airtable record sync for users, approved projects, and transactions (internal service; table schemas in root `airtable/SCHEMA.md`)
 - `health/` — Health check endpoint
 - `integrations/` — Public-facing endpoints for external tools (referral lookups)

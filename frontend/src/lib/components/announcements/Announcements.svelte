@@ -14,11 +14,14 @@
 </script>
 
 {#if $announcements.items.length > 0}
-	<section>
-		<h2>Announcements ({$unreadCount} unread)</h2>
-		<ul>
+	<section class="tk-card tk-card--grass" style:margin-bottom="40px">
+		<h2>
+			Announcements
+			{#if $unreadCount > 0}<span class="tk-tag tk-tag--grass">{$unreadCount} new</span>{/if}
+		</h2>
+		<ul class="tk-list">
 			{#each $announcements.items as a (a.announcementId)}
-				<li>
+				<li style:display="block">
 					<details
 						open={a.showOnOpen && !a.isRead}
 						ontoggle={(e) => onToggle(e, a.announcementId, a.isRead)}

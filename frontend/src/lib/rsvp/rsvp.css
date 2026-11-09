@@ -15,7 +15,7 @@
 html, body {
   margin: 0;
   background: var(--grass-bg);
-  font-family: var(--font-judson), Georgia, serif;
+  font-family: var(--font-taiyaki), var(--font-judson), Georgia, serif;
 }
 
 /*
@@ -144,11 +144,12 @@ main {
   line-height: normal;
 }
 
+/* reaches up past the raised psst line and a little further right */
 .boxPsst {
   left: calc(58 * var(--u));
-  top: calc(1207 * var(--u));
-  width: calc(717 * var(--u));
-  height: calc(82 * var(--u));
+  top: calc(1180 * var(--u));
+  width: calc(760 * var(--u));
+  height: calc(109 * var(--u));
   background: #fff;
 }
 
@@ -161,9 +162,10 @@ main {
   opacity: 0.3;
 }
 
+/* sits a little above the headline instead of crowding it */
 .psst {
   left: calc(77 * var(--u));
-  top: calc(1213 * var(--u));
+  top: calc(1206 * var(--u));
   font-style: italic;
   font-size: calc(45 * var(--u));
   color: var(--grass);
@@ -175,9 +177,29 @@ main {
   font-weight: 700;
   font-size: calc(80 * var(--u));
   color: var(--grass);
-  /* white outline sits behind the green fill */
+  isolation: isolate;
+}
+
+/*
+  The white outline is a copy of the headline (from data-text) drawn behind
+  it in the outline copy of the font, whose e and p have no holes, so their
+  middles fill with white like the rest of the outline. The text is already
+  in its final case, so this copy isn't lowercased again.
+*/
+.headline::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  font-family: var(--font-taiyaki-outline), var(--font-taiyaki), var(--font-judson), Georgia, serif;
+  text-transform: none;
+  color: #fff;
   -webkit-text-stroke: calc(14 * var(--u)) #fff;
-  paint-order: stroke fill;
+}
+
+/* the page is drawn lowercase; this keeps a capital where one is wanted */
+.keepCase {
+  text-transform: none;
 }
 
 .age {
@@ -203,10 +225,11 @@ main {
     calc(-7 * var(--u)) calc(3 * var(--u)) 0 var(--sky);
 }
 
+/* sits lower now that the RSVP heading above it is gone */
 .rsvpInput {
   position: absolute;
   left: calc(1195 * var(--u));
-  top: calc(560 * var(--u));
+  top: calc(610 * var(--u));
   width: calc(617 * var(--u));
   height: calc(82 * var(--u));
   /* right padding keeps typed text from running under the submit button */
@@ -215,7 +238,7 @@ main {
   border-radius: 0;
   background: #fff;
   box-shadow: calc(-24 * var(--u)) calc(16 * var(--u)) 0 var(--sky);
-  font: italic calc(45 * var(--u)) var(--font-judson), Georgia, serif;
+  font: italic calc(45 * var(--u)) var(--font-taiyaki), var(--font-judson), Georgia, serif;
   color: var(--sky-link);
 }
 
@@ -227,7 +250,7 @@ main {
 .rsvpButton {
   position: absolute;
   left: calc(1655 * var(--u));
-  top: calc(590 * var(--u));
+  top: calc(640 * var(--u));
   width: calc(207 * var(--u));
   height: calc(79 * var(--u));
   padding: 0;
@@ -235,9 +258,9 @@ main {
   border-radius: 0;
   background: var(--sky-deep);
   box-shadow: calc(-19 * var(--u)) calc(20 * var(--u)) 0 var(--sky);
-  font: italic calc(50 * var(--u)) var(--font-judson), Georgia, serif;
+  font: italic calc(50 * var(--u)) var(--font-taiyaki), var(--font-judson), Georgia, serif;
   color: var(--sky-pale);
-  cursor: pointer;
+  cursor: var(--cursor-hand);
 }
 
 .rsvpInput:focus,
@@ -260,10 +283,11 @@ main {
   opacity: 0;
 }
 
+/* under the faq link, so an error never pushes into it */
 .rsvpStatus {
   position: absolute;
   left: calc(1195 * var(--u));
-  top: calc(672 * var(--u));
+  top: calc(770 * var(--u));
   margin: 0;
   font-style: italic;
   font-size: calc(40 * var(--u));
@@ -276,14 +300,15 @@ main {
 .rsvpButton:disabled { cursor: default; }
 .rsvpButton:disabled { filter: saturate(0.7); }
 
-/* the FAQ link sits under the form, styled like the status line */
+/* tucked right under the email box (which ends at 692 plus its 16 of
+   shadow), in the same blue as the box's placeholder, no underline */
 .faqLink {
   position: absolute;
   left: calc(1195 * var(--u));
-  top: calc(730 * var(--u));
+  top: calc(716 * var(--u));
   font-style: italic;
-  font-size: calc(40 * var(--u));
+  font-size: calc(34 * var(--u));
   line-height: normal;
-  color: #fff;
-  text-shadow: calc(-3 * var(--u)) calc(2 * var(--u)) 0 var(--sky);
+  color: var(--sky-link);
+  text-decoration: none;
 }
