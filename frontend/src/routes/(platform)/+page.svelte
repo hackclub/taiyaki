@@ -77,7 +77,7 @@
 	<title>Taiyaki | Hack Club</title>
 	<meta
 		name="description"
-		content="Gamedev for sixty hours & we'll take ya to Japan. For teens 13-18 that wanna build, break, & make."
+		content="Gamedev for 75 hours & we'll take ya to Japan. For teens 13-18 that wanna build, break, & make."
 	/>
 	<link rel="preconnect" href="https://fonts.googleapis.com" />
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
@@ -151,8 +151,8 @@
 			<p class="psst">psst! wanna star in our reality show?</p>
 			<!-- data-text feeds the white outline drawn behind it (rsvp.css); the
 			     page is drawn lowercase, so the D is kept capital on purpose -->
-			<p class="headline" data-text="gamedev for sixty hours & we'll take ya to japan :D">
-				gamedev for sixty hours &amp; we'll take ya to japan :<span class="keepCase">D</span>
+			<p class="headline" data-text="gamedev for 75 hours & we'll take ya to japan :D">
+				gamedev for 75 hours &amp; we'll take ya to japan :<span class="keepCase">D</span>
 			</p>
 			<p class="age">for teens 13-18 that wanna build, break, &amp; make</p>
 		</div>

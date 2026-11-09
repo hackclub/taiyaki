@@ -1,6 +1,6 @@
 # Taiyaki
 
-Hack Club's Taiyaki: gamedev for sixty hours & we'll take ya to Japan, for teens 13-18.
+Hack Club's Taiyaki: gamedev for 75 hours & we'll take ya to Japan, for teens 13-18.
 
 The platform is built from the [Horizons](https://horizons.hackclub.com) codebase, which grew out of Midnight. Students sign up, link Hackatime, ship projects for review and spend approved hours in the shop.
 
