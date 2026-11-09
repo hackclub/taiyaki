@@ -1,0 +1,308 @@
+/* Styles for the landing (routes/(platform)/+page.svelte). Only that page imports this. */
+:root {
+  /* loaded by a Google Fonts <link> in routes/(platform)/+page.svelte */
+  --font-judson: "Judson";
+  --sky: #6dc0f5;
+  --sky-deep: #0092ec;
+  --sky-link: #72c3f8;
+  --sky-pale: #eaf6fe;
+  --grass: #a6d668;
+  --grass-bg: #b9eb8d;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--grass-bg);
+  font-family: var(--font-taiyaki), var(--font-judson), Georgia, serif;
+}
+
+/*
+  The design is a 1920 x 1440 frame. Everything inside .frame is positioned in
+  Figma pixels via --u (1 design px), so it scales with the artwork. The frame
+  fits the viewport (by width on narrow screens, by height on wide ones), and on
+  wide screens the sky + ground layers extend sideways with mirrored tiles.
+*/
+main {
+  height: 100vh;
+  height: 100svh;
+  container-type: size;
+}
+
+.stage {
+  --u: min(100cqw / 1920, 100cqh / 1440);
+  position: relative;
+  width: 100%;
+  height: calc(1440 * var(--u));
+  /* clip, not hidden: the side tiles overflow, and hidden would let focus scroll the stage */
+  overflow: clip;
+  background: var(--sky);
+}
+
+.frame {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 960 * var(--u));
+  width: calc(1920 * var(--u));
+  height: 100%;
+}
+
+/* ---------- artwork layers (split from taiyaki-hero.webp) ---------- */
+.layer {
+  position: absolute;
+  inset: 0;
+  background: no-repeat center / 100% 100%;
+}
+
+.sky { background-image: url(/hero/sky.webp); }
+.ground { background-image: url(/hero/ground.webp); }
+
+.logo {
+  position: absolute;
+  left: calc(145.8 * var(--u));
+  top: calc(423.5 * var(--u));
+  width: calc(981.6 * var(--u));
+  height: auto;
+}
+
+/*
+  Mouse parallax: parallax.ts sets --px / --py (-1..1) on .stage. Farther layers
+  move less. The ground only moves sideways, since lifting it would uncover the
+  sky layer under the bottom edge.
+*/
+.sky,
+.logo,
+.ground { will-change: transform; }
+
+.sky {
+  transform: translate3d(calc(var(--px, 0) * -6 * var(--u)), calc(var(--py, 0) * -4 * var(--u)), 0);
+}
+
+.logo {
+  transform: translate3d(calc(var(--px, 0) * -14 * var(--u)), calc(var(--py, 0) * -8 * var(--u)), 0);
+}
+
+.ground {
+  transform: translate3d(calc(var(--px, 0) * -24 * var(--u)), 0, 0);
+}
+
+/*
+  Side extensions. Each *-tile.webp is [mirrored plate | plate], two frames wide,
+  so repeat-x gives an endlessly mirrored plate. The left side is shifted one
+  frame so a mirrored copy always meets the frame edge. Mouse devices always get
+  them, so the parallax drift never uncovers an edge.
+*/
+@media (min-aspect-ratio: 4 / 3), (hover: hover) and (pointer: fine) {
+  .layer::before,
+  .layer::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: calc(100cqw - 960 * var(--u));
+    background-repeat: repeat-x;
+    background-size: auto 100%;
+  }
+
+  /* overlap the frame by 1px so fractional edges never leave a hairline gap */
+  .layer::before {
+    right: calc(100% - 1px);
+    background-position: right calc(1px - 1920 * var(--u)) top;
+  }
+
+  .layer::after {
+    left: calc(100% - 1px);
+    background-position: 1px top;
+  }
+
+  .sky::before,
+  .sky::after { background-image: url(/hero/sky-tile.webp); }
+
+  .ground::before,
+  .ground::after { background-image: url(/hero/ground-tile.webp); }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- bottom text ---------- */
+.boxPsst,
+.boxAge,
+.psst,
+.headline,
+.age {
+  position: absolute;
+  margin: 0;
+  white-space: nowrap;
+  line-height: normal;
+}
+
+/* reaches up past the raised psst line and a little further right */
+.boxPsst {
+  left: calc(58 * var(--u));
+  top: calc(1180 * var(--u));
+  width: calc(760 * var(--u));
+  height: calc(109 * var(--u));
+  background: #fff;
+}
+
+.boxAge {
+  left: calc(933 * var(--u));
+  top: calc(1308 * var(--u));
+  width: calc(929 * var(--u));
+  height: calc(82 * var(--u));
+  background: var(--grass);
+  opacity: 0.3;
+}
+
+/* sits a little above the headline instead of crowding it */
+.psst {
+  left: calc(77 * var(--u));
+  top: calc(1206 * var(--u));
+  font-style: italic;
+  font-size: calc(45 * var(--u));
+  color: var(--grass);
+}
+
+.headline {
+  left: calc(77 * var(--u));
+  top: calc(1245 * var(--u));
+  font-weight: 700;
+  font-size: calc(80 * var(--u));
+  color: var(--grass);
+  isolation: isolate;
+}
+
+/*
+  The white outline is a copy of the headline (from data-text) drawn behind
+  it in the outline copy of the font, whose e and p have no holes, so their
+  middles fill with white like the rest of the outline. The text is already
+  in its final case, so this copy isn't lowercased again.
+*/
+.headline::before {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  font-family: var(--font-taiyaki-outline), var(--font-taiyaki), var(--font-judson), Georgia, serif;
+  text-transform: none;
+  color: #fff;
+  -webkit-text-stroke: calc(14 * var(--u)) #fff;
+}
+
+/* the page is drawn lowercase; this keeps a capital where one is wanted */
+.keepCase {
+  text-transform: none;
+}
+
+.age {
+  left: calc(946 * var(--u));
+  top: calc(1337 * var(--u));
+  font-style: italic;
+  font-size: calc(45 * var(--u));
+  color: #fff;
+}
+
+/* ---------- sign-up form ---------- */
+/* sits lower now that the RSVP heading above it is gone */
+.rsvpInput {
+  position: absolute;
+  left: calc(1195 * var(--u));
+  top: calc(610 * var(--u));
+  width: calc(617 * var(--u));
+  height: calc(82 * var(--u));
+  /* right padding keeps typed text from running under the submit button */
+  padding: 0 calc(168 * var(--u)) 0 calc(32 * var(--u));
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: calc(-24 * var(--u)) calc(16 * var(--u)) 0 var(--sky);
+  font: italic calc(45 * var(--u)) var(--font-taiyaki), var(--font-judson), Georgia, serif;
+  color: var(--sky-link);
+}
+
+/* signed-in players see the same box with a greeting instead of the input */
+.rsvpWelcome {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  line-height: normal;
+}
+
+.rsvpInput::placeholder {
+  color: var(--sky-link);
+  opacity: 1;
+}
+
+.rsvpButton {
+  position: absolute;
+  left: calc(1655 * var(--u));
+  top: calc(640 * var(--u));
+  width: calc(207 * var(--u));
+  height: calc(79 * var(--u));
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--sky-deep);
+  box-shadow: calc(-19 * var(--u)) calc(20 * var(--u)) 0 var(--sky);
+  font: italic calc(50 * var(--u)) var(--font-taiyaki), var(--font-judson), Georgia, serif;
+  color: var(--sky-pale);
+  cursor: var(--cursor-hand);
+}
+
+.rsvpInput:focus,
+.rsvpInput:focus-visible {
+  outline: none;
+}
+
+.rsvpButton:focus-visible {
+  outline: calc(4 * var(--u)) solid var(--sky-deep);
+  outline-offset: calc(4 * var(--u));
+}
+
+.rsvpButton:hover { filter: brightness(1.08); }
+
+.honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* under the faq link, so an error never pushes into it */
+.rsvpStatus {
+  position: absolute;
+  left: calc(1195 * var(--u));
+  top: calc(770 * var(--u));
+  margin: 0;
+  font-style: italic;
+  font-size: calc(40 * var(--u));
+  line-height: normal;
+  color: #fff;
+  text-shadow: calc(-3 * var(--u)) calc(2 * var(--u)) 0 var(--sky);
+}
+
+.rsvpInput:disabled,
+.rsvpButton:disabled { cursor: default; }
+.rsvpButton:disabled { filter: saturate(0.7); }
+
+/* tucked right under the email box (which ends at 692 plus its 16 of
+   shadow), in the same blue as the box's placeholder, no underline */
+.faqLink {
+  position: absolute;
+  left: calc(1195 * var(--u));
+  top: calc(716 * var(--u));
+  font-style: italic;
+  font-size: calc(34 * var(--u));
+  line-height: normal;
+  color: var(--sky-link);
+  text-decoration: none;
+}

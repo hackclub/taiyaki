@@ -1,0 +1,212 @@
+<script lang="ts">
+	import { onMount, type Snippet } from 'svelte';
+	import { backOut, cubicIn } from 'svelte/easing';
+	import { fade } from 'svelte/transition';
+
+	// narrow: half the usual width, for short content like the profile.
+	// width: any other width, for content that needs a bit more room.
+	// Without onclose the window can't be closed (onboarding): no x, Escape
+	// and outside clicks do nothing, and the scene behind isn't dimmed.
+	let {
+		label,
+		onclose,
+		narrow = false,
+		width,
+		children,
+	}: { label: string; onclose?: () => void; narrow?: boolean; width?: string; children: Snippet } = $props();
+
+	let dialog: HTMLDialogElement;
+
+	// showModal gives us focus trapping and keeps the rest of the page inert.
+	// Focus starts on the window itself rather than its first link or button,
+	// so nothing opens with a focus ring drawn around it.
+	onMount(() => {
+		dialog.showModal();
+		dialog.focus();
+	});
+
+	const reducedMotion =
+		typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	// Pops up from slightly small with a little overshoot, and shrinks away
+	// faster when closing. The browser's own close is instant, so every close
+	// goes through onclose instead: the parent removes this component and the
+	// window animates out while still open.
+	function pop(_node: Element, { closing }: { closing: boolean }) {
+		return {
+			duration: reducedMotion ? 0 : closing ? 140 : 220,
+			easing: closing ? cubicIn : backOut,
+			css: (t: number) =>
+				`opacity: ${t}; transform: translateY(${(1 - t) * 12}px) scale(${0.92 + 0.08 * t});`,
+		};
+	}
+
+	// Clicks on the frame land on the dialog element too, so only count clicks
+	// outside its box as clicks on the backdrop.
+	function onBackdropClick(e: MouseEvent) {
+		if (e.target !== dialog) return;
+		const r = dialog.getBoundingClientRect();
+		const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+		if (!inside) onclose?.();
+	}
+</script>
+
+{#if onclose}
+	<div class="backdrop" transition:fade|global={{ duration: reducedMotion ? 0 : 160 }}></div>
+{/if}
+
+<dialog
+	bind:this={dialog}
+	class="tk-window"
+	class:narrow
+	style:width
+	tabindex="-1"
+	aria-label={label}
+	in:pop|global={{ closing: false }}
+	out:pop|global={{ closing: true }}
+	oncancel={(e) => {
+		// Escape: keep the dialog open so it can animate out (or at all, when
+		// it can't be closed)
+		e.preventDefault();
+		onclose?.();
+	}}
+	onclick={onBackdropClick}
+>
+	<div class="body">
+		{#if onclose}
+			<button type="button" class="close" onclick={onclose} aria-label="Close">x</button>
+		{/if}
+		{@render children()}
+	</div>
+</dialog>
+
+<style>
+	/* The dialog's own ::backdrop can't be animated out, so a plain fixed
+	   layer under it does the dimming instead. */
+	.backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: 10;
+		background: rgb(0 40 70 / 0.35);
+	}
+
+	/* window.webp is the frame art: a 1536×864 canvas with the box at roughly
+	   x 83–1469, y 62–802 and transparent margins around it. The slices take
+	   in the margin plus the border, and the outset pushes the margin back out
+	   so the drawn border sits on the dialog's edge. Everything is scaled 0.75. */
+	.tk-window {
+		width: min(1280px, 92vw);
+		max-width: none;
+		max-height: 90svh;
+		padding: 0;
+		border: solid transparent;
+		border-width: 18px 18px 18px 18px;
+		border-image-source: url(/hero/window.webp);
+		border-image-slice: 92 96 91 113 fill;
+		border-image-width: 69px 72px 68px 85px;
+		border-image-outset: 46px 50px 46px 62px;
+		border-image-repeat: stretch;
+		/* While the pop animation scales the window, the browser draws the nine
+		   frame slices at fractional pixels and faint seams open between them,
+		   showing the page through as lines around the inner box. A solid fill
+		   the same cream as the frame's middle sits under them and hides them.
+		   Clipped to the padding box, it starts just inside the drawn border. */
+		background: #fbd9a5 padding-box;
+		color: var(--ink);
+		overflow: visible;
+		/* the theme's blues, swapped for the frame's browns inside windows */
+		/* the same tan as the frame's outline */
+		--text-accent: #e1b779;
+		--sky-deep: #e1b779;
+		--sky: #c4a06a;
+		--sky-pale: #fff8ec;
+		--sky-link: #c4a06a;
+	}
+
+	/* With no close button the dialog focuses itself, and Chrome rings it */
+	.tk-window:focus,
+	.tk-window:focus-visible {
+		outline: none;
+	}
+
+	/* step bars fill in the frame's outline tan as you go */
+	.tk-window :global(.tk-steps li.done),
+	.tk-window :global(.tk-steps li.current) {
+		background: #e1b779;
+	}
+
+	.tk-window::backdrop {
+		background: none;
+	}
+
+	.tk-window.narrow {
+		width: min(640px, 92vw);
+	}
+
+	.body {
+		position: relative;
+		max-height: calc(90svh - 36px);
+		overflow-y: auto;
+		/* the left side is a little tighter than the right, which also holds the x */
+		padding: clamp(8px, 1.5vw, 20px) clamp(24px, 5vw, 64px) clamp(24px, 4vw, 48px) clamp(16px, 3vw, 40px);
+	}
+
+	/* The x hugs the top; the heading sits back where it was before the top
+	   padding shrank, with a tighter gap to the text under it. */
+	.body :global(h1) {
+		margin-top: clamp(16px, 2.5vw, 28px);
+		margin-bottom: 0.45em;
+		/* Sits beside the floated x instead of wrapping around it, so on a
+		   narrow screen its white outline copy wraps at the same place. */
+		display: flow-root;
+	}
+
+	/* close.webp is a drawn square with a little transparent margin. The x is
+	   a plain letter because Taiyaki has no × symbol. z-index keeps it above
+	   the heading, whose white-fill filter puts it on its own layer. */
+	.tk-window .close {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		float: right;
+		/* pulled out of the body's side padding, toward the frame's edge */
+		margin-right: calc(16px - clamp(24px, 5vw, 64px));
+		/* level with the heading, which starts this far down */
+		margin-top: clamp(16px, 2.5vw, 28px);
+		width: 72px;
+		height: 72px;
+		padding: 0 0 6px;
+		border: 0;
+		background: url(/hero/close.webp) center / contain no-repeat;
+		box-shadow: none;
+		color: #fff;
+		font: 48px/1 var(--font-taiyaki), var(--font-judson), Georgia, serif;
+		transition: transform 120ms ease;
+	}
+
+	.tk-window .close:hover {
+		transform: scale(1.08) rotate(-4deg);
+	}
+
+	.tk-window .close:active {
+		transform: scale(0.94);
+	}
+
+	/* The light brown is for outlined headings; plain links and list rows on
+	   the cream frame need the darker body brown to read. */
+	.tk-window :global(a:not(.tk-button)),
+	.tk-window :global(.tk-list li) {
+		color: var(--ink);
+	}
+
+	/* pages written for the sky use white text, which vanishes on the frame */
+	.tk-window :global(.tk-onSky),
+	.tk-window :global(.tk-tile--new) {
+		color: var(--ink);
+		text-shadow: none;
+	}
+
+	.tk-window :global(.tk-tile--new) {
+		outline-color: var(--ink-soft);
+	}
+</style>
