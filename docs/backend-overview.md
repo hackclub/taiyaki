@@ -169,9 +169,7 @@ Every replica runs every job, since there is no Redis lock.
 
 ## Things to change for Taiyaki
 
-- **Slack channel IDs:**
-  - shared channels: `backend/src/slack-channels/slack-channels.service.ts:6-10`;
-  - huddle channel: `huddles/huddles.service.ts:9`.
+- **Slack channel IDs:** set `SLACK_CHANNEL_IDS` (comma-separated Taiyaki channels). Players are invited to them when they finish onboarding, the "Leave channels" button removes them, and the huddle credential check probes the first one. Unset means no invites.
 - **"Horizons" in copy and IDs:**
   - Slack DM text in `slack/slack.service.ts` and `reviewer/reviewer.service.ts`;
   - CSV filenames in `admin/admin.controller.ts`;

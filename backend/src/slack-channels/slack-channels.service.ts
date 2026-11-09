@@ -2,13 +2,17 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { SlackService } from '../slack/slack.service';
 
-// Channels everyone signed up for Horizons should be in.
-export const SHARED_CHANNELS = [
-  'C0AGKQ6K476', // chat w/ people going to horizons events
-  'C0AF4T2GCTZ', // announcements
-  'C0AFLAUT58A', // help
-];
+// The Taiyaki channels every player should be in, as comma-separated Slack
+// channel IDs in SLACK_CHANNEL_IDS (the same setting the RSVP site's bot uses).
+// Unset means no channel invites at all, rather than guessing.
+export function sharedChannels(): string[] {
+  return (process.env.SLACK_CHANNEL_IDS ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+}
 
+// Kept as-is so "Leave channels" buttons on DMs already sent keep working.
 export const REMOVE_ACTION_ID = 'horizons_remove_from_channels';
 
 @Injectable()
@@ -34,7 +38,13 @@ export class SlackChannelsService {
     skipped: boolean;
     errors: number;
   }> {
-    const targetChannels = [...SHARED_CHANNELS];
+    const targetChannels = sharedChannels();
+    if (targetChannels.length === 0) {
+      console.log(
+        `[SlackChannels] user=${slackUserId} skipped (SLACK_CHANNEL_IDS not set)`,
+      );
+      return { invited: 0, skipped: true, errors: 0 };
+    }
 
     // If the user is already in ANY of the target channels, assume they've
     // been through this flow before (or joined manually) and skip entirely.
@@ -87,7 +97,7 @@ export class SlackChannelsService {
     notIn: number;
     errors: number;
   }> {
-    const channels = [...SHARED_CHANNELS];
+    const channels = sharedChannels();
 
     let removed = 0;
     let notIn = 0;

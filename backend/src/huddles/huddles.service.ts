@@ -6,7 +6,7 @@ import {
   BadGatewayException,
 } from '@nestjs/common';
 
-const HORIZONS_SLACK_CHANNEL = 'C0AGKQ6K476';
+import { sharedChannels } from '../slack-channels/slack-channels.service';
 
 interface SlackHuddle {
   channel_id: string;
@@ -50,9 +50,11 @@ export class HuddlesService implements OnModuleInit {
   }
 
   async onModuleInit() {
-    if (!this.clientToken || !this.edgeHeaders) return;
+    // Probe the credentials against one of Taiyaki's channels
+    const probeChannel = sharedChannels()[0];
+    if (!this.clientToken || !this.edgeHeaders || !probeChannel) return;
     try {
-      await this.fetchHuddles([HORIZONS_SLACK_CHANNEL]);
+      await this.fetchHuddles([probeChannel]);
       this.logger.log('Slack edge credentials verified');
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
