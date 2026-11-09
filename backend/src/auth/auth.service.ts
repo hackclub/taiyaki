@@ -16,6 +16,8 @@ import { Role } from './enums/role.enum';
 
 import { createHmac } from 'crypto';
 import * as jose from 'jose';
+import { isEmail } from 'class-validator';
+import { safeEqual } from './oauth-nonce';
 
 interface HackClubTokenResponse {
   access_token: string;
@@ -61,6 +63,10 @@ interface HackClubIdTokenClaims {
   ysws_eligible?: boolean;
 }
 
+// Admin CSV import creates users before they've ever signed in, with a
+// stand-in hcaId (see AdminService). Their first real login claims the row.
+const isPlaceholderHcaId = (hcaId: string) => hcaId.startsWith('import-');
+
 @Injectable()
 export class AuthService {
   private readonly SESSION_EXPIRY_MS = 21 * 24 * 60 * 60 * 1000;
@@ -97,6 +103,7 @@ export class AuthService {
     timestamp: number;
     redirectPath: string | null;
     utmSource: string | null;
+    nonce?: string;
   } {
     try {
       const { data, signature } = JSON.parse(
@@ -106,7 +113,7 @@ export class AuthService {
         .update(data)
         .digest('hex');
 
-      if (signature !== expectedSignature) {
+      if (!safeEqual(signature, expectedSignature)) {
         throw new UnauthorizedException('Invalid state signature');
       }
 
@@ -156,11 +163,18 @@ export class AuthService {
   }
 
   getAuthUrl(
+    nonce: string,
     email?: string,
     referralCode?: string,
     redirectPath?: string,
     utmSource?: string,
   ): { url: string } {
+    // `email` is attacker-controlled on the public login route and gets
+    // forwarded to Airtable, so only real email addresses get through.
+    if (email !== undefined && email !== '' && !isEmail(email)) {
+      throw new BadRequestException('Invalid email');
+    }
+
     const clientId = process.env.HACKCLUB_CLIENT_ID;
     const redirectUri = process.env.HACKCLUB_REDIRECT_URI;
 
@@ -176,6 +190,7 @@ export class AuthService {
       timestamp: Date.now(),
       redirectPath: redirectPath || null,
       utmSource: utmSource || null,
+      nonce,
     });
 
     const params = new URLSearchParams({
@@ -213,7 +228,8 @@ export class AuthService {
 
   async handleCallback(
     code: string,
-    state?: string,
+    state: string | undefined,
+    cookieNonce: string | undefined,
   ): Promise<{
     sessionId: string;
     isNewUser: boolean;
@@ -235,7 +251,15 @@ export class AuthService {
       throw new BadRequestException('Missing state parameter');
     }
 
-    const { referralCode, redirectPath, utmSource } = this.verifyState(state);
+    const { referralCode, redirectPath, utmSource, nonce } =
+      this.verifyState(state);
+
+    // The state must come back to the same browser that asked for it.
+    if (!safeEqual(nonce, cookieNonce)) {
+      throw new UnauthorizedException(
+        'Login link expired or was opened in a different browser — try signing in again',
+      );
+    }
 
     const tokenResponse = await fetch(`${this.HACKCLUB_AUTH_URL}/oauth/token`, {
       method: 'POST',
@@ -439,6 +463,25 @@ export class AuthService {
     let existingUser = await this.prisma.user.findUnique({ where: { hcaId } });
     if (!existingUser) {
       existingUser = await this.prisma.user.findUnique({ where: { email } });
+      // Falling back to email only adopts rows that were never tied to an HCA
+      // identity, and only on a verified email. Otherwise a second HCA
+      // account carrying the same email would be logged into the first one.
+      if (existingUser) {
+        if (
+          existingUser.hcaId &&
+          !isPlaceholderHcaId(existingUser.hcaId) &&
+          existingUser.hcaId !== hcaId
+        ) {
+          throw new ForbiddenException(
+            'This email is already linked to a different Hack Club account',
+          );
+        }
+        if (claims.email_verified === false) {
+          throw new ForbiddenException(
+            'Verify your email on Hack Club Auth, then sign in again',
+          );
+        }
+      }
     }
 
     if (!existingUser) {
@@ -543,7 +586,7 @@ export class AuthService {
     const updateData: Record<string, any> = {};
     const previousEmail = existingUser.email;
     let emailChanged = false;
-    if (!existingUser.hcaId) {
+    if (!existingUser.hcaId || isPlaceholderHcaId(existingUser.hcaId)) {
       updateData.hcaId = hcaId;
     }
     // A user may change their email in HCA; we match by hcaId, so sync the
@@ -756,6 +799,11 @@ export class AuthService {
               sentToAdminAt: _sa,
               sentToAdminById: _sb,
               sentToAdminNote: _sn,
+              claimedById: _cb,
+              claimedAt: _ca,
+              claimHeartbeatAt: _ch,
+              reviewedAt: _rat,
+              reviewerPayoutId: _rpi,
               ...safe
             } = s;
             const approvalStatus = s.silentReject

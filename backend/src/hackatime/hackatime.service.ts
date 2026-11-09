@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { createHmac } from 'crypto';
+import { safeEqual } from '../auth/oauth-nonce';
 
 interface HackatimeTokenResponse {
   access_token: string;
@@ -48,6 +49,7 @@ export class HackatimeService {
   private verifyState(encodedState: string): {
     userId: number;
     timestamp: number;
+    nonce?: string;
   } {
     try {
       const { data, signature } = JSON.parse(
@@ -57,7 +59,7 @@ export class HackatimeService {
         .update(data)
         .digest('hex');
 
-      if (signature !== expectedSignature) {
+      if (!safeEqual(signature, expectedSignature)) {
         throw new UnauthorizedException('Invalid state signature');
       }
 
@@ -74,7 +76,7 @@ export class HackatimeService {
     }
   }
 
-  getLinkUrl(userId: number): { url: string } {
+  getLinkUrl(userId: number, nonce: string): { url: string } {
     const clientId = process.env.HACKATIME_CLIENT_ID;
     const redirectUri = process.env.HACKATIME_REDIRECT_URI;
 
@@ -88,6 +90,7 @@ export class HackatimeService {
     const state = this.signState({
       userId,
       timestamp: Date.now(),
+      nonce,
     });
 
     const params = new URLSearchParams({
@@ -106,6 +109,7 @@ export class HackatimeService {
   async handleCallback(
     code: string,
     state: string,
+    cookieNonce: string | undefined,
   ): Promise<{ message: string; hackatimeUserId: string }> {
     const clientId = process.env.HACKATIME_CLIENT_ID;
     const clientSecret = process.env.HACKATIME_CLIENT_SECRET;
@@ -122,7 +126,16 @@ export class HackatimeService {
       throw new BadRequestException('Missing state parameter');
     }
 
-    const { userId } = this.verifyState(state);
+    const { userId, nonce } = this.verifyState(state);
+
+    // Only the browser that asked for the link can finish it. Otherwise an
+    // attacker can mint a link for their own account, get a victim to
+    // approve it, and bank the victim's Hackatime hours.
+    if (!safeEqual(nonce, cookieNonce)) {
+      throw new UnauthorizedException(
+        'Link expired or was opened in a different browser — start linking again from Taiyaki',
+      );
+    }
 
     const tokenResponse = await fetch(
       `${this.HACKATIME_BASE_URL}/oauth/token`,

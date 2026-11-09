@@ -120,6 +120,10 @@ export class ReviewerService {
       where: {
         approvalStatus: 'pending',
         reviewPassed: null,
+        // Nobody reviews their own project, so don't show it to them.
+        ...(viewerId !== undefined
+          ? { project: { userId: { not: viewerId } } }
+          : {}),
       },
       include: {
         project: {
@@ -606,6 +610,38 @@ export class ReviewerService {
   }
 
   /**
+   * Nobody can review (or edit the review of) their own project, whatever
+   * their role. Hours are the shop currency, so self-review is self-payment.
+   */
+  private assertNotOwnProject(projectOwnerId: number, reviewerId: number) {
+    if (projectOwnerId === reviewerId) {
+      throw new ForbiddenException("You can't review your own project");
+    }
+  }
+
+  /**
+   * Plain reviewers can't approve more than the submission's tracked time
+   * (or what the project already had approved, if Hackatime has since dropped
+   * below that). Admins can go over for legit manual credit.
+   */
+  private assertHoursWithinCap(
+    approvedHours: number | undefined,
+    trackedHours: number | null,
+    alreadyApprovedHours: number | null,
+    reviewerRoles: string[] | undefined,
+  ) {
+    if (approvedHours === undefined || hasRole(reviewerRoles, Role.Admin)) {
+      return;
+    }
+    const cap = Math.max(trackedHours ?? 0, alreadyApprovedHours ?? 0);
+    if (approvedHours > cap + 0.05) {
+      throw new ForbiddenException(
+        `Approved hours can't exceed the tracked ${cap.toFixed(2)}h — send it to an admin if it needs more`,
+      );
+    }
+  }
+
+  /**
    * Update a submission: change status, hours, feedback, etc.
    *
    * Reviewer decisions (dto.approvalStatus set) are recorded as one gate in the
@@ -627,13 +663,39 @@ export class ReviewerService {
         sentToAdminAt: true,
         projectId: true,
         hackatimeHours: true,
-        project: { select: { nowHackatimeHours: true } },
+        project: {
+          select: {
+            nowHackatimeHours: true,
+            userId: true,
+            approvedHours: true,
+          },
+        },
       },
     });
 
     if (!submission) {
       throw new NotFoundException(`Submission ${submissionId} not found`);
     }
+
+    this.assertNotOwnProject(submission.project.userId, reviewerId);
+
+    // Once a submission is finalized, any edit (hours, feedback, verdict)
+    // changes what the user was already credited — admins only.
+    if (
+      submission.approvalStatus !== 'pending' &&
+      !hasRole(reviewerRoles, Role.Admin)
+    ) {
+      throw new ForbiddenException(
+        'Only admins can edit an already-finalized submission',
+      );
+    }
+
+    this.assertHoursWithinCap(
+      dto.approvedHours,
+      submission.hackatimeHours ?? submission.project.nowHackatimeHours,
+      submission.project.approvedHours,
+      reviewerRoles,
+    );
 
     // Escalated submissions belong to the admin queue — plain reviewers can
     // still save drafts/notes but can't finalize a verdict on them.
@@ -874,10 +936,26 @@ export class ReviewerService {
   ) {
     const submission = await this.prisma.submission.findUnique({
       where: { submissionId },
-      include: { project: { select: { nowHackatimeHours: true } } },
+      include: {
+        project: {
+          select: {
+            nowHackatimeHours: true,
+            userId: true,
+            approvedHours: true,
+          },
+        },
+      },
     });
     if (!submission) {
       throw new NotFoundException(`Submission ${submissionId} not found`);
+    }
+
+    this.assertNotOwnProject(submission.project.userId, reviewerId);
+
+    if (submission.approvalStatus !== 'pending') {
+      throw new BadRequestException(
+        'Quick approve only works on pending submissions',
+      );
     }
 
     // Same gate as reviewSubmission — escalated submissions are admin-only.
@@ -900,6 +978,13 @@ export class ReviewerService {
     // arithmetic that doesn't reach the number actually stored.
     const hackatimeHours =
       submission.hackatimeHours ?? submission.project.nowHackatimeHours ?? 0;
+
+    this.assertHoursWithinCap(
+      dto.approvedHours,
+      hackatimeHours,
+      submission.project.approvedHours,
+      reviewerRoles,
+    );
 
     // Quick approve applies the same automatic AI reduction the verdict panel
     // does — AI time is credited at 1/3 regardless of which button approved it.

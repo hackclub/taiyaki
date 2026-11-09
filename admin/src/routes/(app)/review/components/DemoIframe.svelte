@@ -49,7 +49,8 @@
 
 	function openExternal() {
 		if (!demoUrl) return;
-		window.open(demoUrl, '_blank');
+		// noopener: the student's page must not get a handle on the admin tab.
+		window.open(demoUrl, '_blank', 'noopener,noreferrer');
 	}
 
 	const btnClass = "bg-rv-surface2 border border-rv-border text-rv-dim p-1.5 rounded-md cursor-pointer transition-all duration-150 hover:not-disabled:border-rv-accent hover:not-disabled:text-rv-accent disabled:opacity-30 disabled:cursor-not-allowed";

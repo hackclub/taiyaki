@@ -170,7 +170,12 @@ Submission review queue and actions. Accessible to `reviewer` and `admin` roles.
 5. On first approval: syncs to Airtable with delta hours (subtracts previously approved hours)
 6. Sends Slack DM always on status change; email is conditional
 
-**Quick approve:** Auto-fills `approvedHours` from Hackatime hours, sets status to `approved`, sends Slack notification only (no email).
+**Quick approve:** Auto-fills `approvedHours` from Hackatime hours, sets status to `approved`, sends Slack notification only (no email). Pending submissions only.
+
+**Guards on both review paths** (hours are the shop currency):
+- Nobody can review or quick-approve their own project, whatever their role. Own projects are left out of `/queue`.
+- `approvedHours` must be ≥ 0. Plain reviewers can't go above the submission's tracked hours (or the project's already-approved hours, if Hackatime has since dropped); admins can.
+- Any edit to an already-finalized submission (hours, feedback, verdict) is admin-only; flipping approved ↔ rejected stays superadmin-only.
 
 ---
 
@@ -205,6 +210,8 @@ Full administrative operations. Accessible to `admin` role only.
 | PUT | `/users/:id/sus-flag` | Admin | Toggle `isSus` flag |
 | PUT | `/users/:id/bypass-idv` | Admin | Toggle `bypassIdv` flag (skips the IDV check on submission) |
 | PUT | `/users/:id/ban` | Admin | Set/clear `banned` (+ optional `reason`). Banning deletes the user's active sessions; the `AuthGuard` and login callback reject banned users |
+
+Ban, fraud/sus flags and IDV bypass can't target your own account, and only a superadmin can apply them to an admin or superadmin (same idea as the role-change guards).
 | PUT | `/users/:id/slack` | Admin | Manually set `slackUserId` |
 | **Transactions** |||
 | GET | `/transactions` | Admin | Unified ledger of all transactions (`kind`, `userId`, `fulfilled`, `refunded`, `limit` filters) + per-kind summary. Each entry's user carries `balance` (current spendable balance via grouped aggregates matching `BalanceService`) so the UI can flag users who have gone negative |
@@ -255,9 +262,9 @@ Shop items, variants, purchases, and transaction management.
 | **User** |||
 | GET | `/auth/balance` | User | User's balance (approved hours - spent) |
 | GET | `/auth/access` | User | `{ open }` — false when the shop is disabled via global settings and the user is not on the shop whitelist |
-| POST | `/auth/purchase` | User | Purchase item (validates eligibility, shop not disabled for this user, stock, limits, shipping address). Optional `orderNotes` (≤1000 chars) saved on each created transaction |
+| POST | `/auth/purchase` | User | Purchase item (validates eligibility, shop not disabled for this user, stock, limits, shipping address). Optional `orderNotes` (≤1000 chars) saved on each created transaction. 10 req/min per user |
 | GET | `/auth/shipping-address` | User | `{ address }`: the user's current primary HCA address and recipient name (the address name, or the account name until it syncs), or `null` when incomplete. Shown in the checkout confirm step |
-| GET | `/auth/transactions` | User | User's transaction history |
+| GET | `/auth/transactions` | User | User's transaction history. Admin adjustments show a neutral label instead of the stored description (which has the admin's id and reason) |
 | GET | `/auth/pinned-item` | User | Get pinned item |
 | POST | `/auth/pinned-item` | User | Set pinned item |
 | DELETE | `/auth/pinned-item` | User | Remove pinned item |
@@ -265,10 +272,10 @@ Shop items, variants, purchases, and transaction management.
 | GET | `/admin/shops` | Admin | List all shops |
 | POST | `/admin/shops` | Admin | Create shop |
 | PUT | `/admin/shops/:id` | Admin | Update shop |
-| DELETE | `/admin/shops/:id` | Admin | Delete shop |
+| DELETE | `/admin/shops/:id` | Admin | Delete shop. Refused if any of its items have purchases — set it inactive instead (transactions cascade off items, so a delete would refund every buyer) |
 | POST | `/admin/shops/:shopId/items` | Admin | Create item |
 | PUT | `/admin/items/:id` | Admin | Update item |
-| DELETE | `/admin/items/:id` | Admin | Delete item |
+| DELETE | `/admin/items/:id` | Admin | Delete item. Refused if it has purchases — set it inactive instead |
 | POST | `/admin/items/:id/variants` | Admin | Create variant |
 | PUT | `/admin/variants/:id` | Admin | Update variant |
 | DELETE | `/admin/variants/:id` | Admin | Delete variant |
@@ -394,9 +401,9 @@ Image upload to Hack Club CDN.
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
-| POST | `/` | User | Upload image (100MB max, 2 req/min throttle) |
+| POST | `/` | User | Upload image (20MB max, 10 req/min throttle) |
 
-Validates image MIME type, uploads to Hack Club CDN via `HC_CDN_API_KEY`, returns `{ url }`.
+Checks the file's magic bytes (PNG, JPEG, GIF, WebP, AVIF; the client's MIME type isn't trusted), uploads to Hack Club CDN via `HC_CDN_API_KEY`, returns `{ url }`.
 
 ---
 
