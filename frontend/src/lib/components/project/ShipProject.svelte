@@ -60,6 +60,14 @@
 		return e?.message ?? e?.error ?? fallback;
 	}
 
+	// The check endpoint failing leaves no status to show, so say that plainly
+	// instead of "HTTP undefined".
+	function linkCheckFailed(status: number | undefined): string {
+		return status
+			? `That link returned an error (HTTP ${status}).`
+			: "We couldn't check that link right now. You can bypass the link check below.";
+	}
+
 	let demoUrlStatus = $state<UrlStatus>('idle');
 	let demoUrlError = $state<string | null>(null);
 
@@ -85,7 +93,7 @@
 				demoUrlError = null;
 			} else {
 				demoUrlStatus = 'error';
-				demoUrlError = data?.error || `HTTP ${data?.status}`;
+				demoUrlError = data?.error || linkCheckFailed(data?.status);
 			}
 		} catch {
 			demoUrlStatus = 'error';
@@ -173,7 +181,7 @@
 				}
 			} else {
 				codeUrlStatus = 'error';
-				codeUrlError = data?.error || `HTTP ${data?.status}`;
+				codeUrlError = data?.error || linkCheckFailed(data?.status);
 			}
 		} catch {
 			codeUrlStatus = 'error';
@@ -232,7 +240,7 @@
 				readmeUrlError = null;
 			} else {
 				readmeUrlStatus = 'error';
-				readmeUrlError = data?.error || `HTTP ${data?.status}`;
+				readmeUrlError = data?.error || linkCheckFailed(data?.status);
 			}
 		} catch {
 			readmeUrlStatus = 'error';
