@@ -173,7 +173,7 @@ Submission review queue and actions. Accessible to `reviewer` and `admin` roles.
 **Quick approve:** Auto-fills `approvedHours` from Hackatime hours, sets status to `approved`, sends Slack notification only (no email). Pending submissions only.
 
 **Guards on both review paths** (hours are the shop currency):
-- Nobody can review or quick-approve their own project, whatever their role. Own projects are left out of `/queue`.
+- Nobody can review or quick-approve their own project, whatever their role. Own projects are left out of `/queue`. The superadmin `PATCH /api/admin/projects/:id` refuses `approvedHours` on the caller's own project for the same reason.
 - `approvedHours` must be ≥ 0. Plain reviewers can't go above the submission's tracked hours (or the project's already-approved hours, if Hackatime has since dropped); admins can.
 - Any edit to an already-finalized submission (hours, feedback, verdict) is admin-only; flipping approved ↔ rejected stays superadmin-only.
 
@@ -209,9 +209,7 @@ Full administrative operations. Accessible to `admin` role only.
 | PUT | `/users/:id/fraud-flag` | Admin | Toggle `isFraud` flag |
 | PUT | `/users/:id/sus-flag` | Admin | Toggle `isSus` flag |
 | PUT | `/users/:id/bypass-idv` | Admin | Toggle `bypassIdv` flag (skips the IDV check on submission) |
-| PUT | `/users/:id/ban` | Admin | Set/clear `banned` (+ optional `reason`). Banning deletes the user's active sessions; the `AuthGuard` and login callback reject banned users |
-
-Ban, fraud/sus flags and IDV bypass can't target your own account, and only a superadmin can apply them to an admin or superadmin (same idea as the role-change guards).
+| PUT | `/users/:id/ban` | Admin | Set/clear `banned` (+ optional `reason`). Banning deletes the user's active sessions; the `AuthGuard` and login callback reject banned users. Ban, fraud/sus flags and IDV bypass can't target your own account, and only a superadmin can apply them to an admin or superadmin (same idea as the role-change guards) |
 | PUT | `/users/:id/slack` | Admin | Manually set `slackUserId` |
 | **Transactions** |||
 | GET | `/transactions` | Admin | Unified ledger of all transactions (`kind`, `userId`, `fulfilled`, `refunded`, `limit` filters) + per-kind summary. Each entry's user carries `balance` (current spendable balance via grouped aggregates matching `BalanceService`) so the UI can flag users who have gone negative |

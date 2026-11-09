@@ -479,6 +479,7 @@ export class AdminService {
       where: { projectId },
       select: {
         projectId: true,
+        userId: true,
         nowHackatimeProjects: true,
         repoUrl: true,
         permReject: true,
@@ -492,6 +493,19 @@ export class AdminService {
 
     if (!existing) {
       throw new NotFoundException('Project not found');
+    }
+
+    // Same rule as the review paths: nobody credits hours to their own
+    // project, superadmin included. Everything else on your own project
+    // (title, links, notes) is fine to touch here.
+    if (
+      dto.approvedHours !== undefined &&
+      adminUserId !== undefined &&
+      existing.userId === adminUserId
+    ) {
+      throw new ForbiddenException(
+        "You can't change approved hours on your own project",
+      );
     }
 
     const data: Record<string, any> = {};

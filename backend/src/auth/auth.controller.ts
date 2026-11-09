@@ -43,7 +43,10 @@ export class AuthController {
   @ApiQuery({ name: 'utm_source', required: false })
   @ApiQuery({ name: 'redirect', required: false })
   @ApiOkResponse({ type: AuthUrlResponse })
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  // Per client IP. Students sign up from school networks that share one
+  // public address, so this has to absorb a classroom clicking at once while
+  // still capping Airtable writes from a single source.
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
   async getAuthUrl(
     @Res({ passthrough: true }) res: Response,
     @Query('referralCode') referralCode?: string,

@@ -52,7 +52,7 @@ The callback verifies the signature and checks the timestamp hasn't expired befo
 
 The Hackatime link flow (`GET /api/hackatime/link` → `GET /api/hackatime/callback`) works the same way with a `hackatime_oauth_nonce` cookie, so only the browser that started linking can finish it. Without that, anyone could send their own link URL to someone else and get that person's Hackatime account (and hours) attached to their Taiyaki user.
 
-`GET /api/user/auth/login` rejects an `email` that isn't a valid address (it's forwarded to Airtable) and is limited to 30 requests/min per client IP.
+`GET /api/user/auth/login` rejects an `email` that isn't a valid address (it's forwarded to Airtable) and is limited to 120 requests/min per client IP — high enough for a classroom behind one school NAT, low enough to bound Airtable writes from one source.
 
 ### Post-login Redirect
 
