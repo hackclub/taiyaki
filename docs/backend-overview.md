@@ -51,7 +51,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
    - Optional query params: `email`, `referralCode`, `utm_source`, and `redirect` (a relative path).
 2. Hack Club Auth redirects to `GET /api/user/auth/callback`. It finds or creates the user from the OAuth claims: name, email, birthday, Slack ID, address and verification status.
 3. The callback sets the cookies:
-   - **`sessionId`**: httpOnly, 21 days. `secure` and `SameSite=Strict` in production; `SameSite=Lax` in dev.
+   - **`sessionId`**: httpOnly, `secure`, 21 days. `SameSite=Strict` in production; `SameSite=Lax` in dev.
    - **`email`**: only for new users, 10 minutes.
 4. It then redirects the browser:
    - to **`/app/onboarding`** if onboarding isn't finished, ignoring any `redirect`;

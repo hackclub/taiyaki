@@ -60,7 +60,7 @@ Handles Hack Club Auth (HCA) OAuth login, session management, and onboarding.
 - State tokens are HMAC-signed with 10-minute TTL
 - Sessions expire after 21 days
 - `findOrCreateUser()` checks for duplicate HCA accounts, links Hackatime, assigns raffle position, and syncs to Airtable
-- Cookie flags: `httpOnly`, `secure` (production), `sameSite: strict/lax`
+- Cookie flags: `httpOnly`, `secure` (always), `sameSite: strict/lax`
 
 **Guards & Decorators:**
 - `AuthGuard` (global) — validates session cookie, injects `req.user`
@@ -536,7 +536,7 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 ### Authentication
 - Session-based with 21-day expiry
 - HMAC-signed state tokens with 10-minute TTL
-- Cookie flags: `httpOnly`, `secure` (production), `sameSite: strict/lax`
+- Cookie flags: `httpOnly`, `secure` (always), `sameSite: strict/lax`
 - Global `AuthGuard` on all routes (opt out with `@Public()`)
 
 ### Authorization

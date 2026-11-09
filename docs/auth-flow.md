@@ -73,7 +73,7 @@ On callback (`GET /api/user/auth/callback?code=...&state=...`):
 ```
 Name:     sessionId
 HttpOnly: true
-Secure:   true (production only)
+Secure:   true (browsers allow it on http://localhost too)
 SameSite: strict (production) / lax (development)
 Path:     /
 MaxAge:   21 days
@@ -231,7 +231,7 @@ Privileged roles for the admin app: `admin`, `superadmin`, `reviewer`, `event_vi
 |---------|---------------|
 | XSS protection | `httpOnly` cookies (JS can't read session) |
 | CSRF protection | `sameSite: strict` in production + HMAC-signed state tokens |
-| HTTPS enforcement | `secure: true` cookie flag in production |
+| HTTPS enforcement | `secure: true` cookie flag everywhere |
 | Session expiry | 21-day TTL, validated against database on every request |
 | State replay | 10-minute TTL on OAuth state tokens |
 | Role enforcement | Global `AuthGuard` + per-route `RolesGuard` |
