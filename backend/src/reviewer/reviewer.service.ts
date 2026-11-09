@@ -33,6 +33,7 @@ import { SlackService } from '../slack/slack.service';
 import { HackatimeService } from '../hackatime/hackatime.service';
 import { MetricsService } from '../metrics/metrics.service';
 import { BalanceService } from '../balance/balance.service';
+import { isOwnYsws } from '../utils/ysws';
 
 // Scoped user fields — no PII like email, street address, birthday, or real name.
 // Country is exposed because reviewers use it for context (shipping eligibility,
@@ -1166,7 +1167,7 @@ export class ReviewerService {
     const approvedHours = dto.approvedHours ?? submission.approvedHours ?? submission.hackatimeHours ?? 0;
     const projectTitle = submission.project.projectTitle;
 
-    const frontendUrl = process.env.FRONTEND_URL || 'https://horizons.hackclub.com';
+    const frontendUrl = process.env.FRONTEND_URL || 'https://taiyaki.hackclub.com';
     const baseUrl = /^https?:\/\//.test(frontendUrl)
       ? frontendUrl
       : `https://${frontendUrl}`;
@@ -1178,7 +1179,7 @@ export class ReviewerService {
         elements: [
           {
             type: 'mrkdwn',
-            text: ':test_tube: *Horizons Test Notification* (Only you can see this message)',
+            text: ':test_tube: *Taiyaki Test Notification* (Only you can see this message)',
           },
         ],
       },
@@ -1839,7 +1840,7 @@ export class ReviewerService {
       });
 
       const frontendUrl =
-        process.env.FRONTEND_URL || 'https://horizons.hackclub.com';
+        process.env.FRONTEND_URL || 'https://taiyaki.hackclub.com';
       const baseUrl = /^https?:\/\//.test(frontendUrl)
         ? frontendUrl
         : `https://${frontendUrl}`;
@@ -1847,8 +1848,8 @@ export class ReviewerService {
 
       // Manifest lookup is best-effort: only surface a section when we
       // actually queried (enabled + repoUrl present). We treat "found in
-      // manifest" as "cross-submitted to a *non-Horizons* YSWS" — Horizons
-      // itself drafts a manifest record on project create, so a bare lookup
+      // manifest" as "cross-submitted to a YSWS other than our own program" —
+      // Taiyaki itself drafts a manifest record on project create, so a bare lookup
       // hit is meaningless. Mirrors the filter in ManifestLookup.svelte.
       let crossSubmittedYswsNames: string[] | null = null;
       if (submission.project.repoUrl && this.manifestService.isEnabled()) {
@@ -1858,17 +1859,17 @@ export class ReviewerService {
           );
           if (manifest) {
             // Mirrors ManifestLookup.svelte: drop our own YSWS and any
-            // pre-Horizons rows. Cutoff uses approvedAt — when the other YSWS
-            // actually approved the work, not when Manifest indexed the row.
-            // Drafts (no approvedAt) pass through.
-            const horizonsStartMs = Date.parse(
-              process.env.HACKATIME_CUTOFF_DATE || '2026-02-21T00:00:00Z',
+            // rows from before our program started. Cutoff uses approvedAt —
+            // when the other YSWS actually approved the work, not when
+            // Manifest indexed the row. Drafts (no approvedAt) pass through.
+            const programStartMs = Date.parse(
+              process.env.HACKATIME_CUTOFF_DATE || '2026-10-01T00:00:00Z',
             );
             const others = manifest.submissions.filter((s) => {
-              if ((s.yswsName ?? '').toLowerCase() === 'horizons') return false;
+              if (isOwnYsws(s.yswsName)) return false;
               if (s.approvedAt) {
                 const approved = Date.parse(s.approvedAt);
-                if (Number.isFinite(approved) && approved < horizonsStartMs)
+                if (Number.isFinite(approved) && approved < programStartMs)
                   return false;
               }
               return true;

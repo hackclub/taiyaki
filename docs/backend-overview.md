@@ -38,10 +38,10 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 |---|---|---|
 | Core | `DATABASE_URL` | **Booting** (the only hard requirement) |
 | | `NODE_ENV`, `PORT`, `CORS_ORIGIN`, `COOKIE_DOMAIN` | Cookie flags and CORS |
-| | `FRONTEND_URL` | Links in Slack, emails and Airtable. Defaults to `https://horizons.hackclub.com`. |
+| | `FRONTEND_URL` | Links in Slack, emails and Airtable. Defaults to `https://taiyaki.hackclub.com`. |
 | Login | `HACKCLUB_CLIENT_ID`, `HACKCLUB_CLIENT_SECRET`, `HACKCLUB_REDIRECT_URI`, `STATE_SECRET` | Logging in at all. The redirect URI must be `<gateway origin>/api/user/auth/callback`. |
 | | `HACKCLUB_AUTH_URL`, `HACKCLUB_OAUTH_SCOPES` | Optional. The Hack Club Auth server (default `https://auth.hackclub.com`) and the space-separated scopes to request. Previews set both for the staging instance. |
-| Hackatime | `HACKATIME_CLIENT_ID`, `HACKATIME_CLIENT_SECRET`, `HACKATIME_REDIRECT_URI`, `HACKATIME_API_KEY`, `HACKATIME_CUTOFF_DATE` | Linking Hackatime, counting hours, shipping. **Set the cutoff explicitly**: the code's fallback defaults disagree (`2026-02-21` vs `2025-10-10`). |
+| Hackatime | `HACKATIME_CLIENT_ID`, `HACKATIME_CLIENT_SECRET`, `HACKATIME_REDIRECT_URI`, `HACKATIME_API_KEY`, `HACKATIME_CUTOFF_DATE` | Linking Hackatime, counting hours, shipping. The cutoff falls back to Taiyaki's start, `2026-10-01T00:00:00Z`, everywhere; the admin review UI hard-codes the same date. |
 | Uploads | `HC_CDN_API_KEY` | Screenshot uploads (400 without it) |
 | Optional | `SLACK_*`, `LOOPS_*`, `YSWS_*` (Airtable), `JOE_*` (fraud), `MANIFEST_*`, `GITHUB_TOKENS`, `LAPSE_API_TOKEN`, `URL_CHECK_WORKER_*`, `HALCEON_*`, `POSTHOG_*`, `DD_*` | Each integration quietly no-ops or warns when unset. Without `JOE_*` the fraud gate counts as passed. |
 
@@ -170,14 +170,10 @@ Every replica runs every job, since there is no Redis lock.
 ## Things to change for Taiyaki
 
 - **Slack channel IDs:** set `SLACK_CHANNEL_IDS` (comma-separated Taiyaki channels). Players are invited to them when they finish onboarding, the "Leave channels" button removes them, and the huddle credential check probes the first one. Unset means no invites.
-- **"Horizons" in copy and IDs:**
-  - Slack DM text in `slack/slack.service.ts` and `reviewer/reviewer.service.ts`;
-  - CSV filenames in `admin/admin.controller.ts`;
-  - the Swagger title in `main.ts`;
-  - the GitHub User-Agent;
-  - the `'horizons'` YSWS filter in `projects.service.ts`, `reviewer.service.ts` and `admin.service.ts`.
-- **`FRONTEND_URL`**: defaults to horizons.hackclub.com in several services. Set it.
-- **PostHog** defaults to the Horizons project key and host (`posthog/posthog.service.ts:10-11`). Override them.
+- **`YSWS_NAME`**: this program's name on Manifest (default `taiyaki`). Cross-YSWS checks in `projects.service.ts`, `reviewer.service.ts` and `admin.service.ts` ignore Manifest submissions with this name (`utils/ysws.ts`). Set it if Taiyaki is registered on Manifest under a different name. The admin review UI (`ManifestLookup.svelte`, `review/[projectId]/+page.svelte`) hard-codes `'taiyaki'` and a `2026-10-01` start date, so change those too if this differs.
+- **`FRONTEND_URL`**: defaults to `https://taiyaki.hackclub.com`. Set it in other environments.
+- **PostHog** is off unless `POSTHOG_API_KEY` is set (`POSTHOG_API_HOST` optional). There is no built-in key any more.
+- **Leftover Horizons IDs:** the Slack action ID `horizons_remove_from_channels` is kept on purpose so buttons on old messages keep working.
 - **Hour rules:**
   - `HACKATIME_CUTOFF_DATE` → the Taiyaki start date;
   - 3-hour ship minimum (`projects.service.ts:568-580`);

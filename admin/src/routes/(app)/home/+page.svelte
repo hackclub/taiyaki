@@ -623,7 +623,7 @@
 	></div>
 	<img
 		src="{base}/logos/horizons.svg"
-		alt="Horizons"
+		alt="Taiyaki"
 		class="absolute bottom-[25px] left-[24px] h-[45px] w-auto"
 		class:invert={$theme === 'dark'}
 	/>

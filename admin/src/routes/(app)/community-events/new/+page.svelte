@@ -97,12 +97,12 @@
 					<textarea
 						id="ce-join"
 						rows="2"
-						placeholder="[Join the call in #horizons!](https://hackclub.enterprise.slack.com/...)"
+						placeholder="[Join the call in #taiyaki!](https://hackclub.enterprise.slack.com/...)"
 						bind:value={form.joinInfo}
 						class="w-full rounded-lg border border-ds-border bg-ds-surface2 px-3 py-2 text-sm text-ds-text placeholder:text-ds-text-placeholder focus:border-ds-text-secondary focus:outline-none"
 					></textarea>
 					<p class="text-[11px] text-ds-text-secondary">
-						Markdown supported &mdash; e.g. <code>[Join in #horizons!](https://...)</code>
+						Markdown supported &mdash; e.g. <code>[Join in #taiyaki!](https://...)</code>
 					</p>
 				</div>
 

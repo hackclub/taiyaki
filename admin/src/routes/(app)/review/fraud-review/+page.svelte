@@ -221,7 +221,7 @@
 				← Back to review
 			</a>
 			<div class="text-[18px] font-bold text-rv-accent">
-				HORIZONS
+				TAIYAKI
 				<span class="ml-2 text-[13px] font-normal text-rv-text">Fraud Review</span>
 			</div>
 		</div>

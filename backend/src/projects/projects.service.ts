@@ -22,6 +22,7 @@ import { SlackService } from '../slack/slack.service';
 import { BalanceService } from '../balance/balance.service';
 import { AUDIT_ACTIONS } from '../submission-approval/audit-actions';
 import { calculateAge, isAgedOut } from '../utils/age';
+import { isOwnYsws } from '../utils/ysws';
 
 @Injectable()
 export class ProjectsService {
@@ -755,7 +756,7 @@ export class ProjectsService {
         : 'Reviewer';
 
     const frontendUrl =
-      process.env.FRONTEND_URL || 'https://horizons.hackclub.com';
+      process.env.FRONTEND_URL || 'https://taiyaki.hackclub.com';
     const baseUrl = /^https?:\/\//.test(frontendUrl)
       ? frontendUrl
       : `https://${frontendUrl}`;
@@ -784,7 +785,7 @@ export class ProjectsService {
 
   /**
    * Surface ship-flow alerts for the user: cross-YSWS submission detected by
-   * Manifest, and whether this project already has an approved Horizons
+   * Manifest, and whether this project already has an approved Taiyaki
    * submission (i.e. the current ship is a reship). Both signals trigger UI
    * prompts asking the user to clarify what changed in the description.
    *
@@ -812,7 +813,7 @@ export class ProjectsService {
     if (lookupUrl && this.manifestService.isEnabled()) {
       const manifest = await this.manifestService.lookup(lookupUrl);
       const otherSubmissions = (manifest?.submissions ?? []).filter(
-        (s) => (s.yswsName ?? '').toLowerCase() !== 'horizons',
+        (s) => !isOwnYsws(s.yswsName),
       );
       // Dedupe — Manifest can return multiple submissions per YSWS (e.g. one
       // draft + one shipped), and we only want to show each program once.
@@ -1216,7 +1217,7 @@ export class ProjectsService {
     baseUrl: string,
     apiKey?: string,
     cutoffDate: Date = new Date(
-      process.env.HACKATIME_CUTOFF_DATE || '2025-10-10T00:00:00Z',
+      process.env.HACKATIME_CUTOFF_DATE || '2026-10-01T00:00:00Z',
     ),
   ): Promise<Map<string, number>> {
     const startDate = cutoffDate.toISOString().split('T')[0];

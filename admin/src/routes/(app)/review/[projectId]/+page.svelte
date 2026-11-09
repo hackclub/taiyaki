@@ -114,18 +114,18 @@
 
 	let hasNextProject = $derived(findLongestWaitingIndex() !== -1);
 
-	// Same cutoff ManifestLookup uses to hide pre-Horizons entries from the UI.
+	// Same cutoff ManifestLookup uses to hide pre-Taiyaki entries from the UI.
 	// Without this, the "credited to other YSWS" notice double-counts hours from
-	// projects approved at another YSWS before Horizons existed (drafts have no
+	// projects approved at another YSWS before Taiyaki existed (drafts have no
 	// approvedAt so they still count — a pending draft elsewhere is a real signal).
-	const HORIZONS_START_MS = Date.parse('2026-02-21T00:00:00Z');
+	const PROGRAM_START_MS = Date.parse('2026-10-01T00:00:00Z');
 	function isRelevantOtherYswsSubmission(
 		s: { yswsName?: string | null; approvedAt?: string | null },
 	): boolean {
-		if ((s.yswsName ?? '').toLowerCase() === 'horizons') return false;
+		if ((s.yswsName ?? '').toLowerCase() === 'taiyaki') return false;
 		if (s.approvedAt) {
 			const approved = Date.parse(s.approvedAt);
-			if (Number.isFinite(approved) && approved < HORIZONS_START_MS) return false;
+			if (Number.isFinite(approved) && approved < PROGRAM_START_MS) return false;
 		}
 		return true;
 	}
@@ -714,7 +714,7 @@
 		href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
 		rel="stylesheet"
 	/>
-	<title>Horizons — Review Project</title>
+	<title>Taiyaki — Review Project</title>
 </svelte:head>
 
 <div class="font-[Inter,sans-serif] bg-rv-bg text-rv-text h-screen flex flex-col overflow-hidden">

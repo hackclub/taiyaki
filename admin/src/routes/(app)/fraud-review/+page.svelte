@@ -14,7 +14,7 @@
 
 	// Human-facing Joe fraud-review platform. Each project deep-links here by its
 	// joeProjectId so admins can jump straight to Joe's review UI.
-	const JOE_BASE_URL = 'https://joe.fraud.hackclub.com/ysws/horizons/projects';
+	const JOE_BASE_URL = 'https://joe.fraud.hackclub.com/ysws/taiyaki/projects';
 
 	// Filter state is persisted in sessionStorage (distinct keys from the review
 	// gallery) so admins keep their scope across navigation round-trips.
@@ -287,7 +287,7 @@
 				← Back to review
 			</a>
 			<div class="text-[18px] font-bold text-rv-accent">
-				HORIZONS
+				TAIYAKI
 				<span class="ml-2 text-[13px] font-normal text-rv-text">Fraud Gallery</span>
 			</div>
 		</div>

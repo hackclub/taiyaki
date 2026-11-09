@@ -68,7 +68,7 @@
 </script>
 
 <svelte:head>
-	<title>Horizons — Admin Login</title>
+	<title>Taiyaki — Admin Login</title>
 </svelte:head>
 
 <div class="flex min-h-screen items-center justify-center bg-rv-bg px-6 font-[Inter,sans-serif] text-rv-text">
@@ -76,7 +76,7 @@
 		<div class="mb-6 flex flex-col items-center gap-3 text-center">
 			<img src="{base}/logos/horizons_admin_icon.svg" alt="" class="size-10" class:invert={$theme === 'dark'} />
 			<div>
-				<h1 class="text-xl font-semibold">Horizons Admin</h1>
+				<h1 class="text-xl font-semibold">Taiyaki Admin</h1>
 				<p class="mt-1 text-sm text-rv-dim">Reviewer &amp; admin dashboard</p>
 			</div>
 		</div>
@@ -111,7 +111,7 @@
 					{busy ? 'Signing out…' : 'Sign in with a different account'}
 				</button>
 				<a href="/" class="text-center text-sm text-rv-dim underline hover:text-rv-text">
-					Go to Horizons
+					Go to Taiyaki
 				</a>
 			</div>
 		{/if}

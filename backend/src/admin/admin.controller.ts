@@ -767,7 +767,7 @@ export class AdminController {
   @UseGuards(RolesGuard)
   @Roles(Role.Superadmin)
   @Header('Content-Type', 'text/csv')
-  @Header('Content-Disposition', 'attachment; filename="horizons-users-export.csv"')
+  @Header('Content-Disposition', 'attachment; filename="taiyaki-users-export.csv"')
   @ApiProduces('text/csv')
   async exportCsv(@Res() res: Response) {
     const csv = await this.adminService.exportCsv();

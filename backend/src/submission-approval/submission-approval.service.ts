@@ -107,7 +107,7 @@ export function priorManualReduction(prior: {
  */
 function adminBaseUrl(): string {
   const frontendUrl =
-    process.env.FRONTEND_URL || 'https://horizons.hackclub.com';
+    process.env.FRONTEND_URL || 'https://taiyaki.hackclub.com';
   return /^https?:\/\//.test(frontendUrl)
     ? frontendUrl
     : `https://${frontendUrl}`;

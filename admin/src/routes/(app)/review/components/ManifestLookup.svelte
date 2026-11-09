@@ -12,20 +12,20 @@
 
 	const submissions = $derived(lookup?.manifest?.submissions ?? []);
 
-	// Drop submissions approved at another YSWS before Horizons existed. Drafts
+	// Drop submissions approved at another YSWS before Taiyaki existed. Drafts
 	// have no `approvedAt` so they pass the cutoff and stay visible (a pending
 	// draft elsewhere is still a meaningful cross-submission signal).
-	const HORIZONS_START_MS = Date.parse('2026-02-21T00:00:00Z');
+	const PROGRAM_START_MS = Date.parse('2026-10-01T00:00:00Z');
 
 	// Hide our own YSWS so reviewers only see *other* programs this codeUrl was
-	// submitted to. The Horizons YSWS rec ID is configured backend-side; here
+	// submitted to. The Taiyaki YSWS rec ID is configured backend-side; here
 	// we just collapse exact-name matches as a defensive UI filter.
 	const otherSubmissions = $derived(
 		submissions.filter((s) => {
-			if ((s.yswsName ?? '').toLowerCase() === 'horizons') return false;
+			if ((s.yswsName ?? '').toLowerCase() === 'taiyaki') return false;
 			if (s.approvedAt) {
 				const approved = Date.parse(s.approvedAt);
-				if (Number.isFinite(approved) && approved < HORIZONS_START_MS) return false;
+				if (Number.isFinite(approved) && approved < PROGRAM_START_MS) return false;
 			}
 			return true;
 		}),
@@ -57,7 +57,7 @@
 	{:else if !lookup.manifest}
 		<div class="text-[12px] text-rv-dim">Not registered with Manifest yet.</div>
 	{:else if otherSubmissions.length === 0}
-		<div class="text-[12px] text-rv-dim">Only submitted to Horizons.</div>
+		<div class="text-[12px] text-rv-dim">Only submitted to Taiyaki.</div>
 	{:else}
 		<div class="text-[12px] text-rv-text mb-2">
 			Submitted to {otherSubmissions.length} other YSWS:

@@ -19,7 +19,7 @@
 </script>
 
 <svelte:head>
-	<title>Horizons — Review Settings</title>
+	<title>Taiyaki — Review Settings</title>
 </svelte:head>
 
 <div class="font-[Inter,sans-serif] bg-rv-bg text-rv-text h-screen flex flex-col overflow-hidden">
@@ -31,7 +31,7 @@
 			← Back to review
 		</a>
 		<div class="font-bold text-[18px] text-rv-accent">
-			HORIZONS <span class="text-rv-text font-normal text-[13px] ml-2">Review Settings</span>
+			TAIYAKI <span class="text-rv-text font-normal text-[13px] ml-2">Review Settings</span>
 		</div>
 	</div>
 

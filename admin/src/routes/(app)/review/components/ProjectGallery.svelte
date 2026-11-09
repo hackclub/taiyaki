@@ -561,7 +561,7 @@
 
 <div class="flex flex-col h-screen overflow-hidden">
 	<div class="flex items-center justify-between px-6 py-4 bg-rv-surface border-b border-rv-border shrink-0">
-		<div class="font-bold text-[18px] text-rv-accent">HORIZONS <span class="text-rv-text font-normal text-[13px] ml-2">Project Review</span></div>
+		<div class="font-bold text-[18px] text-rv-accent">TAIYAKI <span class="text-rv-text font-normal text-[13px] ml-2">Project Review</span></div>
 		<div class="flex items-center gap-3">
 			{#if loading}
 				<Skeleton class="h-4 w-32" />

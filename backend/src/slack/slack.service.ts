@@ -626,7 +626,7 @@ export class SlackService {
       return { success: false, error: 'User has no linked Slack account' };
     }
 
-    const frontendUrl = process.env.FRONTEND_URL || 'https://horizons.hackclub.com';
+    const frontendUrl = process.env.FRONTEND_URL || 'https://taiyaki.hackclub.com';
     const baseUrl = /^https?:\/\//.test(frontendUrl)
       ? frontendUrl
       : `https://${frontendUrl}`;

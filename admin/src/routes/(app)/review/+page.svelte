@@ -258,7 +258,7 @@
 		href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
 		rel="stylesheet"
 	/>
-	<title>Horizons — Project Review</title>
+	<title>Taiyaki — Project Review</title>
 </svelte:head>
 
 <div class="font-[Inter,sans-serif] bg-rv-bg text-rv-text h-screen flex flex-col overflow-hidden">

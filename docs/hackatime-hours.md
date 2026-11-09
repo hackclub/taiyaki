@@ -13,7 +13,7 @@ Hackatime API                    Horizon Backend                   Database
                               Math.round((sec/3600)*10)/10       Project.approvedHours
 ```
 
-Hours are only counted **after a cutoff date** (configured via `HACKATIME_CUTOFF_DATE`, defaults to `2025-10-10T00:00:00Z`). Time logged before the cutoff is excluded.
+Hours are only counted **after a cutoff date** (configured via `HACKATIME_CUTOFF_DATE`, defaults to `2026-10-01T00:00:00Z`). Time logged before the cutoff is excluded.
 
 ## Configuration
 
@@ -23,7 +23,7 @@ HACKATIME_CLIENT_SECRET      # OAuth client secret
 HACKATIME_REDIRECT_URI       # OAuth callback URL
 HACKATIME_API_KEY            # Admin API key (for server-side calls)
 HACKATIME_ADMIN_API_URL      # Admin API base (default: https://hackatime.hackclub.com/api/admin/v1)
-HACKATIME_CUTOFF_DATE        # Hours counted after this date (default: 2025-10-10T00:00:00Z)
+HACKATIME_CUTOFF_DATE        # Hours counted after this date (default: 2026-10-01T00:00:00Z)
 ```
 
 ## The Math
@@ -66,9 +66,9 @@ The `total_seconds` values from the Hackatime API already respect the `start_dat
 The cutoff date controls which hours count. Only time logged **after** this date is included.
 
 ```typescript
-const cutoffDate = new Date(process.env.HACKATIME_CUTOFF_DATE || '2025-10-10T00:00:00Z');
-const startDate = cutoffDate.toISOString().split('T')[0];  // "2026-02-21"
-// Passed as: ?start_date=2026-02-21
+const cutoffDate = new Date(process.env.HACKATIME_CUTOFF_DATE || '2026-10-01T00:00:00Z');
+const startDate = cutoffDate.toISOString().split('T')[0];  // "2026-10-01"
+// Passed as: ?start_date=2026-10-01
 ```
 
 The cutoff is passed to the Hackatime API as `start_date`, which filters server-side. The backend does not do any date filtering itself.

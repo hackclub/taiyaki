@@ -23,7 +23,7 @@
 <div class="space-y-4">
 	<div class="space-y-2">
 		<label class="text-sm font-medium text-ds-text-secondary" for="a-title">Title *</label>
-		<TextField id="a-title" placeholder="HORIZONS UPDATE" bind:value={form.title} />
+		<TextField id="a-title" placeholder="TAIYAKI UPDATE" bind:value={form.title} />
 		<p class="text-[11px] text-ds-text-secondary">Shown as the announcement heading (rendered uppercase).</p>
 	</div>
 

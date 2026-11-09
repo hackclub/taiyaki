@@ -257,7 +257,7 @@ export class HackatimeService {
     }
 
     const startDate = new Date(
-      process.env.HACKATIME_CUTOFF_DATE || '2026-02-21T00:00:00Z',
+      process.env.HACKATIME_CUTOFF_DATE || '2026-10-01T00:00:00Z',
     )
       .toISOString()
       .split('T')[0];
@@ -330,7 +330,7 @@ export class HackatimeService {
     accessToken: string,
   ): Promise<string[] | null> {
     const startDate = new Date(
-      process.env.HACKATIME_CUTOFF_DATE || '2026-02-21T00:00:00Z',
+      process.env.HACKATIME_CUTOFF_DATE || '2026-10-01T00:00:00Z',
     )
       .toISOString()
       .split('T')[0];
@@ -520,7 +520,7 @@ export class HackatimeService {
 
     const cutoffDate =
       project.user.hackatimeStartDate ??
-      new Date(process.env.HACKATIME_CUTOFF_DATE || '2026-02-21T00:00:00Z');
+      new Date(process.env.HACKATIME_CUTOFF_DATE || '2026-10-01T00:00:00Z');
 
     const durationsMap = await this.fetchHackatimePerProjectDurations(
       account,
@@ -624,7 +624,7 @@ export class HackatimeService {
 
     const cutoffDate =
       project?.user?.hackatimeStartDate ??
-      new Date(process.env.HACKATIME_CUTOFF_DATE || '2026-02-21T00:00:00Z');
+      new Date(process.env.HACKATIME_CUTOFF_DATE || '2026-10-01T00:00:00Z');
     const startDate = cutoffDate.toISOString().split('T')[0];
 
     const empty = {
@@ -1087,7 +1087,7 @@ export class HackatimeService {
     }
     const cutoffDate =
       user.hackatimeStartDate ??
-      new Date(process.env.HACKATIME_CUTOFF_DATE || '2026-02-21T00:00:00Z');
+      new Date(process.env.HACKATIME_CUTOFF_DATE || '2026-10-01T00:00:00Z');
     const totalSeconds = await this.fetchDeduplicatedTotalSeconds(
       user.hackatimeAccount,
       projectNames,

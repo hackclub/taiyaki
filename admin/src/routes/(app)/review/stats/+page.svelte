@@ -590,7 +590,7 @@
 		href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
 		rel="stylesheet"
 	/>
-	<title>Horizons — Review Stats</title>
+	<title>Taiyaki — Review Stats</title>
 </svelte:head>
 
 <div class="font-[Inter,sans-serif] bg-rv-bg text-rv-text min-h-screen">

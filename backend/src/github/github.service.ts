@@ -76,7 +76,7 @@ export class GitHubService implements OnModuleInit {
   private buildHeaders(): Record<string, string> {
     const headers: Record<string, string> = {
       Accept: 'application/vnd.github.v3+json',
-      'User-Agent': 'Horizons-Review-Bot',
+      'User-Agent': 'Taiyaki-Review-Bot',
     };
 
     const token = this.getNextToken();

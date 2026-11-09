@@ -72,7 +72,7 @@
 	// Build Joe fraud-review deep link (null until the project has been pushed to Joe)
 	const joeUrl = $derived(
 		joeProjectId
-			? `https://joe.fraud.hackclub.com/ysws/horizons/projects/${joeProjectId}`
+			? `https://joe.fraud.hackclub.com/ysws/taiyaki/projects/${joeProjectId}`
 			: null,
 	);
 

@@ -107,7 +107,7 @@
     // --- Derived link targets ---
     let joeUrl = $derived(
         project?.joeProjectId
-            ? `https://joe.fraud.hackclub.com/ysws/horizons/projects/${project.joeProjectId}`
+            ? `https://joe.fraud.hackclub.com/ysws/taiyaki/projects/${project.joeProjectId}`
             : null,
     );
     let slackDmUrl = $derived(
@@ -1113,7 +1113,7 @@
                         {#if introspectUrl}
                             <a href={introspectUrl} target="_blank" rel="noreferrer" class="border-rv-accent! text-rv-accent! hover:bg-rv-tag-bg!" title="Open in Introspect with this submission prefilled">Introspect ↗</a>
                         {/if}
-                        <a href="/app/projects/{project.projectId}" target="_blank" rel="noreferrer">Horizons ↗</a>
+                        <a href="/app/projects/{project.projectId}" target="_blank" rel="noreferrer">Taiyaki ↗</a>
                         <a
                             href="{base}/review/{project.projectId}{selectedSubmission ? `?submissionId=${selectedSubmission.submissionId}` : ''}"
                         >Review Dash →</a>

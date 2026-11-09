@@ -144,7 +144,7 @@ export class LoopsService {
       : this.tidSubmissionDenied;
 
     const frontendUrl =
-      process.env.FRONTEND_URL || 'https://horizons.hackclub.com';
+      process.env.FRONTEND_URL || 'https://taiyaki.hackclub.com';
     const projectUrl = `${frontendUrl}/app/projects/${data.projectId}`;
 
     const dataVariables: TransactionalVariables = {

@@ -17,6 +17,7 @@ import { AirtableService } from '../airtable/airtable.service';
 import { AUDIT_ACTIONS } from '../submission-approval/audit-actions';
 import { Prisma } from '../../generated/prisma/client';
 import * as Papa from 'papaparse';
+import { isOwnYsws } from '../utils/ysws';
 
 export type AdminUserSort =
   | 'recent'
@@ -337,7 +338,7 @@ export class AdminService {
   /**
    * Walks every non-deleted project with a codeUrl and asks Manifest whether
    * the same codeUrl has been submitted to other YSWS programs. Returns the
-   * sum of non-Horizons hoursShipped per project so the admin UI can sort /
+   * sum of other-YSWS hoursShipped (excluding our own program) per project so the admin UI can sort /
    * filter for "double-dipped" projects.
    *
    * Lookups run with a small concurrency cap to avoid hammering the Manifest
@@ -409,17 +410,17 @@ export class AdminService {
         if (!repoUrl) continue;
         const manifest = await this.manifestService.lookup(repoUrl);
         if (!manifest) continue;
-        const nonHorizons = (manifest.submissions ?? []).filter(
-          (s) => (s.yswsName ?? '').toLowerCase() !== 'horizons',
+        const otherYsws = (manifest.submissions ?? []).filter(
+          (s) => !isOwnYsws(s.yswsName),
         );
-        const priorYswsHoursShipped = nonHorizons.reduce(
+        const priorYswsHoursShipped = otherYsws.reduce(
           (sum, s) => sum + (s.hoursShipped ?? 0),
           0,
         );
         if (priorYswsHoursShipped <= 0) continue;
         const priorYswsNames = Array.from(
           new Set(
-            nonHorizons
+            otherYsws
               .map((s) => s.yswsName)
               .filter((n): n is string => !!n),
           ),
@@ -617,7 +618,7 @@ export class AdminService {
 
     const cutoff =
       project.user.hackatimeStartDate ??
-      new Date(process.env.HACKATIME_CUTOFF_DATE || '2025-10-10T00:00:00Z');
+      new Date(process.env.HACKATIME_CUTOFF_DATE || '2026-10-01T00:00:00Z');
 
     const names = Array.from(projectsMap.keys());
     const filtered = await this.fetchHackatimeProjectDurationsAfterDate(
@@ -1667,7 +1668,7 @@ export class AdminService {
     baseUrl: string,
     apiKey?: string,
     cutoffDate: Date = new Date(
-      process.env.HACKATIME_CUTOFF_DATE || '2025-10-10T00:00:00Z',
+      process.env.HACKATIME_CUTOFF_DATE || '2026-10-01T00:00:00Z',
     ),
   ): Promise<Map<string, number>> {
     const startDate = cutoffDate.toISOString().split('T')[0];
@@ -2342,7 +2343,7 @@ export class AdminService {
   ): Promise<Set<string>> {
     const startDate = (
       startDateOverride ??
-      new Date(process.env.HACKATIME_CUTOFF_DATE || '2026-02-21T00:00:00Z')
+      new Date(process.env.HACKATIME_CUTOFF_DATE || '2026-10-01T00:00:00Z')
     )
       .toISOString()
       .split('T')[0];

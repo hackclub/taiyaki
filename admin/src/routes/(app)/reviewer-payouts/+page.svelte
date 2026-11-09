@@ -179,7 +179,7 @@
 </script>
 
 <svelte:head>
-	<title>Reviewer Payouts · Horizons Admin</title>
+	<title>Reviewer Payouts · Taiyaki Admin</title>
 </svelte:head>
 
 <div class="space-y-4 p-6">

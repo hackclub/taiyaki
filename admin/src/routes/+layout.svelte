@@ -8,7 +8,7 @@
 
 <svelte:head>
 	<link rel="icon" href="/icon.png" type="image/png" />
-	<title>Horizons Admin | Hack Club</title>
+	<title>Taiyaki Admin | Hack Club</title>
 </svelte:head>
 
 {@render children()}
