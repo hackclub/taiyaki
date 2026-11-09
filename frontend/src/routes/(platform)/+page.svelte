@@ -106,7 +106,8 @@
 			<h1 class="sr-only">Taiyaki by Hack Club</h1>
 
 			{#if isReturningUser}
-				<h2 class="rsvpTitle">Welcome back</h2>
+				<!-- the email box, kept as a plain box with the greeting in it -->
+				<p class="rsvpInput rsvpWelcome">welcome back</p>
 				<button type="button" class="rsvpButton" onclick={goToApp}>go!</button>
 			{:else}
 				<form onsubmit={handleSignup} novalidate>
@@ -132,18 +133,18 @@
 								: ''}
 					</p>
 				</form>
+				<!-- opens the FAQ in a window; the href still works for a new tab.
+				     Only for new visitors: signed-in players have it in the app. -->
+				<a
+					href="/faq"
+					class="faqLink"
+					onclick={(e) => {
+						if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+						e.preventDefault();
+						faqOpen = true;
+					}}>see the faq</a
+				>
 			{/if}
-
-			<!-- opens the FAQ in a window; the href still works for a new tab -->
-			<a
-				href="/faq"
-				class="faqLink"
-				onclick={(e) => {
-					if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-					e.preventDefault();
-					faqOpen = true;
-				}}>see the faq</a
-			>
 
 			<div class="boxPsst" aria-hidden="true"></div>
 			<div class="boxAge" aria-hidden="true"></div>
