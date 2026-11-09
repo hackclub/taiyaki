@@ -622,10 +622,9 @@
 		style="background-image: url('{base}/content/bg-pattern.svg'); background-size: 1000px 1000px; background-repeat: repeat;"
 	></div>
 	<img
-		src="{base}/logos/horizons.svg"
+		src="{base}/logos/taiyaki.png"
 		alt="Taiyaki"
 		class="absolute bottom-[25px] left-[24px] h-[45px] w-auto"
-		class:invert={$theme === 'dark'}
 	/>
 </div>
 

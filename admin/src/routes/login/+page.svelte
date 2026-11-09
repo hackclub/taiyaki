@@ -74,7 +74,7 @@
 <div class="flex min-h-screen items-center justify-center bg-rv-bg px-6 font-[Inter,sans-serif] text-rv-text">
 	<div class="w-full max-w-sm rounded-xl border border-rv-border bg-rv-surface p-8">
 		<div class="mb-6 flex flex-col items-center gap-3 text-center">
-			<img src="{base}/logos/horizons_admin_icon.svg" alt="" class="size-10" class:invert={$theme === 'dark'} />
+			<img src="{base}/logos/taiyaki.png" alt="" class="size-10" />
 			<div>
 				<h1 class="text-xl font-semibold">Taiyaki Admin</h1>
 				<p class="mt-1 text-sm text-rv-dim">Reviewer &amp; admin dashboard</p>

@@ -116,7 +116,7 @@
 >
 	<!-- Logo + collapse toggle -->
 	<div class="flex items-center px-3 pb-2 pt-4 {collapsed ? 'justify-center' : 'justify-between'}">
-		<img src="{base}/logos/horizons_admin_icon.svg" alt="Taiyaki" class="size-6" class:invert={$theme === 'dark'} />
+		<img src="{base}/logos/taiyaki.png" alt="Taiyaki" class="size-6" />
 		{#if !collapsed}
 			<button
 				class="rounded p-0.5 text-ds-text-placeholder hover:text-ds-text"
