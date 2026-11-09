@@ -97,11 +97,13 @@ export class SlackInteractivityController {
    * just those three checked parts so nothing in it can point elsewhere.
    */
   private slackResponseUrl(raw: string | undefined): string | null {
-    const match = raw?.match(
-      /^https:\/\/hooks\.slack\.com\/actions\/([A-Za-z0-9]+)\/([0-9]+)\/([A-Za-z0-9]+)$/,
-    );
-    if (!match) return null;
-    const [, team, id, token] = match;
+    const pattern =
+      /^https:\/\/hooks\.slack\.com\/actions\/[A-Za-z0-9]+\/[0-9]+\/[A-Za-z0-9]+$/;
+    if (typeof raw !== 'string' || !pattern.test(raw)) return null;
+    const [team, id, token] = raw
+      .slice('https://hooks.slack.com/actions/'.length)
+      .split('/')
+      .map((part) => encodeURIComponent(part));
     return `https://hooks.slack.com/actions/${team}/${id}/${token}`;
   }
 
