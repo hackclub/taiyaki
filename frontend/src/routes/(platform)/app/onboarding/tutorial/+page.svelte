@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
-	import HackatimeLinkButton from '$lib/components/HackatimeLinkButton.svelte';
-	import { FileUpload } from '$lib/components/form';
-	import { invalidateAllProjectCaches } from '$lib/store/projectDetailCache';
-	import SceneBackdrop from '$lib/components/SceneBackdrop.svelte';
-	import Window from '$lib/components/Window.svelte';
+	import { api } from '#lib/api/index.ts';
+	import HackatimeLinkButton from '#lib/components/HackatimeLinkButton.svelte';
+	import { FileUpload } from '#lib/components/form/index.ts';
+	import { invalidateAllProjectCaches } from '#lib/store/projectDetailCache.ts';
+	import SceneBackdrop from '#lib/components/SceneBackdrop.svelte';
+	import Window from '#lib/components/Window.svelte';
 
 	let step = $state(1);
 	let hackatimeLinked = $state(false);

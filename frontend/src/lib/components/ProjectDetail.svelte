@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
+	import { api } from '#lib/api/index.ts';
 	import {
 		projectDetailStore,
 		fetchProjectDetail,
 		preloadEditData,
 		invalidateAllProjectCaches,
-	} from '$lib/store/projectDetailCache';
-	import { fetchProjects, projectsStore } from '$lib/store/projectCache';
-	import DevlogComposer from '$lib/components/devlogs/DevlogComposer.svelte';
-	import DevlogTimeline from '$lib/components/devlogs/DevlogTimeline.svelte';
-	import type { components } from '$lib/api';
+	} from '#lib/store/projectDetailCache.ts';
+	import { fetchProjects, projectsStore } from '#lib/store/projectCache.ts';
+	import DevlogComposer from '#lib/components/devlogs/DevlogComposer.svelte';
+	import DevlogTimeline from '#lib/components/devlogs/DevlogTimeline.svelte';
+	import type { components } from '#lib/api/index.ts';
 
 	type Devlog = components['schemas']['DevlogResponse'];
 
@@ -31,7 +31,7 @@
 	// Redirect to the public view so a shared link still works.
 	$effect(() => {
 		if ($projectDetailStore.error === 'forbidden') {
-			goto(`/projects/${projectId}`, { replaceState: true });
+			goto(`/projects/${projectId}`, { replace: true });
 		}
 	});
 

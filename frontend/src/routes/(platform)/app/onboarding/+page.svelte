@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
-	import { FileUpload } from '$lib/components/form';
-	import HackatimeLinkButton from '$lib/components/HackatimeLinkButton.svelte';
-	import { invalidateAllProjectCaches } from '$lib/store/projectDetailCache';
-	import { fetchProjects } from '$lib/store/projectCache';
-	import SceneBackdrop from '$lib/components/SceneBackdrop.svelte';
-	import Window from '$lib/components/Window.svelte';
+	import { api } from '#lib/api/index.ts';
+	import { FileUpload } from '#lib/components/form/index.ts';
+	import HackatimeLinkButton from '#lib/components/HackatimeLinkButton.svelte';
+	import { invalidateAllProjectCaches } from '#lib/store/projectDetailCache.ts';
+	import { fetchProjects } from '#lib/store/projectCache.ts';
+	import SceneBackdrop from '#lib/components/SceneBackdrop.svelte';
+	import Window from '#lib/components/Window.svelte';
 
 	let hasProjects = $state<boolean | null>(null);
 	const STEPS = ['experience', 'hackatime', 'project'] as const;

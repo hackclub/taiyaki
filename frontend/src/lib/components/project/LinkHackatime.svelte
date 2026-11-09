@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
-	import { HackatimeSelect } from '$lib/components/form';
-	import { editDataStore, fetchEditData, invalidateProjectCaches } from '$lib/store/projectDetailCache';
-	import { invalidateCache } from '$lib/store/projectCache';
+	import { api } from '#lib/api/index.ts';
+	import { HackatimeSelect } from '#lib/components/form/index.ts';
+	import { editDataStore, fetchEditData, invalidateProjectCaches } from '#lib/store/projectDetailCache.ts';
+	import { invalidateCache } from '#lib/store/projectCache.ts';
 
 	// Shown in a dashboard window; the old /app/projects/[id]/… address redirects there.
 	let { projectId }: { projectId: string } = $props();

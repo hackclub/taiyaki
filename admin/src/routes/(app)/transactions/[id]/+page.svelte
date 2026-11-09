@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { api, type components } from '$lib/api';
-	import { Button } from '$lib/components';
+	import { api, type components } from '#lib/api/index.ts';
+	import { Button } from '#lib/components/index.ts';
 	import NoteCard from '../../projects/[id]/NoteCard.svelte';
 
 	type TransactionDetail = components['schemas']['AdminTransactionDetailResponse'];
@@ -192,7 +192,7 @@
 				<h1 class="text-2xl font-semibold text-ds-text">
 					Transaction <span class="font-mono">#{transactionId}</span>
 				</h1>
-				<a href="{base}/transactions" class="text-xs text-ds-link hover:underline">Back to all transactions</a>
+				<a href={resolve('transactions')} class="text-xs text-ds-link hover:underline">Back to all transactions</a>
 			</div>
 		</div>
 
@@ -296,7 +296,7 @@
 					<h2 class="text-sm font-semibold uppercase tracking-wide text-ds-text-secondary">User</h2>
 					<div class="space-y-1 text-sm">
 						<p class="font-medium text-ds-text">
-							<a href="{base}/users?q={encodeURIComponent(txn.user.email)}" class="hover:underline">
+							<a href={resolve(`users?q=${encodeURIComponent(txn.user.email)}`)} class="hover:underline">
 								{txn.user.firstName} {txn.user.lastName}
 							</a>
 							<span class="ml-1 text-xs font-normal text-ds-text-placeholder">#{txn.user.userId}</span>
@@ -425,7 +425,7 @@
 												<span title="This transaction">#{adj.transactionId}</span>
 											{:else}
 												<a
-													href="{base}/transactions/{adj.transactionId}"
+													href={resolve(`transactions/${adj.transactionId}`)}
 													class="hover:text-ds-text hover:underline"
 													title="Open adjustment detail"
 												>#{adj.transactionId}</a>

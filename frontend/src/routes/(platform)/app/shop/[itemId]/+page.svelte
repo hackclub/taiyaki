@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { api } from '$lib/api';
-	import type { components } from '$lib/api';
+	import { api } from '#lib/api/index.ts';
+	import type { components } from '#lib/api/index.ts';
 
 	type ShopItem = components['schemas']['ShopItemResponse'];
 	type ShippingAddress = components['schemas']['ShippingAddressResponse'];

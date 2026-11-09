@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { base } from '$app/paths';
-	import { api, type components } from '$lib/api';
-	import { ensureUser } from '$lib/auth';
-	import { hasRole } from '$lib/roles';
-	import { getPriorityQueue } from '$lib/reviewCache';
-	import { Skeleton, Highlight } from '$lib/components';
-	import { matchesScopedQuery } from '$lib/search';
+	import { resolve } from '$app/paths';
+	import { api, type components } from '#lib/api/index.ts';
+	import { ensureUser } from '#lib/auth.ts';
+	import { hasRole } from '#lib/roles.ts';
+	import { getPriorityQueue } from '#lib/reviewCache.ts';
+	import { Skeleton, Highlight } from '#lib/components/index.ts';
+	import { matchesScopedQuery } from '#lib/search.ts';
 	import { LayoutGrid, List, ExternalLink } from 'lucide-svelte';
 
 	type FraudGalleryItem = components['schemas']['FraudGalleryItemResponse'];
@@ -146,7 +146,7 @@
 	onMount(async () => {
 		const me = await ensureUser();
 		if (me && !hasRole(me.roles, 'admin')) {
-			window.location.href = `${base}/review`;
+			window.location.href = resolve('review');
 			return;
 		}
 		try {
@@ -281,7 +281,7 @@
 	>
 		<div class="flex items-center gap-3">
 			<a
-				href="{base}/review"
+				href={resolve('review')}
 				class="text-[13px] text-rv-dim no-underline hover:text-rv-text"
 			>
 				← Back to review
@@ -300,19 +300,19 @@
 				</p>
 			{/if}
 			<a
-				href="{base}/review/stats"
+				href={resolve('review/stats')}
 				class="inline-block cursor-pointer rounded-md border border-rv-border bg-rv-surface2 px-3.5 py-1.5 font-inherit text-[12px] text-rv-dim no-underline transition-all duration-150 hover:border-rv-accent hover:text-rv-text"
 			>
 				Stats
 			</a>
 			<a
-				href="{base}/review/fraud-queue"
+				href={resolve('review/fraud-queue')}
 				class="inline-block cursor-pointer rounded-md border border-rv-border bg-rv-surface2 px-3.5 py-1.5 font-inherit text-[12px] text-rv-dim no-underline transition-all duration-150 hover:border-rv-accent hover:text-rv-text"
 			>
 				Fraud Queue
 			</a>
 			<a
-				href="{base}/review/fraud-review"
+				href={resolve('review/fraud-review')}
 				class="inline-block cursor-pointer rounded-md border border-rv-border bg-rv-surface2 px-3.5 py-1.5 font-inherit text-[12px] text-rv-dim no-underline transition-all duration-150 hover:border-rv-accent hover:text-rv-text"
 			>
 				Fraud Review

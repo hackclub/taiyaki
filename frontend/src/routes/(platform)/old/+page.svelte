@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
+	import { api } from '#lib/api/index.ts';
 	import { page } from '$app/state';
-	import { env } from '$env/dynamic/public';
+	import * as env from '$app/env/public';
 
 	let referralCode = $derived(page.url.searchParams.get('ref') ?? undefined);
 	let utmSource = $derived(page.url.searchParams.get('utm_source') ?? undefined);

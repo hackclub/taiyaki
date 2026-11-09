@@ -15,7 +15,7 @@ The platform is built from the [Horizons](https://horizons.hackclub.com) codebas
 
 ## Running Locally
 
-You need Node 20+, pnpm, and a PostgreSQL database.
+You need Node 22.17+, pnpm, and a PostgreSQL database.
 
 ```bash
 # 1. Install dependencies

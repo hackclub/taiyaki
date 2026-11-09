@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
+	import { api } from '#lib/api/index.ts';
 
 	// Shown in a dashboard window; the old /app/projects/[id]/… address redirects there.
 	let { projectId }: { projectId: string } = $props();

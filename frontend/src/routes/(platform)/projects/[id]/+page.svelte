@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { api, type components } from '$lib/api';
-	import { hasRole } from '$lib/roles';
+	import { api, type components } from '#lib/api/index.ts';
+	import { hasRole } from '#lib/roles.ts';
 
-	import DevlogTimeline from '$lib/components/devlogs/DevlogTimeline.svelte';
+	import DevlogTimeline from '#lib/components/devlogs/DevlogTimeline.svelte';
 
 	type PublicProject = components['schemas']['PublicProjectResponse'];
 	type Devlog = components['schemas']['DevlogResponse'];

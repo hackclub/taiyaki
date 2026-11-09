@@ -1,10 +1,10 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { page } from '$app/stores';
-    import { base } from '$app/paths';
-    import { Sidebar, CommandPalette } from '$lib/components';
-    import { ensureUser } from '$lib/auth';
-    import { isPrivileged } from '$lib/roles';
+    import { page } from '$app/state';
+    import { resolve } from '$app/paths';
+    import { Sidebar, CommandPalette } from '#lib/components/index.ts';
+    import { ensureUser } from '#lib/auth.ts';
+    import { isPrivileged } from '#lib/roles.ts';
 
     let { children } = $props();
 
@@ -23,11 +23,11 @@
             const next = encodeURIComponent(
                 window.location.pathname + window.location.search,
             );
-            window.location.href = `${base}/login?next=${next}`;
+            window.location.href = resolve(`login?next=${next}`);
             return;
         }
         if (!isPrivileged(userData.roles)) {
-            window.location.href = `${base}/login`;
+            window.location.href = resolve('login');
             return;
         }
         user = userData as any;
@@ -35,7 +35,7 @@
     });
 
     $effect(() => {
-        const isOnReview = $page.url.pathname.startsWith(`${base}/review`);
+        const isOnReview = page.url.pathname.startsWith(resolve('review'));
         if (isOnReview && !wasOnReview) {
             sidebarCollapsed = true;
         }

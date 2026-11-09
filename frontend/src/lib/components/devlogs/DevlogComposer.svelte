@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { api, type components } from '$lib/api';
-	import { FileUpload } from '$lib/components/form';
+	import { api, type components } from '#lib/api/index.ts';
+	import { FileUpload } from '#lib/components/form/index.ts';
 
 	type Devlog = components['schemas']['DevlogResponse'];
 

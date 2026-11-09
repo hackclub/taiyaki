@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
-	import type { components } from '$lib/api';
-	import { userStore } from '$lib/store/userCache';
+	import { api } from '#lib/api/index.ts';
+	import type { components } from '#lib/api/index.ts';
+	import { userStore } from '#lib/store/userCache.ts';
 
 	type ReferralUser = components['schemas']['ReferralUserResponse'];
 

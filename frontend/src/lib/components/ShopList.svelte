@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
-	import type { components } from '$lib/api';
+	import { api } from '#lib/api/index.ts';
+	import type { components } from '#lib/api/index.ts';
 
 	type ShopItem = components['schemas']['ShopItemResponse'];
 	type Order = components['schemas']['UserTransactionResponse'];

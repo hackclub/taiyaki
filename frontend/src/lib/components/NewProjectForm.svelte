@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import HackatimeLinkButton from '$lib/components/HackatimeLinkButton.svelte';
-	import { api, type components } from '$lib/api';
-	import { FileUpload } from '$lib/components/form';
-	import { invalidateAllProjectCaches } from '$lib/store/projectDetailCache';
-	import { userStore } from '$lib/store/userCache';
+	import HackatimeLinkButton from '#lib/components/HackatimeLinkButton.svelte';
+	import { api, type components } from '#lib/api/index.ts';
+	import { FileUpload } from '#lib/components/form/index.ts';
+	import { invalidateAllProjectCaches } from '#lib/store/projectDetailCache.ts';
+	import { userStore } from '#lib/store/userCache.ts';
 
 	type ProjectType = components['schemas']['CreateProjectDto']['projectType'];
 
@@ -53,7 +53,7 @@
 			// Invalidate all caches since we created a new project
 			invalidateAllProjectCaches();
 			// swap this window for the new project's window
-			goto(`/app?window=project&project=${data.projectId}`, { replaceState: true });
+			goto(`/app?window=project&project=${data.projectId}`, { replace: true });
 		} else {
 			let message = response.statusText || 'An unknown error occurred';
 			try {

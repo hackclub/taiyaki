@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { announcements, unreadCount } from '$lib/store/announcementsCache';
+	import { announcements, unreadCount } from '#lib/store/announcementsCache.ts';
 	import Markdown from './Markdown.svelte';
 
 	onMount(() => {

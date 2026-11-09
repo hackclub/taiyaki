@@ -1,6 +1,6 @@
 import { writable, get } from 'svelte/store';
-import { browser } from '$app/environment';
-import { api } from '$lib/api';
+import { browser } from '$app/env';
+import { api } from '#lib/api/index.ts';
 
 // The /me endpoint has no response DTO in the OpenAPI schema, so pages have
 // historically cast its payload. Keep the shape here minimal (the fields the
