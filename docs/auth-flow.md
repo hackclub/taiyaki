@@ -218,9 +218,10 @@ Called in the app layout's `onMount()`. Redirects unauthenticated users to the l
 
 ### Landing Page
 
-The landing page (`(platform)/+page.svelte`, served at `/`) checks auth on mount:
-- If authenticated and onboarding incomplete → redirect to `/app/onboarding`
-- If authenticated → redirect to `/app`
+The landing page (`(platform)/+page.svelte`, served at `/`) checks auth twice:
+
+- **On the server** (`(platform)/+page.server.ts`): if the request has a `sessionId` cookie, it calls `GET /api/user/auth/me` with that cookie and, when signed in, redirects to `/app` (307) before anything renders. `/app` then handles onboarding. A backend that's slow (2s timeout) or down just renders the landing.
+- **On mount**: the session cookie is `SameSite=Strict` in production, so it isn't sent when someone follows a link from another site, and the server check sees no cookie. The page checks `/me` itself, and a signed-in visitor gets a "welcome back" box with a go button (to `/app/onboarding` if onboarding is incomplete, otherwise `/app`) in place of the sign-up form.
 - If not authenticated → show landing page with login
 
 ## Admin Auth

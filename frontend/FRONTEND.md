@@ -15,7 +15,8 @@ frontend/src/
 │   ├── +layout.svelte              # Bare root layout
 │   └── (platform)/                 # Every page
 │       ├── +layout.svelte          # Title, favicons; wraps every page but the landing in the themed shell (.tk)
-│       ├── +page.svelte            # Landing at / (sign-up form; signed-in people get sent to /app)
+│       ├── +page.svelte            # Landing at / (sign-up form, or "welcome back" when signed in)
+│       ├── +page.server.ts         # Sends signed-in people straight to /app (see docs/auth-flow.md)
 │       ├── faq/                    # FAQ list
 │       ├── projects/[id]/          # Public project page
 │       └── app/                    # Authenticated routes
