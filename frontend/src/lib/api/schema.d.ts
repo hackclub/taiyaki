@@ -4898,6 +4898,7 @@ export interface operations {
             content: {
                 "application/json": {
                     redirectPath?: string;
+                    forShipping?: boolean;
                 };
             };
         };

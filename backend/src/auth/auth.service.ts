@@ -69,6 +69,13 @@ interface HackClubIdTokenClaims {
 // stand-in hcaId (see AdminService). Their first real login claims the row.
 const isPlaceholderHcaId = (hcaId: string) => hcaId.startsWith('import-');
 
+const DEFAULT_SCOPES =
+  'openid email name profile birthdate address verification_status slack_id basic_info phone';
+// Shipping needs these, but prod trims login down with HACKCLUB_OAUTH_SCOPES
+// so signing up doesn't ask for an address and birthday. The ship step's
+// re-auth adds whichever of them login left out.
+const SHIP_SCOPES = ['birthdate', 'address', 'phone', 'basic_info'];
+
 @Injectable()
 export class AuthService {
   private readonly SESSION_EXPIRY_MS = 21 * 24 * 60 * 60 * 1000;
@@ -106,6 +113,7 @@ export class AuthService {
     redirectPath: string | null;
     utmSource: string | null;
     nonce?: string;
+    shipScopes?: boolean;
   } {
     try {
       const { data, signature } = JSON.parse(
@@ -170,6 +178,7 @@ export class AuthService {
     referralCode?: string,
     redirectPath?: string,
     utmSource?: string,
+    forShipping = false,
   ): { url: string } {
     // `email` is attacker-controlled on the public login route and gets
     // forwarded to Airtable, so only real email addresses get through.
@@ -193,15 +202,21 @@ export class AuthService {
       redirectPath: redirectPath || null,
       utmSource: utmSource || null,
       nonce,
+      shipScopes: forShipping,
     });
+
+    const loginScopes = (process.env.HACKCLUB_OAUTH_SCOPES || DEFAULT_SCOPES)
+      .split(/\s+/)
+      .filter(Boolean);
+    const scope = [
+      ...new Set([...loginScopes, ...(forShipping ? SHIP_SCOPES : [])]),
+    ].join(' ');
 
     const params = new URLSearchParams({
       client_id: clientId,
       redirect_uri: redirectUri,
       response_type: 'code',
-      scope:
-        process.env.HACKCLUB_OAUTH_SCOPES ||
-        'openid email name profile birthdate address verification_status slack_id basic_info phone',
+      scope,
       state,
     });
 
@@ -253,7 +268,7 @@ export class AuthService {
       throw new BadRequestException('Missing state parameter');
     }
 
-    const { referralCode, redirectPath, utmSource, nonce } =
+    const { referralCode, redirectPath, utmSource, nonce, shipScopes } =
       this.verifyState(state);
 
     // The state must come back to the same browser that asked for it.
@@ -334,17 +349,17 @@ export class AuthService {
       throw new ForbiddenException('Your account has been banned.');
     }
 
-    // Shipping needs both of these, and a re-auth that brings neither over
-    // looks like nothing happened. Logging what HCA granted tells "scope not
+    // The ship re-auth asks for these, and one that brings neither over looks
+    // like nothing happened. Logging what HCA granted tells "scope not
     // granted" apart from "the account just doesn't have it". Names only, no
-    // values.
+    // values. Plain logins don't ask for them, so they'd always be missing.
     const missingClaims = [
       !claims.birthdate && 'birthdate',
       !claims.address?.street_address && 'address',
     ].filter(Boolean);
-    if (missingClaims.length > 0) {
+    if (shipScopes && missingClaims.length > 0) {
       console.warn(
-        `[Auth] HCA sent no ${missingClaims.join(' or ')} for user ${user.userId} (granted scopes: ${tokens.scope ?? 'not reported'})`,
+        `[Auth] ship re-auth: HCA sent no ${missingClaims.join(' or ')} for user ${user.userId} (granted scopes: ${tokens.scope ?? 'not reported'})`,
       );
     }
 
