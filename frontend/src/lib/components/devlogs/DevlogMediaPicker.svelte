@@ -295,8 +295,22 @@
 		text-align: center;
 		text-decoration: none;
 		font-size: 15px;
-		background: var(--danger);
-		color: #fff;
+		background: rgb(255 255 255 / 0.9);
+		color: var(--ink);
+	}
+
+	/* only on hover (or keyboard focus); touch screens can't hover, so they
+	   keep it showing */
+	@media (hover: hover) {
+		.thumbs .remove {
+			opacity: 0;
+			transition: opacity 0.12s;
+		}
+
+		.thumbs li:hover .remove,
+		.thumbs li:focus-within .remove {
+			opacity: 1;
+		}
 	}
 
 	.sr-only {
