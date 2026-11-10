@@ -165,7 +165,11 @@ model Devlog {
   projectId      Int       @map("project_id")
   userId         Int       @map("user_id")
   content        String    @db.Text
+  // Legacy single screenshot from before multi-image devlogs. No longer
+  // written; DevlogsService folds it into imageUrls when reading.
   mediaUrl       String?   @map("media_url")
+  imageUrls      String[]  @default([]) @map("image_urls")
+  videoUrl       String?   @map("video_url")
   hackatimeHours Float?    @map("hackatime_hours")
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")

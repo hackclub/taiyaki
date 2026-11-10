@@ -6,6 +6,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+// Short devlog clips. Kept well under the image limit; the CDN serves them as-is.
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+const VIDEO_MIME_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+
 export type UploadableFile = {
   buffer: Buffer;
   mimetype: string;
@@ -28,16 +32,31 @@ export class UploadsService {
   }
 
   async uploadImage(file: UploadableFile) {
+    this.checkReady(file);
+    if (!file.mimetype.startsWith('image/')) {
+      throw new BadRequestException('Only image uploads are allowed');
+    }
+    return this.sendToCdn(file);
+  }
+
+  async uploadVideo(file: UploadableFile) {
+    this.checkReady(file);
+    if (!VIDEO_MIME_TYPES.includes(file.mimetype)) {
+      throw new BadRequestException('Videos must be MP4, WebM or MOV');
+    }
+    return this.sendToCdn(file);
+  }
+
+  private checkReady(file: UploadableFile) {
     if (!this.apiKey) {
       throw new BadRequestException('File uploads are not configured');
     }
     if (!file) {
       throw new BadRequestException('File is required');
     }
-    if (!file.mimetype.startsWith('image/')) {
-      throw new BadRequestException('Only image uploads are allowed');
-    }
+  }
 
+  private async sendToCdn(file: UploadableFile) {
     const blob = new Blob([new Uint8Array(file.buffer)], {
       type: file.mimetype,
     });
@@ -52,7 +71,7 @@ export class UploadsService {
         body: formData,
       });
     } catch {
-      throw new InternalServerErrorException('Failed to upload image');
+      throw new InternalServerErrorException('Failed to upload file');
     }
 
     if (!response.ok) {
@@ -64,10 +83,10 @@ export class UploadsService {
       if (response.status === 402) {
         throw new BadRequestException('CDN storage quota exceeded');
       }
-      throw new InternalServerErrorException('Failed to upload image');
+      throw new InternalServerErrorException('Failed to upload file');
     }
 
-    const data = await response.json();
+    const data = (await response.json()) as { url: string };
     return { url: data.url };
   }
 }

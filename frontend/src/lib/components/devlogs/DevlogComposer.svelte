@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { api, type components } from '#lib/api/index.ts';
-	import { FileUpload } from '#lib/components/form/index.ts';
+	import DevlogMediaPicker from './DevlogMediaPicker.svelte';
 
 	type Devlog = components['schemas']['DevlogResponse'];
 
@@ -14,11 +14,12 @@
 	const MAX = 2000;
 
 	let content = $state('');
-	let mediaUrl = $state<string | null>(null);
-	let mediaPreview = $state<string | null>(null);
+	let imageUrls = $state<string[]>([]);
+	let videoUrl = $state<string | null>(null);
+	let uploading = $state(false);
 	let posting = $state(false);
 	let error = $state<string | null>(null);
-	// Bumped after each post so FileUpload remounts with an empty file input.
+	// Bumped after each post so the media picker remounts empty.
 	let uploadKey = $state(0);
 
 	async function post(e: SubmitEvent) {
@@ -27,21 +28,22 @@
 			error = 'Write a little about what you worked on first.';
 			return;
 		}
+		if (uploading) return;
 		posting = true;
 		error = null;
 
 		const { data, response } = await api
 			.POST('/api/projects/auth/{projectId}/devlogs', {
 				params: { path: { projectId } },
-				body: { content: content.trim(), mediaUrl: mediaUrl || undefined },
+				body: { content: content.trim(), imageUrls, videoUrl: videoUrl || undefined },
 			})
 			.catch(() => ({ data: undefined, response: undefined }));
 
 		if (data) {
 			onposted(data);
 			content = '';
-			mediaUrl = null;
-			mediaPreview = null;
+			imageUrls = [];
+			videoUrl = null;
 			uploadKey++;
 		} else {
 			let message = 'Something broke, try again?';
@@ -66,13 +68,13 @@
 	></textarea>
 	<p class="tk-muted count">{content.length}/{MAX} · markdown works</p>
 
-	<!-- the screenshot picker on the left, post on the right of the same row -->
+	<!-- the media pickers on the left, post on the right of the same row -->
 	<div class="bottom-row">
 		{#key uploadKey}
-			<FileUpload label="Screenshot (optional)" hideHint bind:mediaUrl bind:mediaPreview onerror={(msg) => (error = msg)} />
+			<DevlogMediaPicker bind:imageUrls bind:videoUrl bind:uploading onerror={(msg) => (error = msg)} />
 		{/key}
-		<button type="submit" class="tk-button--grass post" disabled={posting}>
-			{posting ? 'posting…' : 'post devlog'}
+		<button type="submit" class="tk-button--grass post" disabled={posting || uploading}>
+			{posting ? 'posting…' : uploading ? 'uploading…' : 'post devlog'}
 		</button>
 	</div>
 
@@ -100,7 +102,8 @@
 		--box-shadow: 0 0 0 transparent;
 		/* plain white letters, no dark copy behind them */
 		text-shadow: none;
-		margin: 0 0 8px;
+		/* stays on the right even when it wraps under the media pickers */
+		margin: 0 0 8px auto;
 	}
 
 	.count {

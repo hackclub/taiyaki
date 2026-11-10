@@ -46,8 +46,20 @@
 			<div class="body">
 				<Markdown source={devlog.content} />
 			</div>
-			{#if devlog.mediaUrl}
-				<img src={devlog.mediaUrl} alt="" loading="lazy" />
+			{#if devlog.imageUrls.length > 0}
+				<ul class="gallery" class:single={devlog.imageUrls.length === 1}>
+					{#each devlog.imageUrls as url, n (n)}
+						<li>
+							<a href={url} target="_blank" rel="noopener noreferrer">
+								<img src={url} alt="Screenshot {n + 1}" loading="lazy" />
+							</a>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			{#if devlog.videoUrl}
+				<!-- svelte-ignore a11y_media_has_caption -->
+				<video src={devlog.videoUrl} controls playsinline preload="metadata"></video>
 			{/if}
 			{#if ondelete}
 				<button
@@ -71,17 +83,18 @@
 		border-left: 4px dashed var(--sky);
 	}
 
-	li {
+	/* direct children only, so the screenshot grid's items don't get a dot */
+	.timeline > li {
 		position: relative;
 		padding: 0 0 28px 8px;
 	}
 
-	li:last-child {
+	.timeline > li:last-child {
 		padding-bottom: 4px;
 	}
 
 	/* the dot on the timeline */
-	li::before {
+	.timeline > li::before {
 		content: '';
 		position: absolute;
 		left: -35px;
@@ -100,10 +113,50 @@
 		margin-bottom: 0;
 	}
 
-	img {
+	.gallery {
+		list-style: none;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 18px 14px;
+		max-width: 640px;
+		margin: 12px 0 0;
+		padding: 0;
+	}
+
+	.gallery a {
 		display: block;
+		box-shadow: -10px 8px 0 var(--sky);
+	}
+
+	.gallery img {
+		display: block;
+		width: 100%;
+		aspect-ratio: 16 / 10;
+		object-fit: cover;
+	}
+
+	/* one screenshot keeps its own shape, like before */
+	.gallery.single {
+		display: block;
+	}
+
+	.gallery.single a {
+		display: inline-block;
+	}
+
+	.gallery.single img {
+		width: auto;
+		max-width: 100%;
 		max-height: 360px;
-		margin-top: 12px;
+		aspect-ratio: auto;
+	}
+
+	video {
+		display: block;
+		max-width: min(100%, 640px);
+		max-height: 360px;
+		margin: 20px 0 0;
+		background: #000;
 		box-shadow: -10px 8px 0 var(--sky);
 	}
 

@@ -62,7 +62,8 @@ frontend/src/
 │   │   ├── project/                # Edit, Hackatime and ship-step window contents
 │   │   ├── ProjectTile.svelte      # Project card (cover, hours, status)
 │   │   ├── devlogs/
-│   │   │   ├── DevlogComposer.svelte # Post form (markdown text + optional screenshot)
+│   │   │   ├── DevlogComposer.svelte # Post form (markdown text + optional media)
+│   │   │   ├── DevlogMediaPicker.svelte # Up to 4 screenshots + one clip, uploaded on pick
 │   │   │   └── DevlogTimeline.svelte # Newest-first timeline with "+Xh" between entries
 │   │   ├── form/
 │   │   │   ├── FileUpload.svelte   # Image upload
@@ -112,6 +113,8 @@ Windows use `lib/components/Window.svelte`, a modal `<dialog>` framed with `stat
 The project detail page (`/app/projects/[id]`) loads `GET /api/projects/auth/:projectId/devlogs` and shows `DevlogComposer` above `DevlogTimeline`. A new post is prepended locally; delete asks for confirmation, then removes the entry. Permanently rejected projects hide the composer.
 
 Each devlog stores the project's tracked hours when it was posted, and the timeline shows the difference from the previous devlog as "+Xh". Content is markdown, rendered with the same sanitized `announcements/Markdown.svelte`. The public project page (`/projects/[id]`) shows a read-only timeline from `GET /api/projects/:projectId/devlogs`.
+
+`DevlogMediaPicker` takes up to 4 screenshots (`POST /api/uploads`) and one clip (`POST /api/uploads/video`; mp4/webm/mov, 60s and 50 MB, checked in the browser before upload). Files upload as soon as they're picked, one at a time since the upload route is throttled, and the post button waits until they're done. The timeline shows a single screenshot at its own size, 2+ in a two-column grid (each opens full size in a new tab), and the clip as a native `<video>` player.
 
 ### Announcements
 

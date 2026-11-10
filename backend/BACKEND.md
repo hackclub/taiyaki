@@ -30,7 +30,7 @@ backend/src/
 ├── airtable/                    # Airtable record sync
 ├── github/                      # GitHub repo info & README fetching
 ├── lapse/                       # Lapse timelapse lookups for reviewers
-├── uploads/                     # Image upload to CDN
+├── uploads/                     # Image + video upload to CDN
 └── health/                      # Health check endpoint
 ```
 
@@ -119,14 +119,14 @@ User-facing project creation, editing, submission, and Hackatime linking.
 
 ### Devlogs (`/api/projects/.../devlogs`)
 
-Progress posts the owner writes on a project, shown as a timeline on the project page. Content is markdown (the frontend renders it sanitized), up to 2000 characters, with an optional Hack Club CDN screenshot.
+Progress posts the owner writes on a project, shown as a timeline on the project page. Content is markdown (the frontend renders it sanitized), up to 2000 characters, with up to 4 screenshots and one short clip, all on the Hack Club CDN.
 
 **Endpoints:**
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
 | GET | `/api/projects/auth/:projectId/devlogs` | Owner | List devlogs, newest first |
-| POST | `/api/projects/auth/:projectId/devlogs` | Owner | Post a devlog (`content`, optional `mediaUrl`) |
+| POST | `/api/projects/auth/:projectId/devlogs` | Owner | Post a devlog (`content`, optional `imageUrls[]` up to 4, optional `videoUrl`) |
 | DELETE | `/api/projects/auth/:projectId/devlogs/:devlogId` | Owner | Soft-delete a devlog |
 | GET | `/api/projects/:projectId/devlogs` | Public | Timeline for the public project page |
 
@@ -134,6 +134,7 @@ Progress posts the owner writes on a project, shown as a timeline on the project
 - Each devlog snapshots the project's `nowHackatimeHours` into `hackatimeHours` when posted. The frontend shows the difference from the previous devlog as "+Xh"; nothing calls Hackatime at post time.
 - Posting is blocked on deleted and permanently rejected projects. Other users get 403, the same as other project routes.
 - Deletes are soft (`deletedAt`), matching projects, so reviewers and fraud checks can still see history in the DB.
+- Older devlogs kept one screenshot in `mediaUrl`. That column isn't written any more; responses fold it into `imageUrls` when `imageUrls` is empty, so the API only ever returns `imageUrls` + `videoUrl`.
 - The public list uses the same visibility rule as `GET /api/projects/:id`: drafts (no submissions), fraud-flagged and deleted projects return 404.
 - Responses carry no user fields. The public list also nulls `hackatimeHours`, since tracked hours are never public (see `docs/data-scoping.md`).
 
@@ -388,15 +389,16 @@ Admin-authored announcements with a markdown body. Announcements are global: eve
 
 ### Uploads (`/api/uploads`)
 
-Image upload to Hack Club CDN.
+Image and video upload to Hack Club CDN.
 
 **Endpoints:**
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
 | POST | `/` | User | Upload image (100MB max, 2 req/min throttle) |
+| POST | `/video` | User | Upload a devlog clip: MP4, WebM or MOV, 50MB max (413 above that), same throttle |
 
-Validates image MIME type, uploads to Hack Club CDN via `HC_CDN_API_KEY`, returns `{ url }`.
+Validates the MIME type for the route, uploads to Hack Club CDN via `HC_CDN_API_KEY`, returns `{ url }`. Video has its own route so the screenshot fields that use `/` stay image-only. Clip length (60s) is only checked in the browser.
 
 ---
 
@@ -496,7 +498,7 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 |-------|------------|---------|
 | **User** | hcaId, email, firstName, lastName, birthday, address fields, role, onboardComplete, hackatimeAccount, hackatimeAccessToken, rafflePos, airtableRecId, isFraud, isSus, banned, bannedReason, bannedAt, reviewerPayoutsEnabled, reviewerBoostedRateEnabled | Student profiles |
 | **Project** | userId, projectTitle, projectType, description, approvedHours, nowHackatimeHours, nowHackatimeProjects[], URLs, isLocked, joeFraudPassed, joeTrustScore (+ other joe\*) | Student projects |
-| **Devlog** | projectId, userId, content (markdown), mediaUrl, hackatimeHours (snapshot at posting), deletedAt | Owner's progress posts on a project |
+| **Devlog** | projectId, userId, content (markdown), imageUrls[], videoUrl, mediaUrl (legacy, read-only), hackatimeHours (snapshot at posting), deletedAt | Owner's progress posts on a project |
 | **Submission** | projectId, approvalStatus (reconciled final outcome), reviewPassed (reviewer gate), approvedHours, hackatimeHours, hoursJustification, reviewerAnalysis, pendingSendEmail, reviewedBy, reviewedAt, finalizedAt, airtableRecId, reviewerPayoutId (null = review not yet paid), sentToAdminAt/ById/Note (reviewer escalation to the admin queue — never exposed to users) | Per-project submissions |
 | **SubmissionAuditLog** | submissionId, adminId, action, newStatus, approvedHours, changes (JSON) | Review audit trail |
 | **ReviewerPayout** | reviewerUserId, hours, reviewsCountedBefore/After (split at the July 13 2026 rate cutoff), boostedRateApplied, transactionId (unique, the AdminAdjustment credit), createdByUserId | Audit trail linking a reviewer payout transaction to the exact reviews it paid (via Submission.reviewerPayoutId) |
@@ -567,7 +569,7 @@ The backend never makes outbound HTTP requests against user-supplied URLs. The o
 | **Loops** | Transactional emails (submission reviewed) | `LOOPS_API_KEY`, `LOOPS_TID_SUBMISSION_APPROVED`, `LOOPS_TID_SUBMISSION_DENIED` |
 | **GitHub** | Repo info and README for reviewers | `GITHUB_TOKENS` (comma-separated pool) |
 | **Lapse** | Timelapse recordings for reviewers | `LAPSE_API_TOKEN` (needs Lapse admin permissions) |
-| **Hack Club CDN** | Image uploads | `HC_CDN_API_KEY` |
+| **Hack Club CDN** | Image and video uploads | `HC_CDN_API_KEY` |
 | **PostHog** | Analytics | `POSTHOG_API_KEY` |
 | **Datadog** | APM tracing | `DD_TRACE_ENABLED` |
 | **attend.hackclub.com** | Midnight ticket registration | Called on item #1 purchase |
