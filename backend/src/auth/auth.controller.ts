@@ -1,4 +1,13 @@
-import { Controller, Post, Get, Req, Res, Query, Body } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Get,
+  Req,
+  Res,
+  Query,
+  Body,
+  ForbiddenException,
+} from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -85,11 +94,25 @@ export class AuthController {
       HCA_NONCE_COOKIE,
       HCA_CALLBACK_PATH,
     );
-    const result = await this.authService.handleCallback(
-      code,
-      state,
-      cookieNonce,
-    );
+    let result: Awaited<ReturnType<AuthService['handleCallback']>>;
+    try {
+      result = await this.authService.handleCallback(code, state, cookieNonce);
+    } catch (error) {
+      // Pressing the browser's back button out of onboarding comes back
+      // through here with a used nonce, code or state. If they're already
+      // signed in, send them back into the app (which picks onboarding up
+      // again) instead of showing the raw error. Bans and eligibility still
+      // show theirs.
+      if (
+        !(error instanceof ForbiddenException) &&
+        (await this.authService.hasValidSession(
+          req.cookies?.sessionId as string | undefined,
+        ))
+      ) {
+        return res.redirect('/app');
+      }
+      throw error;
+    }
 
     // Secure is always on: browsers treat http://localhost as secure, so
     // local dev still gets the cookie.
