@@ -8,6 +8,9 @@
 	import { page } from '$app/state';
 	import Window from '#lib/components/Window.svelte';
 	import FAQ from '#lib/components/FAQ.svelte';
+	// the same files rsvp.css draws as the sky and ground layers
+	import skyUrl from '#lib/assets/hero/sky.avif';
+	import groundUrl from '#lib/assets/hero/ground.avif';
 
 	let faqOpen = $state(false);
 
@@ -70,15 +73,11 @@
 		name="description"
 		content="Gamedev for 75 hours & we'll take ya to Japan. For teens 13-18 that wanna build, break, & make."
 	/>
-	<link rel="preconnect" href="https://fonts.googleapis.com" />
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-	<link
-		rel="stylesheet"
-		href="https://fonts.googleapis.com/css2?family=Judson:ital,wght@0,400;0,700;1,400&display=swap"
-	/>
-	<link rel="preload" href="/hero/sky.webp" as="image" />
-	<link rel="preload" href="/hero/ground.webp" as="image" />
-	<link rel="preload" href="/hero/logo.webp" as="image" />
+	<!-- CSS backgrounds aren't found until the stylesheet is read, so start
+	     them now (browsers without AVIF skip these and use the WebP). The logo
+	     is an <img>, which the browser finds on its own. -->
+	<link rel="preload" href={skyUrl} as="image" type="image/avif" fetchpriority="high" />
+	<link rel="preload" href={groundUrl} as="image" type="image/avif" fetchpriority="high" />
 </svelte:head>
 
 <main>
@@ -89,7 +88,15 @@
 			aria-label="Two kids on a grassy hill under a big blue sky, with the Taiyaki Hack Club logo in the clouds"
 		>
 			<div class="layer sky"></div>
-			<img src="/hero/logo.webp" alt="" class="logo" />
+			<!-- 981.6 of the 1920×1440 frame, which fits the screen by height when
+			     it's wider than 4:3 and by width otherwise -->
+			<enhanced:img
+				src="#lib/assets/hero/logo.webp?w=1407;1080;768;540"
+				sizes="(min-aspect-ratio: 4/3) 68vh, 52vw"
+				fetchpriority="high"
+				alt=""
+				class="logo"
+			/>
 			<div class="layer ground"></div>
 		</div>
 
