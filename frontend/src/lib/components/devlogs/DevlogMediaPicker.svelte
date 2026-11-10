@@ -252,17 +252,15 @@
 		list-style: none;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 14px;
+		gap: 12px;
 		margin: 14px 0 0;
-		padding: 0 0 0 10px;
+		padding: 0;
 	}
 
 	.thumbs li {
 		position: relative;
 		width: 120px;
 		height: 90px;
-		box-shadow: -8px 6px 0 var(--sky);
-		background: var(--sky-pale);
 	}
 
 	.thumbs img,
@@ -286,19 +284,19 @@
 	}
 
 	/* .thumbs in front so it beats the theme's .tk .tk-plain reset */
+	/* sits inside the thumbnail's top-right corner, not on its edge */
 	.thumbs .remove {
 		position: absolute;
-		top: -10px;
-		right: -10px;
-		width: 26px;
-		height: 26px;
-		line-height: 24px;
+		top: 5px;
+		right: 5px;
+		width: 24px;
+		height: 24px;
+		line-height: 22px;
 		text-align: center;
 		text-decoration: none;
 		font-size: 20px;
-		background: #fff;
+		background: rgb(255 255 255 / 0.9);
 		color: var(--ink);
-		box-shadow: -3px 2px 0 var(--sky-deep);
 	}
 
 	.sr-only {
