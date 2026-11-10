@@ -1818,6 +1818,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/uploads/video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["UploadsController_uploadVideo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/shop/shops": {
         parameters: {
             query?: never;
@@ -2741,7 +2757,9 @@ export interface components {
             devlogId: number;
             projectId: number;
             content: string;
-            mediaUrl?: string | null;
+            /** @description Screenshots, in posted order */
+            imageUrls: string[];
+            videoUrl?: string | null;
             /** @description Project's tracked Hackatime hours when the devlog was posted (owner only; null on the public timeline) */
             hackatimeHours?: number | null;
             /** Format: date-time */
@@ -2750,8 +2768,10 @@ export interface components {
         CreateDevlogDto: {
             /** @description What changed since the last devlog */
             content: string;
-            /** @description Screenshot or clip URL (Hack Club CDN only) */
-            mediaUrl?: string;
+            /** @description Up to 4 screenshots (Hack Club CDN only) */
+            imageUrls?: string[];
+            /** @description A short clip (Hack Club CDN only) */
+            videoUrl?: string;
         };
         DeleteDevlogResponse: {
             success: boolean;
@@ -7403,6 +7423,23 @@ export interface operations {
         };
     };
     UploadsController_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UploadsController_uploadVideo: {
         parameters: {
             query?: never;
             header?: never;
