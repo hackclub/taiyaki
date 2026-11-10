@@ -29,11 +29,18 @@
   display: flex;
   flex-direction: column;
   /* pinned to the viewport so long pages never run past the bottom of the clouds */
-  background: var(--sky) url(/hero/sky-tile.webp) repeat-x top / auto 100vh fixed;
+  /* AVIF where supported, in the @supports block after .tk-ground */
+  background: var(--sky) url(../assets/hero/sky-tile.webp) repeat-x top / auto 100vh fixed;
   font-family: var(--font-taiyaki), var(--font-judson), Georgia, serif;
   font-size: 20px;
   line-height: 1.45;
   color: var(--ink);
+}
+
+/* the dashboard and onboarding cover this with their own scene, so the
+   clouds would only be a wasted download there */
+.tk.tk--scene {
+  background-image: none;
 }
 
 /* without this the browser's default 8px margin makes every page scroll */
@@ -131,8 +138,22 @@ body:has(> div > .tk) { margin: 0; }
 
 .tk-ground {
   height: 180px;
-  background: url(/hero/ground-tile.webp) repeat-x bottom / auto 720px;
+  background: url(../assets/hero/ground-tile.webp) repeat-x bottom / auto 720px;
   pointer-events: none;
+}
+
+/* The AVIF clouds and ground, about half the size, for browsers that can
+   pick an image by type(). A separate block so the CSS minifier can't fold
+   the WebP lines above into these and leave older browsers (Safari before
+   17) with nothing. */
+@supports (background-image: image-set(url(../assets/hero/sky-tile.avif) type("image/avif"))) {
+  .tk {
+    background-image: image-set(url(../assets/hero/sky-tile.avif) type("image/avif"), url(../assets/hero/sky-tile.webp) type("image/webp"));
+  }
+
+  .tk-ground {
+    background-image: image-set(url(../assets/hero/ground-tile.avif) type("image/avif"), url(../assets/hero/ground-tile.webp) type("image/webp"));
+  }
 }
 
 /* ---------- type ---------- */
