@@ -19,7 +19,6 @@
 	import ShopList from '#lib/components/ShopList.svelte';
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
-	import { SHIPPING_ENABLED } from '#lib/shipping.ts';
 
 	type WindowName = NonNullable<App.PageState['window']>;
 	type ShipStep = NonNullable<App.PageState['step']>;
@@ -85,12 +84,7 @@
 		].join('; ');
 	}
 
-	// While shipping is paused, anything that asks for the ship window (links,
-	// the old /app/projects/[id]/ship/… routes, a history entry from before)
-	// gets the project window instead.
-	const openWindow = $derived(
-		page.state.window === 'ship' && !SHIPPING_ENABLED ? 'project' : page.state.window,
-	);
+	const openWindow = $derived(page.state.window);
 	const projectId = $derived(page.state.projectId ? String(page.state.projectId) : null);
 
 	// Links can't set page state, so anything that wants a window (other pages,

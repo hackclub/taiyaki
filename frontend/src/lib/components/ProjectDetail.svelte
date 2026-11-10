@@ -10,7 +10,6 @@
 	import { fetchProjects, projectsStore } from '#lib/store/projectCache.ts';
 	import DevlogComposer from '#lib/components/devlogs/DevlogComposer.svelte';
 	import DevlogTimeline from '#lib/components/devlogs/DevlogTimeline.svelte';
-	import { SHIPPING_ENABLED } from '#lib/shipping.ts';
 	import type { components } from '#lib/api/index.ts';
 
 	type Devlog = components['schemas']['DevlogResponse'];
@@ -288,18 +287,10 @@
 						<p class="tk-muted">{shipBlockedReason}</p>
 					{/if}
 					<div class="tk-actions">
-						{#if canShip && SHIPPING_ENABLED}
+						{#if canShip}
 							<a href="/app?window=ship&project={projectId}&step=presubmit" class="tk-button tk-button--grass">
 								{hasSubmission ? 're-ship it!' : 'ship it!'}
 							</a>
-						{:else if canShip}
-							<!-- shipping is paused for now (lib/shipping.ts) -->
-							<span class="tk-tip">
-								<button type="button" class="tk-button--grass" disabled aria-describedby="ship-soon">
-									{hasSubmission ? 're-ship it!' : 'ship it!'}
-								</button>
-								<span class="tk-tooltip" role="tooltip" id="ship-soon">coming soon!</span>
-							</span>
 						{/if}
 						<a href="/app?window=edit&project={projectId}" class="tk-button tk-button--ghost">edit</a>
 					</div>
