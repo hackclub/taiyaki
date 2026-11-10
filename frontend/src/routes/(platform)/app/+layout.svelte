@@ -77,14 +77,17 @@
 
 		if (!authResult) return;
 
+		// These redirects replace the history entry: this check only runs once,
+		// so going back to the page we left would skip it.
+
 		// If onboarding is disabled, redirect away from onboarding pages
 		if (env.PUBLIC_ENABLE_ONBOARDING !== 'true' && page.url.pathname.startsWith('/app/onboarding')) {
-			await goto('/app');
+			await goto('/app', { replace: true });
 		}
 
 		// Redirect to onboarding if not completed
 		if (onboardingRes && onboardingRes.data && !onboardingRes.data.onboardComplete) {
-			await goto('/app/onboarding');
+			await goto('/app/onboarding', { replace: true });
 		}
 
 		// This layout stays mounted through those redirects (they're all under

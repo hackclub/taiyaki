@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api/index.ts';
 	import { FileUpload } from '#lib/components/form/index.ts';
@@ -11,8 +12,14 @@
 
 	let hasProjects = $state<boolean | null>(null);
 	const STEPS = ['experience', 'hackatime', 'project'] as const;
-	let step = $state<(typeof STEPS)[number]>('experience');
-	const stepIndex = $derived(STEPS.indexOf(step));
+	// Each step gets its own history entry, so the browser's back button goes
+	// back a step instead of leaving onboarding.
+	const stepIndex = $derived(Math.min(page.state.onboardingStep ?? 0, STEPS.length - 1));
+	const step = $derived(STEPS[stepIndex]);
+
+	function nextStep() {
+		goto('', { shallow: true, state: { onboardingStep: stepIndex + 1 } });
+	}
 
 	onMount(async () => {
 		const projects = await fetchProjects().catch(() => []);
@@ -90,7 +97,7 @@
 				<h2>Have you built a project before?</h2>
 				<p>If this is your first one, we'll walk you through it.</p>
 				<div class="tk-actions">
-					<button type="button" onclick={() => (step = 'hackatime')}>yep!</button>
+					<button type="button" onclick={nextStep}>yep!</button>
 					<button type="button" class="tk-button--ghost" onclick={() => goto('/app/onboarding/tutorial')}>
 						nope, first time
 					</button>
@@ -108,7 +115,7 @@
 					/>
 				</p>
 				<div class="tk-actions">
-					<button type="button" onclick={() => (step = 'project')} disabled={!hackatimeLinked}>continue</button>
+					<button type="button" onclick={nextStep} disabled={!hackatimeLinked}>continue</button>
 				</div>
 			{:else}
 				<h2>Create your project</h2>

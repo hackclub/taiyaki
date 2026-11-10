@@ -73,6 +73,8 @@ On callback (`GET /api/user/auth/callback?code=...&state=...`):
 4. Create or update user record
 5. Create session, set cookie, redirect
 
+If any of that fails but the request already has a valid session (someone pressed the browser's back button out of onboarding and came back through a used nonce, code or state), the callback redirects to `/app` instead of returning the error. It never sets a session on that path, so the nonce check still blocks login CSRF. The app layout picks onboarding back up from there. Bans and YSWS-eligibility errors (`403`) still show.
+
 ## Session Management
 
 ### Cookie Configuration
