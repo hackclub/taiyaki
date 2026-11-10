@@ -1,6 +1,6 @@
 /* Styles for the landing (routes/(platform)/+page.svelte). Only that page imports this. */
 :root {
-  /* loaded by a Google Fonts <link> in routes/(platform)/+page.svelte */
+  /* self-hosted in $lib/fonts.css */
   --font-judson: "Judson";
   --sky: #6dc0f5;
   --sky-deep: #0092ec;
@@ -49,14 +49,18 @@ main {
 }
 
 /* ---------- artwork layers (split from taiyaki-hero.webp) ---------- */
+/* Relative urls, so Vite fingerprints the art and it can be cached for good.
+   Browsers that can choose by type() get AVIFs instead (about half the size;
+   see the @supports block at the end). The landing preloads the AVIF sky and
+   ground by the same imports. */
 .layer {
   position: absolute;
   inset: 0;
   background: no-repeat center / 100% 100%;
 }
 
-.sky { background-image: url(/hero/sky.webp); }
-.ground { background-image: url(/hero/ground.webp); }
+.sky { background-image: url(../assets/hero/sky.webp); }
+.ground { background-image: url(../assets/hero/ground.webp); }
 
 .logo {
   position: absolute;
@@ -117,10 +121,10 @@ main {
   }
 
   .sky::before,
-  .sky::after { background-image: url(/hero/sky-tile.webp); }
+  .sky::after { background-image: url(../assets/hero/sky-tile.webp); }
 
   .ground::before,
-  .ground::after { background-image: url(/hero/ground-tile.webp); }
+  .ground::after { background-image: url(../assets/hero/ground-tile.webp); }
 }
 
 .sr-only {
@@ -305,4 +309,30 @@ main {
   line-height: normal;
   color: var(--sky-link);
   text-decoration: none;
+}
+
+/*
+  AVIF versions of the artwork, about half the size of the WebPs above, for
+  browsers that can pick an image by type(). It's a separate block so the CSS
+  minifier can't fold the plain WebP lines into these: a browser without
+  type() (Safari before 17, for one) would then have no background at all.
+*/
+@supports (background-image: image-set(url(../assets/hero/sky.avif) type("image/avif"))) {
+  .sky {
+    background-image: image-set(url(../assets/hero/sky.avif) type("image/avif"), url(../assets/hero/sky.webp) type("image/webp"));
+  }
+
+  .ground {
+    background-image: image-set(url(../assets/hero/ground.avif) type("image/avif"), url(../assets/hero/ground.webp) type("image/webp"));
+  }
+
+  .sky::before,
+  .sky::after {
+    background-image: image-set(url(../assets/hero/sky-tile.avif) type("image/avif"), url(../assets/hero/sky-tile.webp) type("image/webp"));
+  }
+
+  .ground::before,
+  .ground::after {
+    background-image: image-set(url(../assets/hero/ground-tile.avif) type("image/avif"), url(../assets/hero/ground-tile.webp) type("image/webp"));
+  }
 }

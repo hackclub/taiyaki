@@ -101,7 +101,7 @@
 		padding: 0;
 		border: solid transparent;
 		border-width: 18px 18px 18px 18px;
-		border-image-source: url(/hero/window.webp);
+		border-image-source: url(../assets/hero/window.webp);
 		border-image-slice: 92 96 91 113 fill;
 		border-image-width: 69px 72px 68px 85px;
 		border-image-outset: 46px 50px 46px 62px;
@@ -161,7 +161,8 @@
 		display: flow-root;
 	}
 
-	/* close.webp is a drawn square with a little transparent margin. The x is
+	/* close.webp is a drawn square with a little transparent margin, at 2x the
+	   button's 72px. The x is
 	   a plain letter because Taiyaki has no × symbol. z-index keeps it above
 	   the heading, whose white-fill filter puts it on its own layer. */
 	.tk-window .close {
@@ -177,7 +178,7 @@
 		height: 72px;
 		padding: 0 0 6px;
 		border: 0;
-		background: url(/hero/close.webp) center / contain no-repeat;
+		background: url(../assets/hero/close.webp) center / contain no-repeat;
 		box-shadow: none;
 		color: #fff;
 		font: 48px/1 var(--font-taiyaki), var(--font-judson), Georgia, serif;

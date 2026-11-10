@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { SCENE_SIZES, loadingGround, sky } from '#lib/scene.ts';
 
 	// The sky and the grass with the little cat on it, filling the screen.
 	// Used behind the loading screen and onboarding. Anything passed in is
@@ -9,9 +10,10 @@
 </script>
 
 <div class="backdrop" aria-hidden={children ? undefined : 'true'}>
-	<img class="sky" src="/hero/scene/sky.webp" alt="" />
+	<!-- the first thing on screen while /app loads, so fetched first -->
+	<enhanced:img class="sky" src={sky} sizes={SCENE_SIZES} fetchpriority="high" alt="" />
 	<div class="scene">
-		<img src="/hero/scene/loading-ground.webp" alt="" />
+		<enhanced:img src={loadingGround} sizes={SCENE_SIZES} fetchpriority="high" alt="" />
 		{@render children?.()}
 	</div>
 </div>
@@ -45,7 +47,9 @@
 		container-type: inline-size;
 	}
 
-	.scene img {
+	/* enhanced\:img is how <enhanced:img> is matched here; the build turns it
+	   back into img */
+	.scene enhanced\:img {
 		position: absolute;
 		inset: 0;
 		width: 100%;

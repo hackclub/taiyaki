@@ -20,6 +20,7 @@
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
 	import { SHIPPING_ENABLED } from '#lib/shipping.ts';
+	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
 
 	type WindowName = NonNullable<App.PageState['window']>;
 	type ShipStep = NonNullable<App.PageState['step']>;
@@ -41,13 +42,12 @@
 	const PROJECT_WINDOWS: WindowName[] = ['project', 'edit', 'hackatime', 'ship'];
 	const SHIP_STEPS: ShipStep[] = ['presubmit', 'project', 'personal', 'integrity', 'finish'];
 
-	// The sidebar is drawn twice (static/hero/nav): outlined icons, and the same
-	// icons filled in for hover. Both are 1920×1080 canvases with the sidebar at
-	// x 103–371, y 116–911; only that part is shown. Each icon's box is in px
-	// from the sidebar's top left (8px of slack around the drawing). Each link
-	// keeps a real href so a middle-click or new tab still works.
-	const SRC = { w: 1920, h: 1080 };
-	const BAR = { x: 103, y: 116, w: 269, h: 796 };
+	// The sidebar is drawn twice ($lib/assets/hero/nav): outlined icons, and the
+	// same icons filled in for hover. Both are just the sidebar, 269×796 (cut
+	// from 1920×1080 canvases at x 103, y 116). Each icon's box is in px from
+	// the sidebar's top left (8px of slack around the drawing). Each link keeps
+	// a real href so a middle-click or new tab still works.
+	const BAR = { w: 269, h: 796 };
 	const navLinks: { window: WindowName; label: string; box: [number, number, number, number] }[] = [
 		{ window: 'projects', label: 'projs', box: [38, 66, 217, 190] },
 		{ window: 'shop', label: 'shop', box: [35, 237, 218, 368] },
@@ -58,21 +58,19 @@
 
 	const pct = (n: number) => `${+(n * 100).toFixed(3)}%`;
 
-	// Shows just the part of a full 1920×1080 drawing inside a box (x, y, w, h in
-	// canvas px): the drawing is scaled so that box fills the element.
+	// Shows just the part of the sidebar drawing inside a box (x, y, w, h in its
+	// px): the drawing is scaled so that box fills the element.
 	function crop(x: number, y: number, w: number, h: number) {
 		return {
-			size: `${pct(SRC.w / w)} ${pct(SRC.h / h)}`,
-			position: `${pct(x / (SRC.w - w))} ${pct(y / (SRC.h - h))}`,
+			size: `${pct(BAR.w / w)} ${pct(BAR.h / h)}`,
+			position: `${pct(x / (BAR.w - w))} ${pct(y / (BAR.h - h))}`,
 		};
 	}
-
-	const barCrop = crop(BAR.x, BAR.y, BAR.w, BAR.h);
 
 	function iconStyle([x0, y0, x1, y1]: [number, number, number, number]) {
 		const w = x1 - x0;
 		const h = y1 - y0;
-		const fill = crop(BAR.x + x0, BAR.y + y0, w, h);
+		const fill = crop(x0, y0, w, h);
 		return [
 			`left: ${pct(x0 / BAR.w)}`,
 			`top: ${pct(y0 / BAR.h)}`,
@@ -160,16 +158,14 @@
 	}
 </script>
 
-<svelte:head>
-	<!-- so the window frame is ready the first time one opens -->
-	<link rel="preload" href="/hero/window.webp" as="image" />
-</svelte:head>
-
 <svelte:window onpointermove={onPointerMove} />
 
+<!-- The scene art is already loaded by the time this shows: app/+layout.svelte
+     fetches the same files (via $lib/scene.ts) behind the loading screen, along
+     with the sidebar and window frame. -->
 <div class="stage">
 	<!-- The sky fills the whole screen on its own; cropping a gradient doesn't show. -->
-	<img class="sky" style:--px={px} style:--py={py} src="/hero/scene/sky.webp" alt="" />
+	<enhanced:img class="sky" style:--px={px} style:--py={py} src={sky} sizes={SCENE_SIZES} alt="" />
 
 	<div class="scene" style:--px={px} style:--py={py}>
 		<!-- back to front; --depth is how far each layer shifts, in % of the scene.
@@ -181,7 +177,7 @@
 				<span class="sr-only">{$userStore.userName || 'your profile'}</span>
 			</button>
 			<div class="sign-art">
-				<img src="/hero/scene/sign.png" alt="" />
+				<enhanced:img src={sign} sizes={SCENE_SIZES} alt="" />
 				<!-- written on the sign: the name above the fish, the balance to its left -->
 				<p class="sign-name">{$userStore.userName}</p>
 				{#if balance !== null}
@@ -192,16 +188,11 @@
 
 		<div class="layer" style:--depth="0.9">
 			<!-- the grass drawing includes the cat and blanket -->
-			<img src="/hero/scene/grass.webp" alt="" />
+			<enhanced:img src={grass} sizes={SCENE_SIZES} alt="" />
 		</div>
 	</div>
 
-	<nav
-		class="sidebar"
-		aria-label="Main"
-		style:--bar-size={barCrop.size}
-		style:--bar-position={barCrop.position}
-	>
+	<nav class="sidebar" aria-label="Main">
 		{#each navLinks as link (link.label)}
 			<a
 				href="/app?window={link.window}"
@@ -325,7 +316,7 @@
 	/* layers and their drawings let clicks through to anything behind; only
 	   the clickable spots catch them */
 	.layer,
-	.layer img {
+	.layer enhanced\:img {
 		pointer-events: none;
 	}
 
@@ -333,7 +324,9 @@
 		pointer-events: auto;
 	}
 
-	.layer img {
+	/* enhanced\:img is how <enhanced:img> is matched here; the build turns it
+	   back into img */
+	.layer enhanced\:img {
 		position: absolute;
 		inset: 0;
 		display: block;
@@ -429,7 +422,7 @@
 		height: min(78svh, 720px, 75vw);
 		aspect-ratio: 269 / 796;
 		transform: translateY(-50%);
-		background: url(/hero/nav/full-outline.png) var(--bar-position) / var(--bar-size) no-repeat;
+		background: url(../../../lib/assets/hero/nav/outline.webp) 0 0 / 100% 100% no-repeat;
 	}
 
 	/* Each icon is a link over its drawing. The filled version sits on top,
@@ -444,7 +437,7 @@
 	.fill {
 		position: absolute;
 		inset: 0;
-		background: url(/hero/nav/full-filled.png) var(--fill-position) / var(--fill-size) no-repeat;
+		background: url(../../../lib/assets/hero/nav/filled.webp) var(--fill-position) / var(--fill-size) no-repeat;
 		opacity: 0;
 		transition:
 			opacity 120ms ease,
