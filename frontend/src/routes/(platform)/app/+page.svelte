@@ -14,12 +14,11 @@
 	import ShipPresubmit from '#lib/components/project/ShipPresubmit.svelte';
 	import ShipProject from '#lib/components/project/ShipProject.svelte';
 	import ShipPersonal from '#lib/components/project/ShipPersonal.svelte';
-	import ShipIntegrity from '#lib/components/project/ShipIntegrity.svelte';
 	import ShipFinish from '#lib/components/project/ShipFinish.svelte';
+	import ShipSteps from '#lib/components/project/ShipSteps.svelte';
 	import ShopList from '#lib/components/ShopList.svelte';
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
-	import { SHIPPING_ENABLED } from '#lib/shipping.ts';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
 
 	type WindowName = NonNullable<App.PageState['window']>;
@@ -40,7 +39,7 @@
 	];
 	// windows that are about one project and need its id
 	const PROJECT_WINDOWS: WindowName[] = ['project', 'edit', 'hackatime', 'ship'];
-	const SHIP_STEPS: ShipStep[] = ['presubmit', 'project', 'personal', 'integrity', 'finish'];
+	const SHIP_STEPS: ShipStep[] = ['presubmit', 'project', 'personal', 'finish'];
 
 	// The sidebar is drawn twice ($lib/assets/hero/nav): outlined icons, and the
 	// same icons filled in for hover. Both are just the sidebar, 269×796 (cut
@@ -83,12 +82,7 @@
 		].join('; ');
 	}
 
-	// While shipping is paused, anything that asks for the ship window (links,
-	// the old /app/projects/[id]/ship/… routes, a history entry from before)
-	// gets the project window instead.
-	const openWindow = $derived(
-		page.state.window === 'ship' && !SHIPPING_ENABLED ? 'project' : page.state.window,
-	);
+	const openWindow = $derived(page.state.window);
 	const projectId = $derived(page.state.projectId ? String(page.state.projectId) : null);
 
 	// Links can't set page state, so anything that wants a window (other pages,
@@ -112,7 +106,9 @@
 		if (!name || !WINDOWS.includes(name)) return;
 		const id = Number(params.get('project')) || undefined;
 		if (PROJECT_WINDOWS.includes(name) && !id) return;
-		const stepParam = params.get('step') as ShipStep | null;
+		// the integrity agreement used to be its own step; it's on submit now
+		const rawStep = params.get('step');
+		const stepParam = (rawStep === 'integrity' ? 'finish' : rawStep) as ShipStep | null;
 		const step = name === 'ship' ? (stepParam && SHIP_STEPS.includes(stepParam) ? stepParam : 'presubmit') : undefined;
 		replaceState('/app', {});
 		pushState('', { window: name, projectId: id, step });
@@ -226,17 +222,18 @@
 {:else if projectId && openWindow === 'ship'}
 	{#key `${projectId}-${page.state.step}`}
 		<Window label="Ship your project" onclose={close}>
-			{#if page.state.step === 'project'}
-				<ShipProject {projectId} />
-			{:else if page.state.step === 'personal'}
-				<ShipPersonal {projectId} />
-			{:else if page.state.step === 'integrity'}
-				<ShipIntegrity {projectId} />
-			{:else if page.state.step === 'finish'}
-				<ShipFinish {projectId} />
-			{:else}
-				<ShipPresubmit {projectId} />
-			{/if}
+			<div class="ship-flow">
+				<ShipSteps step={page.state.step} />
+				{#if page.state.step === 'project'}
+					<ShipProject {projectId} />
+				{:else if page.state.step === 'personal'}
+					<ShipPersonal {projectId} />
+				{:else if page.state.step === 'finish'}
+					<ShipFinish {projectId} />
+				{:else}
+					<ShipPresubmit {projectId} />
+				{/if}
+			</div>
 		</Window>
 	{/key}
 {:else if openWindow === 'guides'}
@@ -499,6 +496,24 @@
 		.label {
 			transition: none;
 		}
+	}
+
+	/* Each ship step is meant to fit the window without scrolling, so the
+	   heading is smaller and sits closer to the step bar than in other windows.
+	   (.tk-window .body is the window's own, so this outranks its h1 rule.) */
+	:global(.tk-window .body .ship-flow h1) {
+		font-size: clamp(36px, 4vw, 54px);
+		margin-top: 12px;
+		margin-bottom: 0.3em;
+	}
+
+	/* and the fields are a size down from the theme's */
+	:global(.tk-window .body .ship-flow input:not([type='checkbox']):not([type='radio']):not([type='file'])),
+	:global(.tk-window .body .ship-flow select),
+	:global(.tk-window .body .ship-flow textarea) {
+		padding: 10px 16px 6px;
+		font-size: 20px;
+		margin-bottom: 10px;
 	}
 
 	/* the profile's links don't need the dashed rules between rows */

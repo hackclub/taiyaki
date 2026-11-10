@@ -18,6 +18,7 @@ import {
   ApiQuery,
   ApiBearerAuth,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
 import { ProjectsService } from './projects.service';
 import { CreateProjectDto } from './dto/create-project.dto';
@@ -33,6 +34,7 @@ import {
   ProjectResponse,
   PublicProjectResponse,
   ShipAlertsResponse,
+  ShipCheckResponse,
 } from './response';
 
 @ApiTags('Projects')
@@ -141,6 +143,22 @@ export class ProjectsAuthController {
     @Req() req: Request,
   ) {
     return this.projectsService.getShipAlerts(id, req.user.userId, codeUrl);
+  }
+
+  @Get(':id/ship-check')
+  // hits Hack Club Auth (IDV) and Hackatime on every call
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      'What would stop this project from being submitted right now (same gates as POST submissions)',
+  })
+  @ApiParam({ name: 'id', description: 'Project ID', type: Number })
+  @ApiOkResponse({ type: ShipCheckResponse })
+  async getShipCheck(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+  ) {
+    return this.projectsService.getShipCheck(id, req.user.userId);
   }
 
   @Put(':id')

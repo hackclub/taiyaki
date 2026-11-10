@@ -191,6 +191,58 @@ export class ShipAlertsResponse {
   hasApprovedSubmission: boolean;
 }
 
+export const SHIP_ISSUE_CODES = [
+  'perm_rejected',
+  'frozen',
+  'profile',
+  'address',
+  'aged_out',
+  'idv',
+  'idv_unavailable',
+  'no_hackatime',
+  'incomplete',
+  'hackatime_unavailable',
+  'pending',
+  'hours',
+] as const;
+export type ShipIssueCode = (typeof SHIP_ISSUE_CODES)[number];
+
+export class ShipIssue {
+  @ApiProperty({
+    enum: SHIP_ISSUE_CODES,
+    description:
+      'profile / address / idv are fixed on Hack Club Auth; *_unavailable mean a check could not run (not a verdict); the rest block shipping',
+  })
+  code: ShipIssueCode;
+
+  @ApiProperty({ description: 'Same message the submit endpoint would return' })
+  message: string;
+}
+
+export class ShipCheckResponse {
+  @ApiProperty({
+    type: [ShipIssue],
+    description:
+      'Everything that would stop this project from being submitted right now, in the order submit checks them',
+  })
+  issues: ShipIssue[];
+
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description:
+      'Tracked hours on the linked Hackatime projects (null if unknown)',
+  })
+  trackedHours: number | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'Hours needed to ship (null for hardware, which is exempt)',
+  })
+  requiredHours: number | null;
+}
+
 export class CreateProjectResponse {
   @ApiProperty({ description: 'Project ID' })
   projectId: number;

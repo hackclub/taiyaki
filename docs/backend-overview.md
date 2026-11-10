@@ -94,13 +94,14 @@ There is one call, `POST /api/projects/auth/submissions { projectId }`. It check
 1. The user owns the project, and it isn't deleted or permanently rejected.
 2. Submissions aren't frozen, unless the user is whitelisted.
 3. The profile has names, email, birthday and a full address.
-4. Identity is `verified_eligible` (unless `bypassIdv` is set).
-5. Hackatime is linked.
-6. The title, description, playable URL, repo URL, README URL and screenshot are all set, and at least one Hackatime project is linked.
-7. No submission is already pending.
-8. The project has at least **3 tracked hours**. A reship needs 3 more than the last approved submission; `hardware` projects are exempt.
+4. A user who has aged out (19+) only ships projects created before their 19th birthday.
+5. Identity is `verified_eligible` (unless `bypassIdv` is set; aged-out users skip it).
+6. Hackatime is linked.
+7. The title, description, playable URL, repo URL, README URL and screenshot are all set, and at least one Hackatime project is linked.
+8. No submission is already pending.
+9. The project has at least **3 tracked hours**. A reship needs 3 more than the last approved submission; `hardware` projects are exempt.
 
-The multi-step ship flow in the frontend is only UI. `GET /api/projects/auth/:id/ship-alerts` can warn about cross-YSWS and reship issues first.
+These gates live in one place, `evaluateShipGates` in `projects.service.ts`. Submit throws the first one that fails. `GET /api/projects/auth/:id/ship-check` runs the same function without stopping and returns every issue (`{ code, message }`, same messages as submit) plus tracked and required hours, so the ship flow can say what's in the way before the student fills anything in. `GET /api/projects/auth/:id/ship-alerts` separately warns about cross-YSWS and reship issues.
 
 ### Review → approval
 

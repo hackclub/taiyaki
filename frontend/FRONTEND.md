@@ -33,9 +33,9 @@ frontend/src/
 │           │       └── ship/       # Multi-step submission flow
 │           │           ├── presubmit/  # Pre-check before submitting
 │           │           ├── project/    # Project details step
-│           │           ├── personal/   # Personal info step
-│           │           ├── integrity/  # Integrity pledge step
-│           │           └── finish/     # Confirmation step
+│           │           ├── personal/   # Hack Club Auth fixes (address, ID), skipped when nothing's missing
+│           │           ├── integrity/  # Old link; goes to finish
+│           │           └── finish/     # Summary, integrity agreement and submit
 │           ├── shop/
 │           │   ├── +page.ts        # Redirects to the dashboard's shop window (lib/components/ShopList.svelte)
 │           │   └── [itemId]/       # Item detail; Purchase shows an inline confirm step (address, order notes)
@@ -148,17 +148,20 @@ The store layer (`lib/store/`) wraps API calls with time-based caching:
 
 ### Form Architecture
 
-The submission wizard (`/app/projects/[id]/ship/`) is a multi-step flow:
+The submission wizard opens in the dashboard's ship window (`/app?window=ship&project=…&step=…`; the old `/app/projects/[id]/ship/…` routes redirect there). `ShipSteps` draws the progress bar above every step.
 
-1. **presubmit** - Pre-check validation
-2. **project** - Project metadata (URLs, description, screenshots)
-3. **personal** - Personal information
-4. **integrity** - Integrity pledge
-5. **finish** - Confirmation
+1. **presubmit** - The shipped-project checklist. It also calls `GET /api/projects/auth/:id/ship-check` (via `lib/shipCheck.ts`), which runs the backend's real submit gates. A hard stop (freeze, pending submission, not enough hours, …) shows here and the flow ends; anything to fix on Hack Club Auth gets a heads-up.
+2. **project** - Project metadata in two columns (title/type, description, Hackatime projects | demo, code and README links, screenshot), saved on next. Links go through `UrlField`: a typo (no `https://`, not a link, a GitHub link that isn't the repo root) has to be fixed, but a link the backend couldn't load can be skipped with "skip the link check" next to the next button. The README link fills itself in from a GitHub or GitLab code link (`…/blob/HEAD/README.md`, see `lib/urlCheck.ts`) and keeps following it until the student edits it.
+3. **personal** - Only what's missing on Hack Club Auth (address, name/birthday, ID verification), each with a link to fix it. Re-auth comes back to this step. ID verification is checked live, so there's a "check again" instead. Skipped straight to finish when nothing's missing.
+4. **finish** - A summary of what's being sent, the Hackatime integrity agreement as a checkbox, and submit. Anything ship-check still flags shows here with submit disabled. On success it shows a "shipped!" screen. `step=integrity` (the old separate pledge step) opens this one.
 
-Each step is plain HTML (native `<form>`, inputs and buttons). The only shared form components left in `lib/components/form/` are `FileUpload` and `HackatimeSelect`.
+`lib/shipCheck.ts` sorts ship-check issues by who can fix them: `account` (Hack Club Auth), `details` (the project step), `unavailable` (a check couldn't run; never blocks, submit checks again) and `blockers` (everything else).
 
-**Shipping is paused for now.** `SHIPPING_ENABLED` in `lib/shipping.ts` is `false`, so the project window shows the ship button disabled with a "coming soon!" tooltip (only when it would normally show), and the dashboard opens the project window for any `?window=ship` link or old `/app/projects/[id]/ship/…` route. Set it back to `true` to reopen shipping. This is frontend only; to block the API too, turn on the total submissions freeze in admin settings.
+Every step is laid out to fit the window without scrolling at 1366×768 and up: the step bar sits beside the close button, headings and fields are a size smaller inside `.ship-flow` (`app/+page.svelte`), and long lists scroll on their own. If ship-check says Hackatime isn't connected or refused the token, the step shows `HackatimeLinkButton` to (re-)link it and checks again once that goes through.
+
+Each step is plain HTML (native `<form>`, inputs and buttons). The shared form components in `lib/components/form/` are `FileUpload` (`compact` puts a thumbnail beside the picker), `UrlField` and `HackatimeSelect`. `HackatimeSelect` shows how much time the ticked projects add up to, then each project as "19h ago · 29h 54m" (last heartbeat from Hackatime's `most_recent_heartbeat`, and time since the start date). Whatever was linked when it loaded stays on top, then most recently active first (hours if Hackatime gives no time). Ticked rows go green, projects with no time since the start date sit behind a toggle, there's a search past 5 projects, and the list scrolls inside `maxHeight`.
+
+The project window leads with a "Link Hackatime" card while no Hackatime project is linked: connect (or re-link an expired token) first if the account needs it, then pick a project.
 
 ## Design System
 
@@ -166,7 +169,7 @@ Every page except the landing uses the landing's look, from `lib/theme/theme.css
 
 - **Scoping:** `(platform)/+layout.svelte` wraps non-landing pages in `.tk`, and every theme rule is scoped under it. `rsvp.css` has global `html`/`body`/`main` rules that can stick around after client-side navigation from the landing, so `.tk` resets them.
 - **Plain elements are styled** (headings, buttons, inputs, `dl`, `details`, `fieldset`), so a bare page inside `<div class="tk-paper">` already looks right.
-- **Building blocks:** `tk-paper` (the main white panel), `tk-card` / `tk-card--grass`, `tk-grid`, `tk-split` (2:1 columns), `tk-stack`, `tk-stats` / `tk-stat`, `tk-tile` (cover card), `tk-list`, `tk-tag` (`--grass`, `--warn`, `--danger`), `tk-steps` (wizard progress), `tk-tip` / `tk-tooltip` (a drawn box that pops up on hover or focus), `tk-onSky` (white text straight on the sky), `tk-back`, and button variants `tk-button`, `tk-button--grass`, `--ghost` and `--danger`.
+- **Building blocks:** `tk-paper` (the main white panel), `tk-card` / `tk-card--grass`, `tk-grid`, `tk-split` (2:1 columns), `tk-stack`, `tk-stats` / `tk-stat`, `tk-tile` (cover card), `tk-list`, `tk-tag` (`--grass`, `--warn`, `--danger`), `tk-steps` (wizard progress), `tk-onSky` (white text straight on the sky), `tk-back`, and button variants `tk-button`, `tk-button--grass`, `--ghost` and `--danger`.
 The Tailwind Vite plugin is still installed but nothing uses it.
 
 ## API Integration
