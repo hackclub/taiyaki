@@ -231,16 +231,18 @@
 {:else if projectId && openWindow === 'ship'}
 	{#key `${projectId}-${page.state.step}`}
 		<Window label="Ship your project" onclose={close}>
-			<ShipSteps step={page.state.step} />
-			{#if page.state.step === 'project'}
-				<ShipProject {projectId} />
-			{:else if page.state.step === 'personal'}
-				<ShipPersonal {projectId} />
-			{:else if page.state.step === 'finish'}
-				<ShipFinish {projectId} />
-			{:else}
-				<ShipPresubmit {projectId} />
-			{/if}
+			<div class="ship-flow">
+				<ShipSteps step={page.state.step} />
+				{#if page.state.step === 'project'}
+					<ShipProject {projectId} />
+				{:else if page.state.step === 'personal'}
+					<ShipPersonal {projectId} />
+				{:else if page.state.step === 'finish'}
+					<ShipFinish {projectId} />
+				{:else}
+					<ShipPresubmit {projectId} />
+				{/if}
+			</div>
 		</Window>
 	{/key}
 {:else if openWindow === 'guides'}
@@ -501,6 +503,24 @@
 		.label {
 			transition: none;
 		}
+	}
+
+	/* Each ship step is meant to fit the window without scrolling, so the
+	   heading is smaller and sits closer to the step bar than in other windows.
+	   (.tk-window .body is the window's own, so this outranks its h1 rule.) */
+	:global(.tk-window .body .ship-flow h1) {
+		font-size: clamp(36px, 4vw, 54px);
+		margin-top: 12px;
+		margin-bottom: 0.3em;
+	}
+
+	/* and the fields are a size down from the theme's */
+	:global(.tk-window .body .ship-flow input:not([type='checkbox']):not([type='radio']):not([type='file'])),
+	:global(.tk-window .body .ship-flow select),
+	:global(.tk-window .body .ship-flow textarea) {
+		padding: 10px 16px 6px;
+		font-size: 20px;
+		margin-bottom: 10px;
 	}
 
 	/* the profile's links don't need the dashed rules between rows */

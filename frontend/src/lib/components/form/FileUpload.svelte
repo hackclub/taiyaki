@@ -8,6 +8,8 @@
 		onupload?: (url: string, preview: string) => void;
 		onerror?: (msg: string) => void;
 		hideHint?: boolean;
+		// small preview beside the picker instead of a big one under it
+		compact?: boolean;
 	}
 
 	let {
@@ -17,6 +19,7 @@
 		onupload,
 		onerror,
 		hideHint = false,
+		compact = false,
 	}: Props = $props();
 
 	let uploading = $state(false);
@@ -56,18 +59,20 @@
 	}
 </script>
 
-<div class="upload">
+<div class="upload" class:compact>
 	<!-- The browser's own file button can't be restyled (or lowercased), so the
 	     real input is hidden and this label stands in for it. -->
 	<label>
 		{label}
 		<span class="picker">
 			<input type="file" accept="image/*" disabled={uploading} onchange={handleFileSelect} />
-			<span class="tk-button tk-button--ghost choose" aria-hidden="true">choose file</span>
-			<span class="name">{fileName ?? (mediaUrl ? 'current screenshot' : 'no file chosen')}</span>
+			<span class="tk-button tk-button--ghost choose" aria-hidden="true">
+				{mediaUrl && !fileName ? 'replace' : 'choose file'}
+			</span>
+			<span class="name">{uploading ? 'uploading…' : (fileName ?? (mediaUrl ? 'current screenshot' : 'no file chosen'))}</span>
 		</span>
 	</label>
-	{#if uploading}
+	{#if uploading && !compact}
 		<p class="tk-muted">Uploading…</p>
 	{/if}
 	{#if mediaPreview}
@@ -125,6 +130,31 @@
 	.name {
 		font-style: italic;
 		color: var(--ink-soft);
+	}
+
+	/* a small thumbnail first, then the label and picker beside it */
+	.compact {
+		display: flex;
+		flex-direction: row-reverse;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 18px;
+		margin: 2px 0 4px;
+	}
+
+	.compact label {
+		min-width: 0;
+		gap: 6px;
+	}
+
+	.compact img {
+		flex: none;
+		height: 84px;
+		width: auto;
+		max-width: 150px;
+		object-fit: cover;
+		margin: 0 0 0 8px;
+		box-shadow: -6px 5px 0 var(--sky);
 	}
 
 	img {

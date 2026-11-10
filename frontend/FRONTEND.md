@@ -144,13 +144,17 @@ The store layer (`lib/store/`) wraps API calls with time-based caching:
 The submission wizard opens in the dashboard's ship window (`/app?window=ship&project=…&step=…`; the old `/app/projects/[id]/ship/…` routes redirect there). `ShipSteps` draws the progress bar above every step.
 
 1. **presubmit** - The shipped-project checklist. It also calls `GET /api/projects/auth/:id/ship-check` (via `lib/shipCheck.ts`), which runs the backend's real submit gates. A hard stop (freeze, pending submission, not enough hours, …) shows here and the flow ends; anything to fix on Hack Club Auth gets a heads-up.
-2. **project** - Project metadata (URLs, description, screenshots, Hackatime projects), saved on next.
+2. **project** - Project metadata in two columns (title/type, description, Hackatime projects | demo, code and README links, screenshot), saved on next. Links go through `UrlField`: a typo (no `https://`, not a link, a GitHub link that isn't the repo root) has to be fixed, but a link the backend couldn't load can be skipped with "skip the link check" next to the next button. The README link fills itself in from a GitHub or GitLab code link (`…/blob/HEAD/README.md`, see `lib/urlCheck.ts`) and keeps following it until the student edits it.
 3. **personal** - Only what's missing on Hack Club Auth (address, name/birthday, ID verification), each with a link to fix it. Re-auth comes back to this step. ID verification is checked live, so there's a "check again" instead. Skipped straight to finish when nothing's missing.
 4. **finish** - A summary of what's being sent, the Hackatime integrity agreement as a checkbox, and submit. Anything ship-check still flags shows here with submit disabled. On success it shows a "shipped!" screen. `step=integrity` (the old separate pledge step) opens this one.
 
 `lib/shipCheck.ts` sorts ship-check issues by who can fix them: `account` (Hack Club Auth), `details` (the project step), `unavailable` (a check couldn't run; never blocks, submit checks again) and `blockers` (everything else).
 
-Each step is plain HTML (native `<form>`, inputs and buttons). The only shared form components left in `lib/components/form/` are `FileUpload` and `HackatimeSelect`.
+Every step is laid out to fit the window without scrolling at 1366×768 and up: the step bar sits beside the close button, headings and fields are a size smaller inside `.ship-flow` (`app/+page.svelte`), and long lists scroll on their own. If ship-check says Hackatime isn't connected or refused the token, the step shows `HackatimeLinkButton` to (re-)link it and checks again once that goes through.
+
+Each step is plain HTML (native `<form>`, inputs and buttons). The shared form components in `lib/components/form/` are `FileUpload` (`compact` puts a thumbnail beside the picker), `UrlField` and `HackatimeSelect`. `HackatimeSelect` lists the biggest projects first (whatever was linked when it loaded stays on top), hides ones with no time since the start date behind a toggle, adds a filter past 8 projects, and scrolls inside `maxHeight`.
+
+The project window leads with a "Link Hackatime" card while no Hackatime project is linked: connect (or re-link an expired token) first if the account needs it, then pick a project.
 
 ## Design System
 

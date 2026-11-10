@@ -27,8 +27,16 @@
 </div>
 
 <style>
+	/* up in the corner beside the window's x, level with the heading, so it
+	   doesn't take a row of its own */
 	.ship-steps {
-		margin-bottom: 4px;
+		float: right;
+		margin: 26px 20px 0 16px;
+		text-align: right;
+	}
+
+	.ship-steps :global(.tk-steps) {
+		justify-content: flex-end;
 	}
 
 	.ship-steps :global(.tk-steps) {
