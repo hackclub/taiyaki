@@ -623,10 +623,12 @@
 				<p role="alert">{errorMsg}</p>
 			{/if}
 
-			<a href={`/app?window=ship&project=${projectId}&step=presubmit`}>Back</a>
-			<button type="submit" disabled={submitting || hasUrlErrors || urlsChecking}>
-				{submitting ? 'Saving…' : 'Next'}
-			</button>
+			<div class="tk-actions">
+				<a href={`/app?window=ship&project=${projectId}&step=presubmit`} class="tk-button tk-button--ghost">back</a>
+				<button type="submit" class="tk-button--grass" disabled={submitting || hasUrlErrors || urlsChecking}>
+					{submitting ? 'saving…' : 'next'}
+				</button>
+			</div>
 		</form>
 	{/if}
 </div>

@@ -64,7 +64,7 @@
 		<span class="picker">
 			<input type="file" accept="image/*" disabled={uploading} onchange={handleFileSelect} />
 			<span class="tk-button tk-button--ghost choose" aria-hidden="true">choose file</span>
-			<span class="name">{fileName ?? 'no file chosen'}</span>
+			<span class="name">{fileName ?? (mediaUrl ? 'current screenshot' : 'no file chosen')}</span>
 		</span>
 	</label>
 	{#if uploading}
@@ -130,7 +130,8 @@
 	img {
 		display: block;
 		max-height: 220px;
-		margin-top: 12px;
+		/* room under it for the offset shadow, so it doesn't sit on the hint */
+		margin: 12px 0 18px 10px;
 		box-shadow: -10px 8px 0 var(--sky);
 	}
 </style>

@@ -23,7 +23,7 @@ declare global {
 			// Which project the project, edit, hackatime and ship windows show.
 			projectId?: number;
 			// Which step the ship window is on.
-			step?: 'presubmit' | 'project' | 'personal' | 'integrity' | 'finish';
+			step?: 'presubmit' | 'project' | 'personal' | 'finish';
 		}
 		// interface Platform {}
 	}

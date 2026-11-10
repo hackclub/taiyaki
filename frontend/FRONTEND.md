@@ -31,9 +31,9 @@ frontend/src/
 │           │       └── ship/       # Multi-step submission flow
 │           │           ├── presubmit/  # Pre-check before submitting
 │           │           ├── project/    # Project details step
-│           │           ├── personal/   # Personal info step
-│           │           ├── integrity/  # Integrity pledge step
-│           │           └── finish/     # Confirmation step
+│           │           ├── personal/   # Hack Club Auth fixes (address, ID), skipped when nothing's missing
+│           │           ├── integrity/  # Old link; goes to finish
+│           │           └── finish/     # Summary, integrity agreement and submit
 │           ├── shop/
 │           │   ├── +page.ts        # Redirects to the dashboard's shop window (lib/components/ShopList.svelte)
 │           │   └── [itemId]/       # Item detail; Purchase shows an inline confirm step (address, order notes)
@@ -141,13 +141,14 @@ The store layer (`lib/store/`) wraps API calls with time-based caching:
 
 ### Form Architecture
 
-The submission wizard (`/app/projects/[id]/ship/`) is a multi-step flow:
+The submission wizard opens in the dashboard's ship window (`/app?window=ship&project=…&step=…`; the old `/app/projects/[id]/ship/…` routes redirect there). `ShipSteps` draws the progress bar above every step.
 
-1. **presubmit** - Pre-check validation
-2. **project** - Project metadata (URLs, description, screenshots)
-3. **personal** - Personal information
-4. **integrity** - Integrity pledge
-5. **finish** - Confirmation
+1. **presubmit** - The shipped-project checklist. It also calls `GET /api/projects/auth/:id/ship-check` (via `lib/shipCheck.ts`), which runs the backend's real submit gates. A hard stop (freeze, pending submission, not enough hours, …) shows here and the flow ends; anything to fix on Hack Club Auth gets a heads-up.
+2. **project** - Project metadata (URLs, description, screenshots, Hackatime projects), saved on next.
+3. **personal** - Only what's missing on Hack Club Auth (address, name/birthday, ID verification), each with a link to fix it. Re-auth comes back to this step. ID verification is checked live, so there's a "check again" instead. Skipped straight to finish when nothing's missing.
+4. **finish** - A summary of what's being sent, the Hackatime integrity agreement as a checkbox, and submit. Anything ship-check still flags shows here with submit disabled. On success it shows a "shipped!" screen. `step=integrity` (the old separate pledge step) opens this one.
+
+`lib/shipCheck.ts` sorts ship-check issues by who can fix them: `account` (Hack Club Auth), `details` (the project step), `unavailable` (a check couldn't run; never blocks, submit checks again) and `blockers` (everything else).
 
 Each step is plain HTML (native `<form>`, inputs and buttons). The only shared form components left in `lib/components/form/` are `FileUpload` and `HackatimeSelect`.
 
