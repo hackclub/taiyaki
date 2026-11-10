@@ -228,6 +228,14 @@ main {
   color: var(--sky-link);
 }
 
+/* signed-in players see the same box with a greeting instead of the input */
+.rsvpWelcome {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  line-height: normal;
+}
+
 .rsvpInput::placeholder {
   color: var(--sky-link);
   opacity: 1;
