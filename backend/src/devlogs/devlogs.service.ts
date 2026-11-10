@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma.service';
 import { CreateDevlogDto } from './dto/create-devlog.dto';
 
@@ -12,9 +13,20 @@ const DEVLOG_SELECT = {
   projectId: true,
   content: true,
   mediaUrl: true,
+  imageUrls: true,
+  videoUrl: true,
   hackatimeHours: true,
   createdAt: true,
 } as const;
+
+type DevlogRow = Prisma.DevlogGetPayload<{ select: typeof DEVLOG_SELECT }>;
+
+/** Older devlogs kept their one screenshot in mediaUrl; show it as imageUrls. */
+function toResponse({ mediaUrl, ...devlog }: DevlogRow) {
+  const imageUrls =
+    devlog.imageUrls.length > 0 ? devlog.imageUrls : mediaUrl ? [mediaUrl] : [];
+  return { ...devlog, imageUrls };
+}
 
 @Injectable()
 export class DevlogsService {
@@ -46,11 +58,12 @@ export class DevlogsService {
 
   async listForOwner(projectId: number, userId: number) {
     await this.getOwnedProject(projectId, userId);
-    return this.prisma.devlog.findMany({
+    const devlogs = await this.prisma.devlog.findMany({
       where: { projectId, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       select: DEVLOG_SELECT,
     });
+    return devlogs.map(toResponse);
   }
 
   /**
@@ -82,7 +95,7 @@ export class DevlogsService {
       select: DEVLOG_SELECT,
     });
     // Tracked hours are work/review state and never public (docs/data-scoping.md).
-    return devlogs.map((d) => ({ ...d, hackatimeHours: null }));
+    return devlogs.map((d) => ({ ...toResponse(d), hackatimeHours: null }));
   }
 
   async create(projectId: number, userId: number, dto: CreateDevlogDto) {
@@ -98,16 +111,18 @@ export class DevlogsService {
       throw new BadRequestException('Devlog content is required');
     }
 
-    return this.prisma.devlog.create({
+    const devlog = await this.prisma.devlog.create({
       data: {
         projectId,
         userId,
         content,
-        mediaUrl: dto.mediaUrl || null,
+        imageUrls: dto.imageUrls ?? [],
+        videoUrl: dto.videoUrl || null,
         hackatimeHours: project.nowHackatimeHours,
       },
       select: DEVLOG_SELECT,
     });
+    return toResponse(devlog);
   }
 
   async remove(projectId: number, devlogId: number, userId: number) {

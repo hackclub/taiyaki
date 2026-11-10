@@ -14,8 +14,11 @@ export class DevlogResponse {
   @ApiProperty()
   content: string;
 
+  @ApiProperty({ type: [String], description: 'Screenshots, in posted order' })
+  imageUrls: string[];
+
   @ApiPropertyOptional({ type: String, nullable: true })
-  mediaUrl: string | null;
+  videoUrl: string | null;
 
   @ApiPropertyOptional({
     type: Number,
