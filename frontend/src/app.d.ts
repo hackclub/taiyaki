@@ -24,6 +24,10 @@ declare global {
 			projectId?: number;
 			// Which step the ship window is on.
 			step?: 'presubmit' | 'project' | 'personal' | 'finish';
+			// Which step an onboarding page is on (0 is the first). Set with a
+			// shallow goto so the browser's back button goes back a step instead
+			// of leaving onboarding.
+			onboardingStep?: number;
 		}
 		// interface Platform {}
 	}

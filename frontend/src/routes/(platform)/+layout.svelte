@@ -8,6 +8,9 @@
 	// themed shell. /app adds its nav header in app/+layout.svelte.
 	const isLanding = $derived(page.url.pathname === '/');
 	const isApp = $derived(page.url.pathname === '/app' || page.url.pathname.startsWith('/app/'));
+	// The dashboard and onboarding cover the screen with their own scene (sky
+	// and ground), so the shell skips its own and doesn't download them.
+	const ownScene = $derived(page.url.pathname === '/app' || page.url.pathname.startsWith('/app/onboarding'));
 
 	// Outlined headings draw their outline as a copy of their own text behind
 	// them (theme.css reads it from data-text), so keep that attribute in step
@@ -34,31 +37,27 @@
 <svelte:head>
 	<link rel="icon" href="/icon.png" type="image/png" />
 	<link rel="apple-touch-icon" href="/apple-icon.png" />
-	<link rel="preconnect" href="https://fonts.googleapis.com" />
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-	<link
-		rel="stylesheet"
-		href="https://fonts.googleapis.com/css2?family=Judson:ital,wght@0,400;0,700;1,400&display=swap"
-	/>
 	<title>Taiyaki — Hack Club</title>
 </svelte:head>
 
 {#if isLanding}
 	{@render children()}
 {:else}
-	<div class="tk" bind:this={shell}>
+	<div class="tk" class:tk--scene={ownScene} bind:this={shell}>
 		{#if isApp}
 			{@render children()}
 		{:else}
 			<header class="tk-header">
-				<a href="/" class="tk-logo"><img src="/hero/logo.webp" alt="Taiyaki" /></a>
+				<!-- 96px tall (theme.css), so 164px wide; w is the 1x and 2x -->
+				<a href="/" class="tk-logo" aria-label="Taiyaki"
+					><enhanced:img src="#lib/assets/hero/logo.webp?w=328;164" sizes="164px" alt="" /></a
+				>
 			</header>
 			<main class="tk-main">
 				{@render children()}
 			</main>
 		{/if}
-		<!-- the dashboard and onboarding draw their own ground -->
-		{#if page.url.pathname !== '/app' && !page.url.pathname.startsWith('/app/onboarding')}
+		{#if !ownScene}
 			<div class="tk-ground" aria-hidden="true"></div>
 		{/if}
 	</div>

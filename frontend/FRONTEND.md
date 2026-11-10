@@ -9,11 +9,13 @@ Every page lives in the `src/routes/(platform)/` route group, which keeps the ol
 ```
 frontend/src/
 ├── app.html                        # Page shell; Plausible analytics
+├── hooks.server.ts                 # Preloads the Taiyaki fonts with every page
+├── modules.d.ts                    # Types for `?…&enhanced` and `.yaml` imports
 ├── routes/
 │   ├── +layout.svelte              # Bare root layout
 │   └── (platform)/                 # Every page
-│       ├── +layout.svelte          # Title, favicons, Judson font; wraps every page but the landing in the themed shell (.tk)
-│       ├── +page.svelte            # Landing at / (sign-up form)
+│       ├── +layout.svelte          # Title, favicons; wraps every page but the landing in the themed shell (.tk)
+│       ├── +page.svelte            # Landing at / (sign-up form; signed-in people get sent to /app)
 │       ├── faq/                    # FAQ list
 │       ├── projects/[id]/          # Public project page
 │       └── app/                    # Authenticated routes
@@ -49,10 +51,12 @@ frontend/src/
 │   ├── perf.ts                     # pollWhileVisible()
 │   ├── roles.ts                    # hasRole(), mirrors the backend helper
 │   ├── markdown.ts                 # Inline markdown for FAQ answers and community events
+│   ├── scene.ts                    # The full-screen scene art (enhanced-img) + loadPicture()
+│   ├── assets/                     # Art, fonts and cursors, run through Vite (see Images and Fonts)
 │   ├── theme/
 │   │   └── theme.css               # Platform theme (scoped under .tk), see Design System
 │   ├── rsvp/                       # Landing-only styles + parallax action
-│   ├── fonts.css                   # Taiyaki fonts, cursors, lowercase text, scrollbars
+│   ├── fonts.css                   # Taiyaki + Judson fonts, cursors, lowercase text, scrollbars
 │   ├── components/
 │   │   ├── Window.svelte           # Framed modal window (optionally can't be closed)
 │   │   ├── SceneBackdrop.svelte    # Sky + grass behind loading and onboarding
@@ -62,14 +66,15 @@ frontend/src/
 │   │   ├── project/                # Edit, Hackatime and ship-step window contents
 │   │   ├── ProjectTile.svelte      # Project card (cover, hours, status)
 │   │   ├── devlogs/
-│   │   │   ├── DevlogComposer.svelte # Post form (markdown text + optional screenshot)
+│   │   │   ├── DevlogComposer.svelte # Post form (markdown text + optional media)
+│   │   │   ├── DevlogMediaPicker.svelte # Up to 4 screenshots + one clip, uploaded on pick
 │   │   │   └── DevlogTimeline.svelte # Newest-first timeline with "+Xh" between entries
 │   │   ├── form/
 │   │   │   ├── FileUpload.svelte   # Image upload
 │   │   │   └── HackatimeSelect.svelte  # Hackatime project picker
 │   │   ├── announcements/
 │   │   │   ├── Announcements.svelte # Announcements list (<details> per item)
-│   │   │   └── Markdown.svelte     # Markdown body (marked + DOMPurify)
+│   │   │   └── Markdown.svelte     # Markdown body (marked + DOMPurify, loaded on first use)
 │   │   ├── FAQ.svelte              # FAQ list
 │   │   └── HackatimeLinkButton.svelte
 │   ├── store/
@@ -78,9 +83,9 @@ frontend/src/
 │   │   ├── userCache.ts            # userStore: name, roles, streaks
 │   │   └── announcementsCache.ts   # Announcements + read state
 │   └── data/
-│       └── faq.yaml                # FAQ entries (empty until Taiyaki's FAQ is written)
+│       └── faq.yaml                # FAQ entries, parsed at build time (empty until Taiyaki's FAQ is written)
 │
-└── static/                         # Public static assets
+└── static/                         # Files that need fixed URLs: favicons, robots.txt, hero/logo.webp
 ```
 
 ## Structural Patterns
@@ -89,29 +94,31 @@ frontend/src/
 
 `routes/(platform)/app/+layout.svelte` wraps every `/app` page. On mount it calls `requireAuth()`, sends users who haven't finished onboarding to `/app/onboarding` (when `PUBLIC_ENABLE_ONBOARDING=true`), then loads `userStore` and preloads the project list.
 
-Until that's done, and until the fonts and the dashboard's art have loaded (or 8 seconds pass), it shows `LoadingScene`: the sky and grass with a cat and a bouncing "loading...". It stays up for at least 900 ms and fades out, so nothing flashes in a fallback font or pops in late. Fonts use `font-display: block` and are preloaded in `app.html` for the same reason.
+Until that's done, and until the fonts and the dashboard's art have loaded (or 8 seconds pass), it shows `LoadingScene`: the sky and grass with a cat and a bouncing "loading...". It stays up for at least 900 ms and fades out, so nothing flashes in a fallback font or pops in late. Fonts use `font-display: block` and are preloaded by `hooks.server.ts` for the same reason. The layout also preloads that art from its `<svelte:head>`, so it downloads alongside the page's code instead of after it runs. The dashboard's scene layers come from `lib/scene.ts`, and `loadPicture()` fetches the same AVIF the dashboard's `<picture>` will pick for the screen.
 
 There's no nav bar. The dashboard and onboarding fill the screen with their own scene; other `/app` pages get a header with just the logo, which links back to the dashboard. The announcements list sits at the top of those pages. Focused flows (onboarding and the ship steps) hide the announcements.
 
 ### Dashboard
 
-The dashboard (`/app`) is a full-screen scene with no header and no scrolling: `static/hero/scene/sky.webp` covers the screen, and a 16:9 scene (`grass.webp` with the cat and blanket, `sign.png`) sits on the bottom edge at full width. Each layer shifts a little with the mouse by its own depth (`--depth`) for parallax; touch screens and reduced motion skip it. Text on the scene is sized in container units (`cqw`) so it scales with the art.
+The dashboard (`/app`) is a full-screen scene with no header and no scrolling: `lib/assets/hero/scene/sky.webp` covers the screen, and a 16:9 scene (`grass.webp` with the cat and blanket, `sign.png`) sits on the bottom edge at full width. Each layer shifts a little with the mouse by its own depth (`--depth`) for parallax; touch screens and reduced motion skip it. Text on the scene is sized in container units (`cqw`) so it scales with the art.
 
-- **Nav:** a drawn sidebar on the left (`static/hero/nav/full-outline.png`, with `full-filled.png` showing on hover and a name popping out to the right): projs, shop, guides and faq. It's capped by screen width too, so it stays small on phones.
+- **Nav:** a drawn sidebar on the left (`lib/assets/hero/nav/outline.webp`, with `filled.webp` showing on hover and a name popping out to the right): projs, shop, guides and faq. It's capped by screen width too, so it stays small on phones.
 - **The sign** shows the username and bean balance, grows a little on hover, and opens the profile window (refer a friend, community, log out).
 - **Windows:** everything opens as a window over the scene: projects, new project, project, edit, Hackatime, ship steps, guides/faq, shop, refer, community and profile. Links use `/app?window=…&project=…&step=…`, which the dashboard swaps for page state. The old routes (`/app/projects`, `/app/shop`, `/app/refer`, …) redirect there.
 
-Windows use `lib/components/Window.svelte`, a modal `<dialog>` framed with `static/hero/window.webp` via `border-image`, so the frame stretches to any size without distorting its border. Opening one calls `pushState` with `page.state.window` (typed in `app.d.ts`), so the back button closes it, as do Escape, the x button and clicking outside. Inside a window, the theme's blues become the frame's tan (`#e1b779`, its outline color) by overriding the sky color variables. `narrow` halves the width and `width` sets any other. Without `onclose` the window can't be closed: no x, no backdrop, and Escape does nothing.
+Windows use `lib/components/Window.svelte`, a modal `<dialog>` framed with `lib/assets/hero/window.webp` via `border-image`, so the frame stretches to any size without distorting its border. Opening one calls `pushState` with `page.state.window` (typed in `app.d.ts`), so the back button closes it, as do Escape, the x button and clicking outside. Inside a window, the theme's blues become the frame's tan (`#e1b779`, its outline color) by overriding the sky color variables. `narrow` halves the width and `width` sets any other. Without `onclose` the window can't be closed: no x, no backdrop, and Escape does nothing.
 
 ### Onboarding
 
-`/app/onboarding` and `/app/onboarding/tutorial` show `SceneBackdrop` (the sky and grass) with a window that can't be closed. Returning builders ("yep!") link Hackatime and create a project; first-timers go through the tutorial (editor, Hackatime, brainstorm, first project). Hackatime is linked inline with `HackatimeLinkButton inline`, and continue stays locked until it's linked. Someone who already has a project just sees "let's go!", which completes onboarding.
+`/app/onboarding` and `/app/onboarding/tutorial` show `SceneBackdrop` (the sky and grass) with a window that can't be closed. Returning builders ("yep!") link Hackatime and create a project; first-timers go through the tutorial (editor, Hackatime, brainstorm, first project). Hackatime is linked inline with `HackatimeLinkButton inline`, and continue stays locked until it's linked. Someone who already has a project just sees "let's go!", which completes onboarding. Each step is its own history entry (a shallow `goto` setting `page.state.onboardingStep`), so the browser's back button goes back a step instead of leaving onboarding. The layout's redirect into onboarding replaces the history entry, so going back can't land on a dashboard that skipped the check.
 
 ### Devlogs
 
 The project detail page (`/app/projects/[id]`) loads `GET /api/projects/auth/:projectId/devlogs` and shows `DevlogComposer` above `DevlogTimeline`. A new post is prepended locally; delete asks for confirmation, then removes the entry. Permanently rejected projects hide the composer.
 
 Each devlog stores the project's tracked hours when it was posted, and the timeline shows the difference from the previous devlog as "+Xh". Content is markdown, rendered with the same sanitized `announcements/Markdown.svelte`. The public project page (`/projects/[id]`) shows a read-only timeline from `GET /api/projects/:projectId/devlogs`.
+
+`DevlogMediaPicker` takes up to 4 screenshots (`POST /api/uploads`) and one clip (`POST /api/uploads/video`; mp4/webm/mov, 60s and 50 MB, checked in the browser before upload). Files upload as soon as they're picked, one at a time since the upload route is throttled, and the post button waits until they're done. The timeline shows a single screenshot at its own size, 2+ in a two-column grid (each opens full size in a new tab), and the clip as a native `<video>` player.
 
 ### Announcements
 
@@ -158,7 +165,7 @@ The project window leads with a "Link Hackatime" card while no Hackatime project
 
 ## Design System
 
-Every page except the landing uses the landing's look, from `lib/theme/theme.css`: the Judson font, the sky-tile background pinned to the viewport, a grass strip at the bottom, and white blocks with hard offset blue shadows. The landing keeps its own `lib/rsvp/rsvp.css`.
+Every page except the landing uses the landing's look, from `lib/theme/theme.css`: the Judson font, the sky-tile background pinned to the viewport, a grass strip at the bottom, and white blocks with hard offset blue shadows. The dashboard and onboarding draw their own scene, so the shell drops its clouds and grass there (`.tk--scene`) and doesn't download them. The landing keeps its own `lib/rsvp/rsvp.css`.
 
 - **Scoping:** `(platform)/+layout.svelte` wraps non-landing pages in `.tk`, and every theme rule is scoped under it. `rsvp.css` has global `html`/`body`/`main` rules that can stick around after client-side navigation from the landing, so `.tk` resets them.
 - **Plain elements are styled** (headings, buttons, inputs, `dl`, `details`, `fieldset`), so a bare page inside `<div class="tk-paper">` already looks right.
@@ -197,6 +204,25 @@ pnpm --filter frontend generate:api
 The app layout (`routes/(platform)/app/+layout.svelte`) calls this on mount. It also redirects to `/app/onboarding` when onboarding is enabled and not completed.
 
 ## Performance
+
+### Images
+
+Art lives in `lib/assets/`, not `static/`, so Vite gives every file a hashed name and the server sends it with a one-year `immutable` cache header. Files under `static/` get no cache header and are re-checked on every visit, so only things that need a fixed URL stay there (favicons, `robots.txt`, and a copy of `hero/logo.webp` in case anything outside the site links to it).
+
+- **`<img>` art goes through [`@sveltejs/enhanced-img`](https://svelte.dev/docs/kit/images)**: `<enhanced:img>` becomes a `<picture>` with AVIF and WebP at a few widths, so phones get phone-sized files. Give it `sizes` (and `?w=` widths) for anything drawn wider than about 400px. The full-screen scene art is imported once in `lib/scene.ts` and passed in as `src={…}`; the logos use a string `src`. In a component's `<style>`, match it as `enhanced\:img`.
+- **CSS backgrounds** (the landing's sky and ground, the theme's clouds and grass, the window frame, the sidebar) use relative `url(../assets/…)`, which Vite also hashes. The landing and theme backgrounds have a committed `.avif` next to each `.webp`, used in an `@supports` block with `image-set(… type("image/avif"))`. The block has to stay separate: the CSS minifier merges a plain `url()` line into an `image-set()` one, which leaves Safari before 17 with no background. If you redraw one of those, export a new `.avif` too (AVIF quality around 50).
+- **Size art for how it's shown.** The close button is 144px for a 72px button, and the sidebar files are just the sidebar (269×796), not the 1920×1080 canvas it was drawn on.
+
+### Fonts
+
+The Taiyaki fonts are in `lib/assets/fonts/` and preloaded from `hooks.server.ts`. Judson, the fallback for characters Taiyaki lacks, is self-hosted too (latin and latin-ext, with `unicode-range`), so no page waits on Google Fonts and most pages never download it.
+
+### Code
+
+- **Heavy libraries load on first use**: `Markdown.svelte` imports `marked` and `DOMPurify` (about 24KB gzipped) with `import()` the first time it renders something, so they aren't part of every `/app` page.
+- **YAML is parsed at build time**: `import data from '…/file.yaml'` gives you the data (the `yamlData` plugin in `vite.config.ts`), so `js-yaml` never reaches the browser.
+
+### Data
 
 - **Idle preloading**: `requestIdleCallback` + `queueMicrotask` for non-blocking data fetches
 - **Staggered preloading**: Project details prefetched with 200ms intervals to avoid request storms

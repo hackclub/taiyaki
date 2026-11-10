@@ -1,9 +1,9 @@
 <script lang="ts">
-	import yaml from 'js-yaml';
-	import faqRaw from '#lib/data/faq.yaml?raw';
+	// parsed at build time (yamlData in vite.config.ts), so no YAML parser ships
+	import faq from '#lib/data/faq.yaml';
 	import { parseInlineMarkdown } from '#lib/markdown.ts';
 
-	const items = (yaml.load(faqRaw) ?? []) as { question: string; answer: string }[];
+	const items = (faq ?? []) as { question: string; answer: string }[];
 </script>
 
 {#if items.length === 0}

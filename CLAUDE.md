@@ -33,7 +33,7 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `github/` — Repo info and README fetching with token pooling (reviewer/admin only)
 - `lapse/` — Lapse timelapse lookups for the review dash, matched to linked Hackatime projects (reviewer/admin only)
 - `announcements/` — Admin-authored announcements (markdown body); global, so every user sees all active ones; per-user read state
-- `uploads/` — Image upload to Hack Club CDN
+- `uploads/` — Image and video upload to Hack Club CDN
 - `loops/` — Loops transactional email client (replaces archived `mail/` module; see `backend/archive/mail/`)
 - `slack/` — Slack DM notifications (internal service, no controller)
 - `question-of-the-day/` — Daily 11:00 ET question posted to the Taiyaki channel from an Airtable queue (cron only, no controller)
