@@ -39,6 +39,20 @@
 		justify-content: flex-end;
 	}
 
+	/* On a narrow screen a float this wide squeezes the form into a sliver
+	   beside it, so it goes back in line above the heading. */
+	@media (max-width: 860px) {
+		.ship-steps {
+			float: none;
+			margin: 12px 0 0;
+			text-align: left;
+		}
+
+		.ship-steps :global(.tk-steps) {
+			justify-content: flex-start;
+		}
+	}
+
 	.ship-steps :global(.tk-steps) {
 		margin-bottom: 6px;
 	}
