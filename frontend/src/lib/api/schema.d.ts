@@ -343,6 +343,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/auth/{id}/ship-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What would stop this project from being submitted right now (same gates as POST submissions) */
+        get: operations["ProjectsAuthController_getShipCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/auth/{id}/hackatime-projects": {
         parameters: {
             query?: never;
@@ -2590,6 +2607,23 @@ export interface components {
             priorYswsNames: string[];
             /** @description True if this project has an approved Horizons submission (current ship is a reship) */
             hasApprovedSubmission: boolean;
+        };
+        ShipIssue: {
+            /**
+             * @description profile / address / idv are fixed on Hack Club Auth; *_unavailable mean a check could not run (not a verdict); the rest block shipping
+             * @enum {string}
+             */
+            code: "perm_rejected" | "frozen" | "profile" | "address" | "aged_out" | "idv" | "idv_unavailable" | "no_hackatime" | "incomplete" | "hackatime_unavailable" | "pending" | "hours";
+            /** @description Same message the submit endpoint would return */
+            message: string;
+        };
+        ShipCheckResponse: {
+            /** @description Everything that would stop this project from being submitted right now, in the order submit checks them */
+            issues: components["schemas"]["ShipIssue"][];
+            /** @description Tracked hours on the linked Hackatime projects (null if unknown) */
+            trackedHours: number | null;
+            /** @description Hours needed to ship (null for hardware, which is exempt) */
+            requiredHours: number | null;
         };
         UpdateProjectDto: {
             /** @description Project title */
@@ -5145,6 +5179,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShipAlertsResponse"];
+                };
+            };
+        };
+    };
+    ProjectsAuthController_getShipCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShipCheckResponse"];
                 };
             };
         };
