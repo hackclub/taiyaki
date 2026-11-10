@@ -10,6 +10,7 @@
 	import { fetchProjects, projectsStore } from '#lib/store/projectCache.ts';
 	import DevlogComposer from '#lib/components/devlogs/DevlogComposer.svelte';
 	import DevlogTimeline from '#lib/components/devlogs/DevlogTimeline.svelte';
+	import HackatimeLinkButton from '#lib/components/HackatimeLinkButton.svelte';
 	import type { components } from '#lib/api/index.ts';
 
 	type Devlog = components['schemas']['DevlogResponse'];
@@ -58,6 +59,28 @@
 	let needsHackatime = $derived(
 		hackatimeInfo !== null && hackatimeInfo.hackatimeProjects.length === 0,
 	);
+
+	// Before a Hackatime project is linked nothing counts, so the project window
+	// leads with that. Whether the account itself is connected decides the ask:
+	// connect (or re-link an expired token) first, then pick a project.
+	let hackatimeAccount = $state<'loading' | 'connected' | 'unlinked' | 'expired'>('loading');
+	$effect(() => {
+		if (!needsHackatime) return;
+		api
+			.GET('/api/hackatime/account')
+			.then(({ data }) => {
+				hackatimeAccount = !data?.hasHackatimeAccount ? 'unlinked' : data.tokenValid ? 'connected' : 'expired';
+			})
+			.catch(() => {
+				// can't tell; offer the project picker, which says if the account's missing
+				hackatimeAccount = 'connected';
+			});
+	});
+	// HackatimeLinkButton polls after the OAuth popup and flips this once linked
+	let accountJustLinked = $state(false);
+	$effect(() => {
+		if (accountJustLinked) hackatimeAccount = 'connected';
+	});
 
 	let statusLabel = $derived(
 		isPermRejected
@@ -221,13 +244,39 @@
 		</div>
 
 		<aside class="tk-stack">
+			{#if needsHackatime && !isPermRejected}
+				<section class="tk-card tk-card--grass flash" role="status">
+					<h3>Link Hackatime</h3>
+					{#if hackatimeAccount === 'loading'}
+						<p class="tk-muted">Checking your Hackatime…</p>
+					{:else if hackatimeAccount === 'connected'}
+						<p>
+							Hours only count once this is linked to a Hackatime project.
+							{isHardware ? 'Shipping needs one linked, even for hardware.' : 'You need 3 hours on it to ship.'}
+						</p>
+						<a href="/app?window=hackatime&project={projectId}" class="tk-button tk-button--grass">link a project</a>
+					{:else}
+						<p>
+							{hackatimeAccount === 'expired'
+								? 'Your Hackatime connection expired. Re-link it so your hours keep counting.'
+								: 'Connect your Hackatime account first. That\'s where your hours come from.'}
+						</p>
+						<span class="connect">
+							<HackatimeLinkButton
+								label={hackatimeAccount === 'expired' ? 're-link Hackatime' : 'connect Hackatime'}
+								bind:linked={accountJustLinked}
+							/>
+						</span>
+					{/if}
+				</section>
+			{/if}
+
 			<section class="tk-card">
 				<h3>Hours</h3>
 				{#if !hackatimeInfo}
 					<p class="tk-muted">Loading…</p>
 				{:else if needsHackatime}
-					<p>Not linked to Hackatime yet.</p>
-					<a href="/app?window=hackatime&project={projectId}" class="tk-plain">link Hackatime</a>
+					<p class="tk-muted">No hours yet: nothing's linked.</p>
 				{:else}
 					<p class="big">{currentHours}h <span class="tk-muted">tracked</span></p>
 					{#if submittedHours !== null}
@@ -376,6 +425,50 @@
 		font-style: italic;
 		text-decoration: none;
 		filter: none;
+	}
+
+	/* pops in with a little bounce, then the button nudges twice, so it reads
+	   as the next thing to do */
+	.flash {
+		animation: flash-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+	}
+
+	.flash :global(.tk-button) {
+		margin-left: 0;
+		animation: nudge 1.4s ease-in-out 600ms 2;
+	}
+
+	/* the link button is a plain text button; give it the grass button's weight */
+	.connect :global(button) {
+		font-size: 24px;
+		font-style: italic;
+	}
+
+	@keyframes flash-in {
+		from {
+			opacity: 0;
+			transform: translateY(10px) scale(0.96);
+		}
+	}
+
+	@keyframes nudge {
+		0%,
+		100% {
+			transform: none;
+		}
+		30% {
+			transform: translate(2px, -3px) rotate(-1.5deg);
+		}
+		60% {
+			transform: translate(-1px, 1px) rotate(1deg);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.flash,
+		.flash :global(.tk-button) {
+			animation: none;
+		}
 	}
 
 	.big {
