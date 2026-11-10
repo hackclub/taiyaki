@@ -39,7 +39,7 @@
 
 	let isHardware = $derived(projectType === 'hardware');
 
-	let allHackatimeProjects = $state<{ name: string; total_seconds?: number }[]>([]);
+	let allHackatimeProjects = $state<components['schemas']['HackatimeProjectResponse'][]>([]);
 	let selectedHackatimeNames = $state<Set<string>>(new Set());
 
 	let hasPriorYswsSubmission = $state(false);
@@ -281,7 +281,7 @@
 							projects={allHackatimeProjects}
 							selectedNames={selectedHackatimeNames}
 							onToggle={toggleHackatimeProject}
-							maxHeight="clamp(96px, 16vh, 200px)"
+							maxHeight="clamp(100px, 15vh, 200px)"
 						/>
 					</div>
 				</div>
@@ -405,6 +405,13 @@
 
 	textarea {
 		resize: vertical;
+	}
+
+	/* two lines on a short screen, so the step still fits without scrolling */
+	@media (max-height: 760px) {
+		textarea {
+			height: 74px;
+		}
 	}
 
 	.alert-line {

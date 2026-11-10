@@ -27,6 +27,16 @@ export class HackatimeProjectResponse {
 
   @ApiProperty({ description: 'Total seconds logged', required: false })
   total_seconds?: number;
+
+  // passed straight through from Hackatime's /authenticated/projects
+  @ApiProperty({
+    description:
+      'Last heartbeat on this project, ISO 8601 UTC (e.g. 2026-11-09T12:34:56Z)',
+    required: false,
+    nullable: true,
+    type: String,
+  })
+  most_recent_heartbeat?: string | null;
 }
 
 export class HackatimeProjectsResponse {

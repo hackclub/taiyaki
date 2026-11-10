@@ -2738,6 +2738,8 @@ export interface components {
             name: string;
             /** @description Total seconds logged */
             total_seconds?: number;
+            /** @description Last heartbeat on this project, ISO 8601 UTC (e.g. 2026-11-09T12:34:56Z) */
+            most_recent_heartbeat?: string | null;
         };
         HackatimeProjectsResponse: {
             /** @description List of Hackatime projects */
