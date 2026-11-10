@@ -13,7 +13,7 @@ frontend/src/
 │   ├── +layout.svelte              # Bare root layout
 │   └── (platform)/                 # Every page
 │       ├── +layout.svelte          # Title, favicons, Judson font; wraps every page but the landing in the themed shell (.tk)
-│       ├── +page.svelte            # Landing at / (sign-up form)
+│       ├── +page.svelte            # Landing at / (sign-up form; signed-in people get sent to /app)
 │       ├── faq/                    # FAQ list
 │       ├── projects/[id]/          # Public project page
 │       └── app/                    # Authenticated routes

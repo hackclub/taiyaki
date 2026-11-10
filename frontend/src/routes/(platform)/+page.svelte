@@ -6,7 +6,6 @@
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api/index.ts';
 	import { page } from '$app/state';
-	import * as env from '$app/env/public';
 	import Window from '#lib/components/Window.svelte';
 	import FAQ from '#lib/components/FAQ.svelte';
 
@@ -17,28 +16,20 @@
 
 	let email = $state('');
 	let showInvalidHint = $state(false);
-	let isReturningUser = $state(false);
 	let sending = $state(false);
 	let failed = $state(false);
 	const isValidEmail = $derived(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
 
-	async function goToApp() {
-		if (env.PUBLIC_ENABLE_ONBOARDING === 'true') {
-			const { data } = await api.GET('/api/user/auth/onboarding-status');
-			if (data && !data.onboardComplete) {
-				window.location.href = '/app/onboarding';
-				return;
-			}
-		}
-		window.location.href = '/app';
-	}
-
+	// Signed-in people skip the landing; /app sends them on to onboarding if
+	// they haven't finished it. A full load (not goto) so this page's global
+	// styles don't come along, and replace so back doesn't bounce them here.
 	onMount(() => {
-		api.GET('/api/user/auth/me').then((response) => {
-			if (response.data && response.data.hcaId) {
-				isReturningUser = true;
-			}
-		});
+		api
+			.GET('/api/user/auth/me')
+			.then((response) => {
+				if (response.data?.hcaId) window.location.replace('/app');
+			})
+			.catch(() => {});
 	});
 
 	async function handleSignup(e: SubmitEvent) {
@@ -105,46 +96,39 @@
 		<div class="frame">
 			<h1 class="sr-only">Taiyaki by Hack Club</h1>
 
-			{#if isReturningUser}
-				<!-- the email box, kept as a plain box with the greeting in it -->
-				<p class="rsvpInput rsvpWelcome">welcome back</p>
-				<button type="button" class="rsvpButton" onclick={goToApp}>go!</button>
-			{:else}
-				<form onsubmit={handleSignup} novalidate>
-					<label class="sr-only" for="signup-email">Email address</label>
-					<input
-						id="signup-email"
-						type="email"
-						name="email"
-						autocomplete="email"
-						placeholder="itsgotime@email.here"
-						class="rsvpInput"
-						bind:value={email}
-						oninput={() => ((showInvalidHint = false), (failed = false))}
-					/>
-					<button type="submit" class="rsvpButton" disabled={sending}>
-						{sending ? '...' : 'submit'}
-					</button>
-					<p class="rsvpStatus" role="status" aria-live="polite">
-						{showInvalidHint
-							? 'hmm, that email looks off'
-							: failed
-								? 'something broke, try again?'
-								: ''}
-					</p>
-				</form>
-				<!-- opens the FAQ in a window; the href still works for a new tab.
-				     Only for new visitors: signed-in players have it in the app. -->
-				<a
-					href="/faq"
-					class="faqLink"
-					onclick={(e) => {
-						if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-						e.preventDefault();
-						faqOpen = true;
-					}}>see the faq</a
-				>
-			{/if}
+			<form onsubmit={handleSignup} novalidate>
+				<label class="sr-only" for="signup-email">Email address</label>
+				<input
+					id="signup-email"
+					type="email"
+					name="email"
+					autocomplete="email"
+					placeholder="itsgotime@email.here"
+					class="rsvpInput"
+					bind:value={email}
+					oninput={() => ((showInvalidHint = false), (failed = false))}
+				/>
+				<button type="submit" class="rsvpButton" disabled={sending}>
+					{sending ? '...' : 'submit'}
+				</button>
+				<p class="rsvpStatus" role="status" aria-live="polite">
+					{showInvalidHint
+						? 'hmm, that email looks off'
+						: failed
+							? 'something broke, try again?'
+							: ''}
+				</p>
+			</form>
+			<!-- opens the FAQ in a window; the href still works for a new tab -->
+			<a
+				href="/faq"
+				class="faqLink"
+				onclick={(e) => {
+					if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+					e.preventDefault();
+					faqOpen = true;
+				}}>see the faq</a
+			>
 
 			<div class="boxPsst" aria-hidden="true"></div>
 			<div class="boxAge" aria-hidden="true"></div>
