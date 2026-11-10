@@ -23,6 +23,8 @@ interface HackClubTokenResponse {
   access_token: string;
   token_type: string;
   id_token: string;
+  // space-separated scopes HCA actually granted
+  scope?: string;
 }
 
 // Subset of one entry in REST /api/v1/me `identity.addresses`. HCA drops blank
@@ -330,6 +332,20 @@ export class AuthService {
 
     if (user.banned) {
       throw new ForbiddenException('Your account has been banned.');
+    }
+
+    // Shipping needs both of these, and a re-auth that brings neither over
+    // looks like nothing happened. Logging what HCA granted tells "scope not
+    // granted" apart from "the account just doesn't have it". Names only, no
+    // values.
+    const missingClaims = [
+      !claims.birthdate && 'birthdate',
+      !claims.address?.street_address && 'address',
+    ].filter(Boolean);
+    if (missingClaims.length > 0) {
+      console.warn(
+        `[Auth] HCA sent no ${missingClaims.join(' or ')} for user ${user.userId} (granted scopes: ${tokens.scope ?? 'not reported'})`,
+      );
     }
 
     const yswsExemptRoles: string[] = [
