@@ -125,7 +125,6 @@
 
 	.gallery a {
 		display: block;
-		box-shadow: -10px 8px 0 var(--sky);
 	}
 
 	.gallery img {
@@ -157,7 +156,6 @@
 		max-height: 360px;
 		margin: 20px 0 0;
 		background: #000;
-		box-shadow: -10px 8px 0 var(--sky);
 	}
 
 	/* a plain underlined link in the dark body brown, so it reads clearly */

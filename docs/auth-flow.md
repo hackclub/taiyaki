@@ -35,7 +35,9 @@ App Layout (frontend or admin)
 
 **Provider**: Hack Club Auth (`https://auth.hackclub.com`)
 
-**Scopes requested**: `openid email name profile birthdate address verification_status slack_id basic_info`
+**Scopes requested**: `openid email name profile phone birthdate address verification_status slack_id basic_info`
+
+All of these have to be enabled on the Taiyaki app in Hack Club Auth, and `HACKCLUB_OAUTH_SCOPES` (if set) has to include them too, since it replaces this list. Without `birthdate` and `address` nobody can ship: the ship check needs both, and a re-auth just comes back with nothing. When a login comes back without either, the backend logs `[Auth] HCA sent no … (granted scopes: …)` with what HCA actually granted.
 
 ### State Token
 

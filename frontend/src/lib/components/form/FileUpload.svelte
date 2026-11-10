@@ -72,14 +72,16 @@
 			<span class="name">{uploading ? 'uploading…' : (fileName ?? (mediaUrl ? 'current screenshot' : 'no file chosen'))}</span>
 		</span>
 	</label>
+	<!-- right under the picker it reads as a note about it; under a big
+	     preview it looked like a caption for the screenshot -->
+	{#if !hideHint}
+		<p class="tk-muted hint">If your project is difficult to experience, we recommend adding a video to your README.</p>
+	{/if}
 	{#if uploading && !compact}
 		<p class="tk-muted">Uploading…</p>
 	{/if}
 	{#if mediaPreview}
 		<img src={mediaPreview} alt="Upload preview" />
-	{/if}
-	{#if !hideHint}
-		<p class="tk-muted">If your project is difficult to experience, we recommend adding a video to your README.</p>
 	{/if}
 </div>
 
@@ -132,6 +134,12 @@
 		color: var(--ink-soft);
 	}
 
+	.hint {
+		margin: 8px 0 0;
+		font-size: 17px;
+		line-height: 1.35;
+	}
+
 	/* a small thumbnail first, then the label and picker beside it */
 	.compact {
 		display: flex;
@@ -153,15 +161,14 @@
 		width: auto;
 		max-width: 150px;
 		object-fit: cover;
-		margin: 0 0 0 8px;
-		box-shadow: -6px 5px 0 var(--sky);
+		margin: 0;
 	}
 
+	/* plain, no offset shadow: it's someone's screenshot, not one of our boxes */
 	img {
 		display: block;
+		max-width: 100%;
 		max-height: 220px;
-		/* room under it for the offset shadow, so it doesn't sit on the hint */
-		margin: 12px 0 18px 10px;
-		box-shadow: -10px 8px 0 var(--sky);
+		margin: 12px 0 8px;
 	}
 </style>
