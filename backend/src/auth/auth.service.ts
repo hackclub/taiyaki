@@ -699,6 +699,15 @@ export class AuthService {
     return { user: existingUser, isNewUser: false };
   }
 
+  async hasValidSession(sessionId: string | undefined): Promise<boolean> {
+    if (!sessionId) return false;
+    const session = await this.prisma.userSession.findUnique({
+      where: { id: sessionId },
+      select: { expiresAt: true, user: { select: { banned: true } } },
+    });
+    return !!session && session.expiresAt >= new Date() && !session.user.banned;
+  }
+
   async getCurrentUser(sessionId: string) {
     if (!sessionId) {
       throw new UnauthorizedException('Session not found');

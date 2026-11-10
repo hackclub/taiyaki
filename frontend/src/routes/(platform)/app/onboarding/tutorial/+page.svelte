@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api } from '#lib/api/index.ts';
 	import HackatimeLinkButton from '#lib/components/HackatimeLinkButton.svelte';
 	import { FileUpload } from '#lib/components/form/index.ts';
@@ -7,8 +8,15 @@
 	import SceneBackdrop from '#lib/components/SceneBackdrop.svelte';
 	import Window from '#lib/components/Window.svelte';
 
-	let step = $state(1);
+	// Each step gets its own history entry, so the browser's back button goes
+	// back a step instead of leaving the tutorial.
+	const STEP_COUNT = 3;
+	const step = $derived(Math.min(page.state.onboardingStep ?? 0, STEP_COUNT - 1));
 	let hackatimeLinked = $state(false);
+
+	function nextStep() {
+		goto('', { shallow: true, state: { onboardingStep: step + 1 } });
+	}
 
 	// Project form state
 	let projectTitle = $state('');
@@ -60,13 +68,13 @@
 		<a href="/app/onboarding" class="tk-back">← back</a>
 		<h1 class="title">Your first project</h1>
 
-		<ol class="tk-steps" aria-label="Step {step} of 3">
-			{#each [1, 2, 3] as s (s)}
+		<ol class="tk-steps" aria-label="Step {step + 1} of {STEP_COUNT}">
+			{#each { length: STEP_COUNT }, s}
 				<li class:done={s < step} class:current={s === step}></li>
 			{/each}
 		</ol>
 
-		{#if step === 1}
+		{#if step === 0}
 			<h2>Set up your coding environment</h2>
 			<p>
 				Install an editor (recommended).
@@ -82,15 +90,15 @@
 				/>
 			</p>
 			<div class="tk-actions">
-				<button type="button" onclick={() => step++} disabled={!hackatimeLinked}>continue</button>
+				<button type="button" onclick={nextStep} disabled={!hackatimeLinked}>continue</button>
 			</div>
-		{:else if step === 2}
+		{:else if step === 1}
 			<h2>Pick something to make</h2>
 			<p>
 				Any game! Arcade game, rhythm game, FPS, cookie clicker type game, party games, anything! Take a sec
 				to brainstorm !!
 			</p>
-			<button type="button" onclick={() => step++}>i've got my idea!</button>
+			<button type="button" onclick={nextStep}>i've got my idea!</button>
 		{:else}
 			<h2>Create your project</h2>
 			<p>You'll be able to change this later! Just write down anything you've got now.</p>

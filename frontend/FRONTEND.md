@@ -105,7 +105,7 @@ Windows use `lib/components/Window.svelte`, a modal `<dialog>` framed with `stat
 
 ### Onboarding
 
-`/app/onboarding` and `/app/onboarding/tutorial` show `SceneBackdrop` (the sky and grass) with a window that can't be closed. Returning builders ("yep!") link Hackatime and create a project; first-timers go through the tutorial (editor, Hackatime, brainstorm, first project). Hackatime is linked inline with `HackatimeLinkButton inline`, and continue stays locked until it's linked. Someone who already has a project just sees "let's go!", which completes onboarding.
+`/app/onboarding` and `/app/onboarding/tutorial` show `SceneBackdrop` (the sky and grass) with a window that can't be closed. Returning builders ("yep!") link Hackatime and create a project; first-timers go through the tutorial (editor, Hackatime, brainstorm, first project). Hackatime is linked inline with `HackatimeLinkButton inline`, and continue stays locked until it's linked. Someone who already has a project just sees "let's go!", which completes onboarding. Each step is its own history entry (a shallow `goto` setting `page.state.onboardingStep`), so the browser's back button goes back a step instead of leaving onboarding. The layout's redirect into onboarding replaces the history entry, so going back can't land on a dashboard that skipped the check.
 
 ### Devlogs
 
