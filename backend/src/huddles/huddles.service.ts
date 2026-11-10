@@ -4,6 +4,7 @@ import {
   OnModuleInit,
   ServiceUnavailableException,
   BadGatewayException,
+  ForbiddenException,
 } from '@nestjs/common';
 
 import { sharedChannels } from '../slack-channels/slack-channels.service';
@@ -130,6 +131,11 @@ export class HuddlesService implements OnModuleInit {
   }
 
   async getHuddleStatus(channelId: string) {
+    // The edge API runs on a real person's Slack session, which can see far
+    // more than Taiyaki's channels — only answer for ours.
+    if (!sharedChannels().includes(channelId)) {
+      throw new ForbiddenException('Unknown channel');
+    }
     const huddles = await this.fetchHuddles([channelId]);
     const huddle = huddles.find((h) => h.channel_id === channelId);
 

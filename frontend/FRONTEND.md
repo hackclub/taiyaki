@@ -154,13 +154,15 @@ The submission wizard (`/app/projects/[id]/ship/`) is a multi-step flow:
 
 Each step is plain HTML (native `<form>`, inputs and buttons). The only shared form components left in `lib/components/form/` are `FileUpload` and `HackatimeSelect`.
 
+**Shipping is paused for now.** `SHIPPING_ENABLED` in `lib/shipping.ts` is `false`, so the project window shows the ship button disabled with a "coming soon!" tooltip (only when it would normally show), and the dashboard opens the project window for any `?window=ship` link or old `/app/projects/[id]/ship/…` route. Set it back to `true` to reopen shipping. This is frontend only; to block the API too, turn on the total submissions freeze in admin settings.
+
 ## Design System
 
 Every page except the landing uses the landing's look, from `lib/theme/theme.css`: the Judson font, the sky-tile background pinned to the viewport, a grass strip at the bottom, and white blocks with hard offset blue shadows. The landing keeps its own `lib/rsvp/rsvp.css`.
 
 - **Scoping:** `(platform)/+layout.svelte` wraps non-landing pages in `.tk`, and every theme rule is scoped under it. `rsvp.css` has global `html`/`body`/`main` rules that can stick around after client-side navigation from the landing, so `.tk` resets them.
 - **Plain elements are styled** (headings, buttons, inputs, `dl`, `details`, `fieldset`), so a bare page inside `<div class="tk-paper">` already looks right.
-- **Building blocks:** `tk-paper` (the main white panel), `tk-card` / `tk-card--grass`, `tk-grid`, `tk-split` (2:1 columns), `tk-stack`, `tk-stats` / `tk-stat`, `tk-tile` (cover card), `tk-list`, `tk-tag` (`--grass`, `--warn`, `--danger`), `tk-steps` (wizard progress), `tk-onSky` (white text straight on the sky), `tk-back`, and button variants `tk-button`, `tk-button--grass`, `--ghost` and `--danger`.
+- **Building blocks:** `tk-paper` (the main white panel), `tk-card` / `tk-card--grass`, `tk-grid`, `tk-split` (2:1 columns), `tk-stack`, `tk-stats` / `tk-stat`, `tk-tile` (cover card), `tk-list`, `tk-tag` (`--grass`, `--warn`, `--danger`), `tk-steps` (wizard progress), `tk-tip` / `tk-tooltip` (a drawn box that pops up on hover or focus), `tk-onSky` (white text straight on the sky), `tk-back`, and button variants `tk-button`, `tk-button--grass`, `--ghost` and `--danger`.
 The Tailwind Vite plugin is still installed but nothing uses it.
 
 ## API Integration

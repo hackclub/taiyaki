@@ -9,6 +9,7 @@ import { Throttle } from '@nestjs/throttler';
 import {
   UploadsService,
   UploadableFile,
+  MAX_UPLOAD_BYTES,
   MAX_VIDEO_BYTES,
 } from './uploads.service';
 
@@ -17,11 +18,13 @@ export class UploadsController {
   constructor(private uploadsService: UploadsService) {}
 
   @Post()
-  @Throttle({ default: { limit: 2, ttl: 60 } })
+  // ttl is in milliseconds in @nestjs/throttler v6.
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @UseInterceptors(
     FileInterceptor('file', {
       limits: {
-        fileSize: 100 * 1024 * 1024,
+        fileSize: MAX_UPLOAD_BYTES,
+        files: 1,
       },
     }),
   )
@@ -32,11 +35,13 @@ export class UploadsController {
   // Separate route so the screenshot fields that use POST /api/uploads stay
   // image-only. Used by devlog clips.
   @Post('video')
-  @Throttle({ default: { limit: 2, ttl: 60 } })
+  // Clips are bigger, so fewer per minute than images.
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @UseInterceptors(
     FileInterceptor('file', {
       limits: {
         fileSize: MAX_VIDEO_BYTES,
+        files: 1,
       },
     }),
   )

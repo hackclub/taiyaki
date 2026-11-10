@@ -3,7 +3,6 @@ import {
   Get,
   Query,
   BadRequestException,
-  InternalServerErrorException,
   Logger,
 } from '@nestjs/common';
 import {
@@ -85,10 +84,13 @@ export class UrlCheckController {
     const workerUrl = process.env.URL_CHECK_WORKER_URL;
     const workerSecret = process.env.URL_CHECK_WORKER_SECRET;
     if (!workerUrl || !workerSecret) {
-      this.logger.error(
-        'URL_CHECK_WORKER_URL and URL_CHECK_WORKER_SECRET must be set',
+      // Without the isolated worker we can't fetch user URLs safely (SSRF), so
+      // skip the check instead of failing it: a 500 here blocked every ship
+      // form. Reviewers still open each link by hand.
+      this.logger.warn(
+        'URL_CHECK_WORKER_URL / URL_CHECK_WORKER_SECRET unset; skipping URL check',
       );
-      throw new InternalServerErrorException('URL check service unavailable');
+      return { ok: true, status: 0, embeddable: null };
     }
 
     try {

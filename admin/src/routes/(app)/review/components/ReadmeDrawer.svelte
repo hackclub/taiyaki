@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { marked } from 'marked';
 	import DOMPurify from 'dompurify';
+	import { UNTRUSTED_MARKDOWN_PURIFY } from '#lib/markdown.ts';
 
 	interface Props {
 		markdown: string;
@@ -12,7 +13,9 @@
 	let isOpen = $state(false);
 
 	let sanitizedHtml = $derived(
-		markdown ? DOMPurify.sanitize(marked.parse(markdown) as string) : '',
+		markdown
+			? DOMPurify.sanitize(marked.parse(markdown) as string, UNTRUSTED_MARKDOWN_PURIFY)
+			: '',
 	);
 
 	$effect(() => {

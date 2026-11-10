@@ -89,6 +89,11 @@
 		margin-bottom: 28px;
 	}
 
+	/* lines the box's left edge up with the heading and label above it */
+	textarea {
+		margin-left: 0;
+	}
+
 	.bottom-row {
 		display: flex;
 		align-items: flex-end;

@@ -50,6 +50,8 @@ Users can only see **their own data**. All project/submission endpoints check `u
 | Submission `reviewPassed` | **No** | Reviewer gate — stripped via `scopeSubmissionForUser()` |
 | Submission `finalizedAt`, `pendingSendEmail`, `reviewedBy`, `airtableRecId`, `reviewerAnalysis` | **No** | Stripped via `scopeSubmissionForUser()` |
 | Submission `sentToAdminAt`, `sentToAdminById`, `sentToAdminNote` | **No** | Admin-queue escalation is internal — users must not learn their submission was flagged for an admin look. Stripped via `scopeSubmissionForUser()` |
+| Submission `claimedById`, `claimedAt`, `claimHeartbeatAt`, `reviewedAt`, `reviewerPayoutId` | **No** | Which reviewer has it open (live) and payout bookkeeping — same reason as `reviewedBy`. Stripped via `scopeSubmissionForUser()` |
+| Admin adjustment descriptions | **No** | Stored as `Admin adjustment by user #<id>: <reason>`; `GET /api/shop/auth/transactions` swaps it for a neutral label. Reviewer payout rows keep theirs |
 | Silent-reject state (reviewer approved + fraud failed) | **No** | Remapped to `approvalStatus='pending'` for users via `scopeSubmissionForUser()` |
 | Submission `verifyingHours` (reviewer approved; fraud gate pending or silently failed) | Yes (derived) | Computed in `scopeSubmissionForUser()` as `reviewPassed===true && (rawApprovalStatus==='pending' \|\| silentReject===true)`. Drives the "Verifying hours" tracker label. Deliberately **stays `true` for silent-rejected rows** so a fraud-failed submission freezes on "Verifying hours" — it never reverts to "under review" and never signals the rejection. Only exposes that review passed, never the fraud outcome. |
 
@@ -209,5 +211,5 @@ When adding new endpoints, follow these rules:
 
 - **User endpoints**: always filter by `userId`. Use `excludeAdminFields()` on any project/submission data. Never return address fields (the checkout shipping-address endpoint is the one exception), fraud flags, or admin comments.
 - **Reviewer endpoints**: use `SCOPED_USER_SELECT` when fetching user data. Always pass through `scopeUserData()` before returning. Never expose email or raw birthday.
-- **Admin endpoints**: use `projectAdminInclude` for full data access. No scoping needed.
-- **Never return** `hackatimeAccessToken` to any role — it's an internal credential.
+- **Admin endpoints**: use `projectAdminInclude` for full data access. No scoping needed. Hour recalculation loads `projectRecalcInclude` (same thing plus the owner's token) and must not return it.
+- **Never return** `hackatimeAccessToken` to any role — it's an internal credential. If you spread a full `User` row into a response, add `omit: { hackatimeAccessToken: true }` to the query.

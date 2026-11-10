@@ -6,6 +6,14 @@ import {
   SYSTEM_ACTOR_ID,
 } from '../submission-approval/audit-actions';
 
+/**
+ * Quote a value as an Airtable formula string literal. Without escaping, a
+ * value like `" & {Email} & "` turns `{Email} = "<value>"` into a tautology.
+ */
+export function airtableFormulaString(value: string): string {
+  return `"${String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
 @Injectable()
 export class AirtableService {
   constructor(private prisma: PrismaService) {}
@@ -333,7 +341,9 @@ export class AirtableService {
       return null;
     }
 
-    const formula = encodeURIComponent(`{Email} = "${email}"`);
+    const formula = encodeURIComponent(
+      `{Email} = ${airtableFormulaString(email)}`,
+    );
     const response = await fetch(
       `https://api.airtable.com/v0/${this.YSWS_BASE_ID}/${this.USERS_TABLE_ID}?filterByFormula=${formula}&maxRecords=1`,
       {

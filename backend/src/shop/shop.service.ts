@@ -63,6 +63,17 @@ export class ShopService {
     if (!shop) {
       throw new NotFoundException('Shop not found');
     }
+    // Transactions cascade off their item, and balance is computed from the
+    // surviving rows — deleting a shop with history would silently refund
+    // every buyer and erase the ledger.
+    const purchases = await this.prisma.transaction.count({
+      where: { item: { shopId } },
+    });
+    if (purchases > 0) {
+      throw new BadRequestException(
+        `This shop has ${purchases} purchase${purchases === 1 ? '' : 's'} on record and can't be deleted — set it inactive instead`,
+      );
+    }
     await this.prisma.shop.delete({ where: { shopId } });
     return { deleted: true, shopId };
   }
@@ -198,6 +209,16 @@ export class ShopService {
 
     if (!item) {
       throw new NotFoundException('Item not found');
+    }
+
+    // Same reason as deleteShop: deleting would cascade through the ledger.
+    const purchases = await this.prisma.transaction.count({
+      where: { itemId },
+    });
+    if (purchases > 0) {
+      throw new BadRequestException(
+        `This item has ${purchases} purchase${purchases === 1 ? '' : 's'} on record and can't be deleted — set it inactive instead`,
+      );
     }
 
     await this.prisma.shopItem.delete({
@@ -392,6 +413,11 @@ export class ShopService {
     if (item.description) {
       description += ` - ${item.description}`;
     }
+    // Transaction.itemDescription is VarChar(500); name + variant + item
+    // description can run past that and 500 the whole purchase.
+    if (description.length > 500) {
+      description = `${description.slice(0, 499)}…`;
+    }
 
     if (!(await this.getShippingAddress(userId))) {
       throw new BadRequestException(
@@ -574,7 +600,7 @@ export class ShopService {
   }
 
   async getUserTransactions(userId: number) {
-    return this.prisma.transaction.findMany({
+    const transactions = await this.prisma.transaction.findMany({
       where: { userId },
       // Internal sync pointer — never exposed to regular users.
       omit: { airtableRecId: true },
@@ -595,6 +621,22 @@ export class ShopService {
       },
       orderBy: { createdAt: 'desc' },
     });
+    // Adjustment descriptions carry the acting admin's id and their reason
+    // (e.g. "clawback – suspected fraud"). Admins see those in the admin
+    // ledger; users just get a neutral label. Reviewer payouts share the
+    // kind but only describe the reviewer's own work, so they stay as-is.
+    return transactions.map((t) =>
+      t.kind === 'AdminAdjustment' &&
+      !t.itemDescription.startsWith('Reviewer payout')
+        ? {
+            ...t,
+            itemDescription:
+              t.cost < 0
+                ? 'Hours added by the Taiyaki team'
+                : 'Hours adjustment',
+          }
+        : t,
+    );
   }
 
   async getAllTransactions(shopId?: number) {
