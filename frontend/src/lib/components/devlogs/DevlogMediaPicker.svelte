@@ -295,8 +295,8 @@
 		text-align: center;
 		text-decoration: none;
 		font-size: 15px;
-		background: rgb(255 255 255 / 0.9);
-		color: var(--ink);
+		background: var(--danger);
+		color: #fff;
 	}
 
 	.sr-only {
