@@ -287,14 +287,14 @@
 	/* sits inside the thumbnail's top-right corner, not on its edge */
 	.thumbs .remove {
 		position: absolute;
-		top: 5px;
-		right: 5px;
-		width: 24px;
-		height: 24px;
-		line-height: 22px;
+		top: 4px;
+		right: 4px;
+		width: 18px;
+		height: 18px;
+		line-height: 17px;
 		text-align: center;
 		text-decoration: none;
-		font-size: 20px;
+		font-size: 15px;
 		background: rgb(255 255 255 / 0.9);
 		color: var(--ink);
 	}
