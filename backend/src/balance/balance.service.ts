@@ -161,6 +161,21 @@ export class BalanceService {
     ineligibleMessage = 'You must be verified eligible to complete this action',
     opts?: { allowAgedOut?: boolean },
   ): Promise<void> {
+    if (!(await this.isEligible(userId, context, opts))) {
+      throw new BadRequestException(ineligibleMessage);
+    }
+  }
+
+  /**
+   * Same check as `verifyEligibility`, but answers instead of throwing when the
+   * user just isn't verified yet. Still throws when the lookup itself fails, so
+   * callers can tell "not verified" from "couldn't check".
+   */
+  async isEligible(
+    userId: number,
+    context: string,
+    opts?: { allowAgedOut?: boolean },
+  ): Promise<boolean> {
     const user = await this.prisma.user.findUnique({
       where: { userId },
       select: { email: true, birthday: true, ageOverride: true },
@@ -178,7 +193,7 @@ export class BalanceService {
       debugLog(
         `[${context}] User ${userId} has aged out of Hack Club — skipping IDV check (grandfathered)`,
       );
-      return;
+      return true;
     }
 
     const externalApiBaseUrl = this.configService.get<string>(
@@ -208,10 +223,11 @@ export class BalanceService {
         debugLog(
           `[${context}] User ${userId} (${user.email}) is not verified_eligible. Result: ${verificationData.result}`,
         );
-        throw new BadRequestException(ineligibleMessage);
+        return false;
       }
 
       debugLog(`[${context}] User ${userId} verification check passed`);
+      return true;
     } catch (error) {
       if (error instanceof BadRequestException) {
         throw error;

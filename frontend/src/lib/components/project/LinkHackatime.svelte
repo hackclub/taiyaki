@@ -79,7 +79,6 @@
 	<a href="/app?window=project&project={projectId}" class="tk-back">← back to project</a>
 
 	<h1>Link Hackatime</h1>
-	<p>Pick the Hackatime projects that track time for this project.</p>
 
 	{#if $editDataStore.loading}
 		<p>Loading…</p>

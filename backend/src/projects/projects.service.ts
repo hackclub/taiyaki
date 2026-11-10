@@ -5,7 +5,6 @@ import {
   BadRequestException,
   ConflictException,
   HttpException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { CreateProjectDto } from './dto/create-project.dto';
@@ -25,6 +24,33 @@ import { BalanceService } from '../balance/balance.service';
 import { AUDIT_ACTIONS } from '../submission-approval/audit-actions';
 import { calculateAge, isAgedOut } from '../utils/age';
 import { isOwnYsws } from '../utils/ysws';
+import { Prisma } from '../../generated/prisma/client';
+import {
+  ShipCheckResponse,
+  ShipIssue,
+  ShipIssueCode,
+} from './response/project.response';
+
+// The latest submission, as the ship gates and createSubmission's fraud /
+// reviewer-ping logic need it.
+const PRIOR_SUBMISSION_SELECT = {
+  submissionId: true,
+  approvalStatus: true,
+  reviewPassed: true,
+  silentReject: true,
+  hackatimeHours: true,
+  reviewedBy: true,
+} satisfies Prisma.SubmissionSelect;
+
+type ShipGates = {
+  // status is what submit throws with; the ship check drops it
+  issues: (ShipIssue & { status: number })[];
+  trackedHours: number | null;
+  requiredHours: number | null;
+  priorSubmission: Prisma.SubmissionGetPayload<{
+    select: typeof PRIOR_SUBMISSION_SELECT;
+  }> | null;
+};
 
 @Injectable()
 export class ProjectsService {
@@ -441,168 +467,14 @@ export class ProjectsService {
       throw new ForbiddenException('Access denied');
     }
 
-    if (project.permReject) {
-      throw new ForbiddenException(
-        'This project has been permanently rejected. See your project page for the reviewer feedback.',
-      );
+    const gates = await this.evaluateShipGates(project, userId, true);
+    if (gates.issues.length > 0) {
+      const { status, message } = gates.issues[0];
+      throw new HttpException(message, status);
     }
-
-    // Check if submissions are globally frozen. A total freeze blocks everyone;
-    // a regular freeze blocks everyone except whitelisted users.
-    const globalSettings = await this.prisma.globalSettings.findUnique({
-      where: { id: 'global' },
-    });
-    if (globalSettings?.totalSubmissionsFrozen) {
-      throw new ForbiddenException(
-        'Submissions are currently frozen. Please try again later.',
-      );
-    }
-    if (
-      globalSettings?.submissionsFrozen &&
-      !(globalSettings.submissionWhitelist ?? []).includes(userId)
-    ) {
-      throw new ForbiddenException(
-        'Submissions are currently frozen. Please try again later.',
-      );
-    }
-
-    // Validate required user fields
-    const user = project.user;
-    if (!user.firstName || !user.lastName || !user.email || !user.birthday) {
-      throw new ForbiddenException(
-        'User profile incomplete. Please complete your profile first.',
-      );
-    }
-
-    if (
-      !user.addressLine1 ||
-      !user.city ||
-      !user.state ||
-      !user.country ||
-      !user.zipCode
-    ) {
-      throw new ForbiddenException(
-        "Oops! Looks like your address didn't get set. Please re-link your Hack Club Account.",
-      );
-    }
-
-    // Aged-out users (19+) can still ship projects that existed before their
-    // 19th birthday; only projects started after aging out are blocked.
-    if (isAgedOut(user.birthday, user.ageOverride)) {
-      const nineteenthBirthday = new Date(user.birthday);
-      nineteenthBirthday.setFullYear(nineteenthBirthday.getFullYear() + 19);
-      if (project.createdAt >= nineteenthBirthday) {
-        throw new ForbiddenException(
-          'This project was created after you aged out of Hack Club, so it can no longer be shipped.',
-        );
-      }
-    }
-
-    // IDV gate: submitting requires a verified-eligible identity through Hack
-    // Club Auth (same check as shop purchases), unless an
-    // admin set bypassIdv on the user. Aged-out users are grandfathered past
-    // it — the external check fails at 19+ and would block shipping projects
-    // they created while eligible.
-    if (!user.bypassIdv) {
-      await this.balanceService.verifyEligibility(
-        userId,
-        'Project Submission',
-        'You must verify your identity through Hack Club Auth (auth.hackclub.com) before submitting.',
-        { allowAgedOut: true },
-      );
-    }
-
-    if (!user.hackatimeAccount) {
-      throw new BadRequestException('No Hackatime account linked to this user');
-    }
-
-    // Validate required project fields
-    if (
-      !project.projectTitle ||
-      !project.description ||
-      project.nowHackatimeHours === null ||
-      project.nowHackatimeHours === undefined ||
-      !project.playableUrl ||
-      !project.repoUrl ||
-      !project.readmeUrl ||
-      !project.screenshotUrl ||
-      !project.nowHackatimeProjects ||
-      project.nowHackatimeProjects.length === 0
-    ) {
-      throw new ForbiddenException(
-        'Project incomplete. Please complete all required project fields first.',
-      );
-    }
-
-    // Hackatime being down (or returning something unexpected) used to surface
-    // as a bare 500 on the ship form; say what happened instead.
-    let recalculatedHours: number;
-    try {
-      recalculatedHours = await this.hackatimeService.calculateProjectHours(
-        user,
-        project.nowHackatimeProjects,
-      );
-    } catch (err) {
-      if (err instanceof HttpException) throw err;
-      throw new ServiceUnavailableException(
-        "We couldn't reach Hackatime to check your hours. Please try again in a minute.",
-      );
-    }
-
-    // Inspect the most recent prior submission to gate eligibility and decide
-    // whether this resubmission needs fresh fraud review.
-    //
-    // Resubmit rules:
-    //   - none                            → allow (first submission)
-    //   - approved                        → allow, clear joe* + re-submit to fraud
-    //   - rejected + silentReject=true    → fraud-indicted, user sees it as pending → block
-    //   - rejected (normal), no new hours → reviewer-rejected, allow, reuse joe*
-    //   - rejected (normal), new hours    → allow, clear joe* + re-submit to fraud
-    //   - pending                         → block (still in flight)
-    const priorSubmission = await this.prisma.submission.findFirst({
-      where: { projectId },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        submissionId: true,
-        approvalStatus: true,
-        reviewPassed: true,
-        silentReject: true,
-        hackatimeHours: true,
-        reviewedBy: true,
-      },
-    });
-
+    const { priorSubmission } = gates;
+    const recalculatedHours = gates.trackedHours;
     const isResubmission = !!priorSubmission;
-    if (priorSubmission) {
-      const blocked =
-        priorSubmission.approvalStatus === 'pending' ||
-        priorSubmission.silentReject;
-      if (blocked) {
-        throw new BadRequestException('You have a pending submission.');
-      }
-    }
-
-    // Hour gate: first ship requires ≥3h; a reship of an approved project
-    // requires ≥3h beyond that approved submission's snapshotted hours. The
-    // +3 only applies when the latest submission is approved — after a normal
-    // reviewer rejection it was already enforced when the rejected submission
-    // was created (or that submission predates the gate), and the resubmit
-    // rules above explicitly allow rejected resubmissions with no new hours.
-    // Hardware projects are exempt: their effort isn't captured by tracked
-    // Hackatime hours, so the minimum-hours gate doesn't apply to them.
-    const isHardware = project.projectType === 'hardware';
-    const approvedBaseline =
-      priorSubmission?.approvalStatus === 'approved'
-        ? (priorSubmission.hackatimeHours ?? 0)
-        : null;
-    const requiredHours = (approvedBaseline ?? 0) + 3;
-    if (!isHardware && recalculatedHours < requiredHours) {
-      throw new BadRequestException(
-        approvedBaseline !== null
-          ? `You need at least ${requiredHours.toFixed(1)} tracked hours to reship (3 more than your last approved submission's ${approvedBaseline.toFixed(1)}h). You currently have ${recalculatedHours.toFixed(1)}h.`
-          : `You need at least 3 tracked hours to ship. You currently have ${recalculatedHours.toFixed(1)}h.`,
-      );
-    }
 
     // Reuse the prior fraud outcome only when the prior submission was
     // reviewer-rejected AND no new hackatime hours have been logged since.
@@ -751,6 +623,280 @@ export class ProjectsService {
     }
 
     return this.scopeSubmissionForUser(submission);
+  }
+
+  /**
+   * What would stop this project from shipping right now. The ship form calls
+   * this up front so students find out about a missing address, unverified
+   * ID, a freeze or a pending submission before they fill everything in,
+   * instead of on the last click.
+   */
+  async getShipCheck(
+    projectId: number,
+    userId: number,
+  ): Promise<ShipCheckResponse> {
+    const project = await this.prisma.project.findUnique({
+      where: { projectId },
+      include: { user: true },
+    });
+
+    if (!project || project.deletedAt) {
+      throw new NotFoundException('Project not found');
+    }
+    if (project.userId !== userId) {
+      throw new ForbiddenException('Access denied');
+    }
+
+    const { issues, trackedHours, requiredHours } =
+      await this.evaluateShipGates(project, userId, false);
+    return {
+      issues: issues.map(({ code, message }) => ({ code, message })),
+      trackedHours,
+      requiredHours,
+    };
+  }
+
+  /**
+   * Every gate a submission has to pass, in the order `createSubmission`
+   * enforces them. Submit stops at the first issue and throws it as-is (same
+   * status and message as before this was pulled out); the ship check keeps
+   * going and returns them all. Keeping both on this one function is what
+   * stops the form and the endpoint from disagreeing.
+   */
+  private async evaluateShipGates(
+    project: Prisma.ProjectGetPayload<{ include: { user: true } }>,
+    userId: number,
+    stopAtFirst: boolean,
+  ): Promise<ShipGates> {
+    const issues: ShipGates['issues'] = [];
+    const result: ShipGates = {
+      issues,
+      trackedHours: null,
+      requiredHours: null,
+      priorSubmission: null,
+    };
+    // true once we've collected the first issue and the caller only wants that
+    const add = (code: ShipIssueCode, status: number, message: string) => {
+      issues.push({ code, status, message });
+      return stopAtFirst;
+    };
+
+    if (project.permReject) {
+      if (
+        add(
+          'perm_rejected',
+          403,
+          'This project has been permanently rejected. See your project page for the reviewer feedback.',
+        )
+      )
+        return result;
+    }
+
+    // A total freeze blocks everyone; a regular freeze blocks everyone except
+    // whitelisted users.
+    const globalSettings = await this.prisma.globalSettings.findUnique({
+      where: { id: 'global' },
+    });
+    if (
+      globalSettings?.totalSubmissionsFrozen ||
+      (globalSettings?.submissionsFrozen &&
+        !(globalSettings.submissionWhitelist ?? []).includes(userId))
+    ) {
+      if (
+        add(
+          'frozen',
+          403,
+          'Submissions are currently frozen. Please try again later.',
+        )
+      )
+        return result;
+    }
+
+    const user = project.user;
+    if (!user.firstName || !user.lastName || !user.email || !user.birthday) {
+      if (
+        add(
+          'profile',
+          403,
+          'User profile incomplete. Please complete your profile first.',
+        )
+      )
+        return result;
+    }
+
+    if (
+      !user.addressLine1 ||
+      !user.city ||
+      !user.state ||
+      !user.country ||
+      !user.zipCode
+    ) {
+      if (
+        add(
+          'address',
+          403,
+          "Oops! Looks like your address didn't get set. Please re-link your Hack Club Account.",
+        )
+      )
+        return result;
+    }
+
+    // Aged-out users (19+) can still ship projects that existed before their
+    // 19th birthday; only projects started after aging out are blocked.
+    if (user.birthday && isAgedOut(user.birthday, user.ageOverride)) {
+      const nineteenthBirthday = new Date(user.birthday);
+      nineteenthBirthday.setFullYear(nineteenthBirthday.getFullYear() + 19);
+      if (project.createdAt >= nineteenthBirthday) {
+        if (
+          add(
+            'aged_out',
+            403,
+            'This project was created after you aged out of Hack Club, so it can no longer be shipped.',
+          )
+        )
+          return result;
+      }
+    }
+
+    // IDV gate: submitting requires a verified-eligible identity through Hack
+    // Club Auth (same check as shop purchases), unless an admin set bypassIdv
+    // on the user. Aged-out users are grandfathered past it — the external
+    // check fails at 19+ and would block shipping projects they created while
+    // eligible.
+    if (!user.bypassIdv) {
+      let eligible: boolean | null;
+      let lookupError = 'Failed to verify eligibility. Please try again later.';
+      try {
+        eligible = await this.balanceService.isEligible(
+          userId,
+          'Project Submission',
+          { allowAgedOut: true },
+        );
+      } catch (err) {
+        eligible = null;
+        if (err instanceof HttpException) lookupError = err.message;
+      }
+      if (eligible === false) {
+        if (
+          add(
+            'idv',
+            400,
+            'You must verify your identity through Hack Club Auth (auth.hackclub.com) before submitting.',
+          )
+        )
+          return result;
+      } else if (eligible === null) {
+        if (add('idv_unavailable', 400, lookupError)) return result;
+      }
+    }
+
+    if (!user.hackatimeAccount) {
+      if (add('no_hackatime', 400, 'No Hackatime account linked to this user'))
+        return result;
+    }
+
+    if (
+      !project.projectTitle ||
+      !project.description ||
+      project.nowHackatimeHours === null ||
+      project.nowHackatimeHours === undefined ||
+      !project.playableUrl ||
+      !project.repoUrl ||
+      !project.readmeUrl ||
+      !project.screenshotUrl ||
+      !project.nowHackatimeProjects ||
+      project.nowHackatimeProjects.length === 0
+    ) {
+      if (
+        add(
+          'incomplete',
+          403,
+          'Project incomplete. Please complete all required project fields first.',
+        )
+      )
+        return result;
+    }
+
+    // Hackatime being down (or returning something unexpected) used to surface
+    // as a bare 500 on the ship form; say what happened instead. Hackatime's
+    // own 4xx (e.g. stats lookup denied) keeps its status and message.
+    if (user.hackatimeAccount && project.nowHackatimeProjects?.length) {
+      try {
+        result.trackedHours = await this.hackatimeService.calculateProjectHours(
+          user,
+          project.nowHackatimeProjects,
+        );
+      } catch (err) {
+        const known = err instanceof HttpException;
+        if (
+          add(
+            'hackatime_unavailable',
+            known ? err.getStatus() : 503,
+            known
+              ? err.message
+              : "We couldn't reach Hackatime to check your hours. Please try again in a minute.",
+          )
+        )
+          return result;
+      }
+    }
+
+    // Inspect the most recent prior submission to gate eligibility and decide
+    // whether this resubmission needs fresh fraud review.
+    //
+    // Resubmit rules:
+    //   - none                            → allow (first submission)
+    //   - approved                        → allow, clear joe* + re-submit to fraud
+    //   - rejected + silentReject=true    → fraud-indicted, user sees it as pending → block
+    //   - rejected (normal), no new hours → reviewer-rejected, allow, reuse joe*
+    //   - rejected (normal), new hours    → allow, clear joe* + re-submit to fraud
+    //   - pending                         → block (still in flight)
+    const priorSubmission = await this.prisma.submission.findFirst({
+      where: { projectId: project.projectId },
+      orderBy: { createdAt: 'desc' },
+      select: PRIOR_SUBMISSION_SELECT,
+    });
+    result.priorSubmission = priorSubmission;
+
+    if (
+      priorSubmission &&
+      (priorSubmission.approvalStatus === 'pending' ||
+        priorSubmission.silentReject)
+    ) {
+      if (add('pending', 400, 'You have a pending submission.')) return result;
+    }
+
+    // Hour gate: first ship requires ≥3h; a reship of an approved project
+    // requires ≥3h beyond that approved submission's snapshotted hours. The
+    // +3 only applies when the latest submission is approved — after a normal
+    // reviewer rejection it was already enforced when the rejected submission
+    // was created (or that submission predates the gate), and the resubmit
+    // rules above explicitly allow rejected resubmissions with no new hours.
+    // Hardware projects are exempt: their effort isn't captured by tracked
+    // Hackatime hours, so the minimum-hours gate doesn't apply to them.
+    if (project.projectType !== 'hardware') {
+      const approvedBaseline =
+        priorSubmission?.approvalStatus === 'approved'
+          ? (priorSubmission.hackatimeHours ?? 0)
+          : null;
+      const requiredHours = (approvedBaseline ?? 0) + 3;
+      result.requiredHours = requiredHours;
+      const hours = result.trackedHours;
+      if (hours !== null && hours < requiredHours) {
+        if (
+          add(
+            'hours',
+            400,
+            approvedBaseline !== null
+              ? `You need at least ${requiredHours.toFixed(1)} tracked hours to reship (3 more than your last approved submission's ${approvedBaseline.toFixed(1)}h). You currently have ${hours.toFixed(1)}h.`
+              : `You need at least 3 tracked hours to ship. You currently have ${hours.toFixed(1)}h.`,
+          )
+        )
+          return result;
+      }
+    }
+
+    return result;
   }
 
   /**

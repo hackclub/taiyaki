@@ -96,6 +96,7 @@ User-facing project creation, editing, submission, and Hackatime linking.
 | PUT | `/auth/:id` | User | Update project fields |
 | DELETE | `/auth/:id` | User | Delete project (only if no submissions) |
 | POST | `/auth/submissions` | User | Submit project for review |
+| GET | `/auth/:id/ship-check` | User | Every gate submit would fail right now, as `{ code, message }` issues in submit's order, plus `trackedHours` / `requiredHours`. Same function as submit (`evaluateShipGates`), so they can't disagree. Throttled to 20/min since it calls Hack Club Auth and Hackatime |
 | GET | `/auth/:id/submissions` | User | Get project's submissions |
 | PUT | `/auth/:id/hackatime-projects` | User | Link Hackatime projects |
 | GET | `/auth/:id/hackatime-projects` | User | Get linked projects with hours |
