@@ -58,9 +58,10 @@
 	async function handleReauth() {
 		reauthing = true;
 		// Come back to this step, not a bare dashboard: the ship window is page
-		// state, so the address bar alone (/app) would lose it.
+		// state, so the address bar alone (/app) would lose it. forShipping asks
+		// Hack Club Auth for the address and birthday, which sign-in leaves out.
 		const { data } = await api.POST('/api/user/auth/sync', {
-			body: { redirectPath: `/app?window=ship&project=${projectId}&step=personal` },
+			body: { redirectPath: `/app?window=ship&project=${projectId}&step=personal`, forShipping: true },
 		});
 		if (data) {
 			try {

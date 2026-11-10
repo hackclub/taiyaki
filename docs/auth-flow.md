@@ -35,9 +35,9 @@ App Layout (frontend or admin)
 
 **Provider**: Hack Club Auth (`https://auth.hackclub.com`)
 
-**Scopes requested**: `openid email name profile phone birthdate address verification_status slack_id basic_info`
+**Scopes requested**: `HACKCLUB_OAUTH_SCOPES` if set (prod trims it to `openid email name profile verification_status slack_id`, so signing up doesn't ask for an address or birthday), otherwise `openid email name profile phone birthdate address verification_status slack_id basic_info`.
 
-All of these have to be enabled on the Taiyaki app in Hack Club Auth, and `HACKCLUB_OAUTH_SCOPES` (if set) has to include them too, since it replaces this list. Without `birthdate` and `address` nobody can ship: the ship check needs both, and a re-auth just comes back with nothing. When a login comes back without either, the backend logs `[Auth] HCA sent no … (granted scopes: …)` with what HCA actually granted.
+**Shipping scopes**: shipping needs the address and birthday, so the ship step's re-auth (`POST /api/user/auth/sync` with `forShipping: true`) adds `birthdate address phone basic_info` to whatever login asks for. Hack Club Auth shows its consent screen for them the first time. Later plain logins ask for less again; the callback only overwrites the birthday and address when the claims are present, so the stored ones stay. All of these scopes have to be enabled on the Taiyaki app in Hack Club Auth. When a ship re-auth comes back without the birthday or address, the backend logs `[Auth] ship re-auth: HCA sent no … (granted scopes: …)`. The shop's "refresh from Hack Club" re-auth doesn't send `forShipping`.
 
 ### State Token
 
@@ -46,7 +46,7 @@ The login URL includes a signed state token to prevent CSRF:
 - **Signing**: HMAC-SHA256 using `STATE_SECRET` env var, compared in constant time
 - **Encoding**: base64url
 - **TTL**: 10 minutes
-- **Payload**: `{ referralCode, timestamp, redirectPath, utmSource, nonce }`
+- **Payload**: `{ referralCode, timestamp, redirectPath, utmSource, nonce, shipScopes }` (`shipScopes` marks a ship re-auth, for the missing-claims log)
 
 The callback verifies the signature and checks the timestamp hasn't expired before proceeding.
 
