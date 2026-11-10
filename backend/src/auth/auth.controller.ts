@@ -262,12 +262,20 @@ export class AuthController {
   @ApiOkResponse({ type: AuthUrlResponse })
   @ApiBody({
     required: false,
-    schema: { type: 'object', properties: { redirectPath: { type: 'string' } } },
+    schema: {
+      type: 'object',
+      properties: {
+        redirectPath: { type: 'string' },
+        // the ship step's re-auth also asks for birthdate, address, phone and
+        // basic_info, which plain login leaves out
+        forShipping: { type: 'boolean' },
+      },
+    },
   })
   async syncHcaData(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-    @Body() body: { redirectPath?: string },
+    @Body() body: { redirectPath?: string; forShipping?: boolean },
   ): Promise<AuthUrlResponse> {
     const nonce = newOAuthNonce();
     const result = this.authService.getAuthUrl(
@@ -275,6 +283,8 @@ export class AuthController {
       req.user.email,
       undefined,
       body?.redirectPath,
+      undefined,
+      body?.forShipping === true,
     );
     setOAuthNonceCookie(res, HCA_NONCE_COOKIE, HCA_CALLBACK_PATH, nonce);
     return result;
