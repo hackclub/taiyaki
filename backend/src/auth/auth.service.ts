@@ -11,7 +11,7 @@ import { AirtableService } from '../airtable/airtable.service';
 import { SlackService } from '../slack/slack.service';
 import { SlackChannelsService } from '../slack-channels/slack-channels.service';
 import { StreakService } from '../streaks/streak.service';
-import { isAgedOut } from '../utils/age';
+import { isAgedOut, isHackClubEmail } from '../utils/age';
 import { Role } from './enums/role.enum';
 
 import { createHmac } from 'crypto';
@@ -371,16 +371,15 @@ export class AuthService {
     ];
     // Hack Club staff sign in with their @hackclub.com address, whatever
     // their age.
-    const isHackClubEmail =
-      claims.email_verified !== false &&
-      /@hackclub\.com$/i.test((claims.email ?? '').trim());
+    const hackClubStaff =
+      claims.email_verified !== false && isHackClubEmail(claims.email);
     // Only gate first-time signups. Users who joined while eligible but have
     // since aged out of Hack Club must still be able to log in so they can
     // ship their pre-existing projects and spend their balance.
     if (
       claims.ysws_eligible === false &&
       isNewUser &&
-      !isHackClubEmail &&
+      !hackClubStaff &&
       !user.roles.some((r) => yswsExemptRoles.includes(r))
     ) {
       throw new ForbiddenException('You are not eligible for YSWS.');
@@ -876,7 +875,10 @@ export class AuthService {
       timezone: user.timezone ?? null,
     });
 
-    const agedOut = isAgedOut(user.birthday, user.ageOverride);
+    // Drives the "aged out" notice on the new-project form, so Hack Club
+    // emails (who can start projects at any age) never see it.
+    const agedOut =
+      isAgedOut(user.birthday, user.ageOverride) && !isHackClubEmail(user.email);
 
     return {
       ...userWithoutAddress,

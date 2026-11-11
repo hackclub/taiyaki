@@ -22,7 +22,7 @@ import { HackatimeService } from '../hackatime/hackatime.service';
 import { SlackService } from '../slack/slack.service';
 import { BalanceService } from '../balance/balance.service';
 import { AUDIT_ACTIONS } from '../submission-approval/audit-actions';
-import { calculateAge, isAgedOut } from '../utils/age';
+import { calculateAge, isAgedOut, isHackClubEmail } from '../utils/age';
 import { isOwnYsws } from '../utils/ysws';
 import { Prisma } from '../../generated/prisma/client';
 import {
@@ -224,14 +224,17 @@ export class ProjectsService {
     // ship them, but starting fresh ones is reserved for current members.
     const creator = await this.prisma.user.findUnique({
       where: { userId },
-      select: { birthday: true, ageOverride: true },
+      select: { birthday: true, ageOverride: true, email: true },
     });
 
     if (!creator) {
       throw new NotFoundException('User not found');
     }
 
-    if (isAgedOut(creator.birthday, creator.ageOverride)) {
+    if (
+      isAgedOut(creator.birthday, creator.ageOverride) &&
+      !isHackClubEmail(creator.email)
+    ) {
       throw new ForbiddenException(
         "You've aged out of Hack Club, so you can't start new projects. You can still finish and ship the projects you already created.",
       );
@@ -743,7 +746,12 @@ export class ProjectsService {
 
     // Aged-out users (19+) can still ship projects that existed before their
     // 19th birthday; only projects started after aging out are blocked.
-    if (user.birthday && isAgedOut(user.birthday, user.ageOverride)) {
+    // Hack Club emails can ship any project, at any age.
+    if (
+      user.birthday &&
+      isAgedOut(user.birthday, user.ageOverride) &&
+      !isHackClubEmail(user.email)
+    ) {
       const nineteenthBirthday = new Date(user.birthday);
       nineteenthBirthday.setFullYear(nineteenthBirthday.getFullYear() + 19);
       if (project.createdAt >= nineteenthBirthday) {
