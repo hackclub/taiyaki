@@ -27,7 +27,7 @@ email; the route looks up the email first and returns `409` for a repeat.
 | Field name | Airtable type | Source |
 |---|---|---|
 | Email | Email (primary) | form input, lowercased |
-| Loops List - Taiyaki | Formula | Loops mailing-list id; not written by code |
+| Old Loops list (moved to Users) | Formula | the Loops mailing-list id. Renamed so Loops no longer syncs from RSVPs; the live column is on [Users](#users) |
 | Source | Long text | `?ref=`, `?source=` or `utm_source`, else `direct` |
 | Medium | Long text | `utm_medium` |
 | Campaign | Long text | `utm_campaign` |
@@ -63,14 +63,16 @@ listed here. Add a row by hand to keep someone out of a channel.
 ## Users
 
 Lifecycle and engagement table: one row per platform user, looked up by email.
-The `Loops - *` dates feed Loops contact properties. Each one is set once and
-never overwritten.
+This is the table Loops syncs from: `Loops List - Taiyaki` puts every row on the
+Taiyaki mailing list, and the `Loops - *` dates feed Loops contact properties.
+Each date is set once and never overwritten.
 
 | Field name | Airtable type | Source |
 |---|---|---|
 | Email | Email (primary) | `user.email` (lookup key) |
 | Taiyaki User ID | Number, integer | `user.userId` |
 | Referral Code | Single line text | `user.referralCode` |
+| Loops List - Taiyaki | Formula | `"cmv8gbiun01fs0jyo2gkteq57"`, the Loops mailing-list id; not written by code |
 | Loops - taiyakiSignUpAt | Date | sign-up, or the pre-auth email step |
 | Loops - taiyakiAuthedWithHCA | Date | first completed Hack Club Auth login |
 | Loops - taiyakiOnboardingCompletedAt | Date | onboarding completed |
