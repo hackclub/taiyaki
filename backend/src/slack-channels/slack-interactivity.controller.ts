@@ -4,11 +4,10 @@ import {
   Post,
   RawBodyRequest,
   Req,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { Request } from 'express';
-import { createHmac, timingSafeEqual } from 'crypto';
 import { Public } from '../auth/public.decorator';
+import { verifySlackSignature } from './slack-signature';
 import {
   REMOVE_ACTION_ID,
   SlackChannelsService,
@@ -32,7 +31,7 @@ export class SlackInteractivityController {
 
   @Post()
   async handle(@Req() req: RawBodyRequest<Request>) {
-    this.verifySignature(req);
+    verifySlackSignature(req);
 
     const body = req.body as Record<string, string> | undefined;
     const raw = body?.payload;
@@ -107,33 +106,4 @@ export class SlackInteractivityController {
     return `https://hooks.slack.com/actions/${team}/${id}/${token}`;
   }
 
-  private verifySignature(req: RawBodyRequest<Request>) {
-    const signingSecret = process.env.SLACK_SIGNING_SECRET;
-    if (!signingSecret) {
-      throw new UnauthorizedException('Slack signing secret not configured');
-    }
-
-    const timestamp = req.header('x-slack-request-timestamp');
-    const signature = req.header('x-slack-signature');
-    const rawBody = req.rawBody?.toString('utf8');
-
-    if (!timestamp || !signature || !rawBody) {
-      throw new UnauthorizedException('Missing Slack signature headers');
-    }
-
-    const ts = Number(timestamp);
-    if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 60 * 5) {
-      throw new UnauthorizedException('Slack request timestamp out of range');
-    }
-
-    const base = `v0:${timestamp}:${rawBody}`;
-    const expected =
-      'v0=' + createHmac('sha256', signingSecret).update(base).digest('hex');
-
-    const a = Buffer.from(expected);
-    const b = Buffer.from(signature);
-    if (a.length !== b.length || !timingSafeEqual(a, b)) {
-      throw new UnauthorizedException('Invalid Slack signature');
-    }
-  }
 }

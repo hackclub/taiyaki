@@ -10,6 +10,7 @@ documented in [`docs/airtable-sync.md`](../docs/airtable-sync.md).
 |---|---|---|---|
 | [RSVPs](#rsvps) | `tblv8W531DjQp3zTp` | RSVP site on `main` (`/api/rsvp`) | `AIRTABLE_TABLE` |
 | [Slack Members](#slack-members) | `tbltR5svYz474JgsR` | RSVP site on `main` (`/api/rsvp`, `/api/slack/events`) | `SLACK_MEMBERS_TABLE` |
+| [Slack Left](#slack-left) | `tblGgmAwg6r5cIqG9` | backend `SlackLeftService` (`/api/slack/events`) | `SLACK_LEFT_TABLE` (name, default `Slack Left`) |
 | [Users](#users) | `tbllA6fQqE20YQ2rS` | backend `AirtableService` | `YSWS_USERS_TABLE_ID` |
 | [Approved Projects](#approved-projects) | `tblvhjDHvC2h8GpMa` | backend `AirtableService` | `YSWS_APPROVED_PROJECTS_TABLE_ID` |
 | [Transactions](#transactions) | `tbluR4S2Cdro2AQbc` | backend `AirtableService` | `YSWS_TRANSACTIONS_TABLE_ID` |
@@ -44,6 +45,20 @@ someone is in here they're never auto-added again, so leaving a channel sticks.
 | Name | Single line text | Slack handle |
 | Via | Single select | `rsvp`, `join`, `existing` or `backfill` (written with `typecast`) |
 | Added At | Date, include time | when the bot added them |
+
+## Slack Left
+
+One row per person per Taiyaki channel they've left. The backend adds a row
+when Slack sends `member_left_channel` for one of `SLACK_CHANNEL_IDS`, and
+deletes it when they rejoin that channel. Onboarding invites skip any channel
+listed here. Add a row by hand to keep someone out of a channel.
+
+| Field name | Airtable type | Source |
+|---|---|---|
+| Slack ID | Single line text (primary) | Slack user id |
+| Name | Single line text | Slack display name |
+| Left At | Date, include time | when they left (updated if they leave again) |
+| Channel | Single select | `#channel-name` (new names added with `typecast`) |
 
 ## Users
 

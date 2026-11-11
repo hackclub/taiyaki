@@ -359,6 +359,33 @@ export class SlackService {
     return result;
   }
 
+  /** A channel's name without the `#`, or null if Slack won't say. */
+  async getChannelName(channelId: string): Promise<string | null> {
+    if (!this.botToken || !channelId) return null;
+
+    try {
+      const response = await fetch(
+        `https://slack.com/api/conversations.info?channel=${encodeURIComponent(channelId)}`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${this.botToken}`,
+            'Content-Type': 'application/json',
+          },
+        },
+      );
+      const data = await response.json();
+      if (!data.ok) {
+        console.error(`Failed to fetch channel ${channelId}:`, data.error);
+        return null;
+      }
+      return data.channel?.name || null;
+    } catch (error) {
+      console.error('Error fetching Slack channel info:', error);
+      return null;
+    }
+  }
+
   async inviteUserToChannel(
     slackUserId: string,
     channelId: string,

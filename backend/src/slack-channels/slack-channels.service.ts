@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { SlackService } from '../slack/slack.service';
+import { SlackLeftService } from './slack-left.service';
 
 // The Taiyaki channels every player should be in, as comma-separated Slack
 // channel IDs in SLACK_CHANNEL_IDS (the same setting the RSVP site's bot uses).
@@ -20,6 +21,7 @@ export class SlackChannelsService {
   constructor(
     private prisma: PrismaService,
     private slack: SlackService,
+    private left: SlackLeftService,
   ) {}
 
   async inviteSingleUser(userId: number): Promise<void> {
@@ -58,9 +60,24 @@ export class SlackChannelsService {
       return { invited: 0, skipped: true, errors: 0 };
     }
 
+    // Never put someone back into a channel they chose to leave (Slack Left
+    // table). If Airtable can't be read, skip this run rather than risk it.
+    let left: Set<string>;
+    try {
+      left = await this.left.leftChannelIds(slackUserId, targetChannels);
+    } catch (err) {
+      console.error(
+        `[SlackChannels] user=${slackUserId} skipped (couldn't read Slack Left):`,
+        err,
+      );
+      return { invited: 0, skipped: true, errors: 1 };
+    }
+
     let errors = 0;
     let invited = 0;
     for (const channelId of targetChannels) {
+      if (left.has(channelId)) continue;
+
       const result = await this.slack.inviteUserToChannel(
         slackUserId,
         channelId,
