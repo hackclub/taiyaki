@@ -12,6 +12,7 @@ declare global {
 				| 'projects'
 				| 'guides'
 				| 'shop'
+				| 'shop-item'
 				| 'refer'
 				| 'new-project'
 				| 'project'
@@ -22,6 +23,8 @@ declare global {
 				| 'community';
 			// Which project the project, edit, hackatime and ship windows show.
 			projectId?: number;
+			// Which item the shop-item window shows.
+			itemId?: number;
 			// Which step the ship window is on.
 			step?: 'presubmit' | 'project' | 'personal' | 'finish';
 			// Which step an onboarding page is on (0 is the first). Set with a

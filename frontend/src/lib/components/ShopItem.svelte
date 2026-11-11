@@ -1,16 +1,17 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/state';
+	import { pushState } from '$app/navigation';
 	import { api } from '#lib/api/index.ts';
 	import type { components } from '#lib/api/index.ts';
 
 	type ShopItem = components['schemas']['ShopItemResponse'];
 	type ShippingAddress = components['schemas']['ShippingAddressResponse'];
 
+	// Shown in a dashboard window; the old /app/shop/[itemId] address redirects there.
+	let { itemId }: { itemId: number } = $props();
+
 	const MAX_QUANTITY = 50;
 	const ORDER_NOTES_MAX = 1000;
-
-	const itemId = $derived(Number(page.params.itemId));
 
 	let item = $state<ShopItem | null>(null);
 	let balance = $state<number | null>(null);
@@ -129,7 +130,8 @@
 	async function refreshFromHackClub() {
 		refreshing = true;
 		const { data } = await api.POST('/api/user/auth/sync', {
-			body: { redirectPath: window.location.pathname },
+			// come back to this item's window, not the bare dashboard
+			body: { redirectPath: `/app?window=shop-item&item=${itemId}` },
 		});
 		if (data) {
 			window.location.href = data.url;
@@ -175,10 +177,16 @@
 			purchasing = false;
 		}
 	}
+
+	function backToShop(e: MouseEvent) {
+		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+		e.preventDefault();
+		pushState('', { window: 'shop' });
+	}
 </script>
 
-<div class="tk-paper">
-	<a href="/app?window=shop" class="tk-button tk-button--ghost">back to shop</a>
+<div>
+	<a href="/app?window=shop" class="tk-button tk-button--ghost" onclick={backToShop}>back to shop</a>
 
 	<h1>{item ? item.name : 'Shop item'}</h1>
 

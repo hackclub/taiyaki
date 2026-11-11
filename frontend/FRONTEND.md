@@ -39,7 +39,7 @@ frontend/src/
 │           │           └── finish/     # Summary, integrity agreement and submit
 │           ├── shop/
 │           │   ├── +page.ts        # Redirects to the dashboard's shop window (lib/components/ShopList.svelte)
-│           │   └── [itemId]/       # Item detail; Purchase shows an inline confirm step (address, order notes)
+│           │   └── [itemId]/       # Redirects to the dashboard's shop-item window (lib/components/ShopItem.svelte: item detail; Purchase shows an inline confirm step with address and order notes)
 │           ├── refer/              # Redirects to the dashboard's refer window (lib/components/ReferPanel.svelte)
 │           └── community/          # Redirects to the dashboard's community window (lib/components/CommunityEvents.svelte)
 │
@@ -105,7 +105,7 @@ The dashboard (`/app`) is a full-screen scene with no header and no scrolling: `
 
 - **Nav:** a drawn sidebar on the left (`lib/assets/hero/nav/outline.webp`, with `filled.webp` showing on hover and a name popping out to the right): projs, shop, guides and faq. It's capped by screen width too, so it stays small on phones.
 - **The sign** shows the username and bean balance, grows a little on hover, and opens the profile window (refer a friend, community, log out).
-- **Windows:** everything opens as a window over the scene: projects, new project, project, edit, Hackatime, ship steps, guides/faq, shop, refer, community and profile. Links use `/app?window=…&project=…&step=…`, which the dashboard swaps for page state. The old routes (`/app/projects`, `/app/shop`, `/app/refer`, …) redirect there.
+- **Windows:** everything opens as a window over the scene: projects, new project, project, edit, Hackatime, ship steps, guides/faq, shop, shop item, refer, community and profile. Links use `/app?window=…&project=…&item=…&step=…`, which the dashboard swaps for page state. The old routes (`/app/projects`, `/app/shop`, `/app/shop/[itemId]`, `/app/refer`, …) redirect there. Opening an item from the shop pushes its window over the shop, so closing it (or back) returns to the shop.
 
 Windows use `lib/components/Window.svelte`, a modal `<dialog>` framed with `lib/assets/hero/window.webp` via `border-image`, so the frame stretches to any size without distorting its border. Opening one calls `pushState` with `page.state.window` (typed in `app.d.ts`), so the back button closes it, as do Escape, the x button and clicking outside. Inside a window, the theme's blues become the frame's tan (`#e1b779`, its outline color) by overriding the sky color variables. `narrow` halves the width and `width` sets any other. Without `onclose` the window can't be closed: no x, no backdrop, and Escape does nothing.
 

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { pushState } from '$app/navigation';
 	import { api } from '#lib/api/index.ts';
 	import type { components } from '#lib/api/index.ts';
 
@@ -20,6 +21,14 @@
 		loadItems();
 		loadOrders();
 	});
+
+	// Opens the item in its own window on top of the shop, so back (or
+	// closing it) returns here. The href still works for a new tab.
+	function openItem(e: MouseEvent, itemId: number) {
+		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+		e.preventDefault();
+		pushState('', { window: 'shop-item', itemId });
+	}
 
 	async function loadItems() {
 		try {
@@ -100,7 +109,8 @@
 		{#each items as item (item.itemId)}
 			<svelte:element
 				this={item.isActive ? 'a' : 'div'}
-				href={item.isActive ? `/app/shop/${item.itemId}` : undefined}
+				href={item.isActive ? `/app?window=shop-item&item=${item.itemId}` : undefined}
+				onclick={item.isActive ? (e: MouseEvent) => openItem(e, item.itemId) : undefined}
 				class="tk-tile"
 				class:unavailable={!item.isActive}
 			>
