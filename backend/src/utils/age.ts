@@ -11,6 +11,12 @@ export function calculateAge(birthday: Date | string): number {
   return age;
 }
 
+// Hack Club staff use their @hackclub.com address. They can sign in, start
+// projects and ship them at any age.
+export function isHackClubEmail(email: string | null | undefined): boolean {
+  return /@hackclub\.com$/i.test((email ?? '').trim());
+}
+
 // Aged-out users keep grandfathered rights (shipping pre-existing projects,
 // spending their balance) even though Hack Club eligibility ends at 19.
 export function isAgedOut(
