@@ -462,8 +462,20 @@ Slack bot integration. No controller — used internally by other modules.
 - `sendDirectMessage(slackUserId, text, blocks?)` — open DM channel and post message
 - `notifySubmissionReview(slackUserId, project, status, hours, feedback)` — formatted review notification with emoji
 - `postToChannel(channelId, text, blocks?)` — post a message to a channel (bot must be a member)
+- `getChannelName(channelId)` — channel name without `#`
 
 Called by the Reviewer service on every submission status change.
+
+### Slack channels (`slack-channels/`)
+
+Taiyaki channel membership for `SLACK_CHANNEL_IDS`. Both endpoints are `@Public()` and check Slack's request signature with `SLACK_SIGNING_SECRET`.
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/api/slack/interactivity` | Slack signature | "Leave channels" button on onboarding DMs |
+| POST | `/api/slack/events` | Slack signature | Events API: answers `url_verification`; `member_left_channel` adds a row to the Airtable **Slack Left** table, `member_joined_channel` clears it. Replies at once and does the Airtable work afterwards. |
+
+Onboarding (`SlackChannelsService.inviteSingleUser`) skips anyone already in one of the channels, and never invites someone to a channel listed for them in Slack Left (`SlackLeftService`). If Slack Left can't be read, the invite is skipped. Table layout: `airtable/SCHEMA.md#slack-left`.
 
 **Reviewer channel pings** (`SLACK_REVIEW_NOTIFICATIONS_CHANNEL`):
 - On every reviewer verdict — `Reviewer.notifyReviewersChannelOfReview()`.
