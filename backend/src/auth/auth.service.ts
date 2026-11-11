@@ -369,12 +369,18 @@ export class AuthService {
       Role.EventViewer,
       Role.Superadmin,
     ];
+    // Hack Club staff sign in with their @hackclub.com address, whatever
+    // their age.
+    const isHackClubEmail =
+      claims.email_verified !== false &&
+      /@hackclub\.com$/i.test((claims.email ?? '').trim());
     // Only gate first-time signups. Users who joined while eligible but have
     // since aged out of Hack Club must still be able to log in so they can
     // ship their pre-existing projects and spend their balance.
     if (
       claims.ysws_eligible === false &&
       isNewUser &&
+      !isHackClubEmail &&
       !user.roles.some((r) => yswsExemptRoles.includes(r))
     ) {
       throw new ForbiddenException('You are not eligible for YSWS.');
