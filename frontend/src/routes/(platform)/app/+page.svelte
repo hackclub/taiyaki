@@ -17,6 +17,7 @@
 	import ShipFinish from '#lib/components/project/ShipFinish.svelte';
 	import ShipSteps from '#lib/components/project/ShipSteps.svelte';
 	import ShopList from '#lib/components/ShopList.svelte';
+	import ShopItem from '#lib/components/ShopItem.svelte';
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
@@ -28,6 +29,7 @@
 		'projects',
 		'guides',
 		'shop',
+		'shop-item',
 		'refer',
 		'new-project',
 		'project',
@@ -106,12 +108,14 @@
 		if (!name || !WINDOWS.includes(name)) return;
 		const id = Number(params.get('project')) || undefined;
 		if (PROJECT_WINDOWS.includes(name) && !id) return;
+		const itemId = Number(params.get('item')) || undefined;
+		if (name === 'shop-item' && !itemId) return;
 		// the integrity agreement used to be its own step; it's on submit now
 		const rawStep = params.get('step');
 		const stepParam = (rawStep === 'integrity' ? 'finish' : rawStep) as ShipStep | null;
 		const step = name === 'ship' ? (stepParam && SHIP_STEPS.includes(stepParam) ? stepParam : 'presubmit') : undefined;
 		replaceState('/app', {});
-		pushState('', { window: name, projectId: id, step });
+		pushState('', { window: name, projectId: id, itemId, step });
 	}
 
 	function open(e: MouseEvent, name: WindowName) {
@@ -243,6 +247,10 @@
 	</Window>
 {:else if openWindow === 'shop'}
 	<Window label="Shop" onclose={close}><ShopList /></Window>
+	{:else if openWindow === 'shop-item' && page.state.itemId}
+		{#key page.state.itemId}
+			<Window label="Shop item" onclose={close}><ShopItem itemId={page.state.itemId} /></Window>
+		{/key}
 {:else if openWindow === 'refer'}
 	<Window label="Refer a friend" narrow onclose={close}><ReferPanel /></Window>
 {:else if openWindow === 'community'}
