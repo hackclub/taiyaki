@@ -58,7 +58,7 @@ export class SlackEventsController {
       this.left
         .recordLeave(user, channel)
         .then(() =>
-          console.log(`[SlackEvents] left user=${user} channel=${channel}`),
+          console.log('[SlackEvents] left user=%s channel=%s', user, channel),
         )
         .catch((err) =>
           console.error('[SlackEvents] recordLeave failed:', err),
@@ -69,7 +69,9 @@ export class SlackEventsController {
         .then((n) => {
           if (n)
             console.log(
-              `[SlackEvents] rejoined user=${user} channel=${channel}`,
+              '[SlackEvents] rejoined user=%s channel=%s',
+              user,
+              channel,
             );
         })
         .catch((err) => console.error('[SlackEvents] clearLeave failed:', err));

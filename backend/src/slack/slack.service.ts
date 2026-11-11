@@ -376,7 +376,7 @@ export class SlackService {
       );
       const data = await response.json();
       if (!data.ok) {
-        console.error(`Failed to fetch channel ${channelId}:`, data.error);
+        console.error('Failed to fetch channel %s:', channelId, data.error);
         return null;
       }
       return data.channel?.name || null;
