@@ -46,7 +46,13 @@ const sendProxyError = (res: any, contentType: string, body: string) => {
   res.end(body);
 };
 
-app.use(express.json());
+// Slack signs the exact bytes it sends, and re-serializing parsed JSON changes
+// them, so /api/slack/* is streamed through to the backend untouched.
+const parseJson = express.json();
+const jsonUnlessSlack: express.RequestHandler = (req, res, next) =>
+  req.originalUrl.startsWith('/api/slack/') ? next() : parseJson(req, res, next);
+
+app.use(jsonUnlessSlack);
 
 const createServiceProxy = (serviceName: string, targetUrl: string) => {
   return createProxyMiddleware({
@@ -90,7 +96,7 @@ const createServiceProxy = (serviceName: string, targetUrl: string) => {
   });
 };
 
-app.use('/api', express.json(), createServiceProxy('unified', SERVICE_URL));
+app.use('/api', jsonUnlessSlack, createServiceProxy('unified', SERVICE_URL));
 
 app.use('/admin', createProxyMiddleware({
   target: ADMIN_UI_SERVICE_URL,
