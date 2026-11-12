@@ -6,14 +6,15 @@ import { SlackService } from '../slack/slack.service';
 export const EXPLORE_PAGE_SIZE = 20;
 
 /**
- * Same visibility rule as the public project page and devlog timeline
- * (ProjectsService.getPublicProject, DevlogsService.listPublic): live projects
- * that have been shipped at least once and haven't failed fraud review. Banned
+ * Explore only shows projects that have shipped: at least one submission
+ * approved by review. That's stricter than the public project page and devlog
+ * timeline (ProjectsService.getPublicProject, DevlogsService.listPublic),
+ * which open up at the first submission. Fraud-failed, deleted and banned
  * users' projects are left out too.
  */
 const VISIBLE_PROJECT: Prisma.ProjectWhereInput = {
   deletedAt: null,
-  submissions: { some: {} },
+  submissions: { some: { approvalStatus: 'approved' } },
   // joeFraudPassed is null (not reviewed yet) or true; a plain NOT false
   // would also drop the nulls in SQL
   OR: [{ joeFraudPassed: null }, { joeFraudPassed: true }],

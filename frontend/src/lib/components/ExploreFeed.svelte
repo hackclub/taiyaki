@@ -21,8 +21,8 @@
 	import Markdown from './announcements/Markdown.svelte';
 
 	// What everyone else is making: newest devlogs, or a tab to scroll through
-	// projects instead. Only shipped projects show (same rule as the public
-	// project page). Authors show by Slack display name, else first name.
+	// projects instead. Only shipped projects show (an approved submission).
+	// Authors show by Slack display name, else first name.
 	const tab = $derived(view.tab);
 
 	// Opens someone's project in a window over explore, so closing it (or
