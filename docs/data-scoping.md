@@ -191,7 +191,7 @@ const projectAdminInclude = {
 |------|--------|------|----------|-------|
 | Own profile (name, email) | — | Yes | — | — |
 | Own address | — | `hasAddress`; full address only at checkout (`/api/shop/auth/shipping-address`) | — | — |
-| Other user's name | Slack display name only, on shipped projects | Explore only (approved projects): Slack display name, else first name; never a last name | Yes | Yes |
+| Other user's name | Slack display name only, on shipped projects | Explore only (approved projects), as each author chose in their profile: display name (Slack, else first name), real name (first and last), or anonymous (none). Default is display name | Yes | Yes |
 | Other user's email | No | No | No | Yes |
 | Other user's age | No | No | Yes (computed) | Yes (raw birthday) |
 | Other user's country | No | No | Yes | Yes |
