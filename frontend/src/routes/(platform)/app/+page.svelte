@@ -19,6 +19,7 @@
 	import ShopList from '#lib/components/ShopList.svelte';
 	import ShopItem from '#lib/components/ShopItem.svelte';
 	import ExploreFeed from '#lib/components/ExploreFeed.svelte';
+	import PublicProjectView from '#lib/components/PublicProjectView.svelte';
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
@@ -32,6 +33,7 @@
 		'shop',
 		'shop-item',
 		'explore',
+		'view-project',
 		'refer',
 		'new-project',
 		'project',
@@ -41,8 +43,9 @@
 		'profile',
 		'community',
 	];
-	// windows that are about one project and need its id
-	const PROJECT_WINDOWS: WindowName[] = ['project', 'edit', 'hackatime', 'ship'];
+	// windows that are about one project and need its id (view-project is
+	// someone else's, read-only, opened from explore)
+	const PROJECT_WINDOWS: WindowName[] = ['project', 'edit', 'hackatime', 'ship', 'view-project'];
 	const SHIP_STEPS: ShipStep[] = ['presubmit', 'project', 'personal', 'finish'];
 
 	// The sidebar is drawn twice ($lib/assets/hero/nav): outlined icons, and the
@@ -257,6 +260,10 @@
 		{/key}
 	{:else if openWindow === 'explore'}
 		<Window label="Explore" onclose={close}><ExploreFeed /></Window>
+	{:else if projectId && openWindow === 'view-project'}
+		{#key projectId}
+			<Window label="Project" onclose={close}><PublicProjectView projectId={Number(projectId)} /></Window>
+		{/key}
 {:else if openWindow === 'refer'}
 	<Window label="Refer a friend" narrow onclose={close}><ReferPanel /></Window>
 {:else if openWindow === 'community'}
@@ -425,14 +432,19 @@
 	   hides it and it doesn't drift with the parallax). Only the sidebar's part
 	   of the outline drawing is shown. */
 	.sidebar {
+		/* the size it used to be, vertically centred: on a tall phone screen
+		   the height alone would make it half the screen wide, so it's capped
+		   by the width too */
+		--base: min(78svh, 720px, 75vw);
+		/* its bottom left corner stays where that centred sidebar's was */
+		--bottom: calc((100svh - var(--base)) / 2);
 		position: absolute;
 		left: clamp(16px, 2.5vw, 48px);
-		top: 50%;
-		/* on a tall phone screen the height alone would make it half the
-		   screen wide, so it's capped by the width too */
-		height: min(78svh, 720px, 75vw);
+		bottom: var(--bottom);
+		/* and it grows up and to the right from there, a quarter bigger, but
+		   never past the top of the screen */
+		height: min(var(--base) * 1.25, 100svh - var(--bottom) - 16px);
 		aspect-ratio: 234 / 751;
-		transform: translateY(-50%);
 		background: url(../../../lib/assets/hero/nav/outline.webp) 0 0 / 100% 100% no-repeat;
 	}
 
