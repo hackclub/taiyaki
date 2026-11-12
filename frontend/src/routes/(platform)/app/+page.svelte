@@ -436,10 +436,11 @@
 		   the height alone would make it half the screen wide, so it's capped
 		   by the width too */
 		--base: min(78svh, 720px, 75vw);
-		/* its bottom left corner stays where that centred sidebar's was */
-		--bottom: calc((100svh - var(--base)) / 2);
+		/* its bottom left corner sits a little below where that centred
+		   sidebar's was (but never right on the screen's edge) */
+		--bottom: max(12px, (100svh - var(--base)) / 2 - 4svh);
 		position: absolute;
-		left: clamp(16px, 2.5vw, 48px);
+		left: clamp(32px, 5vw, 96px);
 		bottom: var(--bottom);
 		/* and it grows up and to the right from there, a quarter bigger, but
 		   never past the top of the screen */
