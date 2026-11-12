@@ -153,7 +153,7 @@ Feeds for the dashboard's explore window: what everyone else is making. Signed-i
 
 **Key logic:**
 - Same visibility rule as the public project page: live projects with at least one submission whose fraud check hasn't failed (`joeFraudPassed` null or true). Banned users' projects are left out too.
-- Only fields the public project page already shows. Authors are their Slack display name only (no real names), and devlogs leave out `hackatimeHours`.
+- Only fields the public project page already shows, and devlogs leave out `hackatimeHours`. Authors show as their Slack display name, or their first name when Slack can't say (no linked Slack, or no `SLACK_BOT_TOKEN`); never a last name. Explore is signed-in only, unlike the public page, which shows the Slack name only.
 - Cursor pagination: pass the last page's `nextCursor` (a devlog or project id); it's `null` on the last page.
 
 ---

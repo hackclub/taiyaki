@@ -14,6 +14,7 @@ declare global {
 				| 'shop'
 				| 'shop-item'
 				| 'explore'
+				| 'view-project'
 				| 'refer'
 				| 'new-project'
 				| 'project'
@@ -22,7 +23,8 @@ declare global {
 				| 'ship'
 				| 'profile'
 				| 'community';
-			// Which project the project, edit, hackatime and ship windows show.
+			// Which project the project, edit, hackatime, ship and view-project
+			// windows show.
 			projectId?: number;
 			// Which item the shop-item window shows.
 			itemId?: number;
