@@ -635,6 +635,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/explore/devlogs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Newest public devlogs across all shipped projects */
+        get: operations["ExploreController_devlogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shipped projects, newest first */
+        get: operations["ExploreController_projects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/submissions": {
         parameters: {
             query?: never;
@@ -2811,6 +2845,48 @@ export interface components {
         };
         DeleteDevlogResponse: {
             success: boolean;
+        };
+        ExploreProjectRef: {
+            projectId: number;
+            projectTitle: string;
+            screenshotUrl?: string | null;
+        };
+        ExploreAuthor: {
+            displayName?: string | null;
+        };
+        ExploreDevlog: {
+            devlogId: number;
+            content: string;
+            /** @description Screenshots, in posted order */
+            imageUrls: string[];
+            videoUrl?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            project: components["schemas"]["ExploreProjectRef"];
+            author: components["schemas"]["ExploreAuthor"];
+        };
+        ExploreDevlogPage: {
+            items: components["schemas"]["ExploreDevlog"][];
+            /** @description Pass as `cursor` to get the next page; null at the end */
+            nextCursor?: number | null;
+        };
+        ExploreProject: {
+            projectId: number;
+            projectTitle: string;
+            projectType: string;
+            description?: string | null;
+            screenshotUrl?: string | null;
+            playableUrl?: string | null;
+            repoUrl?: string | null;
+            devlogCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            author: components["schemas"]["ExploreAuthor"];
+        };
+        ExploreProjectPage: {
+            items: components["schemas"]["ExploreProject"][];
+            /** @description Pass as `cursor` to get the next page; null at the end */
+            nextCursor?: number | null;
         };
         AdminSubmissionProjectUserResponse: {
             userId: number;
@@ -5637,6 +5713,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DevlogResponse"][];
+                };
+            };
+        };
+    };
+    ExploreController_devlogs: {
+        parameters: {
+            query?: {
+                cursor?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreDevlogPage"];
+                };
+            };
+        };
+    };
+    ExploreController_projects: {
+        parameters: {
+            query?: {
+                cursor?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreProjectPage"];
                 };
             };
         };

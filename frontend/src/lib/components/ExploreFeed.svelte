@@ -1,0 +1,274 @@
+<script lang="ts">
+	import { api } from '#lib/api/index.ts';
+	import type { components } from '#lib/api/index.ts';
+	import Markdown from './announcements/Markdown.svelte';
+
+	type Devlog = components['schemas']['ExploreDevlog'];
+	type Project = components['schemas']['ExploreProject'];
+	type Tab = 'devlogs' | 'projects';
+
+	// What everyone else is making: newest devlogs, or a tab to scroll through
+	// projects instead. Only shipped projects show (same rule as the public
+	// project page), and authors by Slack display name only.
+	let tab = $state<Tab>('devlogs');
+
+	// Each tab keeps its own list, so switching back doesn't reload.
+	const feeds = $state({
+		devlogs: { items: [] as Devlog[], cursor: null as number | null, done: false, loading: false, error: null as string | null, started: false },
+		projects: { items: [] as Project[], cursor: null as number | null, done: false, loading: false, error: null as string | null, started: false },
+	});
+
+	async function loadMore(which: Tab) {
+		const feed = feeds[which];
+		if (feed.loading || feed.done) return;
+		feed.loading = true;
+		feed.error = null;
+		feed.started = true;
+		const query = feed.cursor ? { cursor: feed.cursor } : {};
+		const { data, error } =
+			which === 'devlogs'
+				? await api.GET('/api/explore/devlogs', { params: { query } })
+				: await api.GET('/api/explore/projects', { params: { query } });
+		if (error || !data) {
+			feed.error = "Couldn't load more. Try again in a moment.";
+		} else {
+			// both feeds share the page shape; the casts just pick the item type
+			(feed.items as (Devlog | Project)[]).push(...(data.items as (Devlog | Project)[]));
+			feed.cursor = data.nextCursor ?? null;
+			feed.done = data.nextCursor == null;
+		}
+		feed.loading = false;
+	}
+
+	$effect(() => {
+		if (!feeds[tab].started) loadMore(tab);
+	});
+
+	// Loads the next page when the bottom of the list scrolls into view. The
+	// button below does the same thing by hand.
+	function autoLoad(node: HTMLElement, which: Tab) {
+		const observer = new IntersectionObserver(
+			(entries) => {
+				if (entries.some((e) => e.isIntersecting)) loadMore(which);
+			},
+			{ rootMargin: '400px' },
+		);
+		observer.observe(node);
+		return { destroy: () => observer.disconnect() };
+	}
+
+	function formatDate(iso: string) {
+		return new Date(iso).toLocaleDateString('en-US', {
+			month: 'short',
+			day: 'numeric',
+			hour: 'numeric',
+			minute: '2-digit',
+		});
+	}
+
+	const devlogs = $derived(feeds.devlogs.items);
+	const projects = $derived(feeds.projects.items);
+	const current = $derived(feeds[tab]);
+</script>
+
+<h1>Explore</h1>
+
+<div class="tabs" role="tablist" aria-label="What to explore">
+	<button
+		type="button"
+		role="tab"
+		aria-selected={tab === 'devlogs'}
+		class:active={tab === 'devlogs'}
+		onclick={() => (tab = 'devlogs')}>devlogs</button
+	>
+	<button
+		type="button"
+		role="tab"
+		aria-selected={tab === 'projects'}
+		class:active={tab === 'projects'}
+		onclick={() => (tab = 'projects')}>projects</button
+	>
+</div>
+
+{#if tab === 'devlogs'}
+	<ol class="feed">
+		{#each devlogs as devlog (devlog.devlogId)}
+			<li class="tk-card devlog">
+				<p class="tk-row meta">
+					<a href="/projects/{devlog.project.projectId}" target="_blank" rel="noopener noreferrer" class="project">
+						{devlog.project.projectTitle}
+					</a>
+					{#if devlog.author.displayName}
+						<span class="tk-muted">by @{devlog.author.displayName}</span>
+					{/if}
+					<span class="tk-muted">{formatDate(devlog.createdAt)}</span>
+				</p>
+				<div class="body"><Markdown source={devlog.content} /></div>
+				{#if devlog.imageUrls.length > 0}
+					<ul class="gallery" class:single={devlog.imageUrls.length === 1}>
+						{#each devlog.imageUrls as url, n (n)}
+							<li>
+								<a href={url} target="_blank" rel="noopener noreferrer">
+									<img src={url} alt="Screenshot {n + 1}" loading="lazy" />
+								</a>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+				{#if devlog.videoUrl}
+					<!-- svelte-ignore a11y_media_has_caption -->
+					<video src={devlog.videoUrl} controls playsinline preload="metadata"></video>
+				{/if}
+			</li>
+		{/each}
+	</ol>
+{:else}
+	<div class="tk-grid">
+		{#each projects as project (project.projectId)}
+			<a href="/projects/{project.projectId}" target="_blank" rel="noopener noreferrer" class="tk-tile">
+				{#if project.screenshotUrl}
+					<img src={project.screenshotUrl} alt="" class="tk-tile-cover" loading="lazy" />
+				{/if}
+				<div class="tk-tile-body">
+					<h3>{project.projectTitle}</h3>
+					{#if project.description}
+						<p class="tk-muted">{project.description}</p>
+					{/if}
+					<p class="tk-row tags">
+						{#if project.author.displayName}
+							<span class="tk-tag">@{project.author.displayName}</span>
+						{/if}
+						{#if project.devlogCount > 0}
+							<span class="tk-tag tk-tag--grass">
+								{project.devlogCount} devlog{project.devlogCount === 1 ? '' : 's'}
+							</span>
+						{/if}
+					</p>
+				</div>
+			</a>
+		{/each}
+	</div>
+{/if}
+
+{#if current.error}
+	<p class="tk-card" role="alert">{current.error}</p>
+{/if}
+
+{#if current.done}
+	{#if current.items.length === 0}
+		<p class="tk-onSky">
+			{tab === 'devlogs' ? 'No devlogs yet.' : 'No projects yet.'} Once people ship, they'll show up here.
+		</p>
+	{:else}
+		<p class="tk-muted end">that's everything for now!</p>
+	{/if}
+{:else}
+	{#key tab}
+		<div use:autoLoad={tab} class="more">
+			<button type="button" class="tk-button--ghost" disabled={current.loading} onclick={() => loadMore(tab)}>
+				{current.loading ? 'loading…' : 'load more'}
+			</button>
+		</div>
+	{/key}
+{/if}
+
+<style>
+	.tabs {
+		display: flex;
+		gap: 12px;
+		margin-bottom: 24px;
+	}
+
+	.tabs button {
+		margin: 0;
+		padding: 6px 22px 2px;
+		font-size: 24px;
+		background: var(--paper, #fff8ec);
+		color: var(--ink);
+		box-shadow: none;
+		opacity: 0.6;
+	}
+
+	.tabs button.active {
+		opacity: 1;
+		background: var(--sky-pale);
+	}
+
+	.feed {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 22px;
+	}
+
+	.meta {
+		margin-bottom: 6px;
+		gap: 6px 14px;
+	}
+
+	.project {
+		font-weight: 700;
+	}
+
+	.body :global(p:last-child) {
+		margin-bottom: 0;
+	}
+
+	.gallery {
+		list-style: none;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 14px;
+		max-width: 640px;
+		margin: 12px 0 0;
+		padding: 0;
+	}
+
+	.gallery a {
+		display: block;
+	}
+
+	.gallery img {
+		display: block;
+		width: 100%;
+		aspect-ratio: 16 / 10;
+		object-fit: cover;
+	}
+
+	.gallery.single {
+		display: block;
+	}
+
+	.gallery.single img {
+		width: auto;
+		max-width: 100%;
+		max-height: 360px;
+		aspect-ratio: auto;
+	}
+
+	video {
+		display: block;
+		max-width: min(100%, 640px);
+		max-height: 360px;
+		margin: 14px 0 0;
+		background: #000;
+	}
+
+	.tags {
+		margin-top: auto;
+		margin-bottom: 0;
+		padding-top: 12px;
+	}
+
+	.more {
+		display: flex;
+		justify-content: center;
+		margin-top: 24px;
+	}
+
+	.end {
+		text-align: center;
+		margin-top: 24px;
+	}
+</style>
