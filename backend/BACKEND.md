@@ -150,10 +150,13 @@ Feeds for the dashboard's explore window: what everyone else is making. Signed-i
 |--------|-------|------|-------------|
 | GET | `/api/explore/devlogs?cursor=` | User | Newest devlogs across visible projects, 20 per page, with the project (id, title, screenshot) and author |
 | GET | `/api/explore/projects?cursor=` | User | Visible projects, newest first, 20 per page, with devlog count and author |
+| GET | `/api/explore/name-setting` | User | `{ exploreName }`: how your name shows on your own devlogs and projects in explore |
+| PUT | `/api/explore/name-setting` | User | Set it: `display`, `real` or `anonymous` (anything else is a 400) |
 
 **Key logic:**
 - Only shipped projects: live, with at least one **approved** submission, and a fraud check that hasn't failed (`joeFraudPassed` null or true). Banned users' projects are left out too. This is stricter than the public project page, which opens up at the first submission (pending or not).
-- Only fields the public project page already shows, and devlogs leave out `hackatimeHours`. Authors show as their Slack display name, or their first name when Slack can't say (no linked Slack, or no `SLACK_BOT_TOKEN`); never a last name. Explore is signed-in only, unlike the public page, which shows the Slack name only.
+- Only fields the public project page already shows, and devlogs leave out `hackatimeHours`. Explore is signed-in only, unlike the public page, which shows the Slack name only.
+- Each author picks how they're named (`User.exploreName`, set from the dashboard's profile window): **display** (the default) is their Slack display name, or their first name when Slack can't say (no linked Slack, or no `SLACK_BOT_TOKEN`); **real** is first and last name; **anonymous** returns `displayName: null`. Slack is only asked about the authors who chose display.
 - Cursor pagination: pass the last page's `nextCursor` (a devlog or project id); it's `null` on the last page.
 
 ---

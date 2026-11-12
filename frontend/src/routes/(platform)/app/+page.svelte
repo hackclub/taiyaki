@@ -20,6 +20,7 @@
 	import ShopItem from '#lib/components/ShopItem.svelte';
 	import ExploreFeed from '#lib/components/ExploreFeed.svelte';
 	import PublicProjectView from '#lib/components/PublicProjectView.svelte';
+	import ExploreNameSetting from '#lib/components/ExploreNameSetting.svelte';
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
@@ -275,6 +276,7 @@
 			<li><a href="/app?window=refer">refer a friend</a></li>
 			<li><a href="/app?window=community">community events</a></li>
 		</ul>
+		<ExploreNameSetting />
 		<button type="button" class="tk-button--ghost" onclick={logout}>log out</button>
 	</Window>
 {/if}

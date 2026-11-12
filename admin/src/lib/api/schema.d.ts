@@ -669,6 +669,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/explore/name-setting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How your name shows on your devlogs and projects in explore */
+        get: operations["ExploreController_getNameSetting"];
+        /** Choose how your name shows in explore: display name, real name or anonymous */
+        put: operations["ExploreController_setNameSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/submissions": {
         parameters: {
             query?: never;
@@ -2887,6 +2905,14 @@ export interface components {
             items: components["schemas"]["ExploreProject"][];
             /** @description Pass as `cursor` to get the next page; null at the end */
             nextCursor?: number | null;
+        };
+        ExploreNameSettingResponse: {
+            /** @enum {string} */
+            exploreName: "display" | "real" | "anonymous";
+        };
+        ExploreNameSettingDto: {
+            /** @enum {string} */
+            exploreName: "display" | "real" | "anonymous";
         };
         AdminSubmissionProjectUserResponse: {
             userId: number;
@@ -5755,6 +5781,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExploreProjectPage"];
+                };
+            };
+        };
+    };
+    ExploreController_getNameSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreNameSettingResponse"];
+                };
+            };
+        };
+    };
+    ExploreController_setNameSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExploreNameSettingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreNameSettingResponse"];
                 };
             };
         };

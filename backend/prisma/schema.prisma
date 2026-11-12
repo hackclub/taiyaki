@@ -76,6 +76,10 @@ model User {
   longestStreak  Int       @default(0) @map("longest_streak")
   lastActiveDate DateTime? @map("last_active_date") @db.Date
 
+  // How other players see this user's name on their devlogs and projects in
+  // explore. Set from the profile window.
+  exploreName ExploreName @default(display) @map("explore_name")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
@@ -92,6 +96,14 @@ model User {
 
   @@index([currentStreak(sort: Desc), lastActiveDate(sort: Desc), userId], name: "users_streak_leaderboard_idx")
   @@map("users")
+}
+
+// display: Slack display name (first name if Slack can't say); real: first and
+// last name; anonymous: no name at all.
+enum ExploreName {
+  display
+  real
+  anonymous
 }
 
 model UserDailyActivity {
