@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma.service';
 import { SlackService } from '../slack/slack.service';
+import { ExploreNameChoice } from './dto/explore-name.dto';
 
 export const EXPLORE_PAGE_SIZE = 20;
 
@@ -29,26 +30,61 @@ export class ExploreService {
   ) {}
 
   /**
-   * How each author is shown: their Slack display name, or their first name
-   * when Slack can't tell us (no linked Slack, or no SLACK_BOT_TOKEN). Never
-   * a last name.
+   * How each author is shown, by the choice in their profile (exploreName):
+   * - display (the default): Slack display name, or first name when Slack
+   *   can't tell us (no linked Slack, or no SLACK_BOT_TOKEN)
+   * - real: first and last name
+   * - anonymous: no name (null)
    */
   private async authorNames(
-    users: { slackUserId: string | null; firstName: string | null }[],
+    users: {
+      slackUserId: string | null;
+      firstName: string | null;
+      lastName: string | null;
+      exploreName: ExploreNameChoice;
+    }[],
   ): Promise<(u: (typeof users)[number]) => { displayName: string | null }> {
+    // only look up Slack names for the people who chose them
     const ids = [
-      ...new Set(users.map((u) => u.slackUserId).filter((id) => !!id)),
+      ...new Set(
+        users
+          .filter((u) => u.exploreName === 'display')
+          .map((u) => u.slackUserId)
+          .filter((id) => !!id),
+      ),
     ];
     const slackNames = ids.length
       ? await this.slack.getDisplayNames(ids)
       : new Map<string, string>();
     return (u) => {
-      const slackName = u.slackUserId ? slackNames.get(u.slackUserId) : null;
       // 'Temporary' is the placeholder name before onboarding fills it in
       const firstName =
         u.firstName && u.firstName !== 'Temporary' ? u.firstName.trim() : null;
+      if (u.exploreName === 'anonymous') return { displayName: null };
+      if (u.exploreName === 'real') {
+        const full = [firstName, u.lastName?.trim()].filter(Boolean).join(' ');
+        return { displayName: full || null };
+      }
+      const slackName = u.slackUserId ? slackNames.get(u.slackUserId) : null;
       return { displayName: slackName || firstName || null };
     };
+  }
+
+  async getNameSetting(userId: number) {
+    const user = await this.prisma.user.findUnique({
+      where: { userId },
+      select: { exploreName: true },
+    });
+    return { exploreName: user?.exploreName ?? 'display' };
+  }
+
+  async setNameSetting(userId: number, exploreName: ExploreNameChoice) {
+    const user = await this.prisma.user.update({
+      where: { userId },
+      data: { exploreName },
+      select: { exploreName: true },
+    });
+    return { exploreName: user.exploreName };
   }
 
   /** Newest devlogs across every visible project. */
@@ -68,7 +104,14 @@ export class ExploreService {
         project: {
           select: { projectId: true, projectTitle: true, screenshotUrl: true },
         },
-        user: { select: { slackUserId: true, firstName: true } },
+        user: {
+          select: {
+            slackUserId: true,
+            firstName: true,
+            lastName: true,
+            exploreName: true,
+          },
+        },
       },
     });
 
@@ -106,7 +149,14 @@ export class ExploreService {
         playableUrl: true,
         repoUrl: true,
         createdAt: true,
-        user: { select: { slackUserId: true, firstName: true } },
+        user: {
+          select: {
+            slackUserId: true,
+            firstName: true,
+            lastName: true,
+            exploreName: true,
+          },
+        },
         _count: { select: { devlogs: { where: { deletedAt: null } } } },
       },
     });

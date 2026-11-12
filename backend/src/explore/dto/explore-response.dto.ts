@@ -12,7 +12,10 @@ export class ExploreProjectRef {
   screenshotUrl: string | null;
 }
 
-/** The author: Slack display name, else first name. Never a last name. */
+/**
+ * The author, named the way they chose in their profile: display name (Slack,
+ * else first name), real name (first and last), or null when anonymous.
+ */
 export class ExploreAuthor {
   @ApiPropertyOptional({ type: String, nullable: true })
   displayName: string | null;
