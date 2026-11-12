@@ -20,6 +20,7 @@ backend/src/
 ├── user/                        # User profile service
 ├── projects/                    # Project CRUD & submission creation
 ├── devlogs/                     # Per-project progress posts (devlogs)
+├── explore/                     # Feeds of everyone's shipped projects and devlogs
 ├── reviewer/                    # Submission review queue & actions
 ├── admin/                       # Admin dashboard operations
 ├── shop/                        # Shop, items, variants, transactions
@@ -138,6 +139,22 @@ Progress posts the owner writes on a project, shown as a timeline on the project
 - Older devlogs kept one screenshot in `mediaUrl`. That column isn't written any more; responses fold it into `imageUrls` when `imageUrls` is empty, so the API only ever returns `imageUrls` + `videoUrl`.
 - The public list uses the same visibility rule as `GET /api/projects/:id`: drafts (no submissions), fraud-flagged and deleted projects return 404.
 - Responses carry no user fields. The public list also nulls `hackatimeHours`, since tracked hours are never public (see `docs/data-scoping.md`).
+
+---
+
+### Explore (`/api/explore`)
+
+Feeds for the dashboard's explore window: what everyone else is making. Signed-in users only.
+
+| Method | Route | Auth | Description |
+|--------|-------|------|-------------|
+| GET | `/api/explore/devlogs?cursor=` | User | Newest devlogs across visible projects, 20 per page, with the project (id, title, screenshot) and author |
+| GET | `/api/explore/projects?cursor=` | User | Visible projects, newest first, 20 per page, with devlog count and author |
+
+**Key logic:**
+- Same visibility rule as the public project page: live projects with at least one submission whose fraud check hasn't failed (`joeFraudPassed` null or true). Banned users' projects are left out too.
+- Only fields the public project page already shows. Authors are their Slack display name only (no real names), and devlogs leave out `hackatimeHours`.
+- Cursor pagination: pass the last page's `nextCursor` (a devlog or project id); it's `null` on the last page.
 
 ---
 

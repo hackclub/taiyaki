@@ -7,6 +7,7 @@ import { UserModule } from './user/user.module';
 import { AuthModule } from './auth/auth.module';
 import { ProjectsModule } from './projects/projects.module';
 import { DevlogsModule } from './devlogs/devlogs.module';
+import { ExploreModule } from './explore/explore.module';
 import { AdminModule } from './admin/admin.module';
 import { ReviewerModule } from './reviewer/reviewer.module';
 import { HealthModule } from './health/health.module';
@@ -47,6 +48,7 @@ import { PrismaService } from './prisma.service';
     AuthModule,
     ProjectsModule,
     DevlogsModule,
+    ExploreModule,
     AdminModule,
     ReviewerModule,
     HealthModule,
