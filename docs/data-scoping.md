@@ -191,7 +191,7 @@ const projectAdminInclude = {
 |------|--------|------|----------|-------|
 | Own profile (name, email) | — | Yes | — | — |
 | Own address | — | `hasAddress`; full address only at checkout (`/api/shop/auth/shipping-address`) | — | — |
-| Other user's name | Slack display name only, on shipped projects | No | Yes | Yes |
+| Other user's name | Slack display name only, on shipped projects | Explore only (approved projects): Slack display name, else first name; never a last name | Yes | Yes |
 | Other user's email | No | No | No | Yes |
 | Other user's age | No | No | Yes (computed) | Yes (raw birthday) |
 | Other user's country | No | No | Yes | Yes |
@@ -201,7 +201,7 @@ const projectAdminInclude = {
 | Hours justification | No | No | Read/write | Read/write |
 | Audit logs | No | No | No | Yes |
 | Own projects/submissions | — | Yes | — | — |
-| Devlogs | Content/screenshots/clip/date on shipped projects (no hours) | Own, with hours | — | — |
+| Devlogs | Content/screenshots/clip/date on shipped projects (no hours) | Own, with hours; others' in explore (approved projects, no hours) | — | — |
 | Other projects (shipped, not fraud) | Title/desc/links/screenshot only | No | Queue only | Yes |
 | All projects/submissions | No | No | Queue only | Yes |
 
