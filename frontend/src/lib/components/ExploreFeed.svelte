@@ -1,22 +1,38 @@
-<script lang="ts">
-	import { api } from '#lib/api/index.ts';
+<script lang="ts" module>
 	import type { components } from '#lib/api/index.ts';
-	import Markdown from './announcements/Markdown.svelte';
 
 	type Devlog = components['schemas']['ExploreDevlog'];
 	type Project = components['schemas']['ExploreProject'];
 	type Tab = 'devlogs' | 'projects';
 
-	// What everyone else is making: newest devlogs, or a tab to scroll through
-	// projects instead. Only shipped projects show (same rule as the public
-	// project page), and authors by Slack display name only.
-	let tab = $state<Tab>('devlogs');
-
-	// Each tab keeps its own list, so switching back doesn't reload.
+	// Kept outside the component so opening a project (which swaps this window
+	// out) and coming back keeps your tab and everything already loaded. A
+	// page reload starts fresh.
+	const view = $state({ tab: 'devlogs' as Tab });
 	const feeds = $state({
 		devlogs: { items: [] as Devlog[], cursor: null as number | null, done: false, loading: false, error: null as string | null, started: false },
 		projects: { items: [] as Project[], cursor: null as number | null, done: false, loading: false, error: null as string | null, started: false },
 	});
+</script>
+
+<script lang="ts">
+	import { pushState } from '$app/navigation';
+	import { api } from '#lib/api/index.ts';
+	import Markdown from './announcements/Markdown.svelte';
+
+	// What everyone else is making: newest devlogs, or a tab to scroll through
+	// projects instead. Only shipped projects show (same rule as the public
+	// project page). Authors show by Slack display name, else first name.
+	const tab = $derived(view.tab);
+
+	// Opens someone's project in a window over explore, so closing it (or
+	// back) comes back here with the feed where you left it. The href still
+	// works for a new tab.
+	function openProject(e: MouseEvent, projectId: number) {
+		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+		e.preventDefault();
+		pushState('', { window: 'view-project', projectId });
+	}
 
 	async function loadMore(which: Tab) {
 		const feed = feeds[which];
@@ -79,14 +95,14 @@
 		role="tab"
 		aria-selected={tab === 'devlogs'}
 		class:active={tab === 'devlogs'}
-		onclick={() => (tab = 'devlogs')}>devlogs</button
+		onclick={() => (view.tab = 'devlogs')}>devlogs</button
 	>
 	<button
 		type="button"
 		role="tab"
 		aria-selected={tab === 'projects'}
 		class:active={tab === 'projects'}
-		onclick={() => (tab = 'projects')}>projects</button
+		onclick={() => (view.tab = 'projects')}>projects</button
 	>
 </div>
 
@@ -95,12 +111,14 @@
 		{#each devlogs as devlog (devlog.devlogId)}
 			<li class="tk-card devlog">
 				<p class="tk-row meta">
-					<a href="/projects/{devlog.project.projectId}" target="_blank" rel="noopener noreferrer" class="project">
+					<a
+						href="/app?window=view-project&project={devlog.project.projectId}"
+						onclick={(e) => openProject(e, devlog.project.projectId)}
+						class="project"
+					>
 						{devlog.project.projectTitle}
 					</a>
-					{#if devlog.author.displayName}
-						<span class="tk-muted">by @{devlog.author.displayName}</span>
-					{/if}
+					<span class="author">by {devlog.author.displayName ?? 'a Taiyaki maker'}</span>
 					<span class="tk-muted">{formatDate(devlog.createdAt)}</span>
 				</p>
 				<div class="body"><Markdown source={devlog.content} /></div>
@@ -125,7 +143,11 @@
 {:else}
 	<div class="tk-grid">
 		{#each projects as project (project.projectId)}
-			<a href="/projects/{project.projectId}" target="_blank" rel="noopener noreferrer" class="tk-tile">
+			<a
+				href="/app?window=view-project&project={project.projectId}"
+				onclick={(e) => openProject(e, project.projectId)}
+				class="tk-tile"
+			>
 				{#if project.screenshotUrl}
 					<img src={project.screenshotUrl} alt="" class="tk-tile-cover" loading="lazy" />
 				{/if}
@@ -136,7 +158,7 @@
 					{/if}
 					<p class="tk-row tags">
 						{#if project.author.displayName}
-							<span class="tk-tag">@{project.author.displayName}</span>
+							<span class="tk-tag">by {project.author.displayName}</span>
 						{/if}
 						{#if project.devlogCount > 0}
 							<span class="tk-tag tk-tag--grass">
@@ -175,23 +197,32 @@
 <style>
 	.tabs {
 		display: flex;
-		gap: 12px;
-		margin-bottom: 24px;
+		flex-wrap: wrap;
+		gap: 16px 28px;
+		margin-bottom: 28px;
 	}
 
+	/* The theme draws every button as a hand-drawn box (::before) and its
+	   shadow (a drop-shadow of --box-shadow), so the tabs only set those
+	   colours. A plain background here would draw a square box behind the
+	   drawn one. */
 	.tabs button {
 		margin: 0;
-		padding: 6px 22px 2px;
+		padding: 8px 24px 4px;
 		font-size: 24px;
-		background: var(--paper, #fff8ec);
+		--box-fill: #fff;
+		--box-shadow: 0 0 0 transparent;
 		color: var(--ink);
-		box-shadow: none;
-		opacity: 0.6;
 	}
 
 	.tabs button.active {
-		opacity: 1;
-		background: var(--sky-pale);
+		--box-fill: var(--sky-deep);
+		--box-shadow: -6px 5px 0 var(--sky);
+		color: var(--sky-pale);
+	}
+
+	.author {
+		color: var(--ink);
 	}
 
 	.feed {

@@ -27,12 +27,27 @@ export class ExploreService {
     private slack: SlackService,
   ) {}
 
-  /** Slack display names for the given authors; nobody's real name. */
-  private async displayNames(slackIds: (string | null)[]) {
-    const ids = [...new Set(slackIds.filter((id): id is string => !!id))];
-    return ids.length
-      ? this.slack.getDisplayNames(ids)
+  /**
+   * How each author is shown: their Slack display name, or their first name
+   * when Slack can't tell us (no linked Slack, or no SLACK_BOT_TOKEN). Never
+   * a last name.
+   */
+  private async authorNames(
+    users: { slackUserId: string | null; firstName: string | null }[],
+  ): Promise<(u: (typeof users)[number]) => { displayName: string | null }> {
+    const ids = [
+      ...new Set(users.map((u) => u.slackUserId).filter((id) => !!id)),
+    ];
+    const slackNames = ids.length
+      ? await this.slack.getDisplayNames(ids)
       : new Map<string, string>();
+    return (u) => {
+      const slackName = u.slackUserId ? slackNames.get(u.slackUserId) : null;
+      // 'Temporary' is the placeholder name before onboarding fills it in
+      const firstName =
+        u.firstName && u.firstName !== 'Temporary' ? u.firstName.trim() : null;
+      return { displayName: slackName || firstName || null };
+    };
   }
 
   /** Newest devlogs across every visible project. */
@@ -52,12 +67,12 @@ export class ExploreService {
         project: {
           select: { projectId: true, projectTitle: true, screenshotUrl: true },
         },
-        user: { select: { slackUserId: true } },
+        user: { select: { slackUserId: true, firstName: true } },
       },
     });
 
     const page = rows.slice(0, EXPLORE_PAGE_SIZE);
-    const names = await this.displayNames(page.map((r) => r.user.slackUserId));
+    const author = await this.authorNames(page.map((r) => r.user));
 
     return {
       // Tracked hours are left out on purpose: they're never public
@@ -67,11 +82,7 @@ export class ExploreService {
         // older devlogs kept their one screenshot in mediaUrl
         imageUrls:
           imageUrls.length > 0 ? imageUrls : mediaUrl ? [mediaUrl] : [],
-        author: {
-          displayName: user.slackUserId
-            ? (names.get(user.slackUserId) ?? null)
-            : null,
-        },
+        author: author(user),
       })),
       nextCursor:
         rows.length > EXPLORE_PAGE_SIZE ? page[page.length - 1].devlogId : null,
@@ -94,23 +105,19 @@ export class ExploreService {
         playableUrl: true,
         repoUrl: true,
         createdAt: true,
-        user: { select: { slackUserId: true } },
+        user: { select: { slackUserId: true, firstName: true } },
         _count: { select: { devlogs: { where: { deletedAt: null } } } },
       },
     });
 
     const page = rows.slice(0, EXPLORE_PAGE_SIZE);
-    const names = await this.displayNames(page.map((r) => r.user.slackUserId));
+    const author = await this.authorNames(page.map((r) => r.user));
 
     return {
       items: page.map(({ user, _count, ...project }) => ({
         ...project,
         devlogCount: _count.devlogs,
-        author: {
-          displayName: user.slackUserId
-            ? (names.get(user.slackUserId) ?? null)
-            : null,
-        },
+        author: author(user),
       })),
       nextCursor:
         rows.length > EXPLORE_PAGE_SIZE
