@@ -13,6 +13,7 @@ declare global {
 				| 'guides'
 				| 'shop'
 				| 'shop-item'
+				| 'explore'
 				| 'refer'
 				| 'new-project'
 				| 'project'

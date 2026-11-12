@@ -18,6 +18,7 @@
 	import ShipSteps from '#lib/components/project/ShipSteps.svelte';
 	import ShopList from '#lib/components/ShopList.svelte';
 	import ShopItem from '#lib/components/ShopItem.svelte';
+	import ExploreFeed from '#lib/components/ExploreFeed.svelte';
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
@@ -30,6 +31,7 @@
 		'guides',
 		'shop',
 		'shop-item',
+		'explore',
 		'refer',
 		'new-project',
 		'project',
@@ -44,17 +46,19 @@
 	const SHIP_STEPS: ShipStep[] = ['presubmit', 'project', 'personal', 'finish'];
 
 	// The sidebar is drawn twice ($lib/assets/hero/nav): outlined icons, and the
-	// same icons filled in for hover. Both are just the sidebar, 269×796 (cut
-	// from 1920×1080 canvases at x 103, y 116). Each icon's box is in px from
-	// the sidebar's top left (8px of slack around the drawing). Each link keeps
-	// a real href so a middle-click or new tab still works.
-	const BAR = { w: 269, h: 796 };
+	// same icons filled in for hover. Both are just the sidebar, 234×751 (cut
+	// from 1920×1080 canvases at x 100, y 159). Each icon's box is in px from
+	// the sidebar's top left (8px of slack around the drawing), about 10px
+	// bigger than the icon itself. Each link keeps a real href so a middle-click
+	// or new tab still works.
+	const BAR = { w: 234, h: 751 };
 	const navLinks: { window: WindowName; label: string; box: [number, number, number, number] }[] = [
-		{ window: 'projects', label: 'projs', box: [38, 66, 217, 190] },
-		{ window: 'shop', label: 'shop', box: [35, 237, 218, 368] },
+		{ window: 'projects', label: 'projs', box: [42, 59, 188, 163] },
+		{ window: 'shop', label: 'shop', box: [37, 176, 185, 285] },
+		{ window: 'explore', label: 'explore', box: [51, 299, 183, 424] },
 		// no guides page yet, so this opens the FAQ too
-		{ window: 'guides', label: 'guides', box: [55, 402, 224, 546] },
-		{ window: 'guides', label: 'faq', box: [47, 569, 232, 736] },
+		{ window: 'guides', label: 'guides', box: [50, 435, 188, 553] },
+		{ window: 'guides', label: 'faq', box: [47, 558, 197, 694] },
 	];
 
 	const pct = (n: number) => `${+(n * 100).toFixed(3)}%`;
@@ -251,6 +255,8 @@
 		{#key page.state.itemId}
 			<Window label="Shop item" onclose={close}><ShopItem itemId={page.state.itemId} /></Window>
 		{/key}
+	{:else if openWindow === 'explore'}
+		<Window label="Explore" onclose={close}><ExploreFeed /></Window>
 {:else if openWindow === 'refer'}
 	<Window label="Refer a friend" narrow onclose={close}><ReferPanel /></Window>
 {:else if openWindow === 'community'}
@@ -425,7 +431,7 @@
 		/* on a tall phone screen the height alone would make it half the
 		   screen wide, so it's capped by the width too */
 		height: min(78svh, 720px, 75vw);
-		aspect-ratio: 269 / 796;
+		aspect-ratio: 234 / 751;
 		transform: translateY(-50%);
 		background: url(../../../lib/assets/hero/nav/outline.webp) 0 0 / 100% 100% no-repeat;
 	}
