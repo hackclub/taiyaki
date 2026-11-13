@@ -442,11 +442,11 @@
 		   sidebar's was (but never right on the screen's edge) */
 		--bottom: max(12px, (100svh - var(--base)) / 2 - 4svh);
 		position: absolute;
-		left: clamp(32px, 5vw, 96px);
+		left: clamp(24px, 3.5vw, 72px);
 		bottom: var(--bottom);
-		/* and it grows up and to the right from there, a quarter bigger, but
-		   never past the top of the screen */
-		height: min(var(--base) * 1.25, 100svh - var(--bottom) - 16px);
+		/* and it grows up and to the right from there, about a tenth bigger,
+		   but never past the top of the screen */
+		height: min(var(--base) * 1.12, 100svh - var(--bottom) - 16px);
 		aspect-ratio: 234 / 751;
 		background: url(../../../lib/assets/hero/nav/outline.webp) 0 0 / 100% 100% no-repeat;
 	}
