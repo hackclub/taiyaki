@@ -687,6 +687,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/song-of-the-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Today's song, or the most recent one when today has none */
+        get: operations["SongOfTheDayController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/submissions": {
         parameters: {
             query?: never;
@@ -2913,6 +2930,24 @@ export interface components {
         ExploreNameSettingDto: {
             /** @enum {string} */
             exploreName: "display" | "real" | "anonymous";
+        };
+        SongOfTheDay: {
+            title: string;
+            artist: string | null;
+            /** @description The day it is the song for, YYYY-MM-DD (New York) */
+            date: string;
+            /** @enum {string} */
+            provider: "youtube" | "spotify";
+            /** @description YouTube video id or Spotify track id */
+            embedId: string;
+            /** @description The link as entered in Airtable */
+            link: string;
+            /** @description Art for the CD */
+            coverUrl: string | null;
+        };
+        SongOfTheDayResponse: {
+            /** @description Today's song, or the most recent one. Null when there are none. */
+            song: components["schemas"]["SongOfTheDay"] | null;
         };
         AdminSubmissionProjectUserResponse: {
             userId: number;
@@ -5800,6 +5835,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExploreNameSettingResponse"];
+                };
+            };
+        };
+    };
+    SongOfTheDayController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SongOfTheDayResponse"];
                 };
             };
         };

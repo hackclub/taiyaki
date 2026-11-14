@@ -23,6 +23,7 @@
 	import ExploreNameSetting from '#lib/components/ExploreNameSetting.svelte';
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
+	import SongOfTheDay from '#lib/components/SongOfTheDay.svelte';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
 
 	type WindowName = NonNullable<App.PageState['window']>;
@@ -213,6 +214,9 @@
 			</a>
 		{/each}
 	</nav>
+
+	<!-- today's song, a mini CD player in the top-right corner -->
+	<SongOfTheDay />
 </div>
 
 {#if openWindow === 'projects'}

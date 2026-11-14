@@ -38,6 +38,7 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `loops/` — Loops transactional email client (replaces archived `mail/` module; see `backend/archive/mail/`)
 - `slack/` — Slack DM notifications (internal service, no controller)
 - `question-of-the-day/` — Daily 11:00 ET question posted to the Taiyaki channel from an Airtable queue (cron only, no controller)
+- `song-of-the-day/` — Today's song for the dashboard's mini CD player, read from the Airtable Songs of the Day table (`GET /api/song-of-the-day`)
 - `airtable/` — Airtable record sync for users, approved projects, and transactions (internal service; table schemas in root `airtable/SCHEMA.md`)
 - `health/` — Health check endpoint
 - `integrations/` — Public-facing endpoints for external tools (referral lookups)
