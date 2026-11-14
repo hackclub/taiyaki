@@ -161,6 +161,22 @@ Feeds for the dashboard's explore window: what everyone else is making. Signed-i
 
 ---
 
+### Song of the day (`/api/song-of-the-day`)
+
+The dashboard's mini CD player. Signed-in users only.
+
+| Method | Route | Auth | Description |
+|--------|-------|------|-------------|
+| GET | `/api/song-of-the-day` | User | `{ song }`: the song dated today in New York, or the most recent earlier one; `null` when there are none or the table isn't configured |
+
+**Key logic:**
+- Songs come from the Airtable **Songs of the Day** table (`YSWS_SOTD_TABLE_ID`; fields in `airtable/SCHEMA.md`). The rows are cached for 5 minutes with one fetch in flight at a time, and a failed fetch keeps serving the last good list.
+- `Link` must be a YouTube video or a Spotify track (`song-of-the-day/song-link.ts`); the response carries `provider` and `embedId` so the frontend can build the player. Other links are skipped with a warning in the log.
+- `coverUrl` is the row's `Cover URL`, else the YouTube thumbnail (`i.ytimg.com/vi/<id>/mqdefault.jpg`), else Spotify's oEmbed album art (fetched once per track and kept in memory; fixed host, strictly checked track id).
+- Nothing is scheduled and nothing posts to Slack.
+
+---
+
 ### Reviewer (`/api/reviewer`)
 
 Submission review queue and actions. Accessible to `reviewer` and `admin` roles.
@@ -602,7 +618,7 @@ The backend never makes outbound HTTP requests against user-supplied URLs. The o
 |---------|---------|--------|
 | **Hack Club Auth** | OAuth login (OpenID Connect) | `HACKCLUB_CLIENT_ID`, `HACKCLUB_CLIENT_SECRET`, `HACKCLUB_REDIRECT_URI` |
 | **Hackatime** | Time tracking OAuth + hours API | `HACKATIME_CLIENT_ID`, `HACKATIME_CLIENT_SECRET`, `HACKATIME_API_KEY` |
-| **Airtable** | Record sync for users, approved projects, and transactions; question-of-the-day queue | `YSWS_AIRTABLE_API_KEY`, `YSWS_BASE_ID`, `YSWS_USERS_TABLE_ID`, `YSWS_APPROVED_PROJECTS_TABLE_ID`, `YSWS_TRANSACTIONS_TABLE_ID`, `YSWS_QOTD_TABLE_ID` |
+| **Airtable** | Record sync for users, approved projects, and transactions; question-of-the-day queue; song-of-the-day list (read only) | `YSWS_AIRTABLE_API_KEY`, `YSWS_BASE_ID`, `YSWS_USERS_TABLE_ID`, `YSWS_APPROVED_PROJECTS_TABLE_ID`, `YSWS_TRANSACTIONS_TABLE_ID`, `YSWS_QOTD_TABLE_ID`, `YSWS_SOTD_TABLE_ID` |
 | **Slack** | DM notifications to students; daily reviewer leaderboard (UTC midnight); daily question of the day (11:00 New York time, next unposted row from the Airtable Questions of the Day table, see `airtable/SCHEMA.md`) | `SLACK_BOT_TOKEN`, `SLACK_REVIEWER_LEADERBOARD_CHANNEL` (optional — channel ID; leaderboard cron no-ops if unset), `SLACK_QOTD_CHANNEL` (optional — channel ID; question cron no-ops if unset) |
 | **Loops** | Transactional emails (submission reviewed) | `LOOPS_API_KEY`, `LOOPS_TID_SUBMISSION_APPROVED`, `LOOPS_TID_SUBMISSION_DENIED` |
 | **GitHub** | Repo info and README for reviewers | `GITHUB_TOKENS` (comma-separated pool) |
