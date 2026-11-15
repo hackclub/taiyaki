@@ -504,14 +504,15 @@ Called by the Reviewer service on every submission status change.
 
 ### Slack channels (`slack-channels/`)
 
-Taiyaki channel membership for `SLACK_CHANNEL_IDS`. Both endpoints are `@Public()` and check Slack's request signature with `SLACK_SIGNING_SECRET`.
+Taiyaki channel membership for `SLACK_CHANNEL_IDS`. The two Slack endpoints are `@Public()` and check Slack's request signature with `SLACK_SIGNING_SECRET`.
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
 | POST | `/api/slack/interactivity` | Slack signature | "Leave channels" button on onboarding DMs |
-| POST | `/api/slack/events` | Slack signature | Events API: answers `url_verification`; `member_left_channel` adds a row to the Airtable **Slack Left** table, `member_joined_channel` clears it. Replies at once and does the Airtable work afterwards. |
+| POST | `/api/slack/events` | Slack signature | Events API: answers `url_verification`. `member_left_channel` adds a row to the Airtable **Slack Left** table. `member_joined_channel` clears that channel's row and adds the person to the other Taiyaki channels they're missing (skipped when the join came from the bot's own invite, so it never loops). Replies at once and does the work afterwards. |
+| POST | `/api/admin/slack-channels/backfill?apply=true` | Admin | Catch-up: everyone in at least one channel plus every non-banned platform user with a Slack ID is invited to the channels they're missing, except channels listed for them in Slack Left. Without `apply=true` it's a dry run. Returns per-channel counts (members, to add, skipped for having left, invited, failures by Slack error) and the Slack Left list. |
 
-Onboarding (`SlackChannelsService.inviteSingleUser`) skips anyone already in one of the channels, and never invites someone to a channel listed for them in Slack Left (`SlackLeftService`). If Slack Left can't be read, the invite is skipped. Table layout: `airtable/SCHEMA.md#slack-left`.
+`SlackChannelsService.syncUser` (onboarding and joins) invites someone to every channel they're missing, never one listed for them in Slack Left (`SlackLeftService`). If Slack Left can't be read, the invite is skipped. Table layout: `airtable/SCHEMA.md#slack-left`. Everything here needs `SLACK_BOT_TOKEN` and `SLACK_CHANNEL_IDS`; the bot needs the `channels:read`, `groups:read`, `channels:manage`/`groups:write` (invites), `users:read` scopes, and the app must be subscribed to `member_joined_channel` and `member_left_channel`.
 
 **Reviewer channel pings** (`SLACK_REVIEW_NOTIFICATIONS_CHANNEL`):
 - On every reviewer verdict — `Reviewer.notifyReviewersChannelOfReview()`.

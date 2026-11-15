@@ -10,26 +10,44 @@ import { SkipThrottle } from '@nestjs/throttler';
 import { Request } from 'express';
 import { Public } from '../auth/public.decorator';
 import { verifySlackSignature } from './slack-signature';
-import { sharedChannels } from './slack-channels.service';
+import { SlackChannelsService, sharedChannels } from './slack-channels.service';
 import { SlackLeftService } from './slack-left.service';
+import { SlackService } from '../slack/slack.service';
 
 interface SlackEventPayload {
   type?: string;
   challenge?: string;
-  event?: { type?: string; user?: string; channel?: string };
+  event?: { type?: string; user?: string; channel?: string; inviter?: string };
 }
 
 /**
  * Slack Events API endpoint. Subscribe the app to the member_left_channel and
- * member_joined_channel bot events with this URL. Leaving a Taiyaki channel
- * adds a Slack Left row; rejoining it clears that row.
+ * member_joined_channel bot events with this URL.
+ * - Leaving a Taiyaki channel adds a Slack Left row.
+ * - Joining one clears that channel's Slack Left row and adds the person to
+ *   the other Taiyaki channels they're missing (except ones they've left).
+ *   Joins caused by the bot's own invites are skipped, so this never loops.
  */
 @ApiExcludeController()
 @Controller('api/slack/events')
 @Public()
 @SkipThrottle()
 export class SlackEventsController {
-  constructor(private left: SlackLeftService) {}
+  constructor(
+    private left: SlackLeftService,
+    private channels: SlackChannelsService,
+    private slack: SlackService,
+  ) {}
+
+  private async onJoin(user: string, channel: string, inviter?: string) {
+    const cleared = await this.left.clearLeave(user, channel);
+    if (cleared) {
+      console.log('[SlackEvents] rejoined user=%s channel=%s', user, channel);
+    }
+    const botId = await this.slack.getBotUserId();
+    if (botId && (inviter === botId || user === botId)) return;
+    await this.channels.syncUser(user);
+  }
 
   @Post()
   @HttpCode(200)
@@ -64,17 +82,9 @@ export class SlackEventsController {
           console.error('[SlackEvents] recordLeave failed:', err),
         );
     } else if (event.type === 'member_joined_channel') {
-      this.left
-        .clearLeave(user, channel)
-        .then((n) => {
-          if (n)
-            console.log(
-              '[SlackEvents] rejoined user=%s channel=%s',
-              user,
-              channel,
-            );
-        })
-        .catch((err) => console.error('[SlackEvents] clearLeave failed:', err));
+      this.onJoin(user, channel, event.inviter).catch((err) =>
+        console.error('[SlackEvents] join handling failed:', err),
+      );
     }
 
     return { ok: true };
