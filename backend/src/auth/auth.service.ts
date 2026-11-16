@@ -488,6 +488,23 @@ export class AuthService {
     return referrer.userId;
   }
 
+  /**
+   * A `?ref=` that isn't anyone's referral code is a campaign link
+   * (`?ref=haven`), the way the RSVP site used it. Keep it as the source so
+   * those sign-ups show up under it on the admin dashboard. Cleaned to
+   * lowercase letters, numbers, - and _ (at most 64), since it's
+   * user-controlled and shown in admin.
+   */
+  private refAsSource(referralCode: string | null): string | null {
+    if (!referralCode) return null;
+    const cleaned = referralCode
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '')
+      .slice(0, 64);
+    return cleaned || null;
+  }
+
   private async findOrCreateUser(
     claims: HackClubIdTokenClaims,
     referralCode: string | null,
@@ -595,7 +612,7 @@ export class AuthService {
           rafflePos,
           utmSource: referredByUserId
             ? (utmSource ? `${utmSource}+referral` : 'referral')
-            : utmSource || null,
+            : utmSource || this.refAsSource(referralCode),
         },
       });
 
