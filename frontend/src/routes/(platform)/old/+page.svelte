@@ -4,7 +4,9 @@
 	import { page } from '$app/state';
 	import * as env from '$app/env/public';
 
-	let referralCode = $derived(page.url.searchParams.get('ref') ?? undefined);
+	let referralCode = $derived(
+		page.url.searchParams.get('ref') ?? page.url.searchParams.get('r') ?? undefined
+	);
 	let utmSource = $derived(page.url.searchParams.get('utm_source') ?? undefined);
 
 	let email = $state('');
