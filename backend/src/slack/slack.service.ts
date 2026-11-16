@@ -313,6 +313,90 @@ export class SlackService {
     });
   }
 
+  private botUserId: string | null = null;
+
+  /** The bot's own Slack user ID (auth.test), cached after the first call. */
+  async getBotUserId(): Promise<string | null> {
+    if (this.botUserId || !this.botToken) return this.botUserId;
+    try {
+      const response = await fetch('https://slack.com/api/auth.test', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.botToken}` },
+      });
+      const data = await response.json();
+      if (data.ok && data.user_id) this.botUserId = data.user_id;
+      else console.error('Failed to read the bot user id:', data.error);
+    } catch (error) {
+      console.error('Error reading the bot user id:', error);
+    }
+    return this.botUserId;
+  }
+
+  /** Every member of a channel. Throws if Slack refuses, so callers never act on a partial list. */
+  async getChannelMembers(channelId: string): Promise<Set<string>> {
+    const members = new Set<string>();
+    if (!this.botToken) throw new Error('Slack not configured');
+
+    let cursor: string | undefined;
+    do {
+      const params = new URLSearchParams({ channel: channelId, limit: '1000' });
+      if (cursor) params.set('cursor', cursor);
+      const response = await fetch(
+        `https://slack.com/api/conversations.members?${params.toString()}`,
+        { headers: { Authorization: `Bearer ${this.botToken}` } },
+      );
+      if (response.status === 429) {
+        const wait = Number(response.headers.get('retry-after')) || 5;
+        await new Promise((r) => setTimeout(r, wait * 1000));
+        continue;
+      }
+      const data = await response.json();
+      if (!data.ok) {
+        throw new Error(`conversations.members ${channelId}: ${data.error}`);
+      }
+      for (const id of data.members ?? []) members.add(id);
+      cursor = data.response_metadata?.next_cursor || undefined;
+    } while (cursor);
+    return members;
+  }
+
+  /**
+   * Invites up to 1000 people to a channel in one call. With force, Slack
+   * invites everyone it can and lists the rest in `errors` (bots, guests,
+   * deactivated accounts…); already_in_channel isn't counted as a failure.
+   */
+  async inviteUsersToChannel(
+    channelId: string,
+    slackUserIds: string[],
+  ): Promise<{ ok: boolean; error?: string; failed: { user: string; error: string }[] }> {
+    if (!this.botToken) {
+      return { ok: false, error: 'Slack not configured', failed: [] };
+    }
+    for (;;) {
+      const response = await fetch('https://slack.com/api/conversations.invite', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.botToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          channel: channelId,
+          users: slackUserIds.join(','),
+          force: true,
+        }),
+      });
+      if (response.status === 429) {
+        const wait = Number(response.headers.get('retry-after')) || 5;
+        await new Promise((r) => setTimeout(r, wait * 1000));
+        continue;
+      }
+      const data = await response.json();
+      const failed = ((data.errors ?? []) as { user: string; error: string }[])
+        .filter((e) => e.error !== 'already_in_channel');
+      return { ok: !!data.ok, error: data.ok ? undefined : data.error, failed };
+    }
+  }
+
   async getUserChannels(slackUserId: string): Promise<Set<string>> {
     const result = new Set<string>();
     if (!this.botToken) return result;
