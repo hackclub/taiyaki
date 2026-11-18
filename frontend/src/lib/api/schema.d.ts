@@ -207,6 +207,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/slack-channels/backfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add everyone missing from the Taiyaki channels (skips anyone in Slack Left). Dry run unless apply=true. */
+        post: operations["SlackChannelsAdminController_backfill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/streaks/leaderboard": {
         parameters: {
             query?: never;
@@ -680,23 +697,6 @@ export interface paths {
         get: operations["ExploreController_getNameSetting"];
         /** Choose how your name shows in explore: display name, real name or anonymous */
         put: operations["ExploreController_setNameSetting"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/song-of-the-day": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Today's song, or the most recent one when today has none */
-        get: operations["SongOfTheDayController_get"];
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2482,6 +2482,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/song-of-the-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Today's song, or the most recent one when today has none */
+        get: operations["SongOfTheDayController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2930,24 +2947,6 @@ export interface components {
         ExploreNameSettingDto: {
             /** @enum {string} */
             exploreName: "display" | "real" | "anonymous";
-        };
-        SongOfTheDay: {
-            title: string;
-            artist: string | null;
-            /** @description The day it is the song for, YYYY-MM-DD (New York) */
-            date: string;
-            /** @enum {string} */
-            provider: "youtube" | "spotify";
-            /** @description YouTube video id or Spotify track id */
-            embedId: string;
-            /** @description The link as entered in Airtable */
-            link: string;
-            /** @description Art for the CD */
-            coverUrl: string | null;
-        };
-        SongOfTheDayResponse: {
-            /** @description Today's song, or the most recent one. Null when there are none. */
-            song: components["schemas"]["SongOfTheDay"] | null;
         };
         AdminSubmissionProjectUserResponse: {
             userId: number;
@@ -4404,6 +4403,8 @@ export interface components {
             maxPerUser: number | null;
             enableDebt: boolean;
             isActive: boolean;
+            /** @description Admin-only draft. Public endpoints never return drafts, so this is always false there */
+            isDraft: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -4507,6 +4508,7 @@ export interface components {
             shopId: number;
         };
         CreateItemDto: {
+            isDraft?: boolean;
             name: string;
             description?: string;
             imageUrl?: string;
@@ -4515,6 +4517,7 @@ export interface components {
         };
         UpdateItemDto: {
             shopId?: number;
+            isDraft?: boolean;
             name?: string;
             description?: string;
             imageUrl?: string;
@@ -4803,6 +4806,24 @@ export interface components {
             /** @description Number of users this user has referred */
             referralCount: number;
         };
+        SongOfTheDay: {
+            title: string;
+            artist: string | null;
+            /** @description The day it is the song for, YYYY-MM-DD (New York) */
+            date: string;
+            /** @enum {string} */
+            provider: "youtube" | "spotify";
+            /** @description YouTube video id or Spotify track id */
+            embedId: string;
+            /** @description The link as entered in Airtable */
+            link: string;
+            /** @description Art for the CD */
+            coverUrl: string | null;
+        };
+        SongOfTheDayResponse: {
+            /** @description Today's song, or the most recent one. Null when there are none. */
+            song: components["schemas"]["SongOfTheDay"] | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -5068,6 +5089,25 @@ export interface operations {
         requestBody?: never;
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SlackChannelsAdminController_backfill: {
+        parameters: {
+            query?: {
+                apply?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5835,25 +5875,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExploreNameSettingResponse"];
-                };
-            };
-        };
-    };
-    SongOfTheDayController_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SongOfTheDayResponse"];
                 };
             };
         };
@@ -8793,6 +8814,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReferralResponse"];
+                };
+            };
+        };
+    };
+    SongOfTheDayController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SongOfTheDayResponse"];
                 };
             };
         };

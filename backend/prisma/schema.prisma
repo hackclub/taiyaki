@@ -421,6 +421,8 @@ model ShopItem {
   maxPerUser   Int?              @map("max_per_user")
   enableDebt   Boolean           @default(false) @map("enable_debt")
   isActive     Boolean           @default(true) @map("is_active")
+  // Drafts are admin-only: hidden from the public shop, item pages, pins and purchases.
+  isDraft      Boolean           @default(false) @map("is_draft")
   createdAt    DateTime          @default(now()) @map("created_at")
   updatedAt    DateTime          @updatedAt @map("updated_at")
   shop         Shop              @relation(fields: [shopId], references: [shopId], onDelete: Cascade)

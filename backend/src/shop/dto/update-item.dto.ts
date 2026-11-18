@@ -52,4 +52,9 @@ export class UpdateItemDto {
   @IsBoolean()
   @IsOptional()
   isActive?: boolean;
+
+  @ApiPropertyOptional({ type: Boolean })
+  @IsBoolean()
+  @IsOptional()
+  isDraft?: boolean;
 }

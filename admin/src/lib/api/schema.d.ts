@@ -4403,6 +4403,8 @@ export interface components {
             maxPerUser: number | null;
             enableDebt: boolean;
             isActive: boolean;
+            /** @description Admin-only draft. Public endpoints never return drafts, so this is always false there */
+            isDraft: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -4506,6 +4508,7 @@ export interface components {
             shopId: number;
         };
         CreateItemDto: {
+            isDraft?: boolean;
             name: string;
             description?: string;
             imageUrl?: string;
@@ -4514,6 +4517,7 @@ export interface components {
         };
         UpdateItemDto: {
             shopId?: number;
+            isDraft?: boolean;
             name?: string;
             description?: string;
             imageUrl?: string;
