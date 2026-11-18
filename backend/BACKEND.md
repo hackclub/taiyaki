@@ -293,24 +293,24 @@ Shop items, variants, purchases, and transaction management.
 |--------|-------|------|-------------|
 | **Public** |||
 | GET | `/shops` | Public | List public shops |
-| GET | `/:slug/items` | Public | List items in a shop |
-| GET | `/:slug/items/:id` | Public | Get specific item |
+| GET | `/items` | Public | List items from active public shops. Inactive items are included (the shop shows them as unavailable); drafts are left out |
+| GET | `/items/:id` | Public | Get one item. 404 for drafts and for items in an inactive or private shop |
 | **User** |||
 | GET | `/auth/balance` | User | User's balance (approved hours - spent) |
 | GET | `/auth/access` | User | `{ open }` — false when the shop is disabled via global settings and the user is not on the shop whitelist |
 | POST | `/auth/purchase` | User | Purchase item (validates eligibility, shop not disabled for this user, stock, limits, shipping address). Optional `orderNotes` (≤1000 chars) saved on each created transaction. 10 req/min per user |
 | GET | `/auth/shipping-address` | User | `{ address }`: the user's current primary HCA address and recipient name (the address name, or the account name until it syncs), or `null` when incomplete. Shown in the checkout confirm step |
 | GET | `/auth/transactions` | User | User's transaction history. Admin adjustments show a neutral label instead of the stored description (which has the admin's id and reason) |
-| GET | `/auth/pinned-item` | User | Get pinned item |
-| POST | `/auth/pinned-item` | User | Set pinned item |
+| GET | `/auth/pinned-item` | User | Get pinned item. `null` while the pinned item is a draft |
+| POST | `/auth/pinned-item` | User | Set pinned item. 404 for drafts |
 | DELETE | `/auth/pinned-item` | User | Remove pinned item |
 | **Admin** |||
 | GET | `/admin/shops` | Admin | List all shops |
 | POST | `/admin/shops` | Admin | Create shop |
 | PUT | `/admin/shops/:id` | Admin | Update shop |
 | DELETE | `/admin/shops/:id` | Admin | Delete shop. Refused if any of its items have purchases — set it inactive instead (transactions cascade off items, so a delete would refund every buyer) |
-| POST | `/admin/shops/:shopId/items` | Admin | Create item |
-| PUT | `/admin/items/:id` | Admin | Update item |
+| POST | `/admin/shops/:shopId/items` | Admin | Create item. Optional `isDraft` |
+| PUT | `/admin/items/:id` | Admin | Update item, including `isActive` and `isDraft` |
 | DELETE | `/admin/items/:id` | Admin | Delete item. Refused if it has purchases — set it inactive instead |
 | POST | `/admin/items/:id/variants` | Admin | Create variant |
 | PUT | `/admin/variants/:id` | Admin | Update variant |
@@ -322,7 +322,7 @@ Shop items, variants, purchases, and transaction management.
 
 **Purchase validation:**
 - Checks user is `verified_eligible` via external Hack Club API
-- Validates item/variant exists and is active
+- Validates item/variant exists and is active. A draft item is treated as not found
 - Enforces `maxPerUser` limit
 - Requires a complete shipping address on the account (every item, digital included)
 - Special handling for item #1 (Midnight ticket) — registers user in attend.hackclub.com
@@ -565,7 +565,7 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | Model | Key Fields | Purpose |
 |-------|------------|---------|
 | **Shop** | slug, description, isActive, isPublic | Shop containers |
-| **ShopItem** | shopId, name, cost, maxPerUser, isActive, imageUrl | Purchasable items |
+| **ShopItem** | shopId, name, cost, maxPerUser, isActive, isDraft, imageUrl | Purchasable items. Inactive items still show in the shop as unavailable; drafts (`isDraft`) are admin-only and never reach a user endpoint |
 | **ShopItemVariant** | itemId, name, cost, isActive | Item variants |
 | **Transaction** | userId, kind, itemId, variantId, cost, isFulfilled, refundedAt, orderNotes, airtableRecId | Purchase records (mirrored to Airtable) |
 | **PinnedItem** | userId, itemId | User's pinned shop item |

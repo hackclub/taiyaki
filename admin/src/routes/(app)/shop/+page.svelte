@@ -38,6 +38,7 @@
         regions: string[];
         maxPerUser: string;
         enableDebt: boolean;
+        isDraft: boolean;
     }>({
         shopId: null,
         name: '',
@@ -46,7 +47,8 @@
         cost: '',
         regions: [],
         maxPerUser: '',
-        enableDebt: false
+        enableDebt: false,
+        isDraft: false
     });
     let editingItemId = $state<number | null>(null);
     let shopItemSaving = $state(false);
@@ -224,7 +226,8 @@
             cost: '',
             regions: [],
             maxPerUser: '',
-            enableDebt: false
+            enableDebt: false,
+            isDraft: false
         };
         editingItemId = null;
         shopItemError = '';
@@ -241,7 +244,8 @@
             cost: item.cost.toString(),
             regions: item.regions ?? [],
             maxPerUser: item.maxPerUser?.toString() || '',
-            enableDebt: item.enableDebt ?? false
+            enableDebt: item.enableDebt ?? false,
+            isDraft: item.isDraft ?? false
         };
         shopItemError = '';
         shopItemSuccess = '';
@@ -266,7 +270,8 @@
             cost: parseFloat(shopItemForm.cost),
             regions: shopItemForm.regions.length > 0 ? shopItemForm.regions : undefined,
             maxPerUser: shopItemForm.maxPerUser ? parseInt(shopItemForm.maxPerUser) : undefined,
-            enableDebt: shopItemForm.enableDebt
+            enableDebt: shopItemForm.enableDebt,
+            isDraft: shopItemForm.isDraft
         };
 
         try {
@@ -319,6 +324,22 @@
             await loadShopItems();
         } catch (err) {
             console.error('Failed to toggle item:', err);
+        }
+    }
+
+    async function toggleItemDraft(item: ShopItem) {
+        try {
+            const { error } = await api.PUT('/api/shop/admin/items/{id}', {
+                params: { path: { id: item.itemId } },
+                body: { isDraft: !item.isDraft }
+            });
+            if (error) {
+                console.error('Failed to toggle draft:', error);
+                return;
+            }
+            await loadShopItems();
+        } catch (err) {
+            console.error('Failed to toggle draft:', err);
         }
     }
 
@@ -730,6 +751,18 @@
                         </span>
                     </label>
                 </div>
+                <div class="space-y-2">
+                    <p class="text-sm font-medium text-ds-text-secondary">Visibility</p>
+                    <label class="flex items-start gap-2 text-sm text-ds-text-primary cursor-pointer">
+                        <Checkbox bind:checked={shopItemForm.isDraft} />
+                        <span>
+                            Draft
+                            <span class="block text-xs text-ds-text-secondary">
+                                Hidden from the shop entirely, so users can't see, pin or buy it. Inactive items still show as unavailable.
+                            </span>
+                        </span>
+                    </label>
+                </div>
             </div>
 
             <div class="flex flex-wrap gap-3 items-center">
@@ -804,6 +837,12 @@
                                     <div>
                                         <h3 class="text-xl font-semibold flex items-center gap-2">
                                             {item.name}
+                                            {#if item.isDraft}
+                                                <span
+                                                    class="px-2 py-0.5 text-xs rounded bg-gray-500/20 border border-gray-400 text-gray-700 dark:text-gray-300"
+                                                    >Draft</span
+                                                >
+                                            {/if}
                                             {#if !item.isActive}
                                                 <span
                                                     class="px-2 py-0.5 text-xs rounded bg-red-500/20 border border-red-400 text-red-700 dark:text-red-300"
@@ -877,6 +916,12 @@
                                         onclick={() => toggleItemActive(item)}
                                     >
                                         {item.isActive ? 'Deactivate' : 'Activate'}
+                                    </Button>
+                                    <Button
+                                        variant={item.isDraft ? 'approve' : 'ghost'}
+                                        onclick={() => toggleItemDraft(item)}
+                                    >
+                                        {item.isDraft ? 'Publish' : 'Make draft'}
                                     </Button>
                                     <Button
                                         variant="reject"

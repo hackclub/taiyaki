@@ -120,7 +120,7 @@ Reviewers claim a submission and must send a heartbeat every ~30s; a claim goes 
 **Purchases** (`POST /api/shop/auth/purchase`) need:
 - verified identity;
 - the shop to be open;
-- an active item, and a variant if the item has variants;
+- an active item that isn't a draft, and a variant if the item has variants;
 - a full shipping address;
 - enough balance, unless the item has `enableDebt`.
 
