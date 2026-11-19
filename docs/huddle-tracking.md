@@ -25,7 +25,8 @@ Days, weekdays and hours are bucketed in **Eastern time** (`America/New_York`), 
 
 1. **Backend env**, in Orchard:
    - `SLACK_HUDDLE_CHANNEL`: the channel ID whose huddle is tracked. Leave it unset to turn tracking off.
-   - `SLACK_CLIENT_TOKEN` (an `xoxc-` token) and `SLACK_EDGE_HEADERS` (a JSON object of headers, including the `d` cookie). These are already set if the `/app` huddle status works. They come from a signed-in Slack web session and **expire**. When they do, tracking stops and the backend logs `Huddle poll failed`. Refresh them to resume.
+   - `SLACK_CLIENT_TOKEN` (an `xoxc-` token) and `SLACK_EDGE_HEADERS` (a JSON object of headers, including the `d` cookie), both as secrets. Copy them from a signed-in Slack web session (app.slack.com, the browser dev tools' Network tab). They're tied to that person's session and **expire**. When they do, tracking stops and the backend logs `Huddle poll failed`. Refresh them to resume.
+   - `SLACK_TEAM_ID`: the workspace ID, `E09V59WQY1E` in `.env.example`.
    - `SLACK_SIGNING_SECRET`: already set for the events endpoint.
 2. **Migration:** create it with `pnpx prisma migrate dev --create-only --name huddle_sessions` in `backend/`, check it, then deploy as usual.
 3. **Slash command:** in the Slack app config, under **Slash Commands**, create `/huddles`:
