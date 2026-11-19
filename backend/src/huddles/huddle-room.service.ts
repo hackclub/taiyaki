@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ignoredHuddleUsers } from './huddle-time';
 
 /** The `room` Slack attaches to the "A huddle started" message in a channel. */
 interface HuddleRoom {
@@ -130,9 +131,15 @@ export class HuddleRoomService {
     return { callId: room.id, members };
   }
 
-  /** Asks Slack once per user. If Slack can't say, they count as a person. */
+  /**
+   * Asks Slack once per user. Bots can't join huddles, so huddle music bots
+   * (HuddleFM…) are regular accounts and is_bot misses them; names ending in
+   * "[bot]" or usernames ending in "-bot" count too, as does anyone in
+   * HUDDLE_IGNORE_USERS. If Slack can't say, they count as a person.
+   */
   private async isBot(slackUserId: string): Promise<boolean> {
     if (slackUserId === 'USLACKBOT') return true;
+    if (ignoredHuddleUsers().includes(slackUserId)) return true;
     const known = this.bots.get(slackUserId);
     if (known !== undefined) return known;
 
@@ -143,10 +150,24 @@ export class HuddleRoomService {
       );
       const data = (await response.json()) as {
         ok: boolean;
-        user?: { is_bot?: boolean };
+        user?: {
+          is_bot?: boolean;
+          name?: string;
+          real_name?: string;
+          profile?: { real_name?: string; display_name?: string };
+        };
       };
       if (!data.ok) return false;
-      const bot = !!data.user?.is_bot;
+      const u = data.user;
+      const names = [
+        u?.real_name,
+        u?.profile?.real_name,
+        u?.profile?.display_name,
+      ];
+      const bot =
+        !!u?.is_bot ||
+        names.some((n) => typeof n === 'string' && /\[bot\]\s*$/i.test(n)) ||
+        (typeof u?.name === 'string' && /[-_.]bot$/i.test(u.name));
       this.bots.set(slackUserId, bot);
       return bot;
     } catch {
