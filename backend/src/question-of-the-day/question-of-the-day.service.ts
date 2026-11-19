@@ -81,6 +81,15 @@ export class QuestionOfTheDayService {
   }
 
   /** The daily post's text, from live data. Public so it can be previewed. */
+  /** Today's post exactly as it would go out now, for the admin preview. */
+  async preview(): Promise<string | null> {
+    const next =
+      this.AIRTABLE_API_KEY && this.QOTD_TABLE_ID
+        ? await this.todaysQuestion()
+        : null;
+    return this.buildPost(next?.question ?? null);
+  }
+
   async buildPost(question: string | null): Promise<string | null> {
     return dailyPostText({
       friends: await this.topFriends(),
