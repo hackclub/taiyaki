@@ -1,7 +1,19 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { SlackService } from '../slack/slack.service';
-import { canvasTitle, renderFaqCanvas, sameCanvas } from './faq-canvas';
+import { canvasBody, renderFaqCanvas, sameCanvas } from './faq-canvas';
+
+// headings at the top of the canvas; more than one means an earlier version
+// wrote the title twice, which the next write cleans up
+const titleLines = (markdown: string) => {
+  let n = 0;
+  for (const line of markdown.replace(/\r/g, '').split('\n')) {
+    if (!line.trim()) continue;
+    if (/^#{1,6}\s/.test(line.trim())) n++;
+    else break;
+  }
+  return n;
+};
 
 export type FaqCanvasStatus = {
   /** null when SLACK_FAQ_CANVAS_ID isn't set, so nothing is written to Slack */
@@ -102,13 +114,18 @@ export class FaqCanvasSyncService implements OnModuleInit {
       select: { question: true, answer: true },
     });
 
-    // keep the canvas's own title; if it can't be read, write anyway with a
-    // plain one
+    // Slack keeps the canvas's title, so only the questions are written. The
+    // canvas is read first to skip the write when nothing changed; if it
+    // can't be read, write anyway.
     const current = await this.slack.getCanvasMarkdown(canvasId);
     const existing = 'content' in current ? current.content : null;
-    const markdown = renderFaqCanvas(canvasTitle(existing), items);
+    const markdown = renderFaqCanvas(items);
 
-    if (existing !== null && sameCanvas(existing, markdown)) {
+    if (
+      existing !== null &&
+      titleLines(existing) <= 1 &&
+      sameCanvas(canvasBody(existing), markdown)
+    ) {
       this.status.lastError = null;
       return this.getStatus();
     }
