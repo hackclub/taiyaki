@@ -181,11 +181,9 @@ post goes out without a question. The backend only reads this table.
 
 The songs for the mini CD player in the top-right of the dashboard. Add a row
 per song with the day it should show. The dashboard shows the row dated today
-(New York time). With none dated today it plays today's track from the
-`SPOTIFY_SOTD_PLAYLIST` playlist (one track a day, in order, starting over at
-the end), and without a playlist the most recent earlier row. So a row here is
-how to hand-pick a song for one day. Future rows stay hidden until their day.
-shoku!'s daily Slack post names the same song. Nothing posts to Slack. The backend only
+(New York time), or the most recent earlier one when today has none. Future
+rows stay hidden until their day. shoku!'s daily Slack post names the song
+dated today (and leaves the song out when there isn't one). Nothing posts to Slack. The backend only
 reads this table; it keeps the rows for 5 minutes, so edits show up within
 that.
 

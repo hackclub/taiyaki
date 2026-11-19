@@ -46,9 +46,11 @@ export function dailyPostText({
 
   const middle: string[] = [];
   if (song) {
-    const by = song.artist ? ` it's by *${escape(song.artist)}*` : '';
+    const title = `<${song.link}|${escape(song.title).replace(/\|/g, '¦')}>`;
     middle.push(
-      `la la la. give <${song.link}|${escape(song.title).replace(/\|/g, '¦')}> a listen today!${by}`,
+      song.artist
+        ? `la la la. give ${title} a listen today, it's by *${escape(song.artist)}*!`
+        : `la la la. give ${title} a listen today!`,
     );
   }
   if (question) {

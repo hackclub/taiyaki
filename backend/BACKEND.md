@@ -172,11 +172,10 @@ The dashboard's mini CD player. Signed-in users only.
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
-| GET | `/api/song-of-the-day` | User | `{ song }`: the Airtable song dated today in New York, else today's track from the Spotify playlist, else the most recent earlier Airtable song; `null` when there are none |
+| GET | `/api/song-of-the-day` | User | `{ song }`: the song dated today in New York, or the most recent earlier one; `null` when there are none or the table isn't configured |
 
 **Key logic:**
-- Hand-picked songs come from the Airtable **Songs of the Day** table (`YSWS_SOTD_TABLE_ID`; fields in `airtable/SCHEMA.md`). The rows are cached for 5 minutes with one fetch in flight at a time, and a failed fetch keeps serving the last good list.
-- `SPOTIFY_SOTD_PLAYLIST` (a public playlist link or id) fills the days with no row: one track a day, in playlist order, looping (`trackForDay`, counted in whole days since 1970 so every server agrees). The tracks are read without API keys from Spotify's public embed page (`open.spotify.com/embed/playlist/<id>`, the JSON in its `__NEXT_DATA__` tag; `song-of-the-day/spotify-playlist.ts`), cached for an hour, keeping the last good list on failure. It's unofficial, so if Spotify changes the page the backend logs that the playlist had no tracks and falls back to Airtable.
+- Songs come from the Airtable **Songs of the Day** table (`YSWS_SOTD_TABLE_ID`; fields in `airtable/SCHEMA.md`). The rows are cached for 5 minutes with one fetch in flight at a time, and a failed fetch keeps serving the last good list.
 - `Link` must be a YouTube video or a Spotify track (`song-of-the-day/song-link.ts`); the response carries `provider` and `embedId` so the frontend can build the player. Other links are skipped with a warning in the log.
 - `coverUrl` is the row's `Cover URL`, else the YouTube thumbnail (`i.ytimg.com/vi/<id>/mqdefault.jpg`), else Spotify's oEmbed album art (fetched once per track and kept in memory; fixed host, strictly checked track id).
 - shoku!'s daily Slack post (see `question-of-the-day/`) names today's song, but only when it is today's, not an older fallback.

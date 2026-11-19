@@ -5,16 +5,7 @@ import {
   todayInNewYork,
   type SongProvider,
 } from './song-link';
-import {
-  SongOfTheDay,
-  SongOfTheDayResponse,
-} from './dto/song-of-the-day-response.dto';
-import {
-  PlaylistTrack,
-  parsePlaylistId,
-  trackForDay,
-  tracksFromEmbedHtml,
-} from './spotify-playlist';
+import { SongOfTheDayResponse } from './dto/song-of-the-day-response.dto';
 
 interface SongRow {
   id: string;
@@ -32,8 +23,6 @@ interface SongRow {
 // dashboard asks for the song, so the rows are kept in memory for a while
 // instead of hitting Airtable (5 requests/second per base) on every load.
 const CACHE_MS = 5 * 60 * 1000;
-// The playlist only changes when someone edits it on Spotify.
-const PLAYLIST_CACHE_MS = 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 5000;
 
 @Injectable()
@@ -52,106 +41,26 @@ export class SongOfTheDayService {
   private spotifyCovers = new Map<string, Promise<string | null>>();
   private warnedUnset = false;
 
-  private readonly playlistId = parsePlaylistId(
-    process.env.SPOTIFY_SOTD_PLAYLIST,
-  );
-  private playlist: PlaylistTrack[] | null = null;
-  private playlistFetchedAt = 0;
-  private playlistInFlight: Promise<PlaylistTrack[] | null> | null = null;
-
   /**
-   * Today's song, New York time:
-   * 1. an Airtable row dated today (a hand-picked song wins);
-   * 2. else today's track from the SPOTIFY_SOTD_PLAYLIST playlist, which
-   *    moves one track a day and starts over at the end;
-   * 3. else the most recent earlier Airtable row.
-   * Future rows are never returned.
+   * The song dated today in New York, or the most recent one before today
+   * when today has none. Future rows are never returned.
    */
   async getSong(): Promise<SongOfTheDayResponse> {
-    const today = todayInNewYork();
     const rows = await this.loadRows();
-    const row = rows ? pickSong(rows, today) : null;
-    if (row?.date === today) return { song: await this.fromRow(row) };
+    const row = rows ? pickSong(rows, todayInNewYork()) : null;
+    if (!row) return { song: null };
 
-    const track = trackForDay((await this.loadPlaylist()) ?? [], today);
-    if (track) {
-      return {
-        song: {
-          title: track.title,
-          artist: track.artist,
-          date: today,
-          provider: 'spotify',
-          embedId: track.id,
-          link: `https://open.spotify.com/track/${track.id}`,
-          coverUrl: await this.spotifyCover(track.id),
-        },
-      };
-    }
-
-    return { song: row ? await this.fromRow(row) : null };
-  }
-
-  private async fromRow(row: SongRow): Promise<SongOfTheDay> {
     return {
-      title: row.title,
-      artist: row.artist,
-      date: row.date,
-      provider: row.provider,
-      embedId: row.embedId,
-      link: row.link,
-      coverUrl: row.coverUrl ?? (await this.defaultCover(row)),
+      song: {
+        title: row.title,
+        artist: row.artist,
+        date: row.date,
+        provider: row.provider,
+        embedId: row.embedId,
+        link: row.link,
+        coverUrl: row.coverUrl ?? (await this.defaultCover(row)),
+      },
     };
-  }
-
-  private async loadPlaylist(): Promise<PlaylistTrack[] | null> {
-    if (!this.playlistId) return null;
-    if (
-      this.playlist &&
-      Date.now() - this.playlistFetchedAt < PLAYLIST_CACHE_MS
-    ) {
-      return this.playlist;
-    }
-
-    this.playlistInFlight ??= this.fetchPlaylist()
-      .then((tracks) => {
-        if (tracks?.length) {
-          this.playlist = tracks;
-          this.playlistFetchedAt = Date.now();
-        }
-        // On a failed fetch, keep the last good list.
-        return this.playlist;
-      })
-      .finally(() => {
-        this.playlistInFlight = null;
-      });
-    return this.playlistInFlight;
-  }
-
-  private async fetchPlaylist(): Promise<PlaylistTrack[] | null> {
-    // Fixed host, and the id passed the strict check in parsePlaylistId.
-    try {
-      const response = await fetch(
-        `https://open.spotify.com/embed/playlist/${this.playlistId}`,
-        {
-          headers: { 'User-Agent': 'Mozilla/5.0' },
-          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        },
-      );
-      if (!response.ok) {
-        this.logger.error(`Spotify playlist fetch failed (${response.status})`);
-        return null;
-      }
-      const tracks = tracksFromEmbedHtml(await response.text());
-      if (!tracks.length) {
-        this.logger.error(
-          `Spotify playlist ${this.playlistId} had no tracks, or Spotify changed its embed page.`,
-        );
-      }
-      return tracks;
-    } catch (err) {
-      this.logger.error('Spotify playlist fetch threw:', err);
-      return null;
-    }
   }
 
   private async loadRows(): Promise<SongRow[] | null> {
@@ -275,14 +184,10 @@ export class SongOfTheDayService {
       // mqdefault is 16:9 with no letterbox bars, so it crops cleanly to a disc.
       return `https://i.ytimg.com/vi/${row.embedId}/mqdefault.jpg`;
     }
-    return this.spotifyCover(row.embedId);
-  }
-
-  private spotifyCover(trackId: string): Promise<string | null> {
-    let cover = this.spotifyCovers.get(trackId);
+    let cover = this.spotifyCovers.get(row.embedId);
     if (cover === undefined) {
-      cover = this.fetchSpotifyCover(trackId);
-      this.spotifyCovers.set(trackId, cover);
+      cover = this.fetchSpotifyCover(row.embedId);
+      this.spotifyCovers.set(row.embedId, cover);
     }
     return cover;
   }
