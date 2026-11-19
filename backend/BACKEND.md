@@ -565,6 +565,7 @@ Live huddle status and huddle time tracking for one channel (`SLACK_HUDDLE_CHANN
 | POST | `/api/huddles/slack-command` | Slack signature | `/taiyaki` slash command: `time` and `time @someone` (hours, rank and an emoji heatmap of the last 6 weeks), `all` and `week` leaderboards (the old `leaderboard [week]` still works); `yap`, `yap @someone`, `all yap`, `week yap` for message counts (`yap/`). Ephemeral, all-lowercase replies. |
 | GET | `/api/admin/huddles?days=` | Admin | Totals, who's live, leaderboard (top 100), daily and hour-of-week heatmaps. `days` omitted or 0 is all time |
 | GET | `/api/admin/huddles/users/:slackUserId?days=` | Admin | One person's total, rank, heatmaps and last 50 sessions |
+| GET | `/api/admin/daily-post/preview` | Admin | `{ text }`: shoku!'s daily post exactly as it would go out right now (live huddle and yap leaderboards, today's song and question). Posts nothing |
 
 `HuddleTrackerService` runs every minute: it opens a `HuddleSession` for each new person in the huddle, bumps `lastSeenAt` for people still there, and closes sessions for people who left. A session not seen for 3 minutes (tracker down, credentials expired) is closed at its `lastSeenAt`, so outages never count as huddle time. Days and hours are bucketed in Eastern time.
 
