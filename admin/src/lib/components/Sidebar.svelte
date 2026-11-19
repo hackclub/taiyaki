@@ -14,6 +14,8 @@
 		Gift,
 		CalendarDays,
 		Megaphone,
+		CircleHelp,
+		BookOpen,
 		Receipt,
 		Settings,
 		ShieldCheck,
@@ -61,14 +63,16 @@
 		{ href: '/transactions', url: resolve('transactions'), label: 'Transactions', icon: Receipt },
 		{ href: '/reviewer-payouts', url: resolve('reviewer-payouts'), label: 'Reviewer Payouts', icon: HandCoins },
 		{ href: '/community-events', url: resolve('community-events'), label: 'Community Events', icon: CalendarDays },
-		{ href: '/announcements', url: resolve('announcements'), label: 'Announcements', icon: Megaphone }
+		{ href: '/announcements', url: resolve('announcements'), label: 'Announcements', icon: Megaphone },
+		{ href: '/faq', url: resolve('faq'), label: 'FAQ', icon: CircleHelp },
+		{ href: '/guides', url: resolve('guides'), label: 'Guides', icon: BookOpen }
 	];
 
-	// event_viewer is scoped to homepage stats + announcements; hide everything else.
+	// event_viewer is scoped to homepage stats and player-facing copy
+	// (announcements, FAQ, guides); hide everything else.
+	const EVENT_VIEWER_PAGES = ['/home', '/announcements', '/faq', '/guides'];
 	const navItems = $derived<NavItem[]>(
-		isEventViewerOnly
-			? allNavItems.filter((i) => i.href === '/home' || i.href === '/announcements')
-			: allNavItems,
+		isEventViewerOnly ? allNavItems.filter((i) => EVENT_VIEWER_PAGES.includes(i.href)) : allNavItems,
 	);
 
 	const settingsItem: NavItem = {

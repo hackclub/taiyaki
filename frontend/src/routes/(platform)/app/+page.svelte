@@ -6,6 +6,8 @@
 	import { userStore } from '#lib/store/userCache.ts';
 	import Window from '#lib/components/Window.svelte';
 	import FAQ from '#lib/components/FAQ.svelte';
+	import Guides from '#lib/components/Guides.svelte';
+	import GuideView from '#lib/components/GuideView.svelte';
 	import ProjectsList from '#lib/components/ProjectsList.svelte';
 	import ProjectDetail from '#lib/components/ProjectDetail.svelte';
 	import NewProjectForm from '#lib/components/NewProjectForm.svelte';
@@ -32,6 +34,8 @@
 	const WINDOWS: WindowName[] = [
 		'projects',
 		'guides',
+		'guide',
+		'faq',
 		'shop',
 		'shop-item',
 		'explore',
@@ -61,9 +65,8 @@
 		{ window: 'projects', label: 'projs', box: [42, 59, 188, 163] },
 		{ window: 'shop', label: 'shop', box: [37, 176, 185, 285] },
 		{ window: 'explore', label: 'explore', box: [51, 299, 183, 424] },
-		// no guides page yet, so this opens the FAQ too
 		{ window: 'guides', label: 'guides', box: [50, 435, 188, 553] },
-		{ window: 'guides', label: 'faq', box: [47, 558, 197, 694] },
+		{ window: 'faq', label: 'faq', box: [47, 558, 197, 694] },
 	];
 
 	const pct = (n: number) => `${+(n * 100).toFixed(3)}%`;
@@ -119,12 +122,14 @@
 		if (PROJECT_WINDOWS.includes(name) && !id) return;
 		const itemId = Number(params.get('item')) || undefined;
 		if (name === 'shop-item' && !itemId) return;
+		const guideId = Number(params.get('guide')) || undefined;
+		if (name === 'guide' && !guideId) return;
 		// the integrity agreement used to be its own step; it's on submit now
 		const rawStep = params.get('step');
 		const stepParam = (rawStep === 'integrity' ? 'finish' : rawStep) as ShipStep | null;
 		const step = name === 'ship' ? (stepParam && SHIP_STEPS.includes(stepParam) ? stepParam : 'presubmit') : undefined;
 		replaceState('/app', {});
-		pushState('', { window: name, projectId: id, itemId, step });
+		pushState('', { window: name, projectId: id, itemId, guideId, step });
 	}
 
 	function open(e: MouseEvent, name: WindowName) {
@@ -253,6 +258,15 @@
 		</Window>
 	{/key}
 {:else if openWindow === 'guides'}
+	<Window label="Guides" onclose={close}>
+		<h1>Guides</h1>
+		<Guides />
+	</Window>
+{:else if openWindow === 'guide' && page.state.guideId}
+	{#key page.state.guideId}
+		<Window label="Guide" onclose={close}><GuideView guideId={page.state.guideId} /></Window>
+	{/key}
+{:else if openWindow === 'faq'}
 	<Window label="FAQ" onclose={close}>
 		<h1>FAQ</h1>
 		<FAQ />

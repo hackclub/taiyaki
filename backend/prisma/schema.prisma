@@ -558,6 +558,41 @@ model Announcement {
   @@map("announcements")
 }
 
+// The FAQ shown on the landing page and in the dashboard's faq window, edited
+// in the admin dashboard. Lowest sortOrder shows first.
+model FaqItem {
+  faqItemId Int      @id @default(autoincrement()) @map("faq_item_id")
+  question  String   @db.VarChar(300)
+  // inline markdown: links, **bold** and line breaks
+  answer    String   @db.Text
+  sortOrder Int      @default(0) @map("sort_order")
+  // hidden from players but kept for admins
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive, sortOrder])
+  @@map("faq_items")
+}
+
+// Guides shown in the dashboard's guides window, edited in the admin
+// dashboard. Lowest sortOrder shows first.
+model Guide {
+  guideId   Int      @id @default(autoincrement()) @map("guide_id")
+  title     String   @db.VarChar(200)
+  // a line under the title in the list
+  summary   String?  @db.VarChar(500)
+  // full markdown
+  body      String   @db.Text
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive, sortOrder])
+  @@map("guides")
+}
+
 model AnnouncementRead {
   id             Int          @id @default(autoincrement())
   userId         Int          @map("user_id")

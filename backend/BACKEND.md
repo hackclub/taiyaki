@@ -434,6 +434,31 @@ Admin-authored announcements with a markdown body. Announcements are global: eve
 
 ---
 
+### Help: FAQ and guides (`/api/help`)
+
+The FAQ (landing page and the dashboard's faq window) and the guides (the dashboard's guides window), written in the admin dashboard. Each list shows in `sortOrder`; hidden (`isActive: false`) rows are kept for admins only. FAQ answers are inline markdown (links, bold, line breaks); guide bodies are full markdown. Managed by Admin + Event Viewer, like announcements.
+
+**Endpoints:**
+
+| Method | Route | Auth | Description |
+|--------|-------|------|-------------|
+| GET | `/faq` | Public | Shown FAQ questions and answers, in order |
+| GET | `/guides` | Public | Shown guides (id, title, summary), in order |
+| GET | `/guides/:id` | Public | One shown guide with its body |
+| GET | `/admin/faq` | Admin/EventViewer | Every FAQ item, hidden ones too |
+| POST | `/admin/faq` | Admin/EventViewer | Add a question (goes to the bottom) |
+| PUT | `/admin/faq/order` | Admin/EventViewer | Save a new order: `{ ids }`, every id once |
+| PUT | `/admin/faq/:id` | Admin/EventViewer | Edit question, answer or shown |
+| DELETE | `/admin/faq/:id` | Admin/EventViewer | Delete |
+| GET | `/admin/guides` | Admin/EventViewer | Every guide, hidden ones too |
+| POST | `/admin/guides` | Admin/EventViewer | Add a guide (goes to the bottom) |
+| PUT | `/admin/guides/order` | Admin/EventViewer | Save a new order: `{ ids }`, every id once |
+| GET | `/admin/guides/:id` | Admin/EventViewer | Get one |
+| PUT | `/admin/guides/:id` | Admin/EventViewer | Edit title, summary, body or shown |
+| DELETE | `/admin/guides/:id` | Admin/EventViewer | Delete |
+
+---
+
 ### Uploads (`/api/uploads`)
 
 Image and video upload to Hack Club CDN.
@@ -580,6 +605,8 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | Model | Key Fields | Purpose |
 |-------|------------|---------|
 | **Announcement** | title, previewText, body (markdown), showOnOpen, showAsTag, isActive | Admin-authored announcements, all global |
+| **FaqItem** | question, answer (inline markdown), sortOrder, isActive | The FAQ, edited in the admin dashboard |
+| **Guide** | title, summary, body (markdown), sortOrder, isActive | Guides in the dashboard's guides window |
 | **AnnouncementRead** | userId, announcementId | Per-user read state |
 | **UserSession** | userId, expiresAt | Auth sessions (21-day TTL) |
 | **EmailJob** | recipientEmail, status, scheduledFor, lockedBy | Email queue |
