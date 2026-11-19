@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -71,39 +70,31 @@ export class HelpAdminController {
     private canvasSync: FaqCanvasSyncService,
   ) {}
 
-  /** While the FAQ comes from the Slack canvas, edits here would be undone. */
-  private checkFaqEditable() {
-    if (this.canvasSync.getStatus().canvasId) {
-      throw new BadRequestException(
-        'The FAQ is synced from the Slack canvas. Edit the canvas instead.',
-      );
-    }
-  }
-
   @Get('faq')
   @ApiOkResponse({ type: [AdminFaqItemResponse] })
   listFaq() {
     return this.service.adminListFaq();
   }
 
+  /** Whether FAQ changes are copied to the Slack canvas, and how the last copy went. */
   @Get('faq/canvas')
   @ApiOkResponse({ type: FaqCanvasStatusResponse })
   faqCanvasStatus() {
     return this.canvasSync.getStatus();
   }
 
-  @Post('faq/canvas/sync')
+  /** Rewrites the Slack canvas from the website FAQ now. */
+  @Post('faq/canvas/push')
   @HttpCode(200)
   @Throttle({ default: { limit: 6, ttl: 60_000 } })
   @ApiOkResponse({ type: FaqCanvasStatusResponse })
-  syncFaqCanvas() {
-    return this.canvasSync.sync();
+  pushFaqCanvas() {
+    return this.canvasSync.push();
   }
 
   @Post('faq')
   @ApiCreatedResponse({ type: AdminFaqItemResponse })
   createFaq(@Body() dto: CreateFaqItemDto) {
-    this.checkFaqEditable();
     return this.service.createFaq(dto);
   }
 
@@ -111,7 +102,6 @@ export class HelpAdminController {
   @Put('faq/order')
   @ApiOkResponse({ type: HelpSuccessResponse })
   reorderFaq(@Body() dto: ReorderDto) {
-    this.checkFaqEditable();
     return this.service.reorderFaq(dto.ids);
   }
 
@@ -121,14 +111,12 @@ export class HelpAdminController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateFaqItemDto,
   ) {
-    this.checkFaqEditable();
     return this.service.updateFaq(id, dto);
   }
 
   @Delete('faq/:id')
   @ApiOkResponse({ type: HelpSuccessResponse })
   removeFaq(@Param('id', ParseIntPipe) id: number) {
-    this.checkFaqEditable();
     return this.service.removeFaq(id);
   }
 

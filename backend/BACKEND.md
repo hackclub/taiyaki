@@ -438,7 +438,7 @@ Admin-authored announcements with a markdown body. Announcements are global: eve
 
 The FAQ (landing page and the dashboard's faq window) and the guides (the dashboard's guides window), written in the admin dashboard. Each list shows in `sortOrder`; hidden (`isActive: false`) rows are kept for admins only. FAQ answers are inline markdown (links, bold, italics, line breaks); guide bodies are full markdown. Managed by Admin + Event Viewer, like announcements.
 
-**FAQ from the Slack canvas.** When `SLACK_FAQ_CANVAS_ID` is set, `FaqCanvasSyncService` copies the FAQ from that Slack canvas at startup and every 5 minutes, using `canvases.getContent` (the bot needs the `canvases:read` scope and must be able to see the canvas). Only the questions and answers sync; the site keeps its own look. On the canvas, each question is a quote line (`> *question*`, bold optional and on either side of the `>`) with its answer in the paragraphs below; the title and other headings are skipped. `faq-canvas.parser.ts` turns Slack's `*bold*` into `**bold**` and `<url|text>` links into `[text](url)`. When the canvas's questions differ from the FAQ, the FAQ is replaced with them, in canvas order. If Slack fails or the canvas has no questions, the FAQ is left as it was and the reason is reported on the admin FAQ page. While syncing is on, the manual FAQ edit endpoints return 400.
+**FAQ copied to the Slack canvas.** The website FAQ is the source. When `SLACK_FAQ_CANVAS_ID` is set, `FaqCanvasSyncService` rewrites that Slack canvas from it: 3 seconds after any FAQ change (quick edits in a row become one write), at startup, and from the admin page's "update canvas now". It writes the shown questions in the website's order, in the canvas's own format (`faq-canvas.ts`): the canvas's existing title, then each question as a bold quote line (`> **question**`) with each line of its answer as a paragraph underneath. Answer lines that would turn into headings, quotes or lists are escaped. The canvas is read first (`canvases.getContent`) to keep its title and to skip the write when nothing changed, then replaced whole with `canvases.edit`. The bot needs the `canvases:read` and `canvases:write` scopes and edit access to the canvas. If Slack refuses, the canvas is left as it was and the reason shows on the admin FAQ page; the next change or "update canvas now" tries again. Nothing is read back from the canvas, so edits made directly on it are overwritten by the next website change.
 
 **Endpoints:**
 
@@ -448,9 +448,9 @@ The FAQ (landing page and the dashboard's faq window) and the guides (the dashbo
 | GET | `/guides` | Public | Shown guides (id, title, summary), in order |
 | GET | `/guides/:id` | Public | One shown guide with its body |
 | GET | `/admin/faq` | Admin/EventViewer | Every FAQ item, hidden ones too |
-| POST | `/admin/faq` | Admin/EventViewer | Add a question (goes to the bottom) |
-| GET | `/admin/faq/canvas` | Admin/EventViewer | Canvas sync status: `canvasId` (null = edited by hand), last check, last change, last error, question count |
-| POST | `/admin/faq/canvas/sync` | Admin/EventViewer | Sync from the canvas now (6 a minute) |
+| POST | `/admin/faq` | Admin/EventViewer | Add a question (at the bottom, or the top with `atStart: true`) |
+| GET | `/admin/faq/canvas` | Admin/EventViewer | Slack canvas status: `canvasId` (null = not copied), last update, last check, last error, `pending` |
+| POST | `/admin/faq/canvas/push` | Admin/EventViewer | Rewrite the Slack canvas from the website now (6 a minute) |
 | PUT | `/admin/faq/order` | Admin/EventViewer | Save a new order: `{ ids }`, every id once |
 | PUT | `/admin/faq/:id` | Admin/EventViewer | Edit question, answer or shown |
 | DELETE | `/admin/faq/:id` | Admin/EventViewer | Delete |
