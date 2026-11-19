@@ -19,7 +19,9 @@ Once a minute, `HuddleTrackerService` asks who is in the huddle in `SLACK_HUDDLE
 
 A session counts from `joinedAt` to `leftAt`, or to `lastSeenAt` if it's still open. That means time never runs past the last poll that saw someone, even if polling stops. Times are accurate to about a minute.
 
-Bots in the huddle (recorders, note takers, Slackbot) are left out: each participant is checked once with `users.info` (`is_bot`), so bots never get sessions and never reach a leaderboard or the daily shoutout. If Slack can't answer for someone, they count as a person.
+Bots in the huddle are left out, so they never get sessions and never reach a leaderboard or the daily shoutout. Each participant is checked once with `users.info`. Bots can't join huddles, so huddle music bots like HuddleFM run as regular accounts that Slack doesn't flag with `is_bot`. So a name ending in `[bot]` or a username ending in `-bot` also counts as a bot. If Slack can't answer for someone, they count as a person.
+
+`HUDDLE_IGNORE_USERS` (comma-separated Slack IDs) is for bot accounts the name check misses. It's applied when stats are read, so it also hides time already recorded, without deleting anything. Production sets it to HuddleFM (`U0BPZ4HM78S`), which was tracked before the name check existed.
 
 If the Slack call fails, nothing is written. The error is logged once, and again when polling recovers. If the bot isn't in the channel or lacks `channels:history`, the error says so.
 
