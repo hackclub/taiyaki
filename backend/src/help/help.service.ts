@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { FaqCanvasSyncService } from './faq-canvas-sync.service';
 import {
   CreateFaqItemDto,
   CreateGuideDto,
@@ -15,7 +16,11 @@ const ORDER = [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }];
 
 @Injectable()
 export class HelpService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    // every FAQ change is copied to the Slack canvas
+    private canvas: FaqCanvasSyncService,
+  ) {}
 
   // ---- Public ---------------------------------------------------------------
 
@@ -57,23 +62,28 @@ export class HelpService {
   }
 
   async createFaq(dto: CreateFaqItemDto) {
-    // new questions go to the bottom
-    const last = await this.prisma.faqItem.aggregate({
+    // new questions go to the bottom, or the top with atStart
+    const ends = await this.prisma.faqItem.aggregate({
       _max: { sortOrder: true },
+      _min: { sortOrder: true },
     });
-    return this.prisma.faqItem.create({
+    const item = await this.prisma.faqItem.create({
       data: {
         question: dto.question,
         answer: dto.answer,
         isActive: dto.isActive ?? true,
-        sortOrder: (last._max.sortOrder ?? -1) + 1,
+        sortOrder: dto.atStart
+          ? (ends._min.sortOrder ?? 1) - 1
+          : (ends._max.sortOrder ?? -1) + 1,
       },
     });
+    this.canvas.schedule();
+    return item;
   }
 
   async updateFaq(id: number, dto: UpdateFaqItemDto) {
     await this.findFaq(id);
-    return this.prisma.faqItem.update({
+    const item = await this.prisma.faqItem.update({
       where: { faqItemId: id },
       data: {
         question: dto.question,
@@ -81,11 +91,14 @@ export class HelpService {
         isActive: dto.isActive,
       },
     });
+    this.canvas.schedule();
+    return item;
   }
 
   async removeFaq(id: number) {
     await this.findFaq(id);
     await this.prisma.faqItem.delete({ where: { faqItemId: id } });
+    this.canvas.schedule();
     return { success: true };
   }
 
@@ -105,6 +118,7 @@ export class HelpService {
         }),
       ),
     );
+    this.canvas.schedule();
     return { success: true };
   }
 

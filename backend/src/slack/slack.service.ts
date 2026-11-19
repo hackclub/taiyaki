@@ -481,6 +481,42 @@ export class SlackService {
     }
   }
 
+  /**
+   * Replaces a canvas's whole content with markdown (canvases.edit). Needs the
+   * `canvases:write` scope and edit access to the canvas. Returns Slack's
+   * error code instead of throwing.
+   */
+  async replaceCanvasMarkdown(
+    canvasId: string,
+    markdown: string,
+  ): Promise<{ ok: true } | { error: string }> {
+    if (!this.botToken) return { error: 'SLACK_BOT_TOKEN not set' };
+
+    try {
+      const response = await fetch('https://slack.com/api/canvases.edit', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.botToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          canvas_id: canvasId,
+          changes: [
+            {
+              operation: 'replace',
+              document_content: { type: 'markdown', markdown },
+            },
+          ],
+        }),
+      });
+      const data = (await response.json()) as { ok?: boolean; error?: string };
+      if (!data.ok) return { error: data.error || `HTTP ${response.status}` };
+      return { ok: true };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   /** A channel's name without the `#`, or null if Slack won't say. */
   async getChannelName(channelId: string): Promise<string | null> {
     if (!this.botToken || !channelId) return null;

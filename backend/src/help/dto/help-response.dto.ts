@@ -57,34 +57,38 @@ export class AdminGuideResponse extends GuideResponse {
   createdAt: Date;
 }
 
-/** Whether the FAQ comes from the Slack canvas, and how the last sync went. */
+/** Whether FAQ changes are copied to the Slack canvas, and how the last copy went. */
 export class FaqCanvasStatusResponse {
   @ApiProperty({
     nullable: true,
     type: String,
-    description: 'null when the FAQ is edited by hand',
+    description: 'null when nothing is copied to Slack',
   })
   canvasId: string | null;
-
-  @ApiProperty({ nullable: true, type: Date })
-  lastCheckedAt: Date | null;
 
   @ApiProperty({
     nullable: true,
     type: Date,
-    description: 'last time the canvas changed the FAQ',
+    description: 'last time the canvas was rewritten from the website',
   })
-  lastChangedAt: Date | null;
+  lastPushedAt: Date | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: Date,
+    description: 'last time the canvas was checked or written',
+  })
+  lastCheckedAt: Date | null;
 
   @ApiProperty({
     nullable: true,
     type: String,
-    description: 'why the last sync failed; the FAQ was left as it was',
+    description: 'why the last write failed; the canvas was left as it was',
   })
   lastError: string | null;
 
-  @ApiProperty({ nullable: true, type: Number })
-  questionCount: number | null;
+  @ApiProperty({ description: 'a change is waiting to be written' })
+  pending: boolean;
 }
 
 export class HelpSuccessResponse {
