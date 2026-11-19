@@ -4,7 +4,9 @@ Taiyaki counts how long people spend in the huddle of one Slack channel. Players
 
 ## How it works
 
-Slack's public Web API can't tell you who is in a huddle. The `huddles/` module uses Slack's undocumented edge API instead (`edgeapi.slack.com/cache/<team>/huddles/info`), signed in as a real person's Slack session. The live huddle status on `/app` already uses the same call.
+When a huddle starts in a channel, Slack posts an "A huddle started" message there (subtype `huddle_thread`). That message carries a `room` with the current `participants` and whether the huddle `has_ended`. `HuddleRoomService` reads it with `conversations.history` and the bot token (`SLACK_BOT_TOKEN`), so tracking runs on the app's own permissions, not a person's Slack session. It finds the newest unended huddle message from the last 24 hours, then re-reads just that message each minute until the huddle ends.
+
+(The separate `GET /api/huddles/status` endpoint still uses Slack's undocumented edge API on a person's session, via `SLACK_CLIENT_TOKEN` and `SLACK_EDGE_HEADERS`. Tracking doesn't need those.)
 
 Once a minute, `HuddleTrackerService` asks who is in the huddle in `SLACK_HUDDLE_CHANNEL` and updates `HuddleSession` rows:
 
@@ -17,7 +19,9 @@ Once a minute, `HuddleTrackerService` asks who is in the huddle in `SLACK_HUDDLE
 
 A session counts from `joinedAt` to `leftAt`, or to `lastSeenAt` if it's still open. That means time never runs past the last poll that saw someone, even if polling stops. Times are accurate to about a minute.
 
-If the edge API call fails, nothing is written. The error is logged once, and again when polling recovers.
+If the Slack call fails, nothing is written. The error is logged once, and again when polling recovers. If the bot isn't in the channel or lacks `channels:history`, the error says so.
+
+If Slack ever reports a live huddle with no participants, the backend logs `Huddle <id> is live but Slack lists no participants` once per huddle. Seeing that while people are in the call means Slack isn't filling in participants for bot reads.
 
 Days, weekdays and hours are bucketed in **Eastern time** (`America/New_York`), the same as the question of the day.
 
@@ -25,10 +29,8 @@ Days, weekdays and hours are bucketed in **Eastern time** (`America/New_York`), 
 
 1. **Backend env**, in Orchard:
    - `SLACK_HUDDLE_CHANNEL`: the channel ID whose huddle is tracked. Leave it unset to turn tracking off.
-   - `SLACK_CLIENT_TOKEN` (an `xoxc-` token) and `SLACK_EDGE_HEADERS` (a JSON object of headers, including the `d` cookie), both as secrets. Copy them from a signed-in Slack web session (app.slack.com, the browser dev tools' Network tab). They're tied to that person's session and **expire**. When they do, tracking stops and the backend logs `Huddle poll failed`. Refresh them to resume.
-   - `SLACK_TEAM_ID`: the workspace ID, `E09V59WQY1E` in `.env.example`.
-   - `SLACK_SIGNING_SECRET`: already set for the events endpoint.
-2. **Migration:** create it with `pnpx prisma migrate dev --create-only --name huddle_sessions` in `backend/`, check it, then deploy as usual.
+   - `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET`: already set for the rest of the Slack integration.
+2. **Bot permissions:** the Slack app (shoku!) needs the `channels:history` bot scope (`groups:history` for a private channel), then a reinstall. The bot must also be a member of the channel: `/invite @shoku!` there.
 3. **Slash command:** in the Slack app config, under **Slash Commands**, create `/huddles`:
    - Request URL: `https://taiyaki.hackclub.com/api/huddles/slack-command`
    - Short description: `Huddle leaderboard and your hours`
@@ -66,4 +68,4 @@ Endpoints: `GET /api/admin/huddles?days=` and `GET /api/admin/huddles/users/:sla
 - **Presence, not work.** Someone who leaves a huddle open while away still racks up hours. Treat the numbers as time present.
 - **Multiple replicas.** Every replica runs every cron (there's no lock), so two replicas could both open a session for the same person in the same minute and double-count them. Run the backend as one replica, or add a lock, before trusting the numbers.
 - **One channel.** Sessions store `channelId`, but only `SLACK_HUDDLE_CHANNEL` is polled, and stats sum every stored session.
-- **Fragile credentials.** The edge API is undocumented and runs on a person's session. Slack can change it or log the session out at any time.
+- **Room format.** Slack documents the `huddle_thread` message and its `room`, but doesn't spell out how quickly `participants` updates. Times are only as fresh as that list.

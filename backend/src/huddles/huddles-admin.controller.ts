@@ -57,7 +57,7 @@ export class HuddlesAdminController {
     const heat = this.stats.heatmaps(sessions, since);
 
     return {
-      trackingEnabled: !!huddleChannel() && !!process.env.SLACK_CLIENT_TOKEN,
+      trackingEnabled: !!huddleChannel() && !!process.env.SLACK_BOT_TOKEN,
       channelId: huddleChannel(),
       days: days > 0 ? days : null,
       totalSeconds: heat.totalSeconds,

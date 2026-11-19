@@ -552,7 +552,7 @@ Taiyaki channel membership for `SLACK_CHANNEL_IDS`. The two Slack endpoints are 
 
 ### Huddles (`huddles/`)
 
-Live huddle status and huddle time tracking for one channel (`SLACK_HUDDLE_CHANNEL`). Membership comes from Slack's undocumented edge API on a real person's session (`SLACK_CLIENT_TOKEN` + `SLACK_EDGE_HEADERS`), since the public Web API can't see who is in a huddle. Full write-up: [`docs/huddle-tracking.md`](../docs/huddle-tracking.md).
+Live huddle status and huddle time tracking for one channel (`SLACK_HUDDLE_CHANNEL`). Tracking reads who's in the huddle from the channel's "A huddle started" message (`room.participants`) with the bot token and `channels:history`. The live status endpoint still uses Slack's undocumented edge API on a real person's session (`SLACK_CLIENT_TOKEN` + `SLACK_EDGE_HEADERS`). Full write-up: [`docs/huddle-tracking.md`](../docs/huddle-tracking.md).
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|

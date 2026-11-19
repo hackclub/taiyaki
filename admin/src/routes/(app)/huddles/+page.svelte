@@ -139,9 +139,8 @@
 
 	{#if overview && !overview.trackingEnabled}
 		<Card class="border-amber-500/40 bg-amber-500/5 p-3 text-sm text-ds-text-secondary">
-			Tracking is off. Set <code>SLACK_HUDDLE_CHANNEL</code> and the Slack edge credentials
-			(<code>SLACK_CLIENT_TOKEN</code>, <code>SLACK_EDGE_HEADERS</code>) on the backend to start
-			recording.
+			Tracking is off. Set <code>SLACK_HUDDLE_CHANNEL</code> (and <code>SLACK_BOT_TOKEN</code>) on
+			the backend to start recording.
 		</Card>
 	{/if}
 
