@@ -68,9 +68,6 @@
 		return `Buy for ${totalCost}h`;
 	});
 
-	const balanceAfter = $derived(
-		balance === null ? null : Math.round((balance - totalCost) * 10) / 10
-	);
 	const recipient = $derived(
 		address ? [address.firstName, address.lastName].filter(Boolean).join(' ') : ''
 	);
@@ -263,12 +260,6 @@
 								</span>
 								<strong>{totalCost}h</strong>
 							</p>
-							{#if balanceAfter !== null}
-								<p class="receipt-after">
-									<span>Balance after</span>
-									<span>{balanceAfter}h</span>
-								</p>
-							{/if}
 						</div>
 
 						<h3>Shipping to</h3>
@@ -393,13 +384,8 @@
 								</div>
 							{/if}
 
-							<!-- the total big on the right; balance and what's left in one small line -->
 							<div class="totals">
-								<p class="balance-note">
-									<span class="total-label">Total</span>
-									you have {balance !== null ? `${balance}h` : '…'}{#if balanceAfter !== null}
-										· <span class:short={balanceAfter < 0}>{balanceAfter}h</span> after{/if}
-								</p>
+								<span class="total-label">Total</span>
 								<strong class="total">{totalCost}h</strong>
 							</div>
 
@@ -713,16 +699,7 @@
 		border-top: 3px dashed var(--blue-pale);
 	}
 
-	.balance-note {
-		margin: 0;
-		color: var(--ink-soft);
-		font-size: 16px;
-		font-style: italic;
-		line-height: 1.3;
-	}
-
 	.total-label {
-		display: block;
 		color: var(--ink);
 		font-size: 19px;
 		font-style: normal;
@@ -735,15 +712,12 @@
 		color: var(--grass-deep);
 	}
 
-	.totals .short {
-		color: var(--danger);
-	}
-
 	.buy-button {
 		align-self: stretch;
 		margin: 10px 0 6px 6px;
 		padding: 9px 20px 6px;
 		font-size: 24px;
+		font-style: normal;
 		text-align: center;
 	}
 
@@ -769,11 +743,6 @@
 		font-size: 22px;
 	}
 
-	.receipt-after {
-		color: var(--ink-soft);
-		font-size: 16px;
-		font-style: italic;
-	}
 
 	.address {
 		padding: 10px 14px 2px;
