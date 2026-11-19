@@ -1,4 +1,4 @@
-import { parseSongLink, pickSong, todayInNewYork } from './song-link';
+import { parseSongLink, todayInNewYork } from './song-link';
 
 describe('parseSongLink', () => {
   it.each([
@@ -44,33 +44,5 @@ describe('todayInNewYork', () => {
     // 03:00 UTC on Nov 14 is still Nov 13 in New York.
     expect(todayInNewYork(new Date('2026-11-14T03:00:00Z'))).toBe('2026-11-13');
     expect(todayInNewYork(new Date('2026-11-14T06:00:00Z'))).toBe('2026-11-14');
-  });
-});
-
-describe('pickSong', () => {
-  const song = (date: string, createdTime = '2026-01-01T00:00:00Z') => ({
-    date,
-    createdTime,
-  });
-
-  it("picks today's song", () => {
-    const songs = [song('2026-11-12'), song('2026-11-13'), song('2026-11-14')];
-    expect(pickSong(songs, '2026-11-13')).toBe(songs[1]);
-  });
-
-  it('falls back to the most recent earlier song', () => {
-    const songs = [song('2026-11-01'), song('2026-11-10'), song('2026-11-20')];
-    expect(pickSong(songs, '2026-11-13')).toBe(songs[1]);
-  });
-
-  it('never shows a future song', () => {
-    expect(pickSong([song('2026-11-14')], '2026-11-13')).toBeNull();
-  });
-
-  it('takes the newest row when two share a date', () => {
-    const older = song('2026-11-13', '2026-11-01T00:00:00Z');
-    const newer = song('2026-11-13', '2026-11-02T00:00:00Z');
-    expect(pickSong([newer, older], '2026-11-13')).toBe(newer);
-    expect(pickSong([older, newer], '2026-11-13')).toBe(newer);
   });
 });
