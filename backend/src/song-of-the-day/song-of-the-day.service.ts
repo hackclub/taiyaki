@@ -1,10 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import {
-  parseSongLink,
-  pickSong,
-  todayInNewYork,
-  type SongProvider,
-} from './song-link';
+import { parseSongLink, todayInNewYork, type SongProvider } from './song-link';
 import { SongOfTheDayResponse } from './dto/song-of-the-day-response.dto';
 
 interface SongRow {
@@ -13,7 +8,6 @@ interface SongRow {
   title: string;
   artist: string | null;
   link: string;
-  date: string;
   coverUrl: string | null;
   provider: SongProvider;
   embedId: string;
@@ -41,25 +35,28 @@ export class SongOfTheDayService {
   private spotifyCovers = new Map<string, Promise<string | null>>();
   private warnedUnset = false;
 
-  /**
-   * The song dated today in New York, or the most recent one before today
-   * when today has none. Future rows are never returned.
-   */
   /** Forget the cached rows, so the next read sees a fresh pick or sync. */
   refresh(): void {
     this.fetchedAt = 0;
   }
 
+  /**
+   * Today's song: the row with Current ticked (SongPickService moves it each
+   * night; ticking it by hand picks a song). If several are ticked, the
+   * newest row wins.
+   */
   async getSong(): Promise<SongOfTheDayResponse> {
     const rows = await this.loadRows();
-    const row = rows ? pickSong(rows, todayInNewYork()) : null;
+    const row = rows?.length
+      ? [...rows].sort((a, b) => b.createdTime.localeCompare(a.createdTime))[0]
+      : null;
     if (!row) return { song: null };
 
     return {
       song: {
         title: row.title,
         artist: row.artist,
-        date: row.date,
+        date: todayInNewYork(),
         provider: row.provider,
         embedId: row.embedId,
         link: row.link,
@@ -102,8 +99,8 @@ export class SongOfTheDayService {
     try {
       do {
         const params = new URLSearchParams();
-        params.set('filterByFormula', 'AND({Title}, {Link}, {Date})');
-        for (const field of ['Title', 'Artist', 'Link', 'Date', 'Cover URL']) {
+        params.set('filterByFormula', 'AND({Title}, {Link}, {Current})');
+        for (const field of ['Title', 'Artist', 'Link', 'Cover URL']) {
           params.append('fields[]', field);
         }
         params.set('pageSize', '100');
@@ -156,10 +153,7 @@ export class SongOfTheDayService {
     };
     const title = text('Title');
     const link = text('Link');
-    const date = text('Date');
-    if (!title || !link || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return null;
-    }
+    if (!title || !link) return null;
 
     const parsed = parseSongLink(link);
     if (!parsed) {
@@ -176,7 +170,6 @@ export class SongOfTheDayService {
       title,
       artist: text('Artist'),
       link,
-      date,
       coverUrl: cover && /^https:\/\//i.test(cover) ? cover : null,
       provider: parsed.provider,
       embedId: parsed.id,

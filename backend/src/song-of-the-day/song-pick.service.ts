@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { parseSongLink, todayInNewYork } from './song-link';
+import { parseSongLink } from './song-link';
 import { parsePlaylistId, tracksFromEmbedHtml } from './spotify-playlist';
 import { SongOfTheDayService } from './song-of-the-day.service';
 
@@ -9,7 +9,6 @@ const F = {
   title: 'Title',
   artist: 'Artist',
   link: 'Link',
-  date: 'Date',
   played: 'Played',
   current: 'Current',
   position: 'Playlist Position',
@@ -20,7 +19,8 @@ interface SongRecord {
   createdTime: string;
   title: string | null;
   link: string | null;
-  date: string | null;
+  /** The link is a YouTube video or Spotify track the site can play. */
+  playable: boolean;
   played: boolean;
   current: boolean;
   position: number | null;
@@ -36,11 +36,12 @@ const FETCH_TIMEOUT_MS = 10_000;
  * - Sync (hourly): every track in SPOTIFY_SOTD_PLAYLIST gets a row (Title,
  *   Artist, Link) and its Playlist Position. Tracks are read from Spotify's
  *   public embed page, no API keys. Nothing is ever deleted.
- * - Pick (just after midnight New York, and on boot): a row already dated
- *   today wins. Otherwise the first playlist row (by position) that isn't
- *   Played and isn't dated in the future gets today's Date. When every one is
- *   Played, Played is cleared on all of them and the playlist starts over in
- *   order. The pick is ticked Played and Current; Current is cleared elsewhere.
+ * - Pick (just after midnight New York): the song that was Current is ticked
+ *   Played, and Current moves to the first song that isn't Played: playlist
+ *   songs by Playlist Position, then other rows in the order they were added.
+ *   When every song is Played, all are unticked and it starts over. On boot it
+ *   only picks if nothing is Current, so restarts never skip a song. Ticking
+ *   Current by hand picks today's song.
  */
 @Injectable()
 export class SongPickService implements OnApplicationBootstrap {
@@ -51,7 +52,6 @@ export class SongPickService implements OnApplicationBootstrap {
   private readonly playlistId = parsePlaylistId(
     process.env.SPOTIFY_SOTD_PLAYLIST,
   );
-  private pickedFor: string | null = null;
   private picking: Promise<void> | null = null;
 
   constructor(private songs: SongOfTheDayService) {}
@@ -79,7 +79,7 @@ export class SongPickService implements OnApplicationBootstrap {
   @Cron('1 0 * * *', { timeZone: 'America/New_York' })
   async midnight() {
     if (!this.enabled) return;
-    await this.ensureToday().catch((err) =>
+    await this.next().catch((err) =>
       this.logger.error(`Song pick failed: ${err}`),
     );
   }
@@ -142,71 +142,62 @@ export class SongPickService implements OnApplicationBootstrap {
     }
   }
 
-  /** Picks today's song if it isn't already. Safe to call often. */
+  /**
+   * Makes sure a song is Current, picking the next one if none is (first
+   * boot, or someone unticked it). Never moves an existing pick, so restarts
+   * don't skip songs. Safe to call often.
+   */
   async ensureToday(): Promise<void> {
     if (!this.enabled) return;
-    const today = todayInNewYork();
-    if (this.pickedFor === today) return;
-    this.picking ??= this.pick(today).finally(() => {
+    this.picking ??= (async () => {
+      const rows = await this.loadRows();
+      if (!rows.some((r) => r.current)) await this.advance(rows);
+    })().finally(() => {
       this.picking = null;
     });
     await this.picking;
   }
 
-  private async pick(today: string): Promise<void> {
-    const rows = await this.loadRows();
-    const newest = (a: SongRecord, b: SongRecord) =>
-      b.createdTime.localeCompare(a.createdTime);
+  /** Moves Current on to the next song. Runs each night. */
+  async next(): Promise<void> {
+    if (!this.enabled) return;
+    await this.advance(await this.loadRows());
+  }
 
-    let chosen = rows
-      .filter((r) => r.date === today && r.title && r.link)
-      .sort(newest)[0];
+  private async advance(rows: SongRecord[]): Promise<void> {
+    // Playlist songs in playlist order, then any others in the order they
+    // were added. Rows without a playable link are skipped.
+    const order = (a: SongRecord, b: SongRecord) =>
+      (a.position ?? Infinity) - (b.position ?? Infinity) ||
+      a.createdTime.localeCompare(b.createdTime);
+    const playable = rows.filter((r) => r.title && r.playable).sort(order);
 
     const updates = new Map<string, Record<string, unknown>>();
     const set = (id: string, fields: Record<string, unknown>) =>
       updates.set(id, { ...updates.get(id), ...fields });
 
-    if (!chosen) {
-      // Playlist rows that could play today: not scheduled for a later day.
-      const pool = rows
-        .filter(
-          (r) =>
-            r.position !== null &&
-            r.title &&
-            r.link &&
-            !(r.date && r.date > today),
-        )
-        .sort((a, b) => a.position - b.position);
-      let next = pool.find((r) => !r.played);
-      if (!next && pool.length) {
-        // Every song has had its day: start the playlist over.
-        for (const r of pool) set(r.id, { [F.played]: false });
-        next = pool[0];
-        this.logger.log('Every playlist song has been played, starting over.');
-      }
-      if (!next) {
-        this.logger.warn('No song to pick for today.');
-        this.pickedFor = today;
-        return;
-      }
-      chosen = next;
-      set(chosen.id, { [F.date]: today });
-    }
-
-    set(chosen.id, { [F.played]: true, [F.current]: true });
+    // Whatever was on today has now had its day.
     for (const r of rows) {
-      if (r.current && r.id !== chosen.id) set(r.id, { [F.current]: false });
+      if (r.current) set(r.id, { [F.current]: false, [F.played]: true });
     }
 
+    let next = playable.find((r) => !r.played && !r.current);
+    if (!next && playable.length) {
+      // Every song has had its day: start over from the top.
+      for (const r of playable) set(r.id, { [F.played]: false });
+      next = playable.find((r) => !r.current) ?? playable[0];
+      this.logger.log('Every song has been played, starting over.');
+    }
+
+    if (next) set(next.id, { [F.played]: true, [F.current]: true });
     await this.write(
       'PATCH',
       [...updates].map(([id, fields]) => ({ id, fields })),
     );
-    this.pickedFor = today;
     this.songs.refresh();
-    this.logger.log(`Song of the day for ${today}: "${chosen.title}".`);
+    if (next) this.logger.log(`Song of the day: "${next.title}".`);
+    else this.logger.warn('No song to pick.');
   }
-
   private async loadRows(): Promise<SongRecord[]> {
     const rows: SongRecord[] = [];
     let offset: string | undefined;
@@ -244,7 +235,7 @@ export class SongPickService implements OnApplicationBootstrap {
           createdTime: r.createdTime,
           title: text(F.title),
           link,
-          date: text(F.date),
+          playable: !!parsed,
           played: r.fields[F.played] === true,
           current: r.fields[F.current] === true,
           position: typeof position === 'number' ? position : null,

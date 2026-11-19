@@ -172,11 +172,11 @@ The dashboard's mini CD player. Signed-in users only.
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
-| GET | `/api/song-of-the-day` | User | `{ song }`: the song dated today in New York, or the most recent earlier one; `null` when there are none or the table isn't configured |
+| GET | `/api/song-of-the-day` | User | `{ song }`: the row with `Current` ticked in the Songs of the Day table; `null` when there's none or the table isn't configured |
 
 **Key logic:**
 - Songs come from the Airtable **Songs of the Day** table (`YSWS_SOTD_TABLE_ID`; fields in `airtable/SCHEMA.md`). The rows are cached for 5 minutes with one fetch in flight at a time, and a failed fetch keeps serving the last good list.
-- `SongPickService` fills and runs that table from `SPOTIFY_SOTD_PLAYLIST`: hourly it adds every playlist track as a row with its `Playlist Position` (tracks read without API keys from Spotify's public embed page, `spotify-playlist.ts`; unofficial, so an empty read changes nothing and logs an error). Just after midnight New York (and on boot) it picks the day's song: a row dated today, else the first unplayed playlist row, starting over when all are `Played`. It dates the pick today and ticks `Played` and `Current`, so the website and shoku!'s daily post use the same row.
+- `SongPickService` fills and runs that table from `SPOTIFY_SOTD_PLAYLIST`: hourly it adds every playlist track as a row with its `Playlist Position` (tracks read without API keys from Spotify's public embed page, `spotify-playlist.ts`; unofficial, so an empty read changes nothing and logs an error). Just after midnight New York it moves `Current` on: the old song gets `Played`, and the first unplayed row (by `Playlist Position`, then the order rows were added) becomes `Current`, starting over when all are `Played`. On boot it only picks if nothing is `Current`, so restarts never skip a song. The website and shoku!'s daily post both read the `Current` row; no dates involved.
 - `Link` must be a YouTube video or a Spotify track (`song-of-the-day/song-link.ts`); the response carries `provider` and `embedId` so the frontend can build the player. Other links are skipped with a warning in the log.
 - `coverUrl` is the row's `Cover URL`, else the YouTube thumbnail (`i.ytimg.com/vi/<id>/mqdefault.jpg`), else Spotify's oEmbed album art (fetched once per track and kept in memory; fixed host, strictly checked track id).
 - shoku!'s daily Slack post (see `question-of-the-day/`) names today's song, but only when it is today's, not an older fallback.
