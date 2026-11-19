@@ -151,7 +151,7 @@ Project types are `windows_playable`, `mac_playable`, `linux_playable`, `web_pla
 |---|---|
 | Hack Club Auth | Login, profile data, the identity-verification check |
 | Hackatime | Hours, AI-time categories, streaks |
-| Slack | Review DMs, reviewer channel pings, shared-channel invites on onboarding, huddle status and huddle time tracking (`/huddles`) |
+| Slack | Review DMs, reviewer channel pings, shared-channel invites on onboarding, huddle status and huddle time tracking (`/taiyaki time`) |
 | Loops | Approved and rejected emails |
 | Airtable | Users, approved projects (the YSWS handoff) and transactions mirror |
 | Hack Club CDN | Image uploads |

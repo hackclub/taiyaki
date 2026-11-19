@@ -561,7 +561,7 @@ Live huddle status and huddle time tracking for one channel (`SLACK_HUDDLE_CHANN
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
 | GET | `/api/huddles/status?channel=` | Signed in | Is a huddle live in one of the `SLACK_CHANNEL_IDS` channels, and who's in it |
-| POST | `/api/huddles/slack-command` | Slack signature | `/huddles` slash command: `/huddles` (all-time leaderboard), `week`, `me`, `@someone` (hours, rank and an emoji heatmap of the last 6 weeks). Ephemeral replies. |
+| POST | `/api/huddles/slack-command` | Slack signature | `/taiyaki` slash command: `time` and `time @someone` (hours, rank and an emoji heatmap of the last 6 weeks), `leaderboard` and `leaderboard week`. Ephemeral, all-lowercase replies. |
 | GET | `/api/admin/huddles?days=` | Admin | Totals, who's live, leaderboard (top 100), daily and hour-of-week heatmaps. `days` omitted or 0 is all time |
 | GET | `/api/admin/huddles/users/:slackUserId?days=` | Admin | One person's total, rank, heatmaps and last 50 sessions |
 
