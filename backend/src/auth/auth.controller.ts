@@ -1,6 +1,7 @@
 import {
   Controller,
   Post,
+  Put,
   Get,
   Req,
   Res,
@@ -35,7 +36,9 @@ import {
   RafflePosResponse,
   ReferralCodeResponse,
   ReferralsResponse,
+  DisplayNameResponse,
 } from './response';
+import { DisplayNameDto } from './dto/display-name.dto';
 
 @ApiTags('Auth')
 @Controller('api/user/auth')
@@ -253,6 +256,20 @@ export class AuthController {
   async getReferrals(@Req() req: Request): Promise<ReferralsResponse> {
     const userId = req.user.userId;
     return this.authService.getReferrals(userId);
+  }
+
+  @Put('display-name')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      'Set the name other players see (empty goes back to your Slack name)',
+  })
+  @ApiOkResponse({ type: DisplayNameResponse })
+  async setDisplayName(
+    @Req() req: Request,
+    @Body() dto: DisplayNameDto,
+  ): Promise<DisplayNameResponse> {
+    return this.authService.setDisplayName(req.user.userId, dto.displayName);
   }
 
   @Post('sync')

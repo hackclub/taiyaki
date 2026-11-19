@@ -158,7 +158,7 @@
 					{/if}
 					<p class="tk-row tags">
 						{#if project.author.displayName}
-							<span class="tk-tag">by {project.author.displayName}</span>
+							<span class="tk-tag by" title={project.author.displayName}>by {project.author.displayName}</span>
 						{/if}
 						{#if project.devlogCount > 0}
 							<span class="tk-tag tk-tag--grass">
@@ -223,6 +223,16 @@
 
 	.author {
 		color: var(--ink);
+		/* display names are capped at 24 characters, but one long word still
+		   shouldn't push the date off the card */
+		overflow-wrap: anywhere;
+	}
+
+	/* the tag doesn't wrap, so a long name gets cut off on a narrow tile */
+	.by {
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.feed {

@@ -12,6 +12,12 @@ import { SlackService } from '../slack/slack.service';
 import { SlackChannelsService } from '../slack-channels/slack-channels.service';
 import { StreakService } from '../streaks/streak.service';
 import { isAgedOut, isHackClubEmail } from '../utils/age';
+import {
+  firstNameOrNull,
+  normalizeDisplayName,
+  resolveDisplayName,
+  slackIdsNeedingNames,
+} from '../user/display-name';
 import { Role } from './enums/role.enum';
 
 import { createHmac } from 'crypto';
@@ -799,6 +805,8 @@ export class AuthService {
             currentStreak: true,
             longestStreak: true,
             lastActiveDate: true,
+            // the name they set in their profile (null = use the Slack name)
+            displayName: true,
             projects: {
               where: { deletedAt: null },
               include: { submissions: true },
@@ -906,6 +914,32 @@ export class AuthService {
     };
   }
 
+  /**
+   * Set the name other players see (explore, public project page, your sign).
+   * Empty goes back to the Slack name. Cosmetic only: firstName/lastName
+   * (Unified, shipping, Airtable) are untouched.
+   */
+  async setDisplayName(userId: number, raw: string | null) {
+    const customDisplayName = normalizeDisplayName(raw);
+    const user = await this.prisma.user.update({
+      where: { userId },
+      data: { displayName: customDisplayName },
+      select: { displayName: true, slackUserId: true, firstName: true },
+    });
+    const slackNames = await this.slackService.getDisplayNames(
+      slackIdsNeedingNames([user]),
+    );
+    return {
+      customDisplayName: user.displayName,
+      // same fallback as the sign: first name when Slack can't say
+      displayName: resolveDisplayName(
+        user,
+        slackNames,
+        firstNameOrNull(user.firstName),
+      ),
+    };
+  }
+
   async logout(sessionId: string) {
     if (sessionId) {
       await this.prisma.userSession.deleteMany({ where: { id: sessionId } });
@@ -954,23 +988,21 @@ export class AuthService {
       where: { referredByUserId: userId },
       select: {
         slackUserId: true,
+        displayName: true,
         onboardComplete: true,
         createdAt: true,
       },
       orderBy: { createdAt: 'desc' },
     });
 
-    const slackIds = users
-      .map((u) => u.slackUserId)
-      .filter((id): id is string => !!id);
-    const displayNames = await this.slackService.getDisplayNames(slackIds);
+    const slackNames = await this.slackService.getDisplayNames(
+      slackIdsNeedingNames(users),
+    );
 
     return {
       referrals: users.map((u) => ({
         slackUserId: u.slackUserId,
-        displayName: u.slackUserId
-          ? (displayNames.get(u.slackUserId) ?? null)
-          : null,
+        displayName: resolveDisplayName(u, slackNames),
         onboardComplete: u.onboardComplete,
         createdAt: u.createdAt.toISOString(),
       })),

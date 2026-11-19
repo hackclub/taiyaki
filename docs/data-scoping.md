@@ -11,7 +11,7 @@ A small slice of project data is exposed unauthenticated for sharing via permali
 | Project title, type, description | Yes | Author-curated content |
 | Screenshot, playable, repo, README, journal URLs | Yes | |
 | `createdAt`, `updatedAt` | Yes | |
-| Author Slack display name | Yes | Resolved server-side from Slack; no real first/last name, userId, email, or raw Slack ID |
+| Author display name | Yes | The one they set in their profile, else resolved server-side from Slack; no real first/last name, userId, email, or raw Slack ID |
 | All submission state | **No** | No approval status, no review hours, no timeline |
 | `approvedHours`, `nowHackatimeHours`, hours justification | **No** | Review/work state |
 | Devlogs (content, screenshots, clip, date) | Yes | `GET /api/projects/:projectId/devlogs`, same visibility rule as the project. `hackatimeHours` is nulled; no author fields |
@@ -191,7 +191,7 @@ const projectAdminInclude = {
 |------|--------|------|----------|-------|
 | Own profile (name, email) | — | Yes | — | — |
 | Own address | — | `hasAddress`; full address only at checkout (`/api/shop/auth/shipping-address`) | — | — |
-| Other user's name | Slack display name only, on shipped projects | Explore only (approved projects), as each author chose in their profile: display name (Slack, else first name), real name (first and last), or anonymous (none). Default is display name | Yes | Yes |
+| Other user's name | Display name only (the one they set, else Slack), on shipped projects | Display name in explore (approved projects) and referrals: the one they set, else Slack, else first name. Never their last name | Yes | Yes |
 | Other user's email | No | No | No | Yes |
 | Other user's age | No | No | Yes (computed) | Yes (raw birthday) |
 | Other user's country | No | No | Yes | Yes |

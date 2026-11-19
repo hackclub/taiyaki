@@ -24,6 +24,7 @@ import { BalanceService } from '../balance/balance.service';
 import { AUDIT_ACTIONS } from '../submission-approval/audit-actions';
 import { calculateAge, isAgedOut, isHackClubEmail } from '../utils/age';
 import { isOwnYsws } from '../utils/ysws';
+import { resolveDisplayName, slackIdsNeedingNames } from '../user/display-name';
 import { Prisma } from '../../generated/prisma/client';
 import {
   ShipCheckResponse,
@@ -412,6 +413,7 @@ export class ProjectsService {
         user: {
           select: {
             slackUserId: true,
+            displayName: true,
           },
         },
         _count: {
@@ -429,14 +431,12 @@ export class ProjectsService {
       throw new NotFoundException('Project not found');
     }
 
-    // Resolve only the Slack display name (no real first/last name leaks).
-    let displayName: string | null = null;
-    if (project.user.slackUserId) {
-      const map = await this.slackService.getDisplayNames([
-        project.user.slackUserId,
-      ]);
-      displayName = map.get(project.user.slackUserId) ?? null;
-    }
+    // The name they set in their profile, else their Slack display name. No
+    // first-name fallback here: this page is public, so no real name leaks.
+    const slackNames = await this.slackService.getDisplayNames(
+      slackIdsNeedingNames([project.user]),
+    );
+    const displayName = resolveDisplayName(project.user, slackNames);
 
     const {
       joeFraudPassed: _f,

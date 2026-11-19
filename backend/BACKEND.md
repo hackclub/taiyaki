@@ -49,7 +49,8 @@ Handles Hack Club Auth (HCA) OAuth login, session management, and onboarding.
 |--------|-------|------|-------------|
 | GET | `/login` | Public | Returns HCA OAuth URL (accepts optional `referralCode`, `email`) |
 | GET | `/callback` | Public | OAuth callback — exchanges code, creates/updates user, sets session cookie |
-| GET | `/me` | User | Returns current user with projects and submissions |
+| GET | `/me` | User | Returns current user with projects and submissions, plus `displayName` (the one they set, or null) and `slackDisplayName` |
+| PUT | `/display-name` | User | `{ displayName }`: set the name other players see; empty or null goes back to the Slack name. Returns `{ customDisplayName, displayName }`. See **Display names** below |
 | POST | `/verify-session` | User | Validates session is still active |
 | POST | `/logout` | User | Clears session and cookies |
 | POST | `/complete-onboarding` | User | Marks onboarding as complete, syncs to Airtable |
@@ -62,6 +63,12 @@ Handles Hack Club Auth (HCA) OAuth login, session management, and onboarding.
 - Sessions expire after 21 days
 - `findOrCreateUser()` checks for duplicate HCA accounts, links Hackatime, assigns raffle position, and syncs to Airtable
 - Cookie flags: `httpOnly`, `secure` (always), `sameSite: strict/lax`
+
+**Display names** (`User.displayName`, `src/user/display-name.ts`):
+- The name other players see: on explore, the public project page, referral lists, the streak leaderboard, and the user's own sign and profile window. Set from the dashboard's profile window.
+- Shown as: the name they set, else their Slack display name. Explore and their own sign also fall back to their first name when Slack can't say (no linked Slack, or no `SLACK_BOT_TOKEN`); the public project page doesn't. Slack is only asked about users who haven't set one.
+- Cosmetic only: `firstName`/`lastName` from HCA (Unified, shipping, Airtable) are never touched. Reviewer and admin views still show Slack names.
+- `normalizeDisplayName` collapses whitespace and trims; empty becomes null. 400s past 24 characters (UTF-16 length, same as the input's `maxlength`), on invisible or text-reordering characters (control/format, except the zero width joiner emoji use), or on stacks of 3+ combining marks.
 
 **Guards & Decorators:**
 - `AuthGuard` (global) — validates session cookie, injects `req.user`
@@ -150,13 +157,11 @@ Feeds for the dashboard's explore window: what everyone else is making. Signed-i
 |--------|-------|------|-------------|
 | GET | `/api/explore/devlogs?cursor=` | User | Newest devlogs across visible projects, 20 per page, with the project (id, title, screenshot) and author |
 | GET | `/api/explore/projects?cursor=` | User | Visible projects, newest first, 20 per page, with devlog count and author |
-| GET | `/api/explore/name-setting` | User | `{ exploreName }`: how your name shows on your own devlogs and projects in explore |
-| PUT | `/api/explore/name-setting` | User | Set it: `display`, `real` or `anonymous` (anything else is a 400) |
 
 **Key logic:**
 - Only shipped projects: live, with at least one **approved** submission, and a fraud check that hasn't failed (`joeFraudPassed` null or true). Banned users' projects are left out too. This is stricter than the public project page, which opens up at the first submission (pending or not).
-- Only fields the public project page already shows, and devlogs leave out `hackatimeHours`. Explore is signed-in only, unlike the public page, which shows the Slack name only.
-- Each author picks how they're named (`User.exploreName`, set from the dashboard's profile window): **display** (the default) is their Slack display name, or their first name when Slack can't say (no linked Slack, or no `SLACK_BOT_TOKEN`); **real** is first and last name; **anonymous** returns `displayName: null`. Slack is only asked about the authors who chose display.
+- Only fields the public project page already shows, and devlogs leave out `hackatimeHours`. Explore is signed-in only, unlike the public page, which never falls back to a first name.
+- Each author is shown by their display name (see **Display names** under Auth): the one they set, else Slack, else first name.
 - Cursor pagination: pass the last page's `nextCursor` (a devlog or project id); it's `null` on the last page.
 
 ---
