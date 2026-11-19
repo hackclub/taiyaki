@@ -2550,7 +2550,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Leaderboard, heatmaps and who's in the huddle right now. */
         get: operations["HuddlesAdminController_overview"];
         put?: never;
         post?: never;
@@ -2567,7 +2566,6 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description One person's hours, heatmaps and recent sessions. */
         get: operations["HuddlesAdminController_user"];
         put?: never;
         post?: never;
@@ -7409,7 +7407,7 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Rolling window; 0 or omitted is all time */
-                days?: unknown;
+                days?: number;
             };
             header?: never;
             path?: never;
@@ -7430,7 +7428,7 @@ export interface operations {
     HuddlesAdminController_user: {
         parameters: {
             query?: {
-                days?: unknown;
+                days?: number;
             };
             header?: never;
             path: {
