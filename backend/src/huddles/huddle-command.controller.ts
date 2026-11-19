@@ -9,6 +9,8 @@ import { ApiExcludeController } from '@nestjs/swagger';
 import { Request } from 'express';
 import { Public } from '../auth/public.decorator';
 import { verifySlackSignature } from '../slack-channels/slack-signature';
+import { YapService, yapChannel } from '../yap/yap.service';
+import { SlackService } from '../slack/slack.service';
 import { HuddleStatsService, sinceFromDays } from './huddle-stats.service';
 import {
   bucketSessions,
@@ -22,27 +24,38 @@ interface SlashCommandBody {
   command?: string;
   text?: string;
   user_id?: string;
+  channel_id?: string;
+}
+
+/** Where /taiyaki replies are public (SLACK_COMMANDS_CHANNEL); private everywhere else. */
+function publicCommandsChannel(): string | null {
+  return process.env.SLACK_COMMANDS_CHANNEL?.trim() || null;
 }
 
 const LEADERBOARD_SIZE = 10;
 const GRID_WEEKS = 6;
 
 /**
- * Slack slash command for huddle time (register it as /taiyaki with this URL
- * and "Escape channels, users, and links" turned on). Replies are ephemeral,
- * so only the person who ran it sees them, and are all lowercase.
+ * The /taiyaki Slack slash command (register it with this URL and "Escape
+ * channels, users, and links" turned on). Replies are ephemeral (only the
+ * person who ran it sees them) except in SLACK_COMMANDS_CHANNEL, where
+ * everyone does; all lowercase.
  *
- *   /taiyaki time                your hours + heatmap
- *   /taiyaki time @someone       their hours + heatmap
- *   /taiyaki all                 all-time leaderboard
- *   /taiyaki week                last 7 days
+ *   /taiyaki time [@someone]     huddle hours + heatmap
+ *   /taiyaki all | week          huddle leaderboards
+ *   /taiyaki yap [@someone]      messages sent in the channel + heatmap
+ *   /taiyaki all yap | week yap  message leaderboards
  * (`/taiyaki leaderboard [week]`, the old spelling, still works.)
  */
 @ApiExcludeController()
 @Controller('api/huddles/slack-command')
 @Public()
 export class HuddleCommandController {
-  constructor(private stats: HuddleStatsService) {}
+  constructor(
+    private stats: HuddleStatsService,
+    private yap: YapService,
+    private slack: SlackService,
+  ) {}
 
   @Post()
   @HttpCode(200)
@@ -50,49 +63,69 @@ export class HuddleCommandController {
     verifySlackSignature(req);
 
     const body = (req.body ?? {}) as SlashCommandBody;
+    const text = await this.answer(body);
+    if (body.channel_id && body.channel_id === publicCommandsChannel()) {
+      // Everyone in the commands channel sees it. Mentions become plain
+      // names, so the people on a leaderboard aren't pinged every time.
+      return {
+        response_type: 'in_channel',
+        text: (await this.slack.renderMentionsAsText(text)) ?? text,
+      };
+    }
+    return { response_type: 'ephemeral', text };
+  }
+
+  private async answer(body: SlashCommandBody): Promise<string> {
     const callerId = body.user_id ?? '';
     const [sub = '', ...rest] = (body.text ?? '').trim().split(/\s+/);
     const arg = rest.join(' ');
-
-    if (!huddleChannel()) {
-      return reply("huddle tracking isn't switched on yet.");
-    }
+    const lowerArg = arg.toLowerCase();
+    const mention = arg.match(/^<@([A-Z0-9]+)(?:\|[^>]*)?>$/i);
+    const target = mention ? mention[1].toUpperCase() : null;
 
     switch (sub.toLowerCase()) {
-      case 'time': {
-        if (!arg) return reply(await this.personText(callerId, callerId));
-        const mention = arg.match(/^<@([A-Z0-9]+)(?:\|[^>]*)?>$/i);
-        if (mention) {
-          return reply(
-            await this.personText(mention[1].toUpperCase(), callerId),
-          );
+      case 'time':
+        if (!huddleChannel()) return OFF;
+        if (!arg) return await this.personText(callerId, callerId);
+        if (target) return await this.personText(target, callerId);
+        break;
+      case 'yap':
+        if (!yapChannel()) return OFF;
+        if (!arg) return await this.yapText(callerId, callerId);
+        if (target) return await this.yapText(target, callerId);
+        break;
+      case 'all':
+      case 'week': {
+        const days = sub.toLowerCase() === 'week' ? 7 : null;
+        if (!arg) {
+          if (!huddleChannel()) return OFF;
+          return await this.leaderboardText(callerId, days);
+        }
+        if (lowerArg === 'yap') {
+          if (!yapChannel()) return OFF;
+          return await this.yapBoardText(callerId, days);
         }
         break;
       }
-      case 'all':
-        if (!arg) return reply(await this.leaderboardText(callerId, null));
-        break;
-      case 'week':
-        if (!arg) return reply(await this.leaderboardText(callerId, 7));
-        break;
       case 'leaderboard':
       case 'top':
-        if (!arg) return reply(await this.leaderboardText(callerId, null));
-        if (arg.toLowerCase() === 'week') {
-          return reply(await this.leaderboardText(callerId, 7));
+        if (!huddleChannel()) return OFF;
+        if (!arg) return await this.leaderboardText(callerId, null);
+        if (lowerArg === 'week') {
+          return await this.leaderboardText(callerId, 7);
         }
         break;
     }
 
-    return reply(
-      [
-        '*/taiyaki* — time spent in the taiyaki huddle',
-        '`/taiyaki time` your hours and heatmap',
-        '`/taiyaki time @someone` their hours and heatmap',
-        '`/taiyaki all` all-time leaderboard',
-        '`/taiyaki week` last 7 days',
-      ].join('\n'),
-    );
+    return [
+      '*/taiyaki* — time in the taiyaki huddle and messages in the channel',
+      '`/taiyaki time` your huddle hours and heatmap',
+      '`/taiyaki time @someone` their huddle hours',
+      '`/taiyaki all` / `/taiyaki week` huddle leaderboards',
+      '`/taiyaki yap` your message count and heatmap',
+      '`/taiyaki yap @someone` their message count',
+      '`/taiyaki all yap` / `/taiyaki week yap` yap leaderboards',
+    ].join('\n');
   }
 
   private async leaderboardText(callerId: string, days: number | null) {
@@ -128,6 +161,29 @@ export class HuddleCommandController {
     return `*${title}*\n${lines.join('\n')}${footer}`;
   }
 
+  private async yapBoardText(callerId: string, days: number | null) {
+    const board = await this.yap.leaderboard(sinceFromDays(days));
+    const title = days
+      ? 'weekly yap leaderboard!'
+      : 'all time yap leaderboard!';
+
+    if (board.length === 0) return `*${title}*\nnobody's yapped yet.`;
+
+    const lines = board
+      .slice(0, LEADERBOARD_SIZE)
+      .map((r, i) => `${medal(i)} <@${r.slackUserId}> — ${messages(r.count)}`);
+
+    const myRank = board.findIndex((r) => r.slackUserId === callerId);
+    const footer =
+      myRank >= LEADERBOARD_SIZE
+        ? `\nyou're #${myRank + 1} with ${messages(board[myRank].count)}.`
+        : myRank === -1
+          ? "\nyou haven't yapped yet."
+          : '';
+
+    return `*${title}*\n${lines.join('\n')}${footer}`;
+  }
+
   private async personText(slackUserId: string, callerId: string) {
     const self = slackUserId === callerId;
     const all = await this.stats.sessions(null);
@@ -150,32 +206,69 @@ export class HuddleCommandController {
       `all time: *${formatDuration(board[rank].seconds)}* (#${rank + 1} of ${board.length}) · last 7 days: *${formatDuration(week)}*`,
       '',
       `in the last ${GRID_WEEKS} weeks:`,
-      emojiGrid(mine),
+      emojiGrid(bucketSessions(mine, null).daily, hourCell),
       ':sq-gray: none  :sq-beige: under 1h  :sq-blue: 1–3h  :sq-green: 3h+',
+    ].join('\n');
+  }
+
+  private async yapText(slackUserId: string, callerId: string) {
+    const self = slackUserId === callerId;
+    const board = await this.yap.leaderboard(null);
+    const rank = board.findIndex((r) => r.slackUserId === slackUserId);
+    if (rank === -1) {
+      return self
+        ? `<@${slackUserId}> you haven't yapped in the taiyaki channel yet!`
+        : `<@${slackUserId}> hasn't yapped in the taiyaki channel yet.`;
+    }
+
+    const week =
+      (await this.yap.leaderboard(sinceFromDays(7))).find(
+        (r) => r.slackUserId === slackUserId,
+      )?.count ?? 0;
+    const daily = await this.yap.daily(slackUserId, gridStart());
+
+    return [
+      self
+        ? `<@${slackUserId}> here's your taiyaki yap count :blorb-stand:`
+        : `here's <@${slackUserId}>'s taiyaki yap count :blorb-stand:`,
+      `all time: *${messages(board[rank].count)}* (#${rank + 1} of ${board.length}) · last 7 days: *${messages(week)}*`,
+      '',
+      `in the last ${GRID_WEEKS} weeks:`,
+      emojiGrid(daily, yapCell),
+      ':sq-gray: none  :sq-beige: under 10  :sq-blue: 10–49  :sq-green: 50+',
     ].join('\n');
   }
 }
 
-function reply(text: string) {
-  return { response_type: 'ephemeral', text };
-}
+const OFF = "that isn't switched on yet.";
 
 function medal(i: number) {
   return [':blorb-thumb:', ':blorb-stand:', ':blorb-hi:'][i] ?? `${i + 1}.`;
 }
 
-/** One row per week (Mon → Sun), oldest first, days after today left off. */
-function emojiGrid(sessions: Parameters<typeof bucketSessions>[0]): string {
-  const { daily } = bucketSessions(sessions, null);
-  const today = easternParts(new Date());
-  const todayDate = new Date(`${today.dateKey}T12:00:00Z`);
-  const monday = new Date(todayDate);
-  monday.setUTCDate(monday.getUTCDate() - today.weekday - 7 * (GRID_WEEKS - 1));
+function messages(n: number) {
+  return `${n.toLocaleString('en-US')} message${n === 1 ? '' : 's'}`;
+}
 
-  const keys = dateKeysBetween(
-    monday.toISOString().slice(0, 10),
-    today.dateKey,
-  );
+/** The Monday the heatmap starts on, GRID_WEEKS weeks back (Eastern). */
+function gridMonday(): string {
+  const today = easternParts(new Date());
+  const monday = new Date(`${today.dateKey}T12:00:00Z`);
+  monday.setUTCDate(monday.getUTCDate() - today.weekday - 7 * (GRID_WEEKS - 1));
+  return monday.toISOString().slice(0, 10);
+}
+
+/** A moment safely before the heatmap's first day, for queries. */
+function gridStart(): Date {
+  return new Date(Date.parse(`${gridMonday()}T00:00:00Z`) - 86_400_000);
+}
+
+/** One row per week (Mon → Sun), oldest first, days after today left off. */
+function emojiGrid(
+  daily: Map<string, number>,
+  cell: (value: number) => string,
+): string {
+  const keys = dateKeysBetween(gridMonday(), easternParts(new Date()).dateKey);
   const rows: string[] = [];
   for (let i = 0; i < keys.length; i += 7) {
     const week = keys.slice(i, i + 7);
@@ -192,9 +285,16 @@ function emojiGrid(sessions: Parameters<typeof bucketSessions>[0]): string {
   return rows.join('\n');
 }
 
-function cell(seconds: number) {
+function hourCell(seconds: number) {
   if (seconds <= 0) return ':sq-gray:';
   if (seconds < 3600) return ':sq-beige:';
   if (seconds < 3 * 3600) return ':sq-blue:';
+  return ':sq-green:';
+}
+
+function yapCell(count: number) {
+  if (count <= 0) return ':sq-gray:';
+  if (count < 10) return ':sq-beige:';
+  if (count < 50) return ':sq-blue:';
   return ':sq-green:';
 }

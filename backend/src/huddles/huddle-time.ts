@@ -2,6 +2,19 @@
 // session counts for, and bucketing time into Eastern-time days and hours.
 
 /** The one Slack channel whose huddle is tracked. Unset turns tracking off. */
+/**
+ * Slack users whose huddle time never counts (HUDDLE_IGNORE_USERS,
+ * comma-separated). For accounts that act as bots but aren't flagged as bots
+ * by Slack, like huddle music bots. Applied when stats are read, so it hides
+ * time already recorded too.
+ */
+export function ignoredHuddleUsers(): string[] {
+  return (process.env.HUDDLE_IGNORE_USERS ?? '')
+    .split(',')
+    .map((id) => id.trim().toUpperCase())
+    .filter(Boolean);
+}
+
 export function huddleChannel(): string | null {
   return process.env.SLACK_HUDDLE_CHANNEL?.trim() || null;
 }

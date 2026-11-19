@@ -8,6 +8,7 @@ import {
   dateKeysBetween,
   easternParts,
   huddleChannel,
+  ignoredHuddleUsers,
   sessionEnd,
   sessionSeconds,
 } from './huddle-time';
@@ -55,7 +56,10 @@ export class HuddleStatsService {
   ): Promise<SessionRow[]> {
     return this.prisma.huddleSession.findMany({
       where: {
-        ...(slackUserId ? { slackUserId } : {}),
+        AND: [
+          { slackUserId: { notIn: ignoredHuddleUsers() } },
+          slackUserId ? { slackUserId } : {},
+        ],
         ...(since
           ? {
               OR: [
@@ -103,6 +107,7 @@ export class HuddleStatsService {
     return this.prisma.huddleSession.findMany({
       where: {
         channelId,
+        slackUserId: { notIn: ignoredHuddleUsers() },
         leftAt: null,
         lastSeenAt: { gte: new Date(Date.now() - STALE_MS) },
       },

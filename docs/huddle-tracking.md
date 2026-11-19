@@ -19,7 +19,9 @@ Once a minute, `HuddleTrackerService` asks who is in the huddle in `SLACK_HUDDLE
 
 A session counts from `joinedAt` to `leftAt`, or to `lastSeenAt` if it's still open. That means time never runs past the last poll that saw someone, even if polling stops. Times are accurate to about a minute.
 
-Bots in the huddle (recorders, note takers, Slackbot) are left out: each participant is checked once with `users.info` (`is_bot`), so bots never get sessions and never reach a leaderboard or the daily shoutout. If Slack can't answer for someone, they count as a person.
+Bots in the huddle are left out, so they never get sessions and never reach a leaderboard or the daily shoutout. Each participant is checked once with `users.info`. Bots can't join huddles, so huddle music bots like HuddleFM run as regular accounts that Slack doesn't flag with `is_bot`. So a name ending in `[bot]` or a username ending in `-bot` also counts as a bot. If Slack can't answer for someone, they count as a person.
+
+`HUDDLE_IGNORE_USERS` (comma-separated Slack IDs) is for bot accounts the name check misses. It's applied when stats are read, so it also hides time already recorded, without deleting anything. Production sets it to HuddleFM (`U0BPZ4HM78S`), which was tracked before the name check existed.
 
 If the Slack call fails, nothing is written. The error is logged once, and again when polling recovers. If the bot isn't in the channel or lacks `channels:history`, the error says so.
 
@@ -45,7 +47,7 @@ shoku!'s daily 11:00 ET post in `SLACK_QOTD_CHANNEL` also shouts out the top 3 h
 
 ## `/taiyaki`
 
-All replies are ephemeral (only the person who ran the command sees them) and all lowercase. Mentions in the replies don't notify anyone.
+Replies are all lowercase and ephemeral (only the person who ran the command sees them, and mentions don't notify anyone), except in `SLACK_COMMANDS_CHANNEL` (#taiyaki-cmds). There they're posted for everyone, with mentions turned into plain `@names` so nobody on a leaderboard gets pinged.
 
 | Command | Reply |
 |---|---|
@@ -53,6 +55,17 @@ All replies are ephemeral (only the person who ran the command sees them) and al
 | `/taiyaki time @someone` | The same for someone else |
 | `/taiyaki all` | All-time top 10, plus your rank if you're further down |
 | `/taiyaki week` | Top 10 for the last 7 days |
+| `/taiyaki yap` | Your message count in the channel (all time, rank, last 7 days) and a 6-week heatmap |
+| `/taiyaki yap @someone` | The same for someone else |
+| `/taiyaki all yap` / `/taiyaki week yap` | Top 10 message senders, all time / last 7 days |
+
+## Message counts (`yap/`)
+
+`YapService` counts messages in `SLACK_YAP_CHANNEL` (default: `SLACK_HUDDLE_CHANNEL`). Each Slack `message` event adds a `SlackMessage` row keyed by Slack's `(channel, ts)`, so retries never double count. Thread replies count, and deleted messages are removed. Joins, edits and other system messages don't count, and neither do bots: app posts (`bot_id`), plus the same bot check as huddles (`huddles/slack-bots.ts`) and `HUDDLE_IGNORE_USERS`.
+
+On the first start with no rows for the channel, the channel's whole history, thread replies included, is backfilled once in the background (`conversations.history` and `conversations.replies`, waiting out rate limits).
+
+Setup: subscribe the Slack app to the `message.channels` bot event (same Request URL as the other events, `/api/slack/events`). It needs `channels:history`, and the bot must be in the channel.
 | `/taiyaki` (or anything else) | The list of commands |
 
 ## Admin page

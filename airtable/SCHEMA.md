@@ -179,11 +179,23 @@ post goes out without a question. The backend only reads this table.
 
 ## Songs of the Day
 
-The songs for the mini CD player in the top-right of the dashboard. Add a row
-per song with the day it should show. The dashboard shows the row dated today
-(New York time), or the most recent earlier one when today has none. Future
-rows stay hidden until their day. shoku!'s daily Slack post names the song
-dated today (and leaves the song out when there isn't one). Nothing posts to Slack. The backend only
+The songs for the mini CD player in the top-right of the dashboard, and the
+song in shoku!'s daily Slack post. Both use the row dated today (New York
+time); the dashboard falls back to the most recent earlier one.
+
+With `SPOTIFY_SOTD_PLAYLIST` set, the backend (`SongPickService`) runs the
+table:
+
+- Every hour, each track in the playlist gets a row (Title, Artist, Link) and
+  its `Playlist Position`. Rows are never deleted.
+- Just after midnight New York time, it picks the day's song. A row someone
+  already dated today wins. Otherwise the first row by `Playlist Position`
+  that isn't `Played` and isn't dated for a later day gets today's `Date`.
+  When every one is `Played`, all are unticked and the playlist starts over in
+  order. The pick gets `Played` and `Current` ticked; `Current` is unticked
+  everywhere else.
+
+So to hand-pick a song for a day, give its row that `Date`. Nothing posts to Slack. The backend only
 reads this table; it keeps the rows for 5 minutes, so edits show up within
 that.
 
@@ -192,7 +204,10 @@ that.
 | Title | Single line text (primary) | people; shown under the CD |
 | Artist | Single line text | people; optional, shown under the title |
 | Link | URL | people; a YouTube video (`youtube.com/watch?v=…`, `youtu.be/…`, `music.youtube.com/…`) or a Spotify track (`open.spotify.com/track/…`). Rows with any other link are skipped |
-| Date | Date (no time) | people; the day it shows. One song per date (if two share a date, the newest row wins) |
+| Date | Date (no time) | people, or the backend when it picks the day's song. One song per date (if two share a date, the newest row wins) |
+| Played | Checkbox | backend; ticked once a song has been the song of the day this round |
+| Current | Checkbox | backend; ticked on today's song only |
+| Playlist Position | Number, integer | backend; the track's place in the Spotify playlist (blank for songs not in it) |
 | Cover URL | URL | people; optional `https://` image for the CD. Blank uses the YouTube thumbnail or the Spotify album art |
 
 Rows missing a Title, Link or Date are ignored. Add other Airtable-only columns
