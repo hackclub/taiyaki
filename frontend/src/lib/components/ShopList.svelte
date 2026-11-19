@@ -93,7 +93,8 @@
 </section>
 
 {#if !shopOpen}
-	<p class="tk-card" style:margin-bottom="40px">
+	<!-- the same space above and below the items (.section-gap) -->
+	<p class="tk-card section-gap-below">
 		The shop is closed right now. You can still browse, but purchases are paused.
 	</p>
 {/if}
@@ -129,7 +130,7 @@
 	</div>
 {/if}
 
-<section class="tk-card" style:margin-top="56px">
+<section class="tk-card section-gap-above">
 	<h2>Your orders</h2>
 	{#if ordersLoading}
 		<p class="tk-muted">Loading…</p>
@@ -176,5 +177,15 @@
 
 	.unavailable {
 		opacity: 0.6;
+	}
+
+	/* The closed-shop notice above the items and the orders card below them
+	   sit the same distance away (they were 37px and 52px apart). */
+	.section-gap-below {
+		margin-bottom: 44px;
+	}
+
+	.section-gap-above {
+		margin-top: 44px;
 	}
 </style>
