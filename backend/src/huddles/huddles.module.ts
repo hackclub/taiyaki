@@ -1,10 +1,26 @@
 import { Module } from '@nestjs/common';
 import { HuddlesController } from './huddles.controller';
 import { HuddlesService } from './huddles.service';
+import { HuddleTrackerService } from './huddle-tracker.service';
+import { HuddleStatsService } from './huddle-stats.service';
+import { HuddleCommandController } from './huddle-command.controller';
+import { HuddlesAdminController } from './huddles-admin.controller';
+import { SlackModule } from '../slack/slack.module';
+import { PrismaService } from '../prisma.service';
 
 @Module({
-  controllers: [HuddlesController],
-  providers: [HuddlesService],
+  imports: [SlackModule],
+  controllers: [
+    HuddlesController,
+    HuddleCommandController,
+    HuddlesAdminController,
+  ],
+  providers: [
+    HuddlesService,
+    HuddleTrackerService,
+    HuddleStatsService,
+    PrismaService,
+  ],
   exports: [HuddlesService],
 })
 export class HuddlesModule {}

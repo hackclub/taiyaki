@@ -159,6 +159,7 @@ pnpm --filter admin generate:api
 | Shop | `/admin/shop` | Shop item CRUD |
 | Gift Codes | `/admin/giftcodes` | Gift code generation and management |
 | Announcements | `/admin/announcements` | Create/edit announcements (global: every user sees the active ones) — markdown body with live preview and "show on open" / "show as tag" / active toggles. Admin, Superadmin, and Event Viewer. |
+| Huddles | `/admin/huddles` | Time spent in the tracked Slack huddle (`SLACK_HUDDLE_CHANNEL`), with a 7-day / 30-day / all-time switch: totals, who's in the huddle now, a GitHub-style daily heatmap and an hour-of-week heatmap (Eastern time) for everyone, and the top-100 leaderboard. Clicking a person (row or live chip) opens their own heatmaps and recent sessions. Shows a banner when tracking is off. Admin-only (hidden from reviewers in the sidebar). See [`docs/huddle-tracking.md`](../docs/huddle-tracking.md) |
 | Settings | `/admin/settings` | Global submissions freeze and shop disable toggles, submission/shop whitelists (superadmin, via `WhitelistEditor`), reviewer leaderboard, priority users |
 
 ### Review Tool
@@ -203,6 +204,8 @@ The admin app is served under `/admin` (`paths.base` in the `sveltekit()` plugin
 - `/api/admin/projects/{id}/recalculate` - Recalculate hours
 - `/api/admin/projects/{id}/unlock` - Unlock project
 - `/api/admin/projects/recalculate-all` - Bulk recalculation
+- `/api/admin/huddles` - Huddle leaderboard, heatmaps and who's live (`?days=`)
+- `/api/admin/huddles/users/{slackUserId}` - One person's huddle stats (`?days=`)
 
 **Reviewer endpoints** (`/api/reviewer/*`):
 - `/api/reviewer/queue` - Submission review queue

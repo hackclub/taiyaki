@@ -149,7 +149,7 @@ Project types are `windows_playable`, `mac_playable`, `linux_playable`, `web_pla
 |---|---|
 | Hack Club Auth | Login, profile data, the identity-verification check |
 | Hackatime | Hours, AI-time categories, streaks |
-| Slack | Review DMs, reviewer channel pings, shared-channel invites on onboarding, huddle status |
+| Slack | Review DMs, reviewer channel pings, shared-channel invites on onboarding, huddle status and huddle time tracking (`/huddles`) |
 | Loops | Approved and rejected emails |
 | Airtable | Users, approved projects (the YSWS handoff) and transactions mirror |
 | Hack Club CDN | Image uploads |
@@ -167,6 +167,7 @@ Every replica runs every job, since there is no Redis lock.
 - **Streak sync:** hourly, one Hackatime call per eligible user.
 - **Metrics snapshot:** daily at midnight.
 - **Reviewer leaderboard post to Slack:** every 6 hours.
+- **Huddle tracker:** every minute, one Slack edge API call (see [huddle-tracking.md](huddle-tracking.md)). Since every replica runs it, run one replica or expect duplicate sessions.
 
 ## Things to change for Taiyaki
 
