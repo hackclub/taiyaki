@@ -82,6 +82,56 @@ export class SlackLeftService {
     return rows;
   }
 
+  /**
+   * Everyone who has left one of these channels: Slack ID -> the channel IDs
+   * they left, plus the rows themselves for reporting. Reads the whole table
+   * (one row per person per channel, so it stays small).
+   */
+  async allLeft(channelIds: string[]): Promise<{
+    byUser: Map<string, Set<string>>;
+    rows: { slackId: string; name: string; channel: string; leftAt: string }[];
+  }> {
+    const byUser = new Map<string, Set<string>>();
+    const rows: {
+      slackId: string;
+      name: string;
+      channel: string;
+      leftAt: string;
+    }[] = [];
+    if (!this.enabled) return { byUser, rows };
+
+    // label (#name or id) -> channel id
+    const idByLabel = new Map<string, string>();
+    for (const id of channelIds) {
+      idByLabel.set(id, id);
+      idByLabel.set(await this.channelLabel(id), id);
+    }
+
+    let offset: string | undefined;
+    do {
+      const q = new URLSearchParams({ pageSize: '100' });
+      if (offset) q.set('offset', offset);
+      const data = await this.airtable(`?${q.toString()}`);
+      for (const r of data.records ?? []) {
+        const slackId: string | undefined = r.fields?.['Slack ID'];
+        const label: string | undefined = r.fields?.Channel;
+        if (!slackId || !label) continue;
+        rows.push({
+          slackId,
+          name: r.fields?.Name ?? '',
+          channel: label,
+          leftAt: r.fields?.['Left At'] ?? '',
+        });
+        const channelId = idByLabel.get(label);
+        if (!channelId) continue;
+        if (!byUser.has(slackId)) byUser.set(slackId, new Set());
+        byUser.get(slackId)!.add(channelId);
+      }
+      offset = data.offset;
+    } while (offset);
+    return { byUser, rows };
+  }
+
   /** Taiyaki channel IDs this person has left (and not rejoined). */
   async leftChannelIds(
     slackUserId: string,

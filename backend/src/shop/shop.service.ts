@@ -90,6 +90,7 @@ export class ShopService {
   async getAllPublicItems() {
     const items = await this.prisma.shopItem.findMany({
       where: {
+        isDraft: false,
         shop: { isActive: true, isPublic: true },
       },
       orderBy: [{ isActive: 'desc' }, { cost: 'asc' }],
@@ -116,7 +117,7 @@ export class ShopService {
       },
     });
 
-    if (!item || !item.shop.isActive || !item.shop.isPublic) {
+    if (!item || item.isDraft || !item.shop.isActive || !item.shop.isPublic) {
       throw new NotFoundException('Item not found');
     }
 
@@ -173,6 +174,7 @@ export class ShopService {
         cost: createItemDto.cost,
         regions: createItemDto.regions ?? [],
         enableDebt: createItemDto.enableDebt ?? false,
+        isDraft: createItemDto.isDraft ?? false,
       },
       include: {
         shop: { select: { slug: true } },
@@ -357,7 +359,8 @@ export class ShopService {
       },
     });
 
-    if (!item) {
+    // A draft can't be bought even by someone who knows its id.
+    if (!item || item.isDraft) {
       throw new NotFoundException('Item not found');
     }
 
@@ -545,8 +548,9 @@ export class ShopService {
   }
 
   async getPinnedItem(userId: number) {
-    return this.prisma.pinnedItem.findUnique({
-      where: { userId },
+    // An item turned back into a draft after it was pinned stays hidden.
+    return this.prisma.pinnedItem.findFirst({
+      where: { userId, item: { isDraft: false } },
       include: {
         item: {
           select: {
@@ -564,7 +568,7 @@ export class ShopService {
 
   async setPinnedItem(userId: number, itemId: number) {
     const item = await this.prisma.shopItem.findUnique({ where: { itemId } });
-    if (!item) {
+    if (!item || item.isDraft) {
       throw new NotFoundException('Item not found');
     }
 

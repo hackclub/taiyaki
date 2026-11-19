@@ -15,8 +15,16 @@
 
 	let faqOpen = $state(false);
 
-	let referralCode = $derived(page.url.searchParams.get('ref') ?? undefined);
-	let utmSource = $derived(page.url.searchParams.get('utm_source') ?? undefined);
+	// ?ref= (or the short ?r=) is a player's referral code, or a campaign link
+	// (?ref=haven, ?r=haven); the backend keeps a ref that isn't anyone's code
+	// as the sign-up source. ?source= works like utm_source, as it did on the
+	// RSVP site.
+	let referralCode = $derived(
+		page.url.searchParams.get('ref') ?? page.url.searchParams.get('r') ?? undefined
+	);
+	let utmSource = $derived(
+		page.url.searchParams.get('utm_source') ?? page.url.searchParams.get('source') ?? undefined
+	);
 
 	let email = $state('');
 	let showInvalidHint = $state(false);

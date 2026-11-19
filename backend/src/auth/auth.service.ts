@@ -12,6 +12,12 @@ import { SlackService } from '../slack/slack.service';
 import { SlackChannelsService } from '../slack-channels/slack-channels.service';
 import { StreakService } from '../streaks/streak.service';
 import { isAgedOut, isHackClubEmail } from '../utils/age';
+import {
+  firstNameOrNull,
+  normalizeDisplayName,
+  resolveDisplayName,
+  slackIdsNeedingNames,
+} from '../user/display-name';
 import { Role } from './enums/role.enum';
 
 import { createHmac } from 'crypto';
@@ -488,6 +494,23 @@ export class AuthService {
     return referrer.userId;
   }
 
+  /**
+   * A `?ref=` that isn't anyone's referral code is a campaign link
+   * (`?ref=haven`), the way the RSVP site used it. Keep it as the source so
+   * those sign-ups show up under it on the admin dashboard. Cleaned to
+   * lowercase letters, numbers, - and _ (at most 64), since it's
+   * user-controlled and shown in admin.
+   */
+  private refAsSource(referralCode: string | null): string | null {
+    if (!referralCode) return null;
+    const cleaned = referralCode
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '')
+      .slice(0, 64);
+    return cleaned || null;
+  }
+
   private async findOrCreateUser(
     claims: HackClubIdTokenClaims,
     referralCode: string | null,
@@ -595,7 +618,7 @@ export class AuthService {
           rafflePos,
           utmSource: referredByUserId
             ? (utmSource ? `${utmSource}+referral` : 'referral')
-            : utmSource || null,
+            : utmSource || this.refAsSource(referralCode),
         },
       });
 
@@ -782,6 +805,8 @@ export class AuthService {
             currentStreak: true,
             longestStreak: true,
             lastActiveDate: true,
+            // the name they set in their profile (null = use the Slack name)
+            displayName: true,
             projects: {
               where: { deletedAt: null },
               include: { submissions: true },
@@ -889,6 +914,32 @@ export class AuthService {
     };
   }
 
+  /**
+   * Set the name other players see (explore, public project page, your sign).
+   * Empty goes back to the Slack name. Cosmetic only: firstName/lastName
+   * (Unified, shipping, Airtable) are untouched.
+   */
+  async setDisplayName(userId: number, raw: string | null) {
+    const customDisplayName = normalizeDisplayName(raw);
+    const user = await this.prisma.user.update({
+      where: { userId },
+      data: { displayName: customDisplayName },
+      select: { displayName: true, slackUserId: true, firstName: true },
+    });
+    const slackNames = await this.slackService.getDisplayNames(
+      slackIdsNeedingNames([user]),
+    );
+    return {
+      customDisplayName: user.displayName,
+      // same fallback as the sign: first name when Slack can't say
+      displayName: resolveDisplayName(
+        user,
+        slackNames,
+        firstNameOrNull(user.firstName),
+      ),
+    };
+  }
+
   async logout(sessionId: string) {
     if (sessionId) {
       await this.prisma.userSession.deleteMany({ where: { id: sessionId } });
@@ -937,23 +988,21 @@ export class AuthService {
       where: { referredByUserId: userId },
       select: {
         slackUserId: true,
+        displayName: true,
         onboardComplete: true,
         createdAt: true,
       },
       orderBy: { createdAt: 'desc' },
     });
 
-    const slackIds = users
-      .map((u) => u.slackUserId)
-      .filter((id): id is string => !!id);
-    const displayNames = await this.slackService.getDisplayNames(slackIds);
+    const slackNames = await this.slackService.getDisplayNames(
+      slackIdsNeedingNames(users),
+    );
 
     return {
       referrals: users.map((u) => ({
         slackUserId: u.slackUserId,
-        displayName: u.slackUserId
-          ? (displayNames.get(u.slackUserId) ?? null)
-          : null,
+        displayName: resolveDisplayName(u, slackNames),
         onboardComplete: u.onboardComplete,
         createdAt: u.createdAt.toISOString(),
       })),

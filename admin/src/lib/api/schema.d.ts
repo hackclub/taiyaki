@@ -174,6 +174,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/user/auth/display-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the name other players see (empty goes back to your Slack name) */
+        put: operations["AuthController_setDisplayName"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/user/auth/sync": {
         parameters: {
             query?: never;
@@ -201,6 +218,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SlackInteractivityController_handle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/slack-channels/backfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add everyone missing from the Taiyaki channels (skips anyone in Slack Left). Dry run unless apply=true. */
+        post: operations["SlackChannelsAdminController_backfill"];
         delete?: never;
         options?: never;
         head?: never;
@@ -662,24 +696,6 @@ export interface paths {
         /** Shipped projects, newest first */
         get: operations["ExploreController_projects"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/explore/name-setting": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** How your name shows on your devlogs and projects in explore */
-        get: operations["ExploreController_getNameSetting"];
-        /** Choose how your name shows in explore: display name, real name or anonymous */
-        put: operations["ExploreController_setNameSetting"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2255,6 +2271,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/help/admin/faq": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HelpAdminController_listFaq"];
+        put?: never;
+        post: operations["HelpAdminController_createFaq"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/admin/faq/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["HelpAdminController_reorderFaq"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/admin/faq/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["HelpAdminController_updateFaq"];
+        post?: never;
+        delete: operations["HelpAdminController_removeFaq"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/admin/guides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HelpAdminController_listGuides"];
+        put?: never;
+        post: operations["HelpAdminController_createGuide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/admin/guides/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["HelpAdminController_reorderGuides"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/admin/guides/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HelpAdminController_getGuide"];
+        put: operations["HelpAdminController_updateGuide"];
+        post?: never;
+        delete: operations["HelpAdminController_removeGuide"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/faq": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HelpController_listFaq"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/guides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HelpController_listGuides"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/guides/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HelpController_getGuide"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/community-events/admin": {
         parameters: {
             query?: never;
@@ -2499,6 +2659,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/song-of-the-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Today's song, or the most recent one when today has none */
+        get: operations["SongOfTheDayController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2541,6 +2718,15 @@ export interface components {
         };
         ReferralsResponse: {
             referrals: components["schemas"]["ReferralUserResponse"][];
+        };
+        DisplayNameDto: {
+            displayName: string | null;
+        };
+        DisplayNameResponse: {
+            /** @description The name you set yourself, or null when you use your Slack name */
+            customDisplayName: string | null;
+            /** @description The name other players see now */
+            displayName: string | null;
         };
         StreakLeaderboardEntry: {
             /** @description Rank starting at 1 */
@@ -2939,14 +3125,6 @@ export interface components {
             items: components["schemas"]["ExploreProject"][];
             /** @description Pass as `cursor` to get the next page; null at the end */
             nextCursor?: number | null;
-        };
-        ExploreNameSettingResponse: {
-            /** @enum {string} */
-            exploreName: "display" | "real" | "anonymous";
-        };
-        ExploreNameSettingDto: {
-            /** @enum {string} */
-            exploreName: "display" | "real" | "anonymous";
         };
         AdminSubmissionProjectUserResponse: {
             userId: number;
@@ -4478,6 +4656,8 @@ export interface components {
             maxPerUser: number | null;
             enableDebt: boolean;
             isActive: boolean;
+            /** @description Admin-only draft. Public endpoints never return drafts, so this is always false there */
+            isDraft: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -4581,6 +4761,7 @@ export interface components {
             shopId: number;
         };
         CreateItemDto: {
+            isDraft?: boolean;
             name: string;
             description?: string;
             imageUrl?: string;
@@ -4589,6 +4770,7 @@ export interface components {
         };
         UpdateItemDto: {
             shopId?: number;
+            isDraft?: boolean;
             name?: string;
             description?: string;
             imageUrl?: string;
@@ -4699,6 +4881,75 @@ export interface components {
         MarkReadResponse: {
             success: boolean;
             isRead: boolean;
+        };
+        AdminFaqItemResponse: {
+            faqItemId: number;
+            question: string;
+            answer: string;
+            sortOrder: number;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CreateFaqItemDto: {
+            question: string;
+            answer: string;
+            isActive?: boolean;
+        };
+        ReorderDto: {
+            ids: number[];
+        };
+        HelpSuccessResponse: {
+            success: boolean;
+        };
+        UpdateFaqItemDto: {
+            question?: string;
+            answer?: string;
+            isActive?: boolean;
+        };
+        AdminGuideResponse: {
+            guideId: number;
+            title: string;
+            summary: string | null;
+            body: string;
+            /** Format: date-time */
+            updatedAt: string;
+            sortOrder: number;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateGuideDto: {
+            title: string;
+            summary?: string;
+            body: string;
+            isActive?: boolean;
+        };
+        UpdateGuideDto: {
+            title?: string;
+            summary?: string;
+            body?: string;
+            isActive?: boolean;
+        };
+        FaqItemResponse: {
+            faqItemId: number;
+            question: string;
+            answer: string;
+        };
+        GuideSummaryResponse: {
+            guideId: number;
+            title: string;
+            summary: string | null;
+        };
+        GuideResponse: {
+            guideId: number;
+            title: string;
+            summary: string | null;
+            body: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         CommunityEventResponse: {
             communityEventId: string;
@@ -4876,6 +5127,24 @@ export interface components {
             referralCode: string | null;
             /** @description Number of users this user has referred */
             referralCount: number;
+        };
+        SongOfTheDay: {
+            title: string;
+            artist: string | null;
+            /** @description The day it is the song for, YYYY-MM-DD (New York) */
+            date: string;
+            /** @enum {string} */
+            provider: "youtube" | "spotify";
+            /** @description YouTube video id or Spotify track id */
+            embedId: string;
+            /** @description The link as entered in Airtable */
+            link: string;
+            /** @description Art for the CD */
+            coverUrl: string | null;
+        };
+        SongOfTheDayResponse: {
+            /** @description Today's song, or the most recent one. Null when there are none. */
+            song: components["schemas"]["SongOfTheDay"] | null;
         };
     };
     responses: never;
@@ -5098,6 +5367,29 @@ export interface operations {
             };
         };
     };
+    AuthController_setDisplayName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisplayNameDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayNameResponse"];
+                };
+            };
+        };
+    };
     AuthController_syncHcaData: {
         parameters: {
             query?: never;
@@ -5142,6 +5434,25 @@ export interface operations {
         requestBody?: never;
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SlackChannelsAdminController_backfill: {
+        parameters: {
+            query?: {
+                apply?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5890,48 +6201,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExploreProjectPage"];
-                };
-            };
-        };
-    };
-    ExploreController_getNameSetting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExploreNameSettingResponse"];
-                };
-            };
-        };
-    };
-    ExploreController_setNameSetting: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExploreNameSettingDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExploreNameSettingResponse"];
                 };
             };
         };
@@ -8554,6 +8823,308 @@ export interface operations {
             };
         };
     };
+    HelpAdminController_listFaq: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminFaqItemResponse"][];
+                };
+            };
+        };
+    };
+    HelpAdminController_createFaq: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFaqItemDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminFaqItemResponse"];
+                };
+            };
+        };
+    };
+    HelpAdminController_reorderFaq: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpSuccessResponse"];
+                };
+            };
+        };
+    };
+    HelpAdminController_updateFaq: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFaqItemDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminFaqItemResponse"];
+                };
+            };
+        };
+    };
+    HelpAdminController_removeFaq: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpSuccessResponse"];
+                };
+            };
+        };
+    };
+    HelpAdminController_listGuides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminGuideResponse"][];
+                };
+            };
+        };
+    };
+    HelpAdminController_createGuide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGuideDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminGuideResponse"];
+                };
+            };
+        };
+    };
+    HelpAdminController_reorderGuides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpSuccessResponse"];
+                };
+            };
+        };
+    };
+    HelpAdminController_getGuide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminGuideResponse"];
+                };
+            };
+        };
+    };
+    HelpAdminController_updateGuide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGuideDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminGuideResponse"];
+                };
+            };
+        };
+    };
+    HelpAdminController_removeGuide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpSuccessResponse"];
+                };
+            };
+        };
+    };
+    HelpController_listFaq: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaqItemResponse"][];
+                };
+            };
+        };
+    };
+    HelpController_listGuides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideSummaryResponse"][];
+                };
+            };
+        };
+    };
+    HelpController_getGuide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideResponse"];
+                };
+            };
+        };
+    };
     CommunityEventsAdminController_getEvents: {
         parameters: {
             query?: never;
@@ -8893,6 +9464,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReferralResponse"];
+                };
+            };
+        };
+    };
+    SongOfTheDayController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SongOfTheDayResponse"];
                 };
             };
         };

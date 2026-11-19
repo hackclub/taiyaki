@@ -17,10 +17,10 @@
 	onMount(() => {
 		api.GET('/api/user/auth/me').then((response) => {
 			if (response.data && response.data.hcaId) {
-				// Signed-in users read the FAQ in the dashboard's guides window.
+				// Signed-in users read the FAQ in the dashboard's faq window.
 				// This page is for visitors coming from the landing.
 				isAuthed = true;
-				goto('/app?window=guides', { replace: true });
+				goto('/app?window=faq', { replace: true });
 			}
 		});
 	});

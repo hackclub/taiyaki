@@ -1,3 +1,4 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsString,
   IsNumber,
@@ -38,4 +39,9 @@ export class CreateItemDto {
   @IsBoolean()
   @IsOptional()
   enableDebt?: boolean;
+
+  @ApiPropertyOptional({ type: Boolean })
+  @IsBoolean()
+  @IsOptional()
+  isDraft?: boolean;
 }

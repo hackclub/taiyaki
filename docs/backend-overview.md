@@ -80,6 +80,8 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 | Currency | `balance/` | The currency is **hours**: balance = approved hours − spent |
 | Shop | `shop/` | Shops, items, variants, purchases, fulfilment, refunds, shop on/off switch and whitelist |
 | Announcements | `announcements/` | Markdown announcements shown to every user, with read state |
+| Help | `help/` | FAQ and guides, edited in the admin dashboard and readable without signing in |
+| Song of the day | `song-of-the-day/` | Today's song for the dashboard's CD player, read from Airtable (`YSWS_SOTD_TABLE_ID`) |
 | Community events | `community-events/` | Calendar of calls and workshops |
 | Streaks | `streaks/` | Daily coding streaks (1h counts as a day), leaderboard, hourly sync |
 | Reviewer payouts | `admin/` | Reviewers earn hours: 1h per 15 reviews (per 5 when boosted) |
@@ -119,7 +121,7 @@ Reviewers claim a submission and must send a heartbeat every ~30s; a claim goes 
 **Purchases** (`POST /api/shop/auth/purchase`) need:
 - verified identity;
 - the shop to be open;
-- an active item, and a variant if the item has variants;
+- an active item that isn't a draft, and a variant if the item has variants;
 - a full shipping address;
 - enough balance, unless the item has `enableDebt`.
 
@@ -172,7 +174,7 @@ Every replica runs every job, since there is no Redis lock.
 ## Things to change for Taiyaki
 
 - **Slack channel IDs:** set `SLACK_CHANNEL_IDS` (comma-separated Taiyaki channels). Players are invited to them when they finish onboarding, the "Leave channels" button removes them, and the huddle credential check probes the first one. Unset means no invites.
-- **Leaving channels sticks:** `POST /api/slack/events` (signed with `SLACK_SIGNING_SECRET`) takes Slack's `member_left_channel` and `member_joined_channel` bot events for those channels. A leave adds a row to the Airtable **Slack Left** table and a rejoin clears it; onboarding invites skip any channel listed there. Subscribe the Slack app to both events with `https://taiyaki.hackclub.com/api/slack/events` as the request URL. See [`airtable/SCHEMA.md`](../airtable/SCHEMA.md#slack-left).
+- **Leaving channels sticks:** `POST /api/slack/events` (signed with `SLACK_SIGNING_SECRET`) takes Slack's `member_left_channel` and `member_joined_channel` bot events for those channels. A leave adds a row to the Airtable **Slack Left** table; a join clears it and adds the person to the other Taiyaki channels they're missing. Onboarding invites and joins both skip any channel listed for them in Slack Left. Admins can catch everyone up with `POST /api/admin/slack-channels/backfill` (dry run unless `?apply=true`). Subscribe the Slack app to both events with `https://taiyaki.hackclub.com/api/slack/events` as the request URL. See [`airtable/SCHEMA.md`](../airtable/SCHEMA.md#slack-left).
 - **`YSWS_NAME`**: this program's name on Manifest (default `taiyaki`). Cross-YSWS checks in `projects.service.ts`, `reviewer.service.ts` and `admin.service.ts` ignore Manifest submissions with this name (`utils/ysws.ts`). Set it if Taiyaki is registered on Manifest under a different name. The admin review UI (`ManifestLookup.svelte`, `review/[projectId]/+page.svelte`) hard-codes `'taiyaki'` and a `2026-10-01` start date, so change those too if this differs.
 - **`FRONTEND_URL`**: defaults to `https://taiyaki.hackclub.com`. Set it in other environments.
 - **PostHog** is off unless `POSTHOG_API_KEY` is set (`POSTHOG_API_HOST` optional). There is no built-in key any more.

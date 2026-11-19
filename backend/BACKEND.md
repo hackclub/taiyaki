@@ -49,7 +49,8 @@ Handles Hack Club Auth (HCA) OAuth login, session management, and onboarding.
 |--------|-------|------|-------------|
 | GET | `/login` | Public | Returns HCA OAuth URL (accepts optional `referralCode`, `email`) |
 | GET | `/callback` | Public | OAuth callback — exchanges code, creates/updates user, sets session cookie |
-| GET | `/me` | User | Returns current user with projects and submissions |
+| GET | `/me` | User | Returns current user with projects and submissions, plus `displayName` (the one they set, or null) and `slackDisplayName` |
+| PUT | `/display-name` | User | `{ displayName }`: set the name other players see; empty or null goes back to the Slack name. Returns `{ customDisplayName, displayName }`. See **Display names** below |
 | POST | `/verify-session` | User | Validates session is still active |
 | POST | `/logout` | User | Clears session and cookies |
 | POST | `/complete-onboarding` | User | Marks onboarding as complete, syncs to Airtable |
@@ -62,6 +63,12 @@ Handles Hack Club Auth (HCA) OAuth login, session management, and onboarding.
 - Sessions expire after 21 days
 - `findOrCreateUser()` checks for duplicate HCA accounts, links Hackatime, assigns raffle position, and syncs to Airtable
 - Cookie flags: `httpOnly`, `secure` (always), `sameSite: strict/lax`
+
+**Display names** (`User.displayName`, `src/user/display-name.ts`):
+- The name other players see: on explore, the public project page, referral lists, the streak leaderboard, and the user's own sign and profile window. Set from the dashboard's profile window.
+- Shown as: the name they set, else their Slack display name. Explore and their own sign also fall back to their first name when Slack can't say (no linked Slack, or no `SLACK_BOT_TOKEN`); the public project page doesn't. Slack is only asked about users who haven't set one.
+- Cosmetic only: `firstName`/`lastName` from HCA (Unified, shipping, Airtable) are never touched. Reviewer and admin views still show Slack names.
+- `normalizeDisplayName` collapses whitespace and trims; empty becomes null. 400s past 24 characters (UTF-16 length, same as the input's `maxlength`), on invisible or text-reordering characters (control/format, except the zero width joiner emoji use), or on stacks of 3+ combining marks.
 
 **Guards & Decorators:**
 - `AuthGuard` (global) — validates session cookie, injects `req.user`
@@ -150,14 +157,28 @@ Feeds for the dashboard's explore window: what everyone else is making. Signed-i
 |--------|-------|------|-------------|
 | GET | `/api/explore/devlogs?cursor=` | User | Newest devlogs across visible projects, 20 per page, with the project (id, title, screenshot) and author |
 | GET | `/api/explore/projects?cursor=` | User | Visible projects, newest first, 20 per page, with devlog count and author |
-| GET | `/api/explore/name-setting` | User | `{ exploreName }`: how your name shows on your own devlogs and projects in explore |
-| PUT | `/api/explore/name-setting` | User | Set it: `display`, `real` or `anonymous` (anything else is a 400) |
 
 **Key logic:**
 - Only shipped projects: live, with at least one **approved** submission, and a fraud check that hasn't failed (`joeFraudPassed` null or true). Banned users' projects are left out too. This is stricter than the public project page, which opens up at the first submission (pending or not).
-- Only fields the public project page already shows, and devlogs leave out `hackatimeHours`. Explore is signed-in only, unlike the public page, which shows the Slack name only.
-- Each author picks how they're named (`User.exploreName`, set from the dashboard's profile window): **display** (the default) is their Slack display name, or their first name when Slack can't say (no linked Slack, or no `SLACK_BOT_TOKEN`); **real** is first and last name; **anonymous** returns `displayName: null`. Slack is only asked about the authors who chose display.
+- Only fields the public project page already shows, and devlogs leave out `hackatimeHours`. Explore is signed-in only, unlike the public page, which never falls back to a first name.
+- Each author is shown by their display name (see **Display names** under Auth): the one they set, else Slack, else first name.
 - Cursor pagination: pass the last page's `nextCursor` (a devlog or project id); it's `null` on the last page.
+
+---
+
+### Song of the day (`/api/song-of-the-day`)
+
+The dashboard's mini CD player. Signed-in users only.
+
+| Method | Route | Auth | Description |
+|--------|-------|------|-------------|
+| GET | `/api/song-of-the-day` | User | `{ song }`: the song dated today in New York, or the most recent earlier one; `null` when there are none or the table isn't configured |
+
+**Key logic:**
+- Songs come from the Airtable **Songs of the Day** table (`YSWS_SOTD_TABLE_ID`; fields in `airtable/SCHEMA.md`). The rows are cached for 5 minutes with one fetch in flight at a time, and a failed fetch keeps serving the last good list.
+- `Link` must be a YouTube video or a Spotify track (`song-of-the-day/song-link.ts`); the response carries `provider` and `embedId` so the frontend can build the player. Other links are skipped with a warning in the log.
+- `coverUrl` is the row's `Cover URL`, else the YouTube thumbnail (`i.ytimg.com/vi/<id>/mqdefault.jpg`), else Spotify's oEmbed album art (fetched once per track and kept in memory; fixed host, strictly checked track id).
+- Nothing is scheduled and nothing posts to Slack.
 
 ---
 
@@ -277,24 +298,24 @@ Shop items, variants, purchases, and transaction management.
 |--------|-------|------|-------------|
 | **Public** |||
 | GET | `/shops` | Public | List public shops |
-| GET | `/:slug/items` | Public | List items in a shop |
-| GET | `/:slug/items/:id` | Public | Get specific item |
+| GET | `/items` | Public | List items from active public shops. Inactive items are included (the shop shows them as unavailable); drafts are left out |
+| GET | `/items/:id` | Public | Get one item. 404 for drafts and for items in an inactive or private shop |
 | **User** |||
 | GET | `/auth/balance` | User | User's balance (approved hours - spent) |
 | GET | `/auth/access` | User | `{ open }` — false when the shop is disabled via global settings and the user is not on the shop whitelist |
 | POST | `/auth/purchase` | User | Purchase item (validates eligibility, shop not disabled for this user, stock, limits, shipping address). Optional `orderNotes` (≤1000 chars) saved on each created transaction. 10 req/min per user |
 | GET | `/auth/shipping-address` | User | `{ address }`: the user's current primary HCA address and recipient name (the address name, or the account name until it syncs), or `null` when incomplete. Shown in the checkout confirm step |
 | GET | `/auth/transactions` | User | User's transaction history. Admin adjustments show a neutral label instead of the stored description (which has the admin's id and reason) |
-| GET | `/auth/pinned-item` | User | Get pinned item |
-| POST | `/auth/pinned-item` | User | Set pinned item |
+| GET | `/auth/pinned-item` | User | Get pinned item. `null` while the pinned item is a draft |
+| POST | `/auth/pinned-item` | User | Set pinned item. 404 for drafts |
 | DELETE | `/auth/pinned-item` | User | Remove pinned item |
 | **Admin** |||
 | GET | `/admin/shops` | Admin | List all shops |
 | POST | `/admin/shops` | Admin | Create shop |
 | PUT | `/admin/shops/:id` | Admin | Update shop |
 | DELETE | `/admin/shops/:id` | Admin | Delete shop. Refused if any of its items have purchases — set it inactive instead (transactions cascade off items, so a delete would refund every buyer) |
-| POST | `/admin/shops/:shopId/items` | Admin | Create item |
-| PUT | `/admin/items/:id` | Admin | Update item |
+| POST | `/admin/shops/:shopId/items` | Admin | Create item. Optional `isDraft` |
+| PUT | `/admin/items/:id` | Admin | Update item, including `isActive` and `isDraft` |
 | DELETE | `/admin/items/:id` | Admin | Delete item. Refused if it has purchases — set it inactive instead |
 | POST | `/admin/items/:id/variants` | Admin | Create variant |
 | PUT | `/admin/variants/:id` | Admin | Update variant |
@@ -306,7 +327,7 @@ Shop items, variants, purchases, and transaction management.
 
 **Purchase validation:**
 - Checks user is `verified_eligible` via external Hack Club API
-- Validates item/variant exists and is active
+- Validates item/variant exists and is active. A draft item is treated as not found
 - Enforces `maxPerUser` limit
 - Requires a complete shipping address on the account (every item, digital included)
 - Special handling for item #1 (Midnight ticket) — registers user in attend.hackclub.com
@@ -413,6 +434,31 @@ Admin-authored announcements with a markdown body. Announcements are global: eve
 
 ---
 
+### Help: FAQ and guides (`/api/help`)
+
+The FAQ (landing page and the dashboard's faq window) and the guides (the dashboard's guides window), written in the admin dashboard. Each list shows in `sortOrder`; hidden (`isActive: false`) rows are kept for admins only. FAQ answers are inline markdown (links, bold, line breaks); guide bodies are full markdown. Managed by Admin + Event Viewer, like announcements.
+
+**Endpoints:**
+
+| Method | Route | Auth | Description |
+|--------|-------|------|-------------|
+| GET | `/faq` | Public | Shown FAQ questions and answers, in order |
+| GET | `/guides` | Public | Shown guides (id, title, summary), in order |
+| GET | `/guides/:id` | Public | One shown guide with its body |
+| GET | `/admin/faq` | Admin/EventViewer | Every FAQ item, hidden ones too |
+| POST | `/admin/faq` | Admin/EventViewer | Add a question (goes to the bottom) |
+| PUT | `/admin/faq/order` | Admin/EventViewer | Save a new order: `{ ids }`, every id once |
+| PUT | `/admin/faq/:id` | Admin/EventViewer | Edit question, answer or shown |
+| DELETE | `/admin/faq/:id` | Admin/EventViewer | Delete |
+| GET | `/admin/guides` | Admin/EventViewer | Every guide, hidden ones too |
+| POST | `/admin/guides` | Admin/EventViewer | Add a guide (goes to the bottom) |
+| PUT | `/admin/guides/order` | Admin/EventViewer | Save a new order: `{ ids }`, every id once |
+| GET | `/admin/guides/:id` | Admin/EventViewer | Get one |
+| PUT | `/admin/guides/:id` | Admin/EventViewer | Edit title, summary, body or shown |
+| DELETE | `/admin/guides/:id` | Admin/EventViewer | Delete |
+
+---
+
 ### Uploads (`/api/uploads`)
 
 Image and video upload to Hack Club CDN.
@@ -488,14 +534,15 @@ Called by the Reviewer service on every submission status change.
 
 ### Slack channels (`slack-channels/`)
 
-Taiyaki channel membership for `SLACK_CHANNEL_IDS`. Both endpoints are `@Public()` and check Slack's request signature with `SLACK_SIGNING_SECRET`.
+Taiyaki channel membership for `SLACK_CHANNEL_IDS`. The two Slack endpoints are `@Public()` and check Slack's request signature with `SLACK_SIGNING_SECRET`.
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
 | POST | `/api/slack/interactivity` | Slack signature | "Leave channels" button on onboarding DMs |
-| POST | `/api/slack/events` | Slack signature | Events API: answers `url_verification`; `member_left_channel` adds a row to the Airtable **Slack Left** table, `member_joined_channel` clears it. Replies at once and does the Airtable work afterwards. |
+| POST | `/api/slack/events` | Slack signature | Events API: answers `url_verification`. `member_left_channel` adds a row to the Airtable **Slack Left** table. `member_joined_channel` clears that channel's row and adds the person to the other Taiyaki channels they're missing (skipped when the join came from the bot's own invite, so it never loops). Replies at once and does the work afterwards. |
+| POST | `/api/admin/slack-channels/backfill?apply=true` | Admin | Catch-up: everyone in at least one channel plus every non-banned platform user with a Slack ID is invited to the channels they're missing, except channels listed for them in Slack Left. Without `apply=true` it's a dry run. Returns per-channel counts (members, to add, skipped for having left, invited, failures by Slack error) and the Slack Left list. |
 
-Onboarding (`SlackChannelsService.inviteSingleUser`) skips anyone already in one of the channels, and never invites someone to a channel listed for them in Slack Left (`SlackLeftService`). If Slack Left can't be read, the invite is skipped. Table layout: `airtable/SCHEMA.md#slack-left`.
+`SlackChannelsService.syncUser` (onboarding and joins) invites someone to every channel they're missing, never one listed for them in Slack Left (`SlackLeftService`). If Slack Left can't be read, the invite is skipped. Table layout: `airtable/SCHEMA.md#slack-left`. Everything here needs `SLACK_BOT_TOKEN` and `SLACK_CHANNEL_IDS`; the bot needs the `channels:read`, `groups:read`, `channels:manage`/`groups:write` (invites), `users:read` scopes, and the app must be subscribed to `member_joined_channel` and `member_left_channel`.
 
 **Reviewer channel pings** (`SLACK_REVIEW_NOTIFICATIONS_CHANNEL`):
 - On every reviewer verdict — `Reviewer.notifyReviewersChannelOfReview()`.
@@ -563,7 +610,7 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | Model | Key Fields | Purpose |
 |-------|------------|---------|
 | **Shop** | slug, description, isActive, isPublic | Shop containers |
-| **ShopItem** | shopId, name, cost, maxPerUser, isActive, imageUrl | Purchasable items |
+| **ShopItem** | shopId, name, cost, maxPerUser, isActive, isDraft, imageUrl | Purchasable items. Inactive items still show in the shop as unavailable; drafts (`isDraft`) are admin-only and never reach a user endpoint |
 | **ShopItemVariant** | itemId, name, cost, isActive | Item variants |
 | **Transaction** | userId, kind, itemId, variantId, cost, isFulfilled, refundedAt, orderNotes, airtableRecId | Purchase records (mirrored to Airtable) |
 | **PinnedItem** | userId, itemId | User's pinned shop item |
@@ -573,6 +620,8 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | Model | Key Fields | Purpose |
 |-------|------------|---------|
 | **Announcement** | title, previewText, body (markdown), showOnOpen, showAsTag, isActive | Admin-authored announcements, all global |
+| **FaqItem** | question, answer (inline markdown), sortOrder, isActive | The FAQ, edited in the admin dashboard |
+| **Guide** | title, summary, body (markdown), sortOrder, isActive | Guides in the dashboard's guides window |
 | **AnnouncementRead** | userId, announcementId | Per-user read state |
 | **UserSession** | userId, expiresAt | Auth sessions (21-day TTL) |
 | **EmailJob** | recipientEmail, status, scheduledFor, lockedBy | Email queue |
@@ -618,7 +667,7 @@ The backend never makes outbound HTTP requests against user-supplied URLs. The o
 |---------|---------|--------|
 | **Hack Club Auth** | OAuth login (OpenID Connect) | `HACKCLUB_CLIENT_ID`, `HACKCLUB_CLIENT_SECRET`, `HACKCLUB_REDIRECT_URI` |
 | **Hackatime** | Time tracking OAuth + hours API | `HACKATIME_CLIENT_ID`, `HACKATIME_CLIENT_SECRET`, `HACKATIME_API_KEY` |
-| **Airtable** | Record sync for users, approved projects, and transactions; question-of-the-day queue | `YSWS_AIRTABLE_API_KEY`, `YSWS_BASE_ID`, `YSWS_USERS_TABLE_ID`, `YSWS_APPROVED_PROJECTS_TABLE_ID`, `YSWS_TRANSACTIONS_TABLE_ID`, `YSWS_QOTD_TABLE_ID` |
+| **Airtable** | Record sync for users, approved projects, and transactions; question-of-the-day queue; song-of-the-day list (read only) | `YSWS_AIRTABLE_API_KEY`, `YSWS_BASE_ID`, `YSWS_USERS_TABLE_ID`, `YSWS_APPROVED_PROJECTS_TABLE_ID`, `YSWS_TRANSACTIONS_TABLE_ID`, `YSWS_QOTD_TABLE_ID`, `YSWS_SOTD_TABLE_ID` |
 | **Slack** | DM notifications to students; daily reviewer leaderboard (UTC midnight); daily question of the day (11:00 New York time, next unposted row from the Airtable Questions of the Day table, see `airtable/SCHEMA.md`) | `SLACK_BOT_TOKEN`, `SLACK_REVIEWER_LEADERBOARD_CHANNEL` (optional — channel ID; leaderboard cron no-ops if unset), `SLACK_QOTD_CHANNEL` (optional — channel ID; question cron no-ops if unset) |
 | **Loops** | Transactional emails (submission reviewed) | `LOOPS_API_KEY`, `LOOPS_TID_SUBMISSION_APPROVED`, `LOOPS_TID_SUBMISSION_DENIED` |
 | **GitHub** | Repo info and README for reviewers | `GITHUB_TOKENS` (comma-separated pool) |

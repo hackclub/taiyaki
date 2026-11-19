@@ -80,6 +80,12 @@ export class ShopItemResponse {
   @ApiProperty()
   isActive: boolean;
 
+  @ApiProperty({
+    description:
+      'Admin-only draft. Public endpoints never return drafts, so this is always false there',
+  })
+  isDraft: boolean;
+
   @ApiProperty()
   createdAt: Date;
 

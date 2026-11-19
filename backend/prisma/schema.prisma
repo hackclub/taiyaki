@@ -76,9 +76,12 @@ model User {
   longestStreak  Int       @default(0) @map("longest_streak")
   lastActiveDate DateTime? @map("last_active_date") @db.Date
 
-  // How other players see this user's name on their devlogs and projects in
-  // explore. Set from the profile window.
-  exploreName ExploreName @default(display) @map("explore_name")
+  // The name other players see on this user's projects and devlogs (explore,
+  // the public project page) and on their own sign. Set from the profile
+  // window, up to 24 characters (DisplayNameDto); null means use their Slack
+  // display name. Only cosmetic: never sent to Unified or used for shipping,
+  // which use firstName/lastName from Hack Club Auth.
+  displayName String? @map("display_name")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -96,14 +99,6 @@ model User {
 
   @@index([currentStreak(sort: Desc), lastActiveDate(sort: Desc), userId], name: "users_streak_leaderboard_idx")
   @@map("users")
-}
-
-// display: Slack display name (first name if Slack can't say); real: first and
-// last name; anonymous: no name at all.
-enum ExploreName {
-  display
-  real
-  anonymous
 }
 
 model UserDailyActivity {
@@ -421,6 +416,8 @@ model ShopItem {
   maxPerUser   Int?              @map("max_per_user")
   enableDebt   Boolean           @default(false) @map("enable_debt")
   isActive     Boolean           @default(true) @map("is_active")
+  // Drafts are admin-only: hidden from the public shop, item pages, pins and purchases.
+  isDraft      Boolean           @default(false) @map("is_draft")
   createdAt    DateTime          @default(now()) @map("created_at")
   updatedAt    DateTime          @updatedAt @map("updated_at")
   shop         Shop              @relation(fields: [shopId], references: [shopId], onDelete: Cascade)
@@ -559,6 +556,41 @@ model Announcement {
 
   @@index([isActive, createdAt(sort: Desc)])
   @@map("announcements")
+}
+
+// The FAQ shown on the landing page and in the dashboard's faq window, edited
+// in the admin dashboard. Lowest sortOrder shows first.
+model FaqItem {
+  faqItemId Int      @id @default(autoincrement()) @map("faq_item_id")
+  question  String   @db.VarChar(300)
+  // inline markdown: links, **bold** and line breaks
+  answer    String   @db.Text
+  sortOrder Int      @default(0) @map("sort_order")
+  // hidden from players but kept for admins
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive, sortOrder])
+  @@map("faq_items")
+}
+
+// Guides shown in the dashboard's guides window, edited in the admin
+// dashboard. Lowest sortOrder shows first.
+model Guide {
+  guideId   Int      @id @default(autoincrement()) @map("guide_id")
+  title     String   @db.VarChar(200)
+  // a line under the title in the list
+  summary   String?  @db.VarChar(500)
+  // full markdown
+  body      String   @db.Text
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive, sortOrder])
+  @@map("guides")
 }
 
 model AnnouncementRead {

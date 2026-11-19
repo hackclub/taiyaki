@@ -15,6 +15,7 @@ documented in [`docs/airtable-sync.md`](../docs/airtable-sync.md).
 | [Approved Projects](#approved-projects) | `tblvhjDHvC2h8GpMa` | backend `AirtableService` | `YSWS_APPROVED_PROJECTS_TABLE_ID` |
 | [Transactions](#transactions) | `tbluR4S2Cdro2AQbc` | backend `AirtableService` | `YSWS_TRANSACTIONS_TABLE_ID` |
 | [Questions of the Day](#questions-of-the-day) | not created yet | people (questions); backend `QuestionOfTheDayService` (`Posted At`) | `YSWS_QOTD_TABLE_ID` |
+| [Songs of the Day](#songs-of-the-day) | not created yet | people only; backend `SongOfTheDayService` reads it | `YSWS_SOTD_TABLE_ID` |
 Add extra Airtable-only columns freely. Nothing writes to fields it doesn't
 know.
 
@@ -176,3 +177,23 @@ An empty queue means no post that day.
 | Question | Long text (primary) | people; Slack mrkdwn works |
 | Order | Number, integer | people; optional, lower posts sooner |
 | Posted At | Date, include time | stamped by the backend when posted |
+
+## Songs of the Day
+
+The songs for the mini CD player in the top-right of the dashboard. Add a row
+per song with the day it should show. The dashboard shows the row dated today
+(New York time), or the most recent earlier one when today has none. Future
+rows stay hidden until their day. Nothing posts to Slack. The backend only
+reads this table; it keeps the rows for 5 minutes, so edits show up within
+that.
+
+| Field name | Airtable type | Source |
+|---|---|---|
+| Title | Single line text (primary) | people; shown under the CD |
+| Artist | Single line text | people; optional, shown under the title |
+| Link | URL | people; a YouTube video (`youtube.com/watch?v=…`, `youtu.be/…`, `music.youtube.com/…`) or a Spotify track (`open.spotify.com/track/…`). Rows with any other link are skipped |
+| Date | Date (no time) | people; the day it shows. One song per date (if two share a date, the newest row wins) |
+| Cover URL | URL | people; optional `https://` image for the CD. Blank uses the YouTube thumbnail or the Spotify album art |
+
+Rows missing a Title, Link or Date are ignored. Add other Airtable-only columns
+(notes, who picked it) freely.

@@ -6,6 +6,8 @@
 	import { userStore } from '#lib/store/userCache.ts';
 	import Window from '#lib/components/Window.svelte';
 	import FAQ from '#lib/components/FAQ.svelte';
+	import Guides from '#lib/components/Guides.svelte';
+	import GuideView from '#lib/components/GuideView.svelte';
 	import ProjectsList from '#lib/components/ProjectsList.svelte';
 	import ProjectDetail from '#lib/components/ProjectDetail.svelte';
 	import NewProjectForm from '#lib/components/NewProjectForm.svelte';
@@ -20,9 +22,10 @@
 	import ShopItem from '#lib/components/ShopItem.svelte';
 	import ExploreFeed from '#lib/components/ExploreFeed.svelte';
 	import PublicProjectView from '#lib/components/PublicProjectView.svelte';
-	import ExploreNameSetting from '#lib/components/ExploreNameSetting.svelte';
+	import DisplayNameSetting from '#lib/components/DisplayNameSetting.svelte';
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
+	import SongOfTheDay from '#lib/components/SongOfTheDay.svelte';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
 
 	type WindowName = NonNullable<App.PageState['window']>;
@@ -31,6 +34,8 @@
 	const WINDOWS: WindowName[] = [
 		'projects',
 		'guides',
+		'guide',
+		'faq',
 		'shop',
 		'shop-item',
 		'explore',
@@ -60,9 +65,8 @@
 		{ window: 'projects', label: 'projs', box: [42, 59, 188, 163] },
 		{ window: 'shop', label: 'shop', box: [37, 176, 185, 285] },
 		{ window: 'explore', label: 'explore', box: [51, 299, 183, 424] },
-		// no guides page yet, so this opens the FAQ too
 		{ window: 'guides', label: 'guides', box: [50, 435, 188, 553] },
-		{ window: 'guides', label: 'faq', box: [47, 558, 197, 694] },
+		{ window: 'faq', label: 'faq', box: [47, 558, 197, 694] },
 	];
 
 	const pct = (n: number) => `${+(n * 100).toFixed(3)}%`;
@@ -118,12 +122,14 @@
 		if (PROJECT_WINDOWS.includes(name) && !id) return;
 		const itemId = Number(params.get('item')) || undefined;
 		if (name === 'shop-item' && !itemId) return;
+		const guideId = Number(params.get('guide')) || undefined;
+		if (name === 'guide' && !guideId) return;
 		// the integrity agreement used to be its own step; it's on submit now
 		const rawStep = params.get('step');
 		const stepParam = (rawStep === 'integrity' ? 'finish' : rawStep) as ShipStep | null;
 		const step = name === 'ship' ? (stepParam && SHIP_STEPS.includes(stepParam) ? stepParam : 'presubmit') : undefined;
 		replaceState('/app', {});
-		pushState('', { window: name, projectId: id, itemId, step });
+		pushState('', { window: name, projectId: id, itemId, guideId, step });
 	}
 
 	function open(e: MouseEvent, name: WindowName) {
@@ -187,7 +193,7 @@
 			<div class="sign-art">
 				<enhanced:img src={sign} sizes={SCENE_SIZES} alt="" />
 				<!-- written on the sign: the name above the fish, the balance to its left -->
-				<p class="sign-name">{$userStore.userName}</p>
+				<p class="sign-name" style:--name-len={Math.max($userStore.userName.length, 1)}>{$userStore.userName}</p>
 				{#if balance !== null}
 					<p class="sign-beans" aria-label="{balance} beans">{balance}</p>
 				{/if}
@@ -213,6 +219,9 @@
 			</a>
 		{/each}
 	</nav>
+
+	<!-- today's song, a mini CD player in the top-right corner -->
+	<SongOfTheDay />
 </div>
 
 {#if openWindow === 'projects'}
@@ -249,6 +258,15 @@
 		</Window>
 	{/key}
 {:else if openWindow === 'guides'}
+	<Window label="Guides" onclose={close}>
+		<h1>Guides</h1>
+		<Guides />
+	</Window>
+{:else if openWindow === 'guide' && page.state.guideId}
+	{#key page.state.guideId}
+		<Window label="Guide" onclose={close}><GuideView guideId={page.state.guideId} /></Window>
+	{/key}
+{:else if openWindow === 'faq'}
 	<Window label="FAQ" onclose={close}>
 		<h1>FAQ</h1>
 		<FAQ />
@@ -271,12 +289,12 @@
 	<Window label="Community events" narrow onclose={close}><CommunityEvents /></Window>
 {:else if openWindow === 'profile'}
 	<Window label="Profile" narrow onclose={close}>
-		<h1>{$userStore.userName}</h1>
+		<h1 class="profile-name" class:long={$userStore.userName.length > 12}>{$userStore.userName}</h1>
 		<ul class="tk-list profile-links">
 			<li><a href="/app?window=refer">refer a friend</a></li>
 			<li><a href="/app?window=community">community events</a></li>
 		</ul>
-		<ExploreNameSetting />
+		<DisplayNameSetting />
 		<button type="button" class="tk-button--ghost" onclick={logout}>log out</button>
 	</Window>
 {/if}
@@ -379,7 +397,9 @@
 		max-width: 13.6%;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		font-size: 3.6cqw;
+		/* shrinks longer names to fit the sign (about 0.55em a letter), down to
+		   a size that's still readable; past that the ellipsis takes over */
+		font-size: clamp(1.8cqw, calc(13.6cqw / (var(--name-len, 6) * 0.55)), 3.6cqw);
 	}
 
 	.sign-beans {
@@ -442,11 +462,11 @@
 		   sidebar's was (but never right on the screen's edge) */
 		--bottom: max(12px, (100svh - var(--base)) / 2 - 4svh);
 		position: absolute;
-		left: clamp(32px, 5vw, 96px);
+		left: clamp(24px, 3.5vw, 72px);
 		bottom: var(--bottom);
-		/* and it grows up and to the right from there, a quarter bigger, but
-		   never past the top of the screen */
-		height: min(var(--base) * 1.25, 100svh - var(--bottom) - 16px);
+		/* and it grows up and to the right from there, about a tenth bigger,
+		   but never past the top of the screen */
+		height: min(var(--base) * 1.12, 100svh - var(--bottom) - 16px);
 		aspect-ratio: 234 / 751;
 		background: url(../../../lib/assets/hero/nav/outline.webp) 0 0 / 100% 100% no-repeat;
 	}
@@ -543,6 +563,16 @@
 		padding: 10px 16px 6px;
 		font-size: 20px;
 		margin-bottom: 10px;
+	}
+
+	/* display names go up to 24 characters: wrap anywhere rather than spill
+	   out of the window, and step down a size for the longer ones */
+	:global(.tk-window h1.profile-name) {
+		overflow-wrap: anywhere;
+	}
+
+	:global(.tk-window h1.profile-name.long) {
+		font-size: clamp(32px, 4.5vw, 52px);
 	}
 
 	/* the profile's links don't need the dashed rules between rows */

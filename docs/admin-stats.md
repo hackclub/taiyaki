@@ -150,7 +150,11 @@ where: {
 |--------|-------------|
 | Sources | `User.groupBy({ by: ['utmSource'] })` where `utmSource IS NOT NULL`, ordered by count descending |
 
-UTM source is captured during signup: the `utm_source` query parameter on the login URL is passed through the OAuth state and stored on `User.utmSource` during user creation.
+UTM source is captured during signup: the landing page's `utm_source` (or `source`) query parameter goes to the login URL, through the OAuth state, and onto `User.utmSource` when the user is created. Landing links can also use `?ref=` (or the short `?r=`, which works the same):
+- a player's referral code credits that player and records the source as `referral` (or `<utm_source>+referral`);
+- anything else (a campaign link like `?ref=haven`) is recorded as the source itself, lowercased and cleaned to letters, numbers, `-` and `_`.
+
+Only sign-ups after a source started being recorded show up here; it can't be filled in for people who already signed up.
 
 ---
 
