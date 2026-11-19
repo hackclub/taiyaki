@@ -180,35 +180,31 @@ post goes out without a question. The backend only reads this table.
 ## Songs of the Day
 
 The songs for the mini CD player in the top-right of the dashboard, and the
-song in shoku!'s daily Slack post. Both use the row dated today (New York
-time); the dashboard falls back to the most recent earlier one.
+song in shoku!'s daily Slack post. Both show the row with `Current` ticked
+(the website keeps the rows for 5 minutes, so edits show up within that).
 
-With `SPOTIFY_SOTD_PLAYLIST` set, the backend (`SongPickService`) runs the
-table:
+The backend (`SongPickService`) runs the table:
 
-- Every hour, each track in the playlist gets a row (Title, Artist, Link) and
-  its `Playlist Position`. Rows are never deleted.
-- Just after midnight New York time, it picks the day's song. A row someone
-  already dated today wins. Otherwise the first row by `Playlist Position`
-  that isn't `Played` and isn't dated for a later day gets today's `Date`.
-  When every one is `Played`, all are unticked and the playlist starts over in
-  order. The pick gets `Played` and `Current` ticked; `Current` is unticked
-  everywhere else.
+- With `SPOTIFY_SOTD_PLAYLIST` set, every hour each track in the playlist gets
+  a row (Title, Artist, Link) and its `Playlist Position`. Rows are never
+  deleted.
+- Just after midnight New York time, the song that was `Current` gets `Played`
+  ticked, and `Current` moves to the first song that isn't `Played`: playlist
+  songs by `Playlist Position`, then any other rows in the order they were
+  added. When every song is `Played`, all are unticked and it starts over.
+- If no row is `Current` (say someone unticks it), the next song is picked
+  right away. Restarts never move it.
 
-So to hand-pick a song for a day, give its row that `Date`. Nothing posts to Slack. The backend only
-reads this table; it keeps the rows for 5 minutes, so edits show up within
-that.
-
+To pick today's song by hand, tick its `Current` (and untick the old one).
 | Field name | Airtable type | Source |
 |---|---|---|
 | Title | Single line text (primary) | people; shown under the CD |
 | Artist | Single line text | people; optional, shown under the title |
 | Link | URL | people; a YouTube video (`youtube.com/watch?v=…`, `youtu.be/…`, `music.youtube.com/…`) or a Spotify track (`open.spotify.com/track/…`). Rows with any other link are skipped |
-| Date | Date (no time) | people, or the backend when it picks the day's song. One song per date (if two share a date, the newest row wins) |
 | Played | Checkbox | backend; ticked once a song has been the song of the day this round |
-| Current | Checkbox | backend; ticked on today's song only |
+| Current | Checkbox | backend (or people, to hand-pick); ticked on today's song only. If several are ticked, the newest row wins |
 | Playlist Position | Number, integer | backend; the track's place in the Spotify playlist (blank for songs not in it) |
 | Cover URL | URL | people; optional `https://` image for the CD. Blank uses the YouTube thumbnail or the Spotify album art |
 
-Rows missing a Title, Link or Date are ignored. Add other Airtable-only columns
+Rows missing a Title or Link are ignored. Add other Airtable-only columns
 (notes, who picked it) freely.

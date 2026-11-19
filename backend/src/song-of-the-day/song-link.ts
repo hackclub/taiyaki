@@ -70,26 +70,3 @@ export function todayInNewYork(now: Date = new Date()): string {
     day: '2-digit',
   }).format(now);
 }
-
-/**
- * The song to show: the one dated today, or else the most recent one before
- * today. Future dates never show, so tomorrow's song stays a surprise. When
- * two rows share a date, the one created last wins.
- */
-export function pickSong<T extends { date: string; createdTime: string }>(
-  songs: T[],
-  today: string,
-): T | null {
-  let best: T | null = null;
-  for (const song of songs) {
-    if (song.date > today) continue;
-    if (
-      !best ||
-      song.date > best.date ||
-      (song.date === best.date && song.createdTime > best.createdTime)
-    ) {
-      best = song;
-    }
-  }
-  return best;
-}
