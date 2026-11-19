@@ -1,20 +1,24 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseIntPipe,
   Post,
   Put,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../auth/enums/role.enum';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Public } from '../auth/public.decorator';
 import { HelpService } from './help.service';
+import { FaqCanvasSyncService } from './faq-canvas-sync.service';
 import {
   CreateFaqItemDto,
   CreateGuideDto,
@@ -25,6 +29,7 @@ import {
 import {
   AdminFaqItemResponse,
   AdminGuideResponse,
+  FaqCanvasStatusResponse,
   FaqItemResponse,
   GuideResponse,
   GuideSummaryResponse,
@@ -61,7 +66,19 @@ export class HelpController {
 @UseGuards(RolesGuard)
 @Roles(Role.Admin, Role.EventViewer)
 export class HelpAdminController {
-  constructor(private service: HelpService) {}
+  constructor(
+    private service: HelpService,
+    private canvasSync: FaqCanvasSyncService,
+  ) {}
+
+  /** While the FAQ comes from the Slack canvas, edits here would be undone. */
+  private checkFaqEditable() {
+    if (this.canvasSync.getStatus().canvasId) {
+      throw new BadRequestException(
+        'The FAQ is synced from the Slack canvas. Edit the canvas instead.',
+      );
+    }
+  }
 
   @Get('faq')
   @ApiOkResponse({ type: [AdminFaqItemResponse] })
@@ -69,9 +86,24 @@ export class HelpAdminController {
     return this.service.adminListFaq();
   }
 
+  @Get('faq/canvas')
+  @ApiOkResponse({ type: FaqCanvasStatusResponse })
+  faqCanvasStatus() {
+    return this.canvasSync.getStatus();
+  }
+
+  @Post('faq/canvas/sync')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @ApiOkResponse({ type: FaqCanvasStatusResponse })
+  syncFaqCanvas() {
+    return this.canvasSync.sync();
+  }
+
   @Post('faq')
   @ApiCreatedResponse({ type: AdminFaqItemResponse })
   createFaq(@Body() dto: CreateFaqItemDto) {
+    this.checkFaqEditable();
     return this.service.createFaq(dto);
   }
 
@@ -79,6 +111,7 @@ export class HelpAdminController {
   @Put('faq/order')
   @ApiOkResponse({ type: HelpSuccessResponse })
   reorderFaq(@Body() dto: ReorderDto) {
+    this.checkFaqEditable();
     return this.service.reorderFaq(dto.ids);
   }
 
@@ -88,12 +121,14 @@ export class HelpAdminController {
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateFaqItemDto,
   ) {
+    this.checkFaqEditable();
     return this.service.updateFaq(id, dto);
   }
 
   @Delete('faq/:id')
   @ApiOkResponse({ type: HelpSuccessResponse })
   removeFaq(@Param('id', ParseIntPipe) id: number) {
+    this.checkFaqEditable();
     return this.service.removeFaq(id);
   }
 
