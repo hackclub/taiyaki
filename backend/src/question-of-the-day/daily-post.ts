@@ -38,7 +38,7 @@ export function dailyPostText({
 }: DailyPostParts): string | null {
   if (!friends?.length && !yappers?.length && !song && !question) return null;
 
-  const lines = ['hi, shoku here :blorb-hi:'];
+  const lines = ['hi, shoku here (˵ •̀ ᴗ - ˵ ) ✧'];
 
   if (friends?.length) {
     lines.push(
@@ -83,8 +83,8 @@ export function dailyPostText({
   lines.push(
     '',
     question
-      ? "yay! i think that's it. respond in thread now hehe :blorb-thumb:"
-      : "yay! i think that's it. :blorb-thumb:",
+      ? "yay! i think that's it. respond in thread now hehe (ﾉ´ヮ´)ﾉ*:･ﾟ✧"
+      : "yay! i think that's it. (ﾉ´ヮ´)ﾉ*:･ﾟ✧",
     'byeee aaa',
   );
   return lines.join('\n');

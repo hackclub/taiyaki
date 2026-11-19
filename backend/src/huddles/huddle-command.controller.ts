@@ -10,6 +10,7 @@ import { Request } from 'express';
 import { Public } from '../auth/public.decorator';
 import { verifySlackSignature } from '../slack-channels/slack-signature';
 import { YapService, yapChannel } from '../yap/yap.service';
+import { SlackService } from '../slack/slack.service';
 import { HuddleStatsService, sinceFromDays } from './huddle-stats.service';
 import {
   bucketSessions,
@@ -23,6 +24,12 @@ interface SlashCommandBody {
   command?: string;
   text?: string;
   user_id?: string;
+  channel_id?: string;
+}
+
+/** Where /taiyaki replies are public (SLACK_COMMANDS_CHANNEL); private everywhere else. */
+function publicCommandsChannel(): string | null {
+  return process.env.SLACK_COMMANDS_CHANNEL?.trim() || null;
 }
 
 const LEADERBOARD_SIZE = 10;
@@ -30,8 +37,9 @@ const GRID_WEEKS = 6;
 
 /**
  * The /taiyaki Slack slash command (register it with this URL and "Escape
- * channels, users, and links" turned on). Replies are ephemeral, so only the
- * person who ran it sees them, and are all lowercase.
+ * channels, users, and links" turned on). Replies are ephemeral (only the
+ * person who ran it sees them) except in SLACK_COMMANDS_CHANNEL, where
+ * everyone does; all lowercase.
  *
  *   /taiyaki time [@someone]     huddle hours + heatmap
  *   /taiyaki all | week          huddle leaderboards
@@ -46,6 +54,7 @@ export class HuddleCommandController {
   constructor(
     private stats: HuddleStatsService,
     private yap: YapService,
+    private slack: SlackService,
   ) {}
 
   @Post()
@@ -54,6 +63,19 @@ export class HuddleCommandController {
     verifySlackSignature(req);
 
     const body = (req.body ?? {}) as SlashCommandBody;
+    const text = await this.answer(body);
+    if (body.channel_id && body.channel_id === publicCommandsChannel()) {
+      // Everyone in the commands channel sees it. Mentions become plain
+      // names, so the people on a leaderboard aren't pinged every time.
+      return {
+        response_type: 'in_channel',
+        text: (await this.slack.renderMentionsAsText(text)) ?? text,
+      };
+    }
+    return { response_type: 'ephemeral', text };
+  }
+
+  private async answer(body: SlashCommandBody): Promise<string> {
     const callerId = body.user_id ?? '';
     const [sub = '', ...rest] = (body.text ?? '').trim().split(/\s+/);
     const arg = rest.join(' ');
@@ -63,49 +85,47 @@ export class HuddleCommandController {
 
     switch (sub.toLowerCase()) {
       case 'time':
-        if (!huddleChannel()) return reply(OFF);
-        if (!arg) return reply(await this.personText(callerId, callerId));
-        if (target) return reply(await this.personText(target, callerId));
+        if (!huddleChannel()) return OFF;
+        if (!arg) return await this.personText(callerId, callerId);
+        if (target) return await this.personText(target, callerId);
         break;
       case 'yap':
-        if (!yapChannel()) return reply(OFF);
-        if (!arg) return reply(await this.yapText(callerId, callerId));
-        if (target) return reply(await this.yapText(target, callerId));
+        if (!yapChannel()) return OFF;
+        if (!arg) return await this.yapText(callerId, callerId);
+        if (target) return await this.yapText(target, callerId);
         break;
       case 'all':
       case 'week': {
         const days = sub.toLowerCase() === 'week' ? 7 : null;
         if (!arg) {
-          if (!huddleChannel()) return reply(OFF);
-          return reply(await this.leaderboardText(callerId, days));
+          if (!huddleChannel()) return OFF;
+          return await this.leaderboardText(callerId, days);
         }
         if (lowerArg === 'yap') {
-          if (!yapChannel()) return reply(OFF);
-          return reply(await this.yapBoardText(callerId, days));
+          if (!yapChannel()) return OFF;
+          return await this.yapBoardText(callerId, days);
         }
         break;
       }
       case 'leaderboard':
       case 'top':
-        if (!huddleChannel()) return reply(OFF);
-        if (!arg) return reply(await this.leaderboardText(callerId, null));
+        if (!huddleChannel()) return OFF;
+        if (!arg) return await this.leaderboardText(callerId, null);
         if (lowerArg === 'week') {
-          return reply(await this.leaderboardText(callerId, 7));
+          return await this.leaderboardText(callerId, 7);
         }
         break;
     }
 
-    return reply(
-      [
-        '*/taiyaki* — time in the taiyaki huddle and messages in the channel',
-        '`/taiyaki time` your huddle hours and heatmap',
-        '`/taiyaki time @someone` their huddle hours',
-        '`/taiyaki all` / `/taiyaki week` huddle leaderboards',
-        '`/taiyaki yap` your message count and heatmap',
-        '`/taiyaki yap @someone` their message count',
-        '`/taiyaki all yap` / `/taiyaki week yap` yap leaderboards',
-      ].join('\n'),
-    );
+    return [
+      '*/taiyaki* — time in the taiyaki huddle and messages in the channel',
+      '`/taiyaki time` your huddle hours and heatmap',
+      '`/taiyaki time @someone` their huddle hours',
+      '`/taiyaki all` / `/taiyaki week` huddle leaderboards',
+      '`/taiyaki yap` your message count and heatmap',
+      '`/taiyaki yap @someone` their message count',
+      '`/taiyaki all yap` / `/taiyaki week yap` yap leaderboards',
+    ].join('\n');
   }
 
   private async leaderboardText(callerId: string, days: number | null) {
@@ -221,10 +241,6 @@ export class HuddleCommandController {
 }
 
 const OFF = "that isn't switched on yet.";
-
-function reply(text: string) {
-  return { response_type: 'ephemeral', text };
-}
 
 function medal(i: number) {
   return [':blorb-thumb:', ':blorb-stand:', ':blorb-hi:'][i] ?? `${i + 1}.`;

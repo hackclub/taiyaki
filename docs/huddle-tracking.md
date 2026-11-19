@@ -47,7 +47,7 @@ shoku!'s daily 11:00 ET post in `SLACK_QOTD_CHANNEL` also shouts out the top 3 h
 
 ## `/taiyaki`
 
-All replies are ephemeral (only the person who ran the command sees them) and all lowercase. Mentions in the replies don't notify anyone.
+Replies are all lowercase and ephemeral (only the person who ran the command sees them, and mentions don't notify anyone), except in `SLACK_COMMANDS_CHANNEL` (#taiyaki-cmds). There they're posted for everyone, with mentions turned into plain `@names` so nobody on a leaderboard gets pinged.
 
 | Command | Reply |
 |---|---|
