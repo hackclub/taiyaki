@@ -28,62 +28,125 @@
 	<!-- the site draws everything lowercase; these keep their capitals -->
 	<p>we'll have this soon <span style:text-transform="none">TM :D</span></p>
 {:else}
-	<!-- each question and its answer get their own card (a <div> grouping a
-	     <dt> and <dd> is allowed inside a <dl>) -->
-	<dl class="faq">
+	<!-- one dropdown per question: tap the question to show its answer -->
+	<div class="faq">
 		{#each items as item (item.faqItemId)}
-			<div class="item">
-				<dt>{item.question}</dt>
+			<details>
+				<summary>
+					<span class="question">{item.question}</span>
+					<span class="sign" aria-hidden="true"></span>
+				</summary>
 				<!-- eslint-disable-next-line svelte/no-at-html-tags -- escaped by parseInlineMarkdown -->
-				<dd>{@html parseInlineMarkdown(item.answer)}</dd>
-			</div>
+				<div class="answer">{@html parseInlineMarkdown(item.answer)}</div>
+			</details>
 		{/each}
-	</dl>
+	</div>
 {/if}
 
 <style>
-	/* One card per question, stacked with room between them, so the FAQ reads
-	   one question at a time instead of as a wall of text. The cards are a
-	   faint brown wash with a soft brown edge, which shows on both the
-	   window's beige and the white /faq page. */
+	/* A plain list of questions split by thin lines. The theme draws every
+	   <details> as a hand-drawn box; that's turned off here so the list
+	   stays clean. */
 	.faq {
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
-		/* the window lays its contents out as a column that shrinks to fit,
-		   which would leave the cards narrow */
+		/* the window lays its contents out as a column that shrinks to fit */
 		width: 100%;
-		box-sizing: border-box;
+		border-top: 2px solid rgb(134 98 50 / 0.2);
 	}
 
-	.item {
-		padding: 14px 18px 12px;
-		border: 2px solid rgb(134 98 50 / 0.22);
-		border-radius: 16px;
-		background: rgb(134 98 50 / 0.07);
-	}
-
-	/* Questions are a brown just lighter than the answers (--ink), so they
-	   stand apart but stay readable on the beige (about 4:1). A dashed rule
-	   under each one splits it from its answer. */
-	.faq dt {
-		color: #866232;
-		padding-bottom: 8px;
-		margin-bottom: 8px;
-		border-bottom: 2px dashed rgb(134 98 50 / 0.25);
-	}
-
-	.faq dd {
+	.faq details {
 		margin: 0;
+		padding: 0;
+		border-bottom: 2px solid rgb(134 98 50 / 0.2);
+		--box-fill: none;
+		--box-shadow: none;
+	}
+
+	.faq details::before {
+		display: none;
+	}
+
+	/* The question row: the whole row opens it, with a + on the right that
+	   turns into a × when open. Questions are a brown just lighter than the
+	   answers (about 4:1 on the window's beige). */
+	.faq summary {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		padding: 14px 4px;
+		list-style: none;
+		color: #866232;
+	}
+
+	.faq summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.faq summary:hover .question,
+	.faq summary:focus-visible .question {
+		color: var(--ink);
+	}
+
+	.faq summary:focus-visible {
+		outline: 3px dashed var(--ink-soft);
+		outline-offset: 2px;
+	}
+
+	.question {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+		transition: color 120ms ease;
+	}
+
+	/* the + / ×, drawn with two bars so it needs no font or icon */
+	.sign {
+		position: relative;
+		flex: none;
+		width: 16px;
+		height: 16px;
+		transition: transform 180ms ease;
+	}
+
+	.sign::before,
+	.sign::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 7px;
+		width: 16px;
+		height: 3px;
+		border-radius: 2px;
+		background: currentColor;
+	}
+
+	.sign::after {
+		transform: rotate(90deg);
+	}
+
+	details[open] .sign {
+		transform: rotate(45deg);
+	}
+
+	.answer {
+		padding: 0 36px 16px 4px;
+		overflow-wrap: anywhere;
 	}
 
 	@media (max-width: 520px) {
-		.faq {
-			gap: 10px;
+		.faq summary {
+			padding: 12px 2px;
+			gap: 12px;
 		}
 
-		.item {
-			padding: 12px 14px 10px;
+		.answer {
+			padding: 0 2px 14px;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.sign,
+		.question {
+			transition: none;
 		}
 	}
 </style>
