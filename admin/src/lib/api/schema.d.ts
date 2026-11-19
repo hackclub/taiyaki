@@ -2543,6 +2543,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/huddles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HuddlesAdminController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/huddles/users/{slackUserId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HuddlesAdminController_user"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/utils/check-url": {
         parameters: {
             query?: never;
@@ -4103,6 +4135,81 @@ export interface components {
             totalPaidHours: number;
             /** Format: date-time */
             lastPayoutAt: string | null;
+        };
+        HuddleLiveEntry: {
+            slackUserId: string;
+            /** @description Taiyaki user, if the Slack account is linked to one */
+            userId: number | null;
+            /** @description Slack display name */
+            displayName: string | null;
+            /** @description First and last name from the Taiyaki account */
+            fullName: string | null;
+            /** Format: date-time */
+            joinedAt: string;
+        };
+        HuddleLeaderboardEntry: {
+            slackUserId: string;
+            /** @description Taiyaki user, if the Slack account is linked to one */
+            userId: number | null;
+            /** @description Slack display name */
+            displayName: string | null;
+            /** @description First and last name from the Taiyaki account */
+            fullName: string | null;
+            rank: number;
+            seconds: number;
+            sessions: number;
+            /** Format: date-time */
+            lastSeenAt: string;
+        };
+        HuddleDailyEntry: {
+            /** @description Eastern-time date, YYYY-MM-DD */
+            date: string;
+            seconds: number;
+        };
+        HuddleOverviewResponse: {
+            /** @description False when SLACK_HUDDLE_CHANNEL or the Slack client token is unset */
+            trackingEnabled: boolean;
+            channelId: string | null;
+            /** @description Rolling window in days; null is all time */
+            days: number | null;
+            totalSeconds: number;
+            participantCount: number;
+            sessionCount: number;
+            live: components["schemas"]["HuddleLiveEntry"][];
+            leaderboard: components["schemas"]["HuddleLeaderboardEntry"][];
+            daily: components["schemas"]["HuddleDailyEntry"][];
+            /** @description Seconds by [weekday, 0 = Monday][hour 0–23], Eastern time */
+            hourOfWeek: number[][];
+        };
+        HuddleSessionEntry: {
+            /** Format: date-time */
+            joinedAt: string;
+            /**
+             * Format: date-time
+             * @description When they left, or the last time they were seen
+             */
+            endedAt: string;
+            seconds: number;
+            /** @description Still in the huddle */
+            live: boolean;
+        };
+        HuddleUserStatsResponse: {
+            slackUserId: string;
+            /** @description Taiyaki user, if the Slack account is linked to one */
+            userId: number | null;
+            /** @description Slack display name */
+            displayName: string | null;
+            /** @description First and last name from the Taiyaki account */
+            fullName: string | null;
+            days: number | null;
+            totalSeconds: number;
+            sessionCount: number;
+            /** @description Rank in the same window; null if no time */
+            rank: number | null;
+            daily: components["schemas"]["HuddleDailyEntry"][];
+            hourOfWeek: number[][];
+            /** @description Most recent 50 sessions in the window */
+            recentSessions: components["schemas"]["HuddleSessionEntry"][];
         };
         ReviewerPayoutListResponse: {
             reviewers: components["schemas"]["ReviewerPayoutSummaryResponse"][];
@@ -7293,6 +7400,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    HuddlesAdminController_overview: {
+        parameters: {
+            query?: {
+                /** @description Rolling window; 0 or omitted is all time */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuddleOverviewResponse"];
+                };
+            };
+        };
+    };
+    HuddlesAdminController_user: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                slackUserId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuddleUserStatsResponse"];
+                };
             };
         };
     };

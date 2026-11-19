@@ -643,3 +643,23 @@ model HistoricalMetric {
   @@index([metric])
   @@map("historical_metrics")
 }
+
+// One stretch of time a Slack user spent in the tracked huddle channel
+// (SLACK_HUDDLE_CHANNEL). Keyed by Slack user ID, not User, since people
+// without a Taiyaki account can join huddles too. A session is open while
+// leftAt is null; lastSeenAt is the last poll that saw the person, so time
+// never counts past it even if polling stops.
+model HuddleSession {
+  id          Int       @id @default(autoincrement())
+  slackUserId String    @map("slack_user_id")
+  channelId   String    @map("channel_id")
+  callId      String?   @map("call_id")
+  joinedAt    DateTime  @map("joined_at") @db.Timestamptz(6)
+  lastSeenAt  DateTime  @map("last_seen_at") @db.Timestamptz(6)
+  leftAt      DateTime? @map("left_at") @db.Timestamptz(6)
+
+  @@index([slackUserId, joinedAt])
+  @@index([joinedAt])
+  @@index([channelId, leftAt])
+  @@map("huddle_sessions")
+}

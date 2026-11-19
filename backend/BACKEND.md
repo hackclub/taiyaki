@@ -550,6 +550,21 @@ Taiyaki channel membership for `SLACK_CHANNEL_IDS`. The two Slack endpoints are 
 
 ---
 
+### Huddles (`huddles/`)
+
+Live huddle status and huddle time tracking for one channel (`SLACK_HUDDLE_CHANNEL`). Membership comes from Slack's undocumented edge API on a real person's session (`SLACK_CLIENT_TOKEN` + `SLACK_EDGE_HEADERS`), since the public Web API can't see who is in a huddle. Full write-up: [`docs/huddle-tracking.md`](../docs/huddle-tracking.md).
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| GET | `/api/huddles/status?channel=` | Signed in | Is a huddle live in one of the `SLACK_CHANNEL_IDS` channels, and who's in it |
+| POST | `/api/huddles/slack-command` | Slack signature | `/huddles` slash command: `/huddles` (all-time leaderboard), `week`, `me`, `@someone` (hours, rank and an emoji heatmap of the last 6 weeks). Ephemeral replies. |
+| GET | `/api/admin/huddles?days=` | Admin | Totals, who's live, leaderboard (top 100), daily and hour-of-week heatmaps. `days` omitted or 0 is all time |
+| GET | `/api/admin/huddles/users/:slackUserId?days=` | Admin | One person's total, rank, heatmaps and last 50 sessions |
+
+`HuddleTrackerService` runs every minute: it opens a `HuddleSession` for each new person in the huddle, bumps `lastSeenAt` for people still there, and closes sessions for people who left. A session not seen for 3 minutes (tracker down, credentials expired) is closed at its `lastSeenAt`, so outages never count as huddle time. Days and hours are bucketed in Eastern time.
+
+---
+
 ### Airtable (internal service)
 
 Syncs data to Airtable. No controller — used internally by other modules.
@@ -613,6 +628,7 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | **GiftCode** | code, email, filloutUrl, isClaimed | Promotional codes |
 | **GlobalSettings** | submissionsFrozen, totalSubmissionsFrozen, submissionWhitelist, shopDisabled, shopWhitelist | App-wide flags and whitelists |
 | **HackatimeLinkOtp** | otpCode, email, userId | OTP for Hackatime linking |
+| **HuddleSession** | slackUserId, channelId, callId, joinedAt, lastSeenAt, leftAt (null = still in) | One stretch of time someone spent in the tracked huddle. Keyed by Slack ID (no FK) so people without accounts are counted |
 
 ### Enums
 
