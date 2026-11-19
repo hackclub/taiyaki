@@ -20,7 +20,7 @@
 	import ShopItem from '#lib/components/ShopItem.svelte';
 	import ExploreFeed from '#lib/components/ExploreFeed.svelte';
 	import PublicProjectView from '#lib/components/PublicProjectView.svelte';
-	import ExploreNameSetting from '#lib/components/ExploreNameSetting.svelte';
+	import DisplayNameSetting from '#lib/components/DisplayNameSetting.svelte';
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
 	import SongOfTheDay from '#lib/components/SongOfTheDay.svelte';
@@ -188,7 +188,7 @@
 			<div class="sign-art">
 				<enhanced:img src={sign} sizes={SCENE_SIZES} alt="" />
 				<!-- written on the sign: the name above the fish, the balance to its left -->
-				<p class="sign-name">{$userStore.userName}</p>
+				<p class="sign-name" style:--name-len={Math.max($userStore.userName.length, 1)}>{$userStore.userName}</p>
 				{#if balance !== null}
 					<p class="sign-beans" aria-label="{balance} beans">{balance}</p>
 				{/if}
@@ -275,12 +275,12 @@
 	<Window label="Community events" narrow onclose={close}><CommunityEvents /></Window>
 {:else if openWindow === 'profile'}
 	<Window label="Profile" narrow onclose={close}>
-		<h1>{$userStore.userName}</h1>
+		<h1 class="profile-name" class:long={$userStore.userName.length > 12}>{$userStore.userName}</h1>
 		<ul class="tk-list profile-links">
 			<li><a href="/app?window=refer">refer a friend</a></li>
 			<li><a href="/app?window=community">community events</a></li>
 		</ul>
-		<ExploreNameSetting />
+		<DisplayNameSetting />
 		<button type="button" class="tk-button--ghost" onclick={logout}>log out</button>
 	</Window>
 {/if}
@@ -383,7 +383,9 @@
 		max-width: 13.6%;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		font-size: 3.6cqw;
+		/* shrinks longer names to fit the sign (about 0.55em a letter), down to
+		   a size that's still readable; past that the ellipsis takes over */
+		font-size: clamp(1.8cqw, calc(13.6cqw / (var(--name-len, 6) * 0.55)), 3.6cqw);
 	}
 
 	.sign-beans {
@@ -547,6 +549,16 @@
 		padding: 10px 16px 6px;
 		font-size: 20px;
 		margin-bottom: 10px;
+	}
+
+	/* display names go up to 24 characters: wrap anywhere rather than spill
+	   out of the window, and step down a size for the longer ones */
+	:global(.tk-window h1.profile-name) {
+		overflow-wrap: anywhere;
+	}
+
+	:global(.tk-window h1.profile-name.long) {
+		font-size: clamp(32px, 4.5vw, 52px);
 	}
 
 	/* the profile's links don't need the dashed rules between rows */

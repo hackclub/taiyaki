@@ -4,8 +4,16 @@ import { api } from '#lib/api/index.ts';
 const STREAK_REFRESH_KEY = 'streak:last-refresh';
 const STREAK_REFRESH_COOLDOWN_MS = 30 * 60 * 1000;
 
+// Matches DISPLAY_NAME_MAX_LENGTH in backend/src/user/display-name.ts.
+export const DISPLAY_NAME_MAX_LENGTH = 24;
+
 interface UserCache {
+	// the name everyone sees: your own display name, else your Slack name
 	userName: string;
+	// the display name you set in your profile, or null to use the Slack name
+	customDisplayName: string | null;
+	// what shows when you haven't set one: Slack display name, else first name
+	fallbackName: string | null;
 	referralCode: string;
 	roles: string[];
 	currentStreak: number;
@@ -16,6 +24,8 @@ interface UserCache {
 
 const store = writable<UserCache>({
 	userName: '',
+	customDisplayName: null,
+	fallbackName: null,
 	referralCode: '',
 	roles: [],
 	currentStreak: 0,
@@ -42,13 +52,18 @@ export const userStore = {
 					api.GET('/api/user/auth/referral-code'),
 				]);
 
+				const customDisplayName = (userRes.data?.displayName as string | null | undefined) || null;
 				const slackDisplayName = userRes.data?.slackDisplayName as string | null | undefined;
 				// The Slack name needs the backend's Slack token; without one (like
 				// local dev) fall back to the first name from Hack Club Auth.
 				const firstName = userRes.data?.firstName as string | null | undefined;
+				const fallbackName =
+					slackDisplayName || (firstName && firstName !== 'Temporary' ? firstName : null) || null;
 
 				store.set({
-					userName: slackDisplayName || firstName || 'you',
+					userName: customDisplayName || fallbackName || 'you',
+					customDisplayName,
+					fallbackName,
 					referralCode: referralRes.data?.referralCode ?? '',
 					roles: (userRes.data?.roles as string[]) ?? [],
 					currentStreak: (userRes.data?.currentStreak as number) ?? 0,
@@ -60,6 +75,15 @@ export const userStore = {
 		}
 
 		await fetchPromise;
+	},
+	// After the profile window saves a new display name, so the sign and the
+	// window title update without a reload.
+	setDisplayName(customDisplayName: string | null, displayName: string | null) {
+		store.update((s) => ({
+			...s,
+			customDisplayName,
+			userName: customDisplayName || displayName || s.fallbackName || 'you',
+		}));
 	},
 	// Triggers a server-side refresh against Hackatime for today's UTC bucket,
 	// then patches the cached streak so the dashboard reflects in-progress

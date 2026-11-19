@@ -13,8 +13,8 @@ export class ExploreProjectRef {
 }
 
 /**
- * The author, named the way they chose in their profile: display name (Slack,
- * else first name), real name (first and last), or null when anonymous.
+ * The author: the display name they set in their profile, else their Slack
+ * display name, else their first name. Null when none of those exist.
  */
 export class ExploreAuthor {
   @ApiPropertyOptional({ type: String, nullable: true })
