@@ -1,6 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { SlackService } from '../slack/slack.service';
+import {
+  HuddleStatsService,
+  sinceFromDays,
+} from '../huddles/huddle-stats.service';
+import { huddleChannel } from '../huddles/huddle-time';
+import { LockedInFriend, dailyPostText } from './daily-post';
+
+/** How many of the week's top huddlers get a shoutout. */
+const TOP_FRIENDS = 3;
 
 interface QueuedQuestion {
   id: string;
@@ -16,55 +25,69 @@ export class QuestionOfTheDayService {
   private readonly YSWS_BASE_ID = process.env.YSWS_BASE_ID;
   private readonly QOTD_TABLE_ID = process.env.YSWS_QOTD_TABLE_ID;
 
-  constructor(private slack: SlackService) {}
+  constructor(
+    private slack: SlackService,
+    private huddleStats: HuddleStatsService,
+  ) {}
 
   /**
-   * Post the next queued question to the Taiyaki channel every day at 11:00
-   * New York time. The queue is the Questions of the Day table in Airtable
-   * (schema in airtable/SCHEMA.md): the next question is the unposted row with
-   * the lowest Order, then the oldest row. Skips silently if the channel or
-   * table env var is unset (e.g. local dev).
+   * shoku!'s daily post in the Taiyaki channel at 11:00 New York time: the top
+   * three huddlers of the last 7 days, then the next queued question. The
+   * queue is the Questions of the Day table in Airtable (schema in
+   * airtable/SCHEMA.md): the next question is the unposted row with the
+   * lowest Order, then the oldest row. Either half can be missing (no table,
+   * empty queue, tracking off); with neither, nothing is posted. Skips if
+   * SLACK_QOTD_CHANNEL is unset (e.g. local dev).
    */
   @Cron('0 11 * * *', { timeZone: 'America/New_York' })
   async handleDaily() {
     const channelId = process.env.SLACK_QOTD_CHANNEL;
-    if (!channelId || !this.AIRTABLE_API_KEY || !this.QOTD_TABLE_ID) {
-      this.logger.log(
-        'SLACK_QOTD_CHANNEL or YSWS_QOTD_TABLE_ID not set, skipping question of the day.',
-      );
+    if (!channelId) {
+      this.logger.log('SLACK_QOTD_CHANNEL not set, skipping the daily post.');
       return;
     }
 
-    const next = await this.nextQuestion();
-    if (!next) {
-      this.logger.warn('Question of the day queue is empty, nothing posted.');
+    const next =
+      this.AIRTABLE_API_KEY && this.QOTD_TABLE_ID
+        ? await this.nextQuestion()
+        : null;
+    if (!next) this.logger.warn('No question of the day queued.');
+
+    const text = dailyPostText(await this.topFriends(), next?.question ?? null);
+    if (!text) {
+      this.logger.warn('Nothing for the daily post today, nothing posted.');
       return;
     }
 
-    const blocks: any[] = [
-      {
-        type: 'header',
-        text: { type: 'plain_text', text: 'Question of the day', emoji: true },
-      },
-      { type: 'section', text: { type: 'mrkdwn', text: next.question } },
-      {
-        type: 'context',
-        elements: [{ type: 'mrkdwn', text: 'Answer in the thread! 🐟' }],
-      },
-    ];
-
-    const result = await this.slack.postToChannel(
-      channelId,
-      `Question of the day: ${next.question}`,
-      blocks,
-    );
+    const result = await this.slack.postToChannel(channelId, text);
     if (!result.success) {
-      this.logger.warn(`Failed to post question of the day: ${result.error}`);
+      this.logger.warn(`Failed to post the daily post: ${result.error}`);
       return;
     }
 
-    await this.markPosted(next.id);
-    this.logger.log(`Posted question of the day (${next.id}).`);
+    if (next) await this.markPosted(next.id);
+    this.logger.log(
+      `Posted the daily post${next ? ` with question ${next.id}` : ''}.`,
+    );
+  }
+
+  /** The last 7 days' top huddlers, or null when huddle tracking is off. */
+  private async topFriends(): Promise<LockedInFriend[] | null> {
+    if (!huddleChannel()) return null;
+    try {
+      const since = sinceFromDays(7);
+      return this.huddleStats
+        .leaderboard(await this.huddleStats.sessions(since), since)
+        .filter((r) => r.seconds >= 60)
+        .slice(0, TOP_FRIENDS);
+    } catch (err) {
+      // Better a post without the shoutout than no question at all.
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(
+        `Couldn't read huddle time for the daily post: ${message}`,
+      );
+      return null;
+    }
   }
 
   private async nextQuestion(): Promise<QueuedQuestion | null> {
@@ -102,7 +125,7 @@ export class QuestionOfTheDayService {
         const order = record.fields['Order'];
         questions.push({
           id: record.id,
-          question: String(record.fields['Question']).trim(),
+          question: (record.fields['Question'] as string).trim(),
           order: typeof order === 'number' ? order : null,
           createdTime: record.createdTime,
         });

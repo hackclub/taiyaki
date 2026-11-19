@@ -25,6 +25,8 @@ If Slack ever reports a live huddle with no participants, the backend logs `Hudd
 
 Days, weekdays and hours are bucketed in **Eastern time** (`America/New_York`), the same as the question of the day.
 
+shoku!'s daily 11:00 ET post in `SLACK_QOTD_CHANNEL` also shouts out the top 3 huddlers of the last 7 days, @mentioning them, ahead of the question of the day (see `question-of-the-day/daily-post.ts`).
+
 ## Setup
 
 1. **Backend env**, in Orchard:
