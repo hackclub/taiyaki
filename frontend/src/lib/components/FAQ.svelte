@@ -66,8 +66,8 @@
 	}
 
 	/* The question row: the whole row opens it, with a + on the right that
-	   turns into a × when open. Questions are a brown just lighter than the
-	   answers (about 4:1 on the window's beige). */
+	   turns into a × when open. Questions are the darker brown (about 4:1
+	   on the window's beige). */
 	.faq summary {
 		display: flex;
 		align-items: center;
@@ -127,9 +127,12 @@
 		transform: rotate(45deg);
 	}
 
+	/* a step lighter than the questions so each question leads; still
+	   readable (about 3.6:1 on the window's beige, 4.8:1 on white) */
 	.answer {
 		padding: 0 36px 16px 4px;
 		overflow-wrap: anywhere;
+		color: #8f6c3e;
 	}
 
 	@media (max-width: 520px) {
