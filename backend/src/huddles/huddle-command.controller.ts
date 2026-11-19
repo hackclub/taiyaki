@@ -94,10 +94,13 @@ export class HuddleCommandController {
       await this.stats.sessions(since),
       since,
     );
-    const title = days ? `last ${days} days` : 'all time';
+    // days is only ever 7 (week) or null (all time).
+    const title = days
+      ? 'weekly huddle leaderboard!'
+      : 'all time huddle leaderboard!';
 
     if (board.length === 0) {
-      return `*huddle leaderboard — ${title}*\nnobody's been in the huddle yet.`;
+      return `*${title}*\nnobody's been in the huddle yet.`;
     }
 
     const lines = board
@@ -115,7 +118,7 @@ export class HuddleCommandController {
           ? "\nyou haven't been in the huddle yet."
           : '';
 
-    return `*huddle leaderboard — ${title}*\n${lines.join('\n')}${footer}`;
+    return `*${title}*\n${lines.join('\n')}${footer}`;
   }
 
   private async personText(slackUserId: string, callerId: string) {
