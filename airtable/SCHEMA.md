@@ -14,7 +14,7 @@ documented in [`docs/airtable-sync.md`](../docs/airtable-sync.md).
 | [Users](#users) | `tbllA6fQqE20YQ2rS` | backend `AirtableService` | `YSWS_USERS_TABLE_ID` |
 | [Approved Projects](#approved-projects) | `tblvhjDHvC2h8GpMa` | backend `AirtableService` | `YSWS_APPROVED_PROJECTS_TABLE_ID` |
 | [Transactions](#transactions) | `tbluR4S2Cdro2AQbc` | backend `AirtableService` | `YSWS_TRANSACTIONS_TABLE_ID` |
-| [Questions of the Day](#questions-of-the-day) | not created yet | people (questions); backend `QuestionOfTheDayService` (`Posted At`) | `YSWS_QOTD_TABLE_ID` |
+| [Questions of the Day](#questions-of-the-day) | `tblWYdcjABKznS1tJ` | people only; backend `QuestionOfTheDayService` reads it | `YSWS_QOTD_TABLE_ID` |
 | [Songs of the Day](#songs-of-the-day) | not created yet | people only; backend `SongOfTheDayService` reads it | `YSWS_SOTD_TABLE_ID` |
 Add extra Airtable-only columns freely. Nothing writes to fields it doesn't
 know.
@@ -166,24 +166,24 @@ Notes:
 
 ## Questions of the Day
 
-The queue the bot draws from for its daily 11:00 (New York time) question in
-the Taiyaki channel. Add a row to queue a question. Each day the bot posts the
-unposted row with the lowest `Order` (rows without an `Order` go after, oldest
-first) and stamps its `Posted At`. Clear `Posted At` to ask a question again.
-An empty queue means no post that day.
+The "QOTD" tab. shoku!'s daily 11:00 (New York time) post in the Taiyaki
+channel asks the question whose `Date` is today. No row dated today means the
+post goes out without a question. The backend only reads this table.
 
 | Field name | Airtable type | Source |
 |---|---|---|
-| Question | Long text (primary) | people; Slack mrkdwn works |
-| Order | Number, integer | people; optional, lower posts sooner |
-| Posted At | Date, include time | stamped by the backend when posted |
+| Date | Date (no time) | people; the day it's asked. One per day (if two share a date, the newest row wins) |
+| Question | Long text | people; Slack mrkdwn works |
+| Replies | Number | people; not used by the backend |
+| Engagement | Percent | people; not used by the backend |
 
 ## Songs of the Day
 
 The songs for the mini CD player in the top-right of the dashboard. Add a row
 per song with the day it should show. The dashboard shows the row dated today
 (New York time), or the most recent earlier one when today has none. Future
-rows stay hidden until their day. Nothing posts to Slack. The backend only
+rows stay hidden until their day. shoku!'s daily Slack post names the song
+dated today (and leaves the song out when there isn't one). Nothing posts to Slack. The backend only
 reads this table; it keeps the rows for 5 minutes, so edits show up within
 that.
 

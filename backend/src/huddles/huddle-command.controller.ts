@@ -34,8 +34,9 @@ const GRID_WEEKS = 6;
  *
  *   /taiyaki time                your hours + heatmap
  *   /taiyaki time @someone       their hours + heatmap
- *   /taiyaki leaderboard         all-time leaderboard
- *   /taiyaki leaderboard week    last 7 days
+ *   /taiyaki all                 all-time leaderboard
+ *   /taiyaki week                last 7 days
+ * (`/taiyaki leaderboard [week]`, the old spelling, still works.)
  */
 @ApiExcludeController()
 @Controller('api/huddles/slack-command')
@@ -68,6 +69,12 @@ export class HuddleCommandController {
         }
         break;
       }
+      case 'all':
+        if (!arg) return reply(await this.leaderboardText(callerId, null));
+        break;
+      case 'week':
+        if (!arg) return reply(await this.leaderboardText(callerId, 7));
+        break;
       case 'leaderboard':
       case 'top':
         if (!arg) return reply(await this.leaderboardText(callerId, null));
@@ -82,8 +89,8 @@ export class HuddleCommandController {
         '*/taiyaki* — time spent in the taiyaki huddle',
         '`/taiyaki time` your hours and heatmap',
         '`/taiyaki time @someone` their hours and heatmap',
-        '`/taiyaki leaderboard` all-time leaderboard',
-        '`/taiyaki leaderboard week` last 7 days',
+        '`/taiyaki all` all-time leaderboard',
+        '`/taiyaki week` last 7 days',
       ].join('\n'),
     );
   }
@@ -154,7 +161,7 @@ function reply(text: string) {
 }
 
 function medal(i: number) {
-  return [':sq-green:', ':sq-blue:', ':sq-beige:'][i] ?? `${i + 1}.`;
+  return [':blorb-thumb:', ':blorb-stand:', ':blorb-hi:'][i] ?? `${i + 1}.`;
 }
 
 /** One row per week (Mon → Sun), oldest first, days after today left off. */
