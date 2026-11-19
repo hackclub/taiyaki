@@ -169,7 +169,7 @@ Every replica runs every job, since there is no Redis lock.
 - **Streak sync:** hourly, one Hackatime call per eligible user.
 - **Metrics snapshot:** daily at midnight.
 - **Reviewer leaderboard post to Slack:** every 6 hours.
-- **Huddle tracker:** every minute, one Slack edge API call (see [huddle-tracking.md](huddle-tracking.md)). Since every replica runs it, run one replica or expect duplicate sessions.
+- **Huddle tracker:** every minute, one `conversations.history` call with the bot token (see [huddle-tracking.md](huddle-tracking.md)). Since every replica runs it, run one replica or expect duplicate sessions.
 
 ## Things to change for Taiyaki
 

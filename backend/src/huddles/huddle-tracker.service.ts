@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma.service';
-import { HuddlesService } from './huddles.service';
+import { HuddleRoomService } from './huddle-room.service';
 import { STALE_MS, huddleChannel } from './huddle-time';
 
 /**
@@ -17,13 +17,13 @@ export class HuddleTrackerService {
 
   constructor(
     private prisma: PrismaService,
-    private huddles: HuddlesService,
+    private rooms: HuddleRoomService,
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE)
   async poll(): Promise<void> {
     const channelId = huddleChannel();
-    if (!channelId || !process.env.SLACK_CLIENT_TOKEN || this.running) return;
+    if (!channelId || !process.env.SLACK_BOT_TOKEN || this.running) return;
 
     this.running = true;
     try {
@@ -47,9 +47,8 @@ export class HuddleTrackerService {
 
   async track(channelId: string, now: Date): Promise<void> {
     // Fetch first: if Slack can't be reached nothing below runs.
-    const huddles = await this.huddles.fetchHuddles([channelId]);
-    const huddle = huddles.find((h) => h.channel_id === channelId);
-    const present = new Set(huddle?.active_members ?? []);
+    const huddle = await this.rooms.fetch(channelId);
+    const present = new Set(huddle?.members ?? []);
 
     const open = await this.prisma.huddleSession.findMany({
       where: { channelId, leftAt: null },
@@ -84,7 +83,7 @@ export class HuddleTrackerService {
         data: joined.map((slackUserId) => ({
           slackUserId,
           channelId,
-          callId: huddle?.call_id ?? null,
+          callId: huddle?.callId ?? null,
           joinedAt: now,
           lastSeenAt: now,
         })),
