@@ -39,8 +39,8 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `uploads/` — Image and video upload to Hack Club CDN
 - `loops/` — Loops transactional email client (replaces archived `mail/` module; see `backend/archive/mail/`)
 - `slack/` — Slack DM notifications (internal service, no controller)
-- `question-of-the-day/` — shoku!'s daily 11:00 ET post in the Taiyaki channel: the week's top 3 huddlers plus the next question from an Airtable queue (cron only, no controller)
-- `song-of-the-day/` — Today's song for the dashboard's mini CD player, read from the Airtable Songs of the Day table (`GET /api/song-of-the-day`)
+- `question-of-the-day/` — shoku!'s daily 11:00 ET post in the Taiyaki channel: the week's top 3 huddlers, the song of the day, and the question dated today in Airtable (cron only, no controller)
+- `song-of-the-day/` — Today's song for the dashboard's mini CD player, a hand-picked Airtable Songs of the Day row or else the next track of a Spotify playlist (`GET /api/song-of-the-day`)
 - `airtable/` — Airtable record sync for users, approved projects, and transactions (internal service; table schemas in root `airtable/SCHEMA.md`)
 - `health/` — Health check endpoint
 - `integrations/` — Public-facing endpoints for external tools (referral lookups)

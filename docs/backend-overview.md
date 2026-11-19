@@ -81,7 +81,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 | Shop | `shop/` | Shops, items, variants, purchases, fulfilment, refunds, shop on/off switch and whitelist |
 | Announcements | `announcements/` | Markdown announcements shown to every user, with read state |
 | Help | `help/` | FAQ and guides, edited in the admin dashboard and readable without signing in |
-| Song of the day | `song-of-the-day/` | Today's song for the dashboard's CD player, read from Airtable (`YSWS_SOTD_TABLE_ID`) |
+| Song of the day | `song-of-the-day/` | Today's song for the dashboard's CD player: a hand-picked Airtable row (`YSWS_SOTD_TABLE_ID`) or else the next track of a Spotify playlist (`SPOTIFY_SOTD_PLAYLIST`) |
 | Community events | `community-events/` | Calendar of calls and workshops |
 | Streaks | `streaks/` | Daily coding streaks (1h counts as a day), leaderboard, hourly sync |
 | Reviewer payouts | `admin/` | Reviewers earn hours: 1h per 15 reviews (per 5 when boosted) |
