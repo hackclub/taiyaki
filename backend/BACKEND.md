@@ -178,7 +178,7 @@ The dashboard's mini CD player. Signed-in users only.
 - Songs come from the Airtable **Songs of the Day** table (`YSWS_SOTD_TABLE_ID`; fields in `airtable/SCHEMA.md`). The rows are cached for 5 minutes with one fetch in flight at a time, and a failed fetch keeps serving the last good list.
 - `Link` must be a YouTube video or a Spotify track (`song-of-the-day/song-link.ts`); the response carries `provider` and `embedId` so the frontend can build the player. Other links are skipped with a warning in the log.
 - `coverUrl` is the row's `Cover URL`, else the YouTube thumbnail (`i.ytimg.com/vi/<id>/mqdefault.jpg`), else Spotify's oEmbed album art (fetched once per track and kept in memory; fixed host, strictly checked track id).
-- Nothing is scheduled and nothing posts to Slack.
+- shoku!'s daily Slack post (see `question-of-the-day/`) names today's song, but only when it is today's, not an older fallback.
 
 ---
 
@@ -561,7 +561,7 @@ Live huddle status and huddle time tracking for one channel (`SLACK_HUDDLE_CHANN
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
 | GET | `/api/huddles/status?channel=` | Signed in | Is a huddle live in one of the `SLACK_CHANNEL_IDS` channels, and who's in it |
-| POST | `/api/huddles/slack-command` | Slack signature | `/taiyaki` slash command: `time` and `time @someone` (hours, rank and an emoji heatmap of the last 6 weeks), `leaderboard` and `leaderboard week`. Ephemeral, all-lowercase replies. |
+| POST | `/api/huddles/slack-command` | Slack signature | `/taiyaki` slash command: `time` and `time @someone` (hours, rank and an emoji heatmap of the last 6 weeks), `all` and `week` leaderboards (the old `leaderboard [week]` still works). Ephemeral, all-lowercase replies. |
 | GET | `/api/admin/huddles?days=` | Admin | Totals, who's live, leaderboard (top 100), daily and hour-of-week heatmaps. `days` omitted or 0 is all time |
 | GET | `/api/admin/huddles/users/:slackUserId?days=` | Admin | One person's total, rank, heatmaps and last 50 sessions |
 
@@ -671,8 +671,8 @@ The backend never makes outbound HTTP requests against user-supplied URLs. The o
 |---------|---------|--------|
 | **Hack Club Auth** | OAuth login (OpenID Connect) | `HACKCLUB_CLIENT_ID`, `HACKCLUB_CLIENT_SECRET`, `HACKCLUB_REDIRECT_URI` |
 | **Hackatime** | Time tracking OAuth + hours API | `HACKATIME_CLIENT_ID`, `HACKATIME_CLIENT_SECRET`, `HACKATIME_API_KEY` |
-| **Airtable** | Record sync for users, approved projects, and transactions; question-of-the-day queue; song-of-the-day list (read only) | `YSWS_AIRTABLE_API_KEY`, `YSWS_BASE_ID`, `YSWS_USERS_TABLE_ID`, `YSWS_APPROVED_PROJECTS_TABLE_ID`, `YSWS_TRANSACTIONS_TABLE_ID`, `YSWS_QOTD_TABLE_ID`, `YSWS_SOTD_TABLE_ID` |
-| **Slack** | DM notifications to students; daily reviewer leaderboard (UTC midnight); shoku!'s daily post (11:00 New York time, all lowercase: the top 3 huddlers of the last 7 days, which @mentions them, plus the next unposted row from the Airtable Questions of the Day table, see `airtable/SCHEMA.md`; either half may be missing, and with neither nothing posts; needs `chat:write` and the bot in the channel) | `SLACK_BOT_TOKEN`, `SLACK_REVIEWER_LEADERBOARD_CHANNEL` (optional — channel ID; leaderboard cron no-ops if unset), `SLACK_QOTD_CHANNEL` (optional — channel ID; daily post no-ops if unset) |
+| **Airtable** | Record sync for users, approved projects, and transactions; question-of-the-day schedule (read only); song-of-the-day list (read only) | `YSWS_AIRTABLE_API_KEY`, `YSWS_BASE_ID`, `YSWS_USERS_TABLE_ID`, `YSWS_APPROVED_PROJECTS_TABLE_ID`, `YSWS_TRANSACTIONS_TABLE_ID`, `YSWS_QOTD_TABLE_ID`, `YSWS_SOTD_TABLE_ID` |
+| **Slack** | DM notifications to students; daily reviewer leaderboard (UTC midnight); shoku!'s daily post (11:00 New York time, all lowercase: the top 3 huddlers of the last 7 days, which @mentions them, today's song of the day, and the question dated today in the Airtable QOTD table, see `airtable/SCHEMA.md`; any part may be missing, and with none nothing posts; needs `chat:write` and the bot in the channel) | `SLACK_BOT_TOKEN`, `SLACK_REVIEWER_LEADERBOARD_CHANNEL` (optional — channel ID; leaderboard cron no-ops if unset), `SLACK_QOTD_CHANNEL` (optional — channel ID; daily post no-ops if unset) |
 | **Loops** | Transactional emails (submission reviewed) | `LOOPS_API_KEY`, `LOOPS_TID_SUBMISSION_APPROVED`, `LOOPS_TID_SUBMISSION_DENIED` |
 | **GitHub** | Repo info and README for reviewers | `GITHUB_TOKENS` (comma-separated pool) |
 | **Lapse** | Timelapse recordings for reviewers | `LAPSE_API_TOKEN` (needs Lapse admin permissions) |

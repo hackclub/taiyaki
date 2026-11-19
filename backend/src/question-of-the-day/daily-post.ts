@@ -5,44 +5,67 @@ export interface LockedInFriend {
   seconds: number;
 }
 
+export interface PostSong {
+  title: string;
+  artist: string | null;
+  link: string;
+}
+
+export interface DailyPostParts {
+  /** null when huddle tracking is off, which leaves that part out. */
+  friends: LockedInFriend[] | null;
+  song: PostSong | null;
+  question: string | null;
+}
+
 /**
- * shoku!'s daily post in the Taiyaki channel: the week's top huddlers, then
- * the question of the day. `friends` is null when huddle tracking is off, which
- * leaves that part out. With nothing to say this returns null.
+ * shoku!'s daily post in the Taiyaki channel: the week's top huddlers, the
+ * song of the day, then the question of the day. Any part can be missing;
+ * with nothing to say this returns null.
  */
-export function dailyPostText(
-  friends: LockedInFriend[] | null,
-  question: string | null,
-): string | null {
-  if (!friends?.length && !question) return null;
+export function dailyPostText({
+  friends,
+  song,
+  question,
+}: DailyPostParts): string | null {
+  if (!friends?.length && !song && !question) return null;
 
   const lines = ['hi, shoku here :blorb-hi:'];
 
-  if (friends === null) {
-    // Tracking is off: say nothing about the huddle.
-  } else if (friends.length) {
+  if (friends?.length) {
     lines.push(
       'so far this week, our most locked in friends are...',
       `${listOf(friends.map((f) => `<@${f.slackUserId}> (${formatDuration(f.seconds)})`))}!`,
       'WOW! either you are super locked in or you fell asleep in huddle...hehehe',
     );
-  } else {
+  } else if (friends) {
     lines.push(
       "nobody's been in the huddle yet this week...come lock in with us hehe",
     );
   }
 
-  if (question) {
-    if (friends !== null) lines.push('');
-    lines.push(
-      `${friends === null ? "here's" : "and here's"} our question of the day: ${question}`,
-      "yay! i think that's it. respond in thread now hehe :blorb-thumb:",
+  const middle: string[] = [];
+  if (song) {
+    const title = `<${song.link}|${escape(song.title).replace(/\|/g, '¦')}>`;
+    middle.push(
+      song.artist
+        ? `la la la. give ${title} a listen today, it's by *${escape(song.artist)}*!`
+        : `la la la. give ${title} a listen today!`,
     );
-  } else {
-    lines.push('', "yay! i think that's it. :blorb-thumb:");
   }
+  if (question) {
+    const lead = song || friends ? "and here's" : "here's";
+    middle.push(`${lead} our question of the day: ${question}`);
+  }
+  if (middle.length) lines.push('', ...middle);
 
-  lines.push('byeee aaa');
+  lines.push(
+    '',
+    question
+      ? "yay! i think that's it. respond in thread now hehe :blorb-thumb:"
+      : "yay! i think that's it. :blorb-thumb:",
+    'byeee aaa',
+  );
   return lines.join('\n');
 }
 
@@ -50,4 +73,12 @@ export function dailyPostText(
 function listOf(items: string[]): string {
   if (items.length <= 2) return items.join(' and ');
   return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
+}
+
+/** Slack mrkdwn treats &, < and > as control characters. */
+function escape(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }

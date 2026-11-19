@@ -6,15 +6,16 @@ import {
   sinceFromDays,
 } from '../huddles/huddle-stats.service';
 import { huddleChannel } from '../huddles/huddle-time';
-import { LockedInFriend, dailyPostText } from './daily-post';
+import { SongOfTheDayService } from '../song-of-the-day/song-of-the-day.service';
+import { todayInNewYork } from '../song-of-the-day/song-link';
+import { LockedInFriend, PostSong, dailyPostText } from './daily-post';
 
 /** How many of the week's top huddlers get a shoutout. */
 const TOP_FRIENDS = 3;
 
-interface QueuedQuestion {
+interface DatedQuestion {
   id: string;
   question: string;
-  order: number | null;
   createdTime: string;
 }
 
@@ -28,16 +29,17 @@ export class QuestionOfTheDayService {
   constructor(
     private slack: SlackService,
     private huddleStats: HuddleStatsService,
+    private songs: SongOfTheDayService,
   ) {}
 
   /**
    * shoku!'s daily post in the Taiyaki channel at 11:00 New York time: the top
-   * three huddlers of the last 7 days, then the next queued question. The
-   * queue is the Questions of the Day table in Airtable (schema in
-   * airtable/SCHEMA.md): the next question is the unposted row with the
-   * lowest Order, then the oldest row. Either half can be missing (no table,
-   * empty queue, tracking off); with neither, nothing is posted. Skips if
-   * SLACK_QOTD_CHANNEL is unset (e.g. local dev).
+   * three huddlers of the last 7 days, the song of the day (the same one the
+   * website shows), then today's question: the row in the QOTD table in
+   * Airtable whose Date is today (schema in airtable/SCHEMA.md). Any part can
+   * be missing (no table, nothing dated today, tracking off, no song); with
+   * none, nothing is posted. Skips if SLACK_QOTD_CHANNEL is unset (e.g. local
+   * dev).
    */
   @Cron('0 11 * * *', { timeZone: 'America/New_York' })
   async handleDaily() {
@@ -49,11 +51,15 @@ export class QuestionOfTheDayService {
 
     const next =
       this.AIRTABLE_API_KEY && this.QOTD_TABLE_ID
-        ? await this.nextQuestion()
+        ? await this.todaysQuestion()
         : null;
-    if (!next) this.logger.warn('No question of the day queued.');
+    if (!next) this.logger.warn('No question of the day dated today.');
 
-    const text = dailyPostText(await this.topFriends(), next?.question ?? null);
+    const text = dailyPostText({
+      friends: await this.topFriends(),
+      song: await this.todaysSong(),
+      question: next?.question ?? null,
+    });
     if (!text) {
       this.logger.warn('Nothing for the daily post today, nothing posted.');
       return;
@@ -65,10 +71,24 @@ export class QuestionOfTheDayService {
       return;
     }
 
-    if (next) await this.markPosted(next.id);
     this.logger.log(
       `Posted the daily post${next ? ` with question ${next.id}` : ''}.`,
     );
+  }
+
+  /** Today's song, only if it really is today's (not an older fallback). */
+  private async todaysSong(): Promise<PostSong | null> {
+    try {
+      const { song } = await this.songs.getSong();
+      if (!song || song.date !== todayInNewYork()) return null;
+      return { title: song.title, artist: song.artist, link: song.link };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(
+        `Couldn't read the song for the daily post: ${message}`,
+      );
+      return null;
+    }
   }
 
   /** The last 7 days' top huddlers, or null when huddle tracking is off. */
@@ -90,14 +110,20 @@ export class QuestionOfTheDayService {
     }
   }
 
-  private async nextQuestion(): Promise<QueuedQuestion | null> {
-    const questions: QueuedQuestion[] = [];
+  /** The row dated today (New York); if two share the date, the newest wins. */
+  private async todaysQuestion(): Promise<DatedQuestion | null> {
+    const today = todayInNewYork();
+    const questions: DatedQuestion[] = [];
     let offset: string | undefined;
     do {
       const params = new URLSearchParams();
-      params.set('filterByFormula', 'AND({Question}, NOT({Posted At}))');
+      // Date is a date-only field, which Airtable keeps at midnight UTC, so
+      // formatting it gives back exactly the day typed in.
+      params.set(
+        'filterByFormula',
+        `AND({Question}, DATETIME_FORMAT({Date}, 'YYYY-MM-DD') = '${today}')`,
+      );
       params.append('fields[]', 'Question');
-      params.append('fields[]', 'Order');
       params.set('pageSize', '100');
       if (offset) params.set('offset', offset);
 
@@ -108,7 +134,7 @@ export class QuestionOfTheDayService {
       if (!response.ok) {
         const errorText = await response.text().catch(() => '');
         this.logger.error(
-          `Airtable question queue fetch failed (${response.status}): ${errorText}`,
+          `Airtable question fetch failed (${response.status}): ${errorText}`,
         );
         return null;
       }
@@ -122,47 +148,18 @@ export class QuestionOfTheDayService {
         offset?: string;
       };
       for (const record of page.records) {
-        const order = record.fields['Order'];
+        const question = record.fields['Question'];
+        if (typeof question !== 'string' || !question.trim()) continue;
         questions.push({
           id: record.id,
-          question: (record.fields['Question'] as string).trim(),
-          order: typeof order === 'number' ? order : null,
+          question: question.trim(),
           createdTime: record.createdTime,
         });
       }
       offset = page.offset;
     } while (offset);
 
-    // Rows with an Order go first (lowest wins); the rest go oldest first.
-    questions.sort(
-      (a, b) =>
-        (a.order ?? Infinity) - (b.order ?? Infinity) ||
-        a.createdTime.localeCompare(b.createdTime),
-    );
+    questions.sort((a, b) => b.createdTime.localeCompare(a.createdTime));
     return questions[0] ?? null;
-  }
-
-  private async markPosted(recordId: string): Promise<void> {
-    const response = await fetch(
-      `https://api.airtable.com/v0/${this.YSWS_BASE_ID}/${this.QOTD_TABLE_ID}/${recordId}`,
-      {
-        method: 'PATCH',
-        headers: {
-          Authorization: `Bearer ${this.AIRTABLE_API_KEY}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          fields: { 'Posted At': new Date().toISOString() },
-        }),
-      },
-    );
-    if (!response.ok) {
-      // The question went out but stays unposted in Airtable, so it would be
-      // asked again tomorrow. Loud so someone stamps it by hand.
-      const errorText = await response.text().catch(() => '');
-      this.logger.error(
-        `Posted question ${recordId} but failed to stamp Posted At (${response.status}): ${errorText}`,
-      );
-    }
   }
 }
