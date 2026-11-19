@@ -1,6 +1,6 @@
 # Huddle time tracking
 
-Taiyaki counts how long people spend in the huddle of one Slack channel. Players see a leaderboard and their own heatmap with the `/huddles` slash command. Admins get the full picture at `/admin/huddles`.
+Taiyaki counts how long people spend in the huddle of one Slack channel. Players see a leaderboard and their own heatmap with the `/taiyaki` slash command. Admins get the full picture at `/admin/huddles`.
 
 ## How it works
 
@@ -31,24 +31,25 @@ Days, weekdays and hours are bucketed in **Eastern time** (`America/New_York`), 
    - `SLACK_HUDDLE_CHANNEL`: the channel ID whose huddle is tracked. Leave it unset to turn tracking off.
    - `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET`: already set for the rest of the Slack integration.
 2. **Bot permissions:** the Slack app (shoku!) needs the `channels:history` bot scope (`groups:history` for a private channel), then a reinstall. The bot must also be a member of the channel: `/invite @shoku!` there.
-3. **Slash command:** in the Slack app config, under **Slash Commands**, create `/huddles`:
+3. **Slash command:** in the Slack app config, under **Slash Commands**, create `/taiyaki`:
    - Request URL: `https://taiyaki.hackclub.com/api/huddles/slack-command`
-   - Short description: `Huddle leaderboard and your hours`
-   - Usage hint: `[week | me | @someone]`
+   - Short description: `Your taiyaki huddle time and the leaderboard`
+   - Usage hint: `time [@someone] | leaderboard [week]`
    - Turn on **Escape channels, users, and links sent to your app**, so `@someone` arrives as a user ID.
 
    Then reinstall the app if Slack asks.
 
-## `/huddles`
+## `/taiyaki`
 
-All replies are ephemeral: only the person who ran the command sees them. Mentions in the replies don't notify anyone.
+All replies are ephemeral (only the person who ran the command sees them) and all lowercase. Mentions in the replies don't notify anyone.
 
 | Command | Reply |
 |---|---|
-| `/huddles` | All-time top 10, plus your rank if you're further down |
-| `/huddles week` | Top 10 for the last 7 days |
-| `/huddles me` | Your all-time hours and rank, last 7 days, and an emoji heatmap of the last 6 weeks |
-| `/huddles @someone` | The same for someone else |
+| `/taiyaki time` | "@you here's your taiyaki huddle time :D", then your all-time hours and rank, last 7 days, and an emoji heatmap of the last 6 weeks |
+| `/taiyaki time @someone` | The same for someone else |
+| `/taiyaki leaderboard` | All-time top 10, plus your rank if you're further down |
+| `/taiyaki leaderboard week` | Top 10 for the last 7 days |
+| `/taiyaki` (or anything else) | The list of commands |
 
 ## Admin page
 
