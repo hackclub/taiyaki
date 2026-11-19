@@ -458,6 +458,13 @@ body:has(> div > .tk) { margin: 0; }
   margin-left: 10px;
 }
 
+/* `.tk p` (margin: 0 0 0.8em) outranks .tk-card, so a <p class="tk-card">
+   (notices, errors) lost its left margin and sat 10px left of the cards and
+   tiles around it */
+.tk p.tk-card {
+  margin-left: 10px;
+}
+
 .tk-card--grass { --box-shadow: -9px 6px 0 var(--grass); }
 
 .tk-grid {
@@ -573,11 +580,16 @@ body:has(> div > .tk) { margin: 0; }
 
 a.tk-tile:hover { transform: translate(3px, -3px); }
 
+/* the cover sits inside the card with a margin, so the card's rounded top
+   shows all the way round, and gets soft corners of its own (the same
+   uneven shape as the boxes, a little smaller) */
 .tk-tile-cover {
   aspect-ratio: 16 / 10;
-  width: 100%;
+  width: calc(100% - 28px);
+  margin: 14px 14px 0;
   object-fit: cover;
   background: var(--sky-pale);
+  border-radius: 8px 6px 7px 9px / 7px 9px 6px 8px;
 }
 
 .tk-tile-body { padding: 20px 20px 18px; }
