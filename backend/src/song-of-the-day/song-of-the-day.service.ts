@@ -45,6 +45,11 @@ export class SongOfTheDayService {
    * The song dated today in New York, or the most recent one before today
    * when today has none. Future rows are never returned.
    */
+  /** Forget the cached rows, so the next read sees a fresh pick or sync. */
+  refresh(): void {
+    this.fetchedAt = 0;
+  }
+
   async getSong(): Promise<SongOfTheDayResponse> {
     const rows = await this.loadRows();
     const row = rows ? pickSong(rows, todayInNewYork()) : null;

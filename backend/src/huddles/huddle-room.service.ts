@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { isSlackBot } from './slack-bots';
 
 /** The `room` Slack attaches to the "A huddle started" message in a channel. */
 interface HuddleRoom {
@@ -46,8 +47,6 @@ export class HuddleRoomService {
   private readonly liveTs = new Map<string, string>();
   /** Rooms already warned about having no participants, to log it once. */
   private readonly warnedEmpty = new Set<string>();
-  /** Whether each Slack user is a bot. Bots never change, so it's kept forever. */
-  private readonly bots = new Map<string, boolean>();
 
   /** The live huddle in a channel, or null if there isn't one. Throws if Slack refuses. */
   async fetch(channelId: string): Promise<ChannelHuddle | null> {
@@ -125,33 +124,9 @@ export class HuddleRoomService {
     }
     // Bots (recorders, note takers…) aren't tracked, so they never reach the
     // leaderboards or the daily shoutout.
-    const isBot = await Promise.all(everyone.map((id) => this.isBot(id)));
+    const isBot = await Promise.all(everyone.map((id) => isSlackBot(id)));
     const members = everyone.filter((_, i) => !isBot[i]);
     return { callId: room.id, members };
-  }
-
-  /** Asks Slack once per user. If Slack can't say, they count as a person. */
-  private async isBot(slackUserId: string): Promise<boolean> {
-    if (slackUserId === 'USLACKBOT') return true;
-    const known = this.bots.get(slackUserId);
-    if (known !== undefined) return known;
-
-    try {
-      const response = await fetch(
-        `https://slack.com/api/users.info?user=${encodeURIComponent(slackUserId)}`,
-        { headers: { Authorization: `Bearer ${process.env.SLACK_BOT_TOKEN}` } },
-      );
-      const data = (await response.json()) as {
-        ok: boolean;
-        user?: { is_bot?: boolean };
-      };
-      if (!data.ok) return false;
-      const bot = !!data.user?.is_bot;
-      this.bots.set(slackUserId, bot);
-      return bot;
-    } catch {
-      return false;
-    }
   }
 }
 

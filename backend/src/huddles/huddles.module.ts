@@ -8,9 +8,10 @@ import { HuddleCommandController } from './huddle-command.controller';
 import { HuddlesAdminController } from './huddles-admin.controller';
 import { SlackModule } from '../slack/slack.module';
 import { PrismaService } from '../prisma.service';
+import { YapModule } from '../yap/yap.module';
 
 @Module({
-  imports: [SlackModule],
+  imports: [SlackModule, YapModule],
   controllers: [
     HuddlesController,
     HuddleCommandController,

@@ -13,16 +13,18 @@ import { verifySlackSignature } from './slack-signature';
 import { SlackChannelsService, sharedChannels } from './slack-channels.service';
 import { SlackLeftService } from './slack-left.service';
 import { SlackService } from '../slack/slack.service';
+import { SlackMessageEvent, YapService } from '../yap/yap.service';
 
 interface SlackEventPayload {
   type?: string;
   challenge?: string;
-  event?: { type?: string; user?: string; channel?: string; inviter?: string };
+  event?: SlackMessageEvent & { inviter?: string };
 }
 
 /**
- * Slack Events API endpoint. Subscribe the app to the member_left_channel and
- * member_joined_channel bot events with this URL.
+ * Slack Events API endpoint. Subscribe the app to the member_left_channel,
+ * member_joined_channel and message.channels bot events with this URL.
+ * - Messages in the yap channel are counted for /taiyaki yap (yap/).
  * - Leaving a Taiyaki channel adds a Slack Left row.
  * - Joining one clears that channel's Slack Left row and adds the person to
  *   the other Taiyaki channels they're missing (except ones they've left).
@@ -37,6 +39,7 @@ export class SlackEventsController {
     private left: SlackLeftService,
     private channels: SlackChannelsService,
     private slack: SlackService,
+    private yap: YapService,
   ) {}
 
   private async onJoin(user: string, channel: string, inviter?: string) {
@@ -60,6 +63,12 @@ export class SlackEventsController {
     }
 
     const event = payload?.event;
+    if (payload?.type === 'event_callback' && event?.type === 'message') {
+      this.yap
+        .onEvent(event)
+        .catch((err) => console.error('[SlackEvents] yap failed:', err));
+      return { ok: true };
+    }
     if (
       payload?.type !== 'event_callback' ||
       !event?.user ||
