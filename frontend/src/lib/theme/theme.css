@@ -399,9 +399,12 @@ body:has(> div > .tk) { margin: 0; }
 .tk img { max-width: 100%; height: auto; }
 
 /* ---------- lists and data ---------- */
+/* Labels on the left, values on the right. A long label wraps instead of
+   pushing its value off the edge, and on a narrow screen each label sits
+   above its value. */
 .tk dl {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
   gap: 6px 24px;
   margin: 0 0 1em;
 }
@@ -409,11 +412,23 @@ body:has(> div > .tk) { margin: 0; }
 .tk dt {
   font-weight: 700;
   color: var(--text-accent);
+  overflow-wrap: anywhere;
 }
 
 .tk dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .tk dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .tk dd + dt {
+    margin-top: 10px;
+  }
 }
 
 .tk-paper ul,
