@@ -32,7 +32,7 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `gift-codes/` — Gift code generation, email distribution, claiming
 - `hackatime/` — Hackatime OAuth, hours tracking, project linking, recalculation
 - `github/` — Repo info and README fetching with token pooling (reviewer/admin only)
-- `huddles/` — Live huddle status plus per-minute huddle time tracking for `SLACK_HUDDLE_CHANNEL`: `/huddles` slash command and admin leaderboard/heatmaps (see `docs/huddle-tracking.md`)
+- `huddles/` — Live huddle status plus per-minute huddle time tracking for `SLACK_HUDDLE_CHANNEL`: `/taiyaki time` slash command and admin leaderboard/heatmaps (see `docs/huddle-tracking.md`)
 - `lapse/` — Lapse timelapse lookups for the review dash, matched to linked Hackatime projects (reviewer/admin only)
 - `announcements/` — Admin-authored announcements (markdown body); global, so every user sees all active ones; per-user read state
 - `help/` — FAQ and guides; public read endpoints (the FAQ shows on the landing page too). The FAQ is copied from a Slack canvas every 5 minutes when `SLACK_FAQ_CANVAS_ID` is set, otherwise edited in the admin dashboard
