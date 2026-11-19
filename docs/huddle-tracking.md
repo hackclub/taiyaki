@@ -19,11 +19,15 @@ Once a minute, `HuddleTrackerService` asks who is in the huddle in `SLACK_HUDDLE
 
 A session counts from `joinedAt` to `leftAt`, or to `lastSeenAt` if it's still open. That means time never runs past the last poll that saw someone, even if polling stops. Times are accurate to about a minute.
 
+Bots in the huddle (recorders, note takers, Slackbot) are left out: each participant is checked once with `users.info` (`is_bot`), so bots never get sessions and never reach a leaderboard or the daily shoutout. If Slack can't answer for someone, they count as a person.
+
 If the Slack call fails, nothing is written. The error is logged once, and again when polling recovers. If the bot isn't in the channel or lacks `channels:history`, the error says so.
 
 If Slack ever reports a live huddle with no participants, the backend logs `Huddle <id> is live but Slack lists no participants` once per huddle. Seeing that while people are in the call means Slack isn't filling in participants for bot reads.
 
 Days, weekdays and hours are bucketed in **Eastern time** (`America/New_York`), the same as the question of the day.
+
+shoku!'s daily 11:00 ET post in `SLACK_QOTD_CHANNEL` also shouts out the top 3 huddlers of the last 7 days, @mentioning them, ahead of the question of the day (see `question-of-the-day/daily-post.ts`).
 
 ## Setup
 

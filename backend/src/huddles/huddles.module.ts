@@ -23,6 +23,6 @@ import { PrismaService } from '../prisma.service';
     HuddleStatsService,
     PrismaService,
   ],
-  exports: [HuddlesService],
+  exports: [HuddlesService, HuddleStatsService],
 })
 export class HuddlesModule {}
