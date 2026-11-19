@@ -20,6 +20,7 @@
 		Settings,
 		ShieldCheck,
 		HandCoins,
+		Headphones,
 		ShieldAlert,
 		Upload,
 		PanelLeftClose,
@@ -65,14 +66,22 @@
 		{ href: '/community-events', url: resolve('community-events'), label: 'Community Events', icon: CalendarDays },
 		{ href: '/announcements', url: resolve('announcements'), label: 'Announcements', icon: Megaphone },
 		{ href: '/faq', url: resolve('faq'), label: 'FAQ', icon: CircleHelp },
-		{ href: '/guides', url: resolve('guides'), label: 'Guides', icon: BookOpen }
+		{ href: '/guides', url: resolve('guides'), label: 'Guides', icon: BookOpen },
+		{ href: '/huddles', url: resolve('huddles'), label: 'Huddles', icon: Headphones }
 	];
+
+	// Pages whose endpoints are admin-only; reviewers would only get a 403.
+	const adminOnlyHrefs = ['/huddles'];
 
 	// event_viewer is scoped to homepage stats and player-facing copy
 	// (announcements, FAQ, guides); hide everything else.
 	const EVENT_VIEWER_PAGES = ['/home', '/announcements', '/faq', '/guides'];
 	const navItems = $derived<NavItem[]>(
-		isEventViewerOnly ? allNavItems.filter((i) => EVENT_VIEWER_PAGES.includes(i.href)) : allNavItems,
+		isEventViewerOnly
+			? allNavItems.filter((i) => EVENT_VIEWER_PAGES.includes(i.href))
+			: allNavItems.filter(
+					(i) => !adminOnlyHrefs.includes(i.href) || hasRole(user?.roles, 'admin'),
+				),
 	);
 
 	const settingsItem: NavItem = {
