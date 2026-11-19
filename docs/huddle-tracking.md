@@ -55,6 +55,17 @@ All replies are ephemeral (only the person who ran the command sees them) and al
 | `/taiyaki time @someone` | The same for someone else |
 | `/taiyaki all` | All-time top 10, plus your rank if you're further down |
 | `/taiyaki week` | Top 10 for the last 7 days |
+| `/taiyaki yap` | Your message count in the channel (all time, rank, last 7 days) and a 6-week heatmap |
+| `/taiyaki yap @someone` | The same for someone else |
+| `/taiyaki all yap` / `/taiyaki week yap` | Top 10 message senders, all time / last 7 days |
+
+## Message counts (`yap/`)
+
+`YapService` counts messages in `SLACK_YAP_CHANNEL` (default: `SLACK_HUDDLE_CHANNEL`). Each Slack `message` event adds a `SlackMessage` row keyed by Slack's `(channel, ts)`, so retries never double count. Thread replies count, and deleted messages are removed. Joins, edits and other system messages don't count, and neither do bots: app posts (`bot_id`), plus the same bot check as huddles (`huddles/slack-bots.ts`) and `HUDDLE_IGNORE_USERS`.
+
+On the first start with no rows for the channel, the channel's whole history, thread replies included, is backfilled once in the background (`conversations.history` and `conversations.replies`, waiting out rate limits).
+
+Setup: subscribe the Slack app to the `message.channels` bot event (same Request URL as the other events, `/api/slack/events`). It needs `channels:history`, and the bot must be in the channel.
 | `/taiyaki` (or anything else) | The list of commands |
 
 ## Admin page

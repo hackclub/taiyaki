@@ -32,15 +32,16 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `gift-codes/` — Gift code generation, email distribution, claiming
 - `hackatime/` — Hackatime OAuth, hours tracking, project linking, recalculation
 - `github/` — Repo info and README fetching with token pooling (reviewer/admin only)
-- `huddles/` — Live huddle status plus per-minute huddle time tracking for `SLACK_HUDDLE_CHANNEL`: `/taiyaki time` slash command and admin leaderboard/heatmaps (see `docs/huddle-tracking.md`)
+- `huddles/` — Live huddle status plus per-minute huddle time tracking for `SLACK_HUDDLE_CHANNEL`: the `/taiyaki` slash command (huddle time and message counts) and admin leaderboard/heatmaps (see `docs/huddle-tracking.md`)
+- `yap/` — Counts messages in the Taiyaki channel from Slack `message` events (plus a one-time history backfill) for `/taiyaki yap` and the daily post (internal service, no controller)
 - `lapse/` — Lapse timelapse lookups for the review dash, matched to linked Hackatime projects (reviewer/admin only)
 - `announcements/` — Admin-authored announcements (markdown body); global, so every user sees all active ones; per-user read state
 - `help/` — FAQ and guides; public read endpoints (the FAQ shows on the landing page too). The FAQ is edited in the admin dashboard and, when `SLACK_FAQ_CANVAS_ID` is set, copied to that Slack canvas after every change (website → canvas only)
 - `uploads/` — Image and video upload to Hack Club CDN
 - `loops/` — Loops transactional email client (replaces archived `mail/` module; see `backend/archive/mail/`)
 - `slack/` — Slack DM notifications (internal service, no controller)
-- `question-of-the-day/` — shoku!'s daily 11:00 ET post in the Taiyaki channel: the week's top 3 huddlers, the song of the day, and the question dated today in Airtable (cron only, no controller)
-- `song-of-the-day/` — Today's song for the dashboard's mini CD player, read from the Airtable Songs of the Day table (`GET /api/song-of-the-day`)
+- `question-of-the-day/` — shoku!'s daily 11:00 ET post in the Taiyaki channel: the week's top 3 huddlers and yappers, the song of the day, and the question dated today in Airtable (cron only, no controller)
+- `song-of-the-day/` — Today's song for the dashboard's mini CD player, read from the Airtable Songs of the Day table (`GET /api/song-of-the-day`). `SongPickService` copies a Spotify playlist into that table hourly and picks each day's song
 - `airtable/` — Airtable record sync for users, approved projects, and transactions (internal service; table schemas in root `airtable/SCHEMA.md`)
 - `health/` — Health check endpoint
 - `integrations/` — Public-facing endpoints for external tools (referral lookups)

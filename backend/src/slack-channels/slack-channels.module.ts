@@ -6,9 +6,10 @@ import { SlackChannelsAdminController } from './slack-channels-admin.controller'
 import { SlackLeftService } from './slack-left.service';
 import { SlackModule } from '../slack/slack.module';
 import { PrismaService } from '../prisma.service';
+import { YapModule } from '../yap/yap.module';
 
 @Module({
-  imports: [SlackModule],
+  imports: [SlackModule, YapModule],
   controllers: [
     SlackInteractivityController,
     SlackEventsController,
