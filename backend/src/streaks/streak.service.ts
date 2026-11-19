@@ -527,6 +527,7 @@ export class StreakService {
       },
       select: {
         slackUsername: true,
+        displayName: true,
         currentStreak: true,
         lastActiveDate: true,
         timezone: true,
@@ -541,7 +542,8 @@ export class StreakService {
 
     const decayed = pool
       .map((u) => ({
-        displayName: u.slackUsername!,
+        // the name they set in their profile wins over the Slack one
+        displayName: u.displayName || u.slackUsername,
         currentStreak: this.applyLazyDecay({
           currentStreak: u.currentStreak,
           lastActiveDate: u.lastActiveDate,
