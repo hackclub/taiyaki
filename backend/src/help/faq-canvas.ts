@@ -30,8 +30,10 @@ export function canvasTitle(markdown: string | null | undefined): string {
 const escapeLineStart = (line: string) =>
   line.replace(/^(\s*)([#>]|[-+*]\s|\d+\.\s)/, '$1\\$2');
 
-// ** inside a question would end its bold early
-const escapeQuestion = (q: string) => q.replace(/\*/g, '\\*').trim();
+// ** inside a question would end its bold early, and a trailing \ would
+// escape the closing ** (backslashes first, so they aren't doubled twice)
+const escapeQuestion = (q: string) =>
+  q.trim().replace(/\\/g, '\\\\').replace(/\*/g, '\\*');
 
 export function renderFaqCanvas(title: string, items: FaqEntry[]): string {
   const parts = [title.trim()];
