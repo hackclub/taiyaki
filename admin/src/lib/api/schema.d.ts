@@ -2287,6 +2287,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/help/admin/faq/canvas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HelpAdminController_faqCanvasStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/admin/faq/canvas/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["HelpAdminController_syncFaqCanvas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/help/admin/faq/order": {
         parameters: {
             query?: never;
@@ -4890,6 +4922,20 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        FaqCanvasStatusResponse: {
+            /** @description null when the FAQ is edited by hand */
+            canvasId: string | null;
+            /** Format: date-time */
+            lastCheckedAt: string | null;
+            /**
+             * Format: date-time
+             * @description last time the canvas changed the FAQ
+             */
+            lastChangedAt: string | null;
+            /** @description why the last sync failed; the FAQ was left as it was */
+            lastError: string | null;
+            questionCount: number | null;
         };
         CreateFaqItemDto: {
             question: string;
@@ -8859,6 +8905,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminFaqItemResponse"];
+                };
+            };
+        };
+    };
+    HelpAdminController_faqCanvasStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaqCanvasStatusResponse"];
+                };
+            };
+        };
+    };
+    HelpAdminController_syncFaqCanvas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaqCanvasStatusResponse"];
                 };
             };
         };
