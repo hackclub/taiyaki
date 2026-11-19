@@ -120,7 +120,7 @@
 			</h1>
 			<p class="mt-1 text-sm text-ds-text-secondary">
 				Time people spend in the Taiyaki huddle, checked once a minute. Players can see the
-				leaderboard in Slack with <code>/taiyaki leaderboard</code>.
+				leaderboard in Slack with <code>/taiyaki all</code>.
 			</p>
 		</div>
 		<div class="flex rounded-lg border border-ds-border bg-ds-surface p-0.5 text-sm">

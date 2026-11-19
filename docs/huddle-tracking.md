@@ -51,8 +51,8 @@ All replies are ephemeral (only the person who ran the command sees them) and al
 |---|---|
 | `/taiyaki time` | "@you here's your taiyaki huddle time :D", then your all-time hours and rank, last 7 days, and an emoji heatmap of the last 6 weeks |
 | `/taiyaki time @someone` | The same for someone else |
-| `/taiyaki leaderboard` | All-time top 10, plus your rank if you're further down |
-| `/taiyaki leaderboard week` | Top 10 for the last 7 days |
+| `/taiyaki all` | All-time top 10, plus your rank if you're further down |
+| `/taiyaki week` | Top 10 for the last 7 days |
 | `/taiyaki` (or anything else) | The list of commands |
 
 ## Admin page
