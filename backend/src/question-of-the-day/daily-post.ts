@@ -16,7 +16,7 @@ export function dailyPostText(
 ): string | null {
   if (!friends?.length && !question) return null;
 
-  const lines = ['hi, shoku here (˵ •̀ ᴗ - ˵ ) ✧'];
+  const lines = ['hi, shoku here :blorb-hi:'];
 
   if (friends === null) {
     // Tracking is off: say nothing about the huddle.
@@ -36,10 +36,10 @@ export function dailyPostText(
     if (friends !== null) lines.push('');
     lines.push(
       `${friends === null ? "here's" : "and here's"} our question of the day: ${question}`,
-      "yay! i think that's it. respond in thread now hehe (ﾉ´ヮ´)ﾉ*:･ﾟ✧",
+      "yay! i think that's it. respond in thread now hehe :blorb-thumb:",
     );
   } else {
-    lines.push('', "yay! i think that's it. (ﾉ´ヮ´)ﾉ*:･ﾟ✧");
+    lines.push('', "yay! i think that's it. :blorb-thumb:");
   }
 
   lines.push('byeee aaa');
