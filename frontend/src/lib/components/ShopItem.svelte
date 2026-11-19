@@ -192,9 +192,11 @@
 </script>
 
 <div class="shop-item">
-	<a href="/app?window=shop" class="tk-button tk-button--ghost back" onclick={backToShop}>back to shop</a>
-
-	<h1>{item ? item.name : 'Shop item'}</h1>
+	<!-- the title and the way back share one row, beside the window's x -->
+	<div class="head">
+		<h1>{item ? item.name : 'Shop item'}</h1>
+		<a href="/app?window=shop" class="tk-button tk-button--ghost back" onclick={backToShop}>back to shop</a>
+	</div>
 
 	{#if loading}
 		<p class="tk-muted">Loading…</p>
@@ -216,7 +218,8 @@
 
 			<!-- right: what it is, then the buy box -->
 			<div class="details">
-				{#if !item.isActive || item.maxPerUser || item.regions.length > 0}
+				<!-- hidden while confirming so the confirm card fits on one screen -->
+				{#if !confirming && (!item.isActive || item.maxPerUser || item.regions.length > 0)}
 					<p class="tk-row tags">
 						{#if !item.isActive}<span class="tk-tag tk-tag--danger">unavailable</span>{/if}
 						{#if item.maxPerUser}
@@ -228,7 +231,7 @@
 					</p>
 				{/if}
 
-				{#if item.description}
+				{#if item.description && !confirming}
 					<p class="description">{item.description}</p>
 				{/if}
 
@@ -277,10 +280,8 @@
 							{:else if address}
 								<p class="address-lines">
 									<strong>{recipient}</strong><br />
-									{address.line1}<br />
-									{#if address.line2}{address.line2}<br />{/if}
-									{address.city}, {address.state} {address.postalCode}<br />
-									{address.country}
+									{address.line1}{#if address.line2}, {address.line2}{/if}<br />
+									{address.city}, {address.state} {address.postalCode}, {address.country}
 								</p>
 								{#if address.nameSource === 'account'}
 									<p class="tk-muted small">
@@ -292,16 +293,15 @@
 							{/if}
 						</div>
 						<p class="small">
-							We ship to the primary address on your Hack Club account, using the name on that address.
-							<a href="https://auth.hackclub.com/" target="_blank" rel="noopener noreferrer">Edit it on Hack Club</a>,
-							then
+							We ship to your primary Hack Club address.
+							<a href="https://auth.hackclub.com/" target="_blank" rel="noopener noreferrer">Edit it</a>, then
 							<button
 								type="button"
 								class="tk-plain"
 								disabled={refreshing || purchasing}
 								onclick={refreshFromHackClub}
 							>
-								{refreshing ? 'redirecting…' : 'refresh from Hack Club'}</button
+								{refreshing ? 'redirecting…' : 'refresh'}</button
 							>.
 						</p>
 
@@ -314,7 +314,7 @@
 							<label for="order-notes">Order notes <span class="tk-muted">(optional)</span></label>
 							<textarea
 								id="order-notes"
-								rows="3"
+								rows="1"
 								maxlength={ORDER_NOTES_MAX}
 								disabled={purchasing}
 								placeholder="Anything the shop team should know?"
@@ -364,6 +364,7 @@
 							{/if}
 
 							{#if allowsQuantity}
+								<div class="qty-row">
 								<label for="quantity">How many?</label>
 								<div class="stepper">
 									<button
@@ -389,18 +390,18 @@
 										onclick={() => stepQuantity(1)}>+</button
 									>
 								</div>
+								</div>
 							{/if}
 
-							<dl class="totals">
-								<dt>Total</dt>
-								<dd class="total">{totalCost}h</dd>
-								<dt>Your balance</dt>
-								<dd>{balance !== null ? `${balance}h` : '…'}</dd>
-								{#if balanceAfter !== null}
-									<dt>Left after</dt>
-									<dd class:short={balanceAfter < 0}>{balanceAfter}h</dd>
-								{/if}
-							</dl>
+							<!-- the total big on the right; balance and what's left in one small line -->
+							<div class="totals">
+								<p class="balance-note">
+									<span class="total-label">Total</span>
+									you have {balance !== null ? `${balance}h` : '…'}{#if balanceAfter !== null}
+										· <span class:short={balanceAfter < 0}>{balanceAfter}h</span> after{/if}
+								</p>
+								<strong class="total">{totalCost}h</strong>
+							</div>
 
 							<button type="submit" class="tk-button--grass buy-button" disabled={purchaseDisabled}>
 								{purchasing ? 'Purchasing…' : purchaseLabel}
@@ -422,25 +423,43 @@
 		--blue-pale: #eaf6fe;
 	}
 
-	.back {
+	/* title on the left, back to shop on the right, both level with the x */
+	.head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 8px 20px;
 		margin-top: clamp(16px, 2.5vw, 28px);
-		font-size: 20px;
-		padding: 8px 20px 5px;
+		margin-bottom: 14px;
+	}
+
+	.head h1 {
+		margin: 0;
+		font-size: clamp(36px, 4.5vw, 56px);
+	}
+
+	.back {
+		margin: 0 8px 6px 0;
+		padding: 7px 18px 4px;
+		font-size: 18px;
 	}
 
 	.layout {
 		display: grid;
 		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-		gap: 40px clamp(28px, 4vw, 56px);
+		gap: 28px clamp(28px, 4vw, 56px);
 		align-items: start;
-		margin-top: 8px;
 	}
 
 	/* ---------- left: the photo ---------- */
+	/* Square, and never taller than the room left under the title, so the
+	   whole window fits on one screen without scrolling. */
 	.media {
-		position: sticky;
-		top: 8px;
-		padding: 18px 0 0 14px;
+		position: relative;
+		width: min(100%, calc(90svh - 260px));
+		justify-self: center;
+		padding: 14px 0 0 12px;
 	}
 
 	/* a white drawn box with a blue shadow, tipped a little like a polaroid */
@@ -448,9 +467,9 @@
 		position: relative;
 		isolation: isolate;
 		margin: 0;
-		padding: 14px;
+		padding: 10px;
 		transform: rotate(-1.6deg);
-		filter: drop-shadow(-12px 9px 0 var(--blue));
+		filter: drop-shadow(-10px 8px 0 var(--blue));
 		transition: transform 180ms ease;
 	}
 
@@ -489,7 +508,7 @@
 	}
 
 	.faded {
-		filter: drop-shadow(-12px 9px 0 var(--blue)) saturate(0.3);
+		filter: drop-shadow(-10px 8px 0 var(--blue)) saturate(0.3);
 		opacity: 0.75;
 	}
 
@@ -501,15 +520,15 @@
 		z-index: 1;
 		display: grid;
 		place-items: center;
-		min-width: 96px;
-		height: 96px;
-		padding: 6px 12px 0;
+		min-width: 76px;
+		height: 76px;
+		padding: 5px 10px 0;
 		border-radius: 50% 48% 52% 50% / 50% 52% 48% 50%;
 		background: var(--grass);
 		box-shadow: -5px 4px 0 var(--grass-deep);
 		transform: rotate(8deg);
 		color: #fff;
-		font-size: 34px;
+		font-size: 28px;
 		font-weight: 700;
 		line-height: 1;
 		text-shadow: -2px 2px 0 var(--grass-deep);
@@ -517,8 +536,8 @@
 
 	/* ---------- right: details and buying ---------- */
 	.tags {
-		margin-bottom: 14px;
-		gap: 10px 8px;
+		margin-bottom: 10px;
+		gap: 8px;
 	}
 
 	.tk-tag--blue {
@@ -527,7 +546,9 @@
 	}
 
 	.description {
-		font-size: 22px;
+		margin-bottom: 0.6em;
+		font-size: 19px;
+		line-height: 1.4;
 		white-space: pre-line;
 	}
 
@@ -543,9 +564,9 @@
 	.buy {
 		position: relative;
 		isolation: isolate;
-		margin: 24px 0 8px 12px;
-		padding: 26px clamp(18px, 3vw, 30px) 20px;
-		filter: drop-shadow(-12px 9px 0 var(--grass));
+		margin: 12px 0 4px 10px;
+		padding: 16px 20px 12px;
+		filter: drop-shadow(-9px 7px 0 var(--grass));
 	}
 
 	.buy::before {
@@ -559,37 +580,53 @@
 	}
 
 	.buy.confirming {
-		filter: drop-shadow(-12px 9px 0 var(--blue));
+		filter: drop-shadow(-9px 7px 0 var(--blue));
 	}
 
 	.buy h2 {
-		font-size: 32px;
+		margin-bottom: 0.3em;
+		font-size: 23px;
 		color: var(--blue);
 	}
 
 	.buy h3 {
-		margin-top: 18px;
-		font-size: 22px;
+		margin: 10px 0 6px;
+		font-size: 19px;
 		color: var(--ink);
+	}
+
+	.buy p {
+		margin-bottom: 0.5em;
 	}
 
 	.buy form {
 		max-width: none;
+		gap: 4px;
 	}
 
-	/* variants as pickable cards instead of a dropdown */
+	.buy label {
+		font-size: 18px;
+	}
+
+	/* variants as chips side by side instead of a dropdown */
 	.variants {
-		gap: 10px;
-		margin-bottom: 16px;
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: 8px 10px;
+		margin-bottom: 10px;
 	}
 
 	.variants legend {
-		font-size: 22px;
+		margin-bottom: 6px;
+		font-size: 18px;
 		color: var(--ink);
 	}
 
 	.variants label {
 		align-items: center;
+		gap: 10px;
+		padding: 7px 14px 4px;
+		font-size: 18px;
 		cursor: var(--cursor-hand);
 		--box-fill: var(--blue-pale);
 		--box-shadow: 0 0 0 transparent;
@@ -618,38 +655,42 @@
 		outline-offset: 3px;
 	}
 
-	.variant-name {
-		flex: 1;
-	}
-
 	.variant-cost {
 		font-weight: 700;
 	}
 
-	/* quantity: − [n] + */
+	/* quantity: "how many?" then − [n] + on one line */
+	.qty-row {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		margin-bottom: 4px;
+	}
+
 	.stepper {
 		display: flex;
 		align-items: center;
-		gap: 4px;
-		margin-bottom: 14px;
+		gap: 2px;
 	}
 
 	.stepper button {
-		width: 52px;
-		height: 52px;
-		margin: 0 6px 6px;
-		padding: 4px 0 0;
+		width: 38px;
+		height: 38px;
+		margin: 0 4px 4px;
+		padding: 3px 0 0;
 		--box-fill: var(--blue);
-		--box-shadow: -4px 4px 0 var(--blue-soft);
+		--box-shadow: -3px 3px 0 var(--blue-soft);
 		color: #fff;
-		font-size: 30px;
+		font-size: 22px;
 		font-style: normal;
 	}
 
 	/* the id outranks the theme's long input:not(...) selector */
 	.stepper input#quantity {
-		width: 96px;
-		margin: 0 4px 6px;
+		width: 64px;
+		margin: 0 2px 4px;
+		padding: 8px 6px 5px;
+		font-size: 19px;
 		text-align: center;
 		background: var(--blue-pale);
 		-moz-appearance: textfield;
@@ -663,25 +704,33 @@
 	}
 
 	.totals {
-		margin: 10px 0 4px;
-		padding-top: 14px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		margin-top: 6px;
+		padding-top: 10px;
 		border-top: 3px dashed var(--blue-pale);
-		align-items: baseline;
 	}
 
-	.totals dt {
+	.balance-note {
+		margin: 0;
 		color: var(--ink-soft);
-		font-weight: 400;
+		font-size: 16px;
 		font-style: italic;
+		line-height: 1.3;
 	}
 
-	.totals dd {
-		text-align: right;
+	.total-label {
+		display: block;
+		color: var(--ink);
+		font-size: 19px;
+		font-style: normal;
+		font-weight: 700;
 	}
 
 	.totals .total {
-		font-size: 34px;
-		font-weight: 700;
+		font-size: 32px;
 		line-height: 1;
 		color: var(--grass-deep);
 	}
@@ -692,15 +741,15 @@
 
 	.buy-button {
 		align-self: stretch;
-		margin: 16px 0 6px 6px;
-		padding: 14px 26px 10px;
-		font-size: 28px;
+		margin: 10px 0 6px 6px;
+		padding: 9px 20px 6px;
+		font-size: 24px;
 		text-align: center;
 	}
 
 	/* ---------- confirm step ---------- */
 	.receipt {
-		padding: 14px 18px 4px;
+		padding: 10px 16px 2px;
 		border-radius: 10px 8px 11px 9px;
 		background: var(--blue-pale);
 	}
@@ -711,18 +760,24 @@
 		gap: 16px;
 	}
 
+	.receipt p {
+		margin-bottom: 0.2em;
+	}
+
 	.receipt-item strong {
 		color: var(--grass-deep);
-		font-size: 26px;
+		font-size: 22px;
 	}
 
 	.receipt-after {
 		color: var(--ink-soft);
+		font-size: 16px;
 		font-style: italic;
 	}
 
 	.address {
-		padding: 14px 18px 4px;
+		padding: 10px 14px 2px;
+		font-size: 18px;
 		border: 3px dashed var(--blue-soft);
 		border-radius: 12px 10px 11px 13px;
 	}
@@ -732,7 +787,8 @@
 	}
 
 	.small {
-		font-size: 17px;
+		font-size: 15px;
+		line-height: 1.35;
 	}
 
 	.small .tk-plain {
@@ -741,17 +797,25 @@
 	}
 
 	.buy textarea {
-		margin-left: 0;
+		margin: 0 0 6px;
+		padding: 8px 14px 6px;
+		font-size: 18px;
 		resize: vertical;
 	}
 
 	.buy label[for='order-notes'] {
-		margin-top: 18px;
+		margin-top: 6px;
+	}
+
+	.buy .tk-actions button {
+		margin: 4px 10px 6px 6px;
+		padding: 8px 20px 5px;
+		font-size: 20px;
 	}
 
 	/* ---------- done ---------- */
 	.buy.done {
-		filter: drop-shadow(-12px 9px 0 var(--grass-deep));
+		filter: drop-shadow(-9px 7px 0 var(--grass-deep));
 	}
 
 	.buy.done::before {
@@ -761,7 +825,7 @@
 	.buy.done h2 {
 		color: #fff;
 		text-shadow: -3px 2px 0 var(--grass-deep);
-		font-size: 40px;
+		font-size: 32px;
 	}
 
 	.buy.done p {
@@ -779,9 +843,7 @@
 		}
 
 		.media {
-			position: relative;
-			top: 0;
-			max-width: 380px;
+			width: min(100%, 300px);
 		}
 	}
 </style>
