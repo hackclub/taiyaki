@@ -138,13 +138,13 @@ export class HuddleCommandController {
 
     return [
       self
-        ? `<@${slackUserId}> here's your taiyaki huddle time :D`
-        : `here's <@${slackUserId}>'s taiyaki huddle time :D`,
+        ? `<@${slackUserId}> here's your taiyaki huddle time :blorb-stand:`
+        : `here's <@${slackUserId}>'s taiyaki huddle time :blorb-stand:`,
       `all time: *${formatDuration(board[rank].seconds)}* (#${rank + 1} of ${board.length}) · last 7 days: *${formatDuration(week)}*`,
       '',
       `in the last ${GRID_WEEKS} weeks:`,
       emojiGrid(mine),
-      '⬛ none  🟫 under 1h  🟧 1–3h  🟩 3h+',
+      ':sq-gray: none  :sq-beige: under 1h  :sq-blue: 1–3h  :sq-green: 3h+',
     ].join('\n');
   }
 }
@@ -154,10 +154,7 @@ function reply(text: string) {
 }
 
 function medal(i: number) {
-  return (
-    [':first_place_medal:', ':second_place_medal:', ':third_place_medal:'][i] ??
-    `${i + 1}.`
-  );
+  return [':sq-green:', ':sq-blue:', ':sq-beige:'][i] ?? `${i + 1}.`;
 }
 
 /** One row per week (Mon → Sun), oldest first, days after today left off. */
@@ -189,8 +186,8 @@ function emojiGrid(sessions: Parameters<typeof bucketSessions>[0]): string {
 }
 
 function cell(seconds: number) {
-  if (seconds <= 0) return '⬛';
-  if (seconds < 3600) return '🟫';
-  if (seconds < 3 * 3600) return '🟧';
-  return '🟩';
+  if (seconds <= 0) return ':sq-gray:';
+  if (seconds < 3600) return ':sq-beige:';
+  if (seconds < 3 * 3600) return ':sq-blue:';
+  return ':sq-green:';
 }
