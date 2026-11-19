@@ -23,6 +23,11 @@ export class CreateFaqItemDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  /** put it first instead of last */
+  @IsOptional()
+  @IsBoolean()
+  atStart?: boolean;
 }
 
 export class UpdateFaqItemDto {
