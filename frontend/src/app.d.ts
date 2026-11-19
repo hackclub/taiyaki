@@ -11,6 +11,8 @@ declare global {
 			window?:
 				| 'projects'
 				| 'guides'
+				| 'guide'
+				| 'faq'
 				| 'shop'
 				| 'shop-item'
 				| 'explore'
@@ -28,6 +30,8 @@ declare global {
 			projectId?: number;
 			// Which item the shop-item window shows.
 			itemId?: number;
+			// Which guide the guide window shows.
+			guideId?: number;
 			// Which step the ship window is on.
 			step?: 'presubmit' | 'project' | 'personal' | 'finish';
 			// Which step an onboarding page is on (0 is the first). Set with a

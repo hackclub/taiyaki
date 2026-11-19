@@ -76,15 +76,15 @@ frontend/src/
 │   │   ├── announcements/
 │   │   │   ├── Announcements.svelte # Announcements list (<details> per item)
 │   │   │   └── Markdown.svelte     # Markdown body (marked + DOMPurify, loaded on first use)
-│   │   ├── FAQ.svelte              # FAQ list
+│   │   ├── FAQ.svelte              # FAQ list (GET /api/help/faq; also on the landing page)
+│   │   ├── Guides.svelte           # Guides list (GET /api/help/guides); each opens a guide window
+│   │   ├── GuideView.svelte        # One guide's markdown (GET /api/help/guides/:id)
 │   │   └── HackatimeLinkButton.svelte
 │   ├── store/
 │   │   ├── projectCache.ts         # Project list store (5 min TTL cache)
 │   │   ├── projectDetailCache.ts   # Project detail + submission store (3 min TTL)
 │   │   ├── userCache.ts            # userStore: name, roles, streaks
 │   │   └── announcementsCache.ts   # Announcements + read state
-│   └── data/
-│       └── faq.yaml                # FAQ entries, parsed at build time (empty until Taiyaki's FAQ is written)
 │
 └── static/                         # Files that need fixed URLs: favicons, robots.txt, hero/logo.webp
 ```

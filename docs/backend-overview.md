@@ -80,6 +80,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 | Currency | `balance/` | The currency is **hours**: balance = approved hours − spent |
 | Shop | `shop/` | Shops, items, variants, purchases, fulfilment, refunds, shop on/off switch and whitelist |
 | Announcements | `announcements/` | Markdown announcements shown to every user, with read state |
+| Help | `help/` | FAQ and guides, edited in the admin dashboard and readable without signing in |
 | Song of the day | `song-of-the-day/` | Today's song for the dashboard's CD player, read from Airtable (`YSWS_SOTD_TABLE_ID`) |
 | Community events | `community-events/` | Calendar of calls and workshops |
 | Streaks | `streaks/` | Daily coding streaks (1h counts as a day), leaderboard, hourly sync |
