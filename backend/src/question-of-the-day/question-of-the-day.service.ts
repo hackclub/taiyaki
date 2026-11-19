@@ -7,8 +7,10 @@ import {
 } from '../huddles/huddle-stats.service';
 import { huddleChannel } from '../huddles/huddle-time';
 import { SongOfTheDayService } from '../song-of-the-day/song-of-the-day.service';
+import { SongPickService } from '../song-of-the-day/song-pick.service';
 import { todayInNewYork } from '../song-of-the-day/song-link';
-import { LockedInFriend, PostSong, dailyPostText } from './daily-post';
+import { YapService, yapChannel } from '../yap/yap.service';
+import { LockedInFriend, PostSong, Yapper, dailyPostText } from './daily-post';
 
 /** How many of the week's top huddlers get a shoutout. */
 const TOP_FRIENDS = 3;
@@ -30,6 +32,8 @@ export class QuestionOfTheDayService {
     private slack: SlackService,
     private huddleStats: HuddleStatsService,
     private songs: SongOfTheDayService,
+    private songPick: SongPickService,
+    private yap: YapService,
   ) {}
 
   /**
@@ -55,17 +59,17 @@ export class QuestionOfTheDayService {
         : null;
     if (!next) this.logger.warn('No question of the day dated today.');
 
-    const text = dailyPostText({
-      friends: await this.topFriends(),
-      song: await this.todaysSong(),
-      question: next?.question ?? null,
-    });
+    const text = await this.buildPost(next?.question ?? null);
     if (!text) {
       this.logger.warn('Nothing for the daily post today, nothing posted.');
       return;
     }
 
-    const result = await this.slack.postToChannel(channelId, text);
+    // No link previews: the song link would otherwise unfurl into a big
+    // Spotify player under the message.
+    const result = await this.slack.postToChannel(channelId, text, undefined, {
+      unfurl: false,
+    });
     if (!result.success) {
       this.logger.warn(`Failed to post the daily post: ${result.error}`);
       return;
@@ -76,9 +80,36 @@ export class QuestionOfTheDayService {
     );
   }
 
+  /** The daily post's text, from live data. Public so it can be previewed. */
+  async buildPost(question: string | null): Promise<string | null> {
+    return dailyPostText({
+      friends: await this.topFriends(),
+      yappers: await this.topYappers(),
+      song: await this.todaysSong(),
+      question,
+    });
+  }
+
+  /** The last 7 days' top message senders, or null when counting is off. */
+  private async topYappers(): Promise<Yapper[] | null> {
+    if (!yapChannel()) return null;
+    try {
+      return (await this.yap.leaderboard(sinceFromDays(7))).slice(
+        0,
+        TOP_FRIENDS,
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error(`Couldn't read message counts: ${message}`);
+      return null;
+    }
+  }
+
   /** Today's song, only if it really is today's (not an older fallback). */
   private async todaysSong(): Promise<PostSong | null> {
     try {
+      // Make sure today's song is picked (it normally is, at midnight).
+      await this.songPick.ensureToday();
       const { song } = await this.songs.getSong();
       if (!song || song.date !== todayInNewYork()) return null;
       return { title: song.title, artist: song.artist, link: song.link };

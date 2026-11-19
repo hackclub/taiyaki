@@ -668,6 +668,7 @@ export class SlackService {
     channelId: string,
     message: string,
     blocks?: SlackMessageBlock[],
+    options: { unfurl?: boolean } = {},
   ): Promise<{ success: boolean; error?: string }> {
     if (!this.botToken) {
       return { success: false, error: 'Slack not configured' };
@@ -679,6 +680,10 @@ export class SlackService {
     try {
       const payload: any = { channel: channelId, text: message };
       if (blocks) payload.blocks = blocks;
+      if (options.unfurl === false) {
+        payload.unfurl_links = false;
+        payload.unfurl_media = false;
+      }
 
       const response = await fetch('https://slack.com/api/chat.postMessage', {
         method: 'POST',

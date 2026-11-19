@@ -663,3 +663,17 @@ model HuddleSession {
   @@index([channelId, leftAt])
   @@map("huddle_sessions")
 }
+
+/// One Slack message in a tracked channel, for the /taiyaki yap counts.
+/// Keyed by Slack's own (channel, ts), so retried events never double count.
+model SlackMessage {
+  channelId   String   @map("channel_id")
+  ts          String
+  slackUserId String   @map("slack_user_id")
+  postedAt    DateTime @map("posted_at") @db.Timestamptz(6)
+
+  @@id([channelId, ts])
+  @@index([channelId, postedAt])
+  @@index([slackUserId, postedAt])
+  @@map("slack_messages")
+}
