@@ -66,13 +66,24 @@ export class HuddleCommandController {
     const text = await this.answer(body);
     if (body.channel_id && body.channel_id === publicCommandsChannel()) {
       // Everyone in the commands channel sees it. Mentions become plain
-      // names, so the people on a leaderboard aren't pinged every time.
-      return {
-        response_type: 'in_channel',
-        text: (await this.slack.renderMentionsAsText(text)) ?? text,
-      };
+      // names (no @), so the people on a leaderboard aren't pinged every time.
+      return { response_type: 'in_channel', text: await this.plainNames(text) };
     }
     return { response_type: 'ephemeral', text };
+  }
+
+  /** Swaps each <@U…> mention for the person's display name, without an @. */
+  private async plainNames(text: string): Promise<string> {
+    const ids = [
+      ...new Set([...text.matchAll(/<@([A-Z0-9]+)>/g)].map((m) => m[1])),
+    ];
+    if (!ids.length) return text;
+    const names = await this.slack.getDisplayNames(ids);
+    return text.replace(
+      /<@([A-Z0-9]+)>/g,
+      // Never fall back to the mention itself: that would ping them.
+      (_: string, id: string) => names.get(id) ?? 'someone',
+    );
   }
 
   private async answer(body: SlashCommandBody): Promise<string> {
