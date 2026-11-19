@@ -436,7 +436,9 @@ Admin-authored announcements with a markdown body. Announcements are global: eve
 
 ### Help: FAQ and guides (`/api/help`)
 
-The FAQ (landing page and the dashboard's faq window) and the guides (the dashboard's guides window), written in the admin dashboard. Each list shows in `sortOrder`; hidden (`isActive: false`) rows are kept for admins only. FAQ answers are inline markdown (links, bold, line breaks); guide bodies are full markdown. Managed by Admin + Event Viewer, like announcements.
+The FAQ (landing page and the dashboard's faq window) and the guides (the dashboard's guides window), written in the admin dashboard. Each list shows in `sortOrder`; hidden (`isActive: false`) rows are kept for admins only. FAQ answers are inline markdown (links, bold, italics, line breaks); guide bodies are full markdown. Managed by Admin + Event Viewer, like announcements.
+
+**FAQ from the Slack canvas.** When `SLACK_FAQ_CANVAS_ID` is set, `FaqCanvasSyncService` copies the FAQ from that Slack canvas at startup and every 5 minutes, using `canvases.getContent` (the bot needs the `canvases:read` scope and must be able to see the canvas). Only the questions and answers sync; the site keeps its own look. On the canvas, each question is a quote line (`> *question*`, bold optional and on either side of the `>`) with its answer in the paragraphs below; the title and other headings are skipped. `faq-canvas.parser.ts` turns Slack's `*bold*` into `**bold**` and `<url|text>` links into `[text](url)`. When the canvas's questions differ from the FAQ, the FAQ is replaced with them, in canvas order. If Slack fails or the canvas has no questions, the FAQ is left as it was and the reason is reported on the admin FAQ page. While syncing is on, the manual FAQ edit endpoints return 400.
 
 **Endpoints:**
 
@@ -447,6 +449,8 @@ The FAQ (landing page and the dashboard's faq window) and the guides (the dashbo
 | GET | `/guides/:id` | Public | One shown guide with its body |
 | GET | `/admin/faq` | Admin/EventViewer | Every FAQ item, hidden ones too |
 | POST | `/admin/faq` | Admin/EventViewer | Add a question (goes to the bottom) |
+| GET | `/admin/faq/canvas` | Admin/EventViewer | Canvas sync status: `canvasId` (null = edited by hand), last check, last change, last error, question count |
+| POST | `/admin/faq/canvas/sync` | Admin/EventViewer | Sync from the canvas now (6 a minute) |
 | PUT | `/admin/faq/order` | Admin/EventViewer | Save a new order: `{ ids }`, every id once |
 | PUT | `/admin/faq/:id` | Admin/EventViewer | Edit question, answer or shown |
 | DELETE | `/admin/faq/:id` | Admin/EventViewer | Delete |

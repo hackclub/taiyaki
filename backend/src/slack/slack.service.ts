@@ -443,6 +443,44 @@ export class SlackService {
     return result;
   }
 
+  /**
+   * A canvas's content as markdown (canvases.getContent). The bot needs the
+   * `canvases:read` scope and must be able to see the canvas (it's shared
+   * with the workspace or a channel the bot is in). Returns Slack's error
+   * code instead of throwing, so callers can say why it failed.
+   */
+  async getCanvasMarkdown(
+    canvasId: string,
+  ): Promise<{ content: string } | { error: string }> {
+    if (!this.botToken) return { error: 'SLACK_BOT_TOKEN not set' };
+
+    try {
+      const response = await fetch(
+        'https://slack.com/api/canvases.getContent',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${this.botToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            canvas_id: canvasId,
+            content_type: 'markdown',
+          }),
+        },
+      );
+      const data = (await response.json()) as {
+        ok?: boolean;
+        error?: string;
+        content?: unknown;
+      };
+      if (!data.ok) return { error: data.error || `HTTP ${response.status}` };
+      return { content: typeof data.content === 'string' ? data.content : '' };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   /** A channel's name without the `#`, or null if Slack won't say. */
   async getChannelName(channelId: string): Promise<string | null> {
     if (!this.botToken || !channelId) return null;

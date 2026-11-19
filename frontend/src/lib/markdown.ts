@@ -38,5 +38,7 @@ export function parseInlineMarkdown(text: string): string {
 			return `<a href="${safe}" class="underline hover:opacity-70">${label}</a>`;
 		})
 		.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+		// _italic_, only as whole words so snake_case and URLs are left alone
+		.replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s).,!?:;])/g, '$1<em>$2</em>')
 		.replace(/\n/g, '<br />');
 }

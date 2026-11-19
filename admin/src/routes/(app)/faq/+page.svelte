@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api/index.ts';
 	import { Button, Checkbox, TextField } from '#lib/components/index.ts';
+	import type { components } from '#lib/api/index.ts';
 
 	// One editable copy per question; `saved` is what the server has, so the
 	// save button only lights up when something changed.
@@ -38,15 +39,48 @@
 		};
 	}
 
+	// the backend sends errors as { error: '...' }
+	const errorText = (e: unknown) => (e as { error?: string; message?: string })?.error ?? (e as { message?: string })?.message;
+
 	const dirty = (r: Row) =>
 		r.question !== r.saved.question || r.answer !== r.saved.answer || r.isActive !== r.saved.isActive;
 
-	onMount(async () => {
+	// When the backend has SLACK_FAQ_CANVAS_ID set, the FAQ is copied from the
+	// Slack canvas and this page only shows it (edits would be undone).
+	type CanvasStatus = components['schemas']['FaqCanvasStatusResponse'];
+	const SLACK_DOCS = 'https://hackclub.enterprise.slack.com/docs/T0266FRGM/';
+	let canvas = $state<CanvasStatus | null>(null);
+	let syncing = $state(false);
+	let syncError = $state('');
+	const synced = $derived(!!canvas?.canvasId);
+
+	async function loadRows() {
 		const { data, error } = await api.GET('/api/help/admin/faq');
 		if (error || !data) loadError = 'Could not load the FAQ.';
 		else rows = data.map(toRow);
+	}
+
+	onMount(async () => {
+		const [, status] = await Promise.all([loadRows(), api.GET('/api/help/admin/faq/canvas')]);
+		if (status.data) canvas = status.data;
 		loading = false;
 	});
+
+	async function syncNow() {
+		syncing = true;
+		syncError = '';
+		const { data, error } = await api.POST('/api/help/admin/faq/canvas/sync');
+		syncing = false;
+		if (error || !data) {
+			syncError = errorText(error) ?? 'Could not sync';
+			return;
+		}
+		canvas = data;
+		await loadRows();
+	}
+
+	const when = (d: string | null | undefined) =>
+		d ? new Date(d).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'never';
 
 	async function add() {
 		adding = true;
@@ -54,7 +88,7 @@
 		const { data, error } = await api.POST('/api/help/admin/faq', { body: draft });
 		adding = false;
 		if (error || !data) {
-			addError = (error as { message?: string })?.message ?? 'Could not add it';
+			addError = errorText(error) ?? 'Could not add it';
 			return;
 		}
 		rows.push(toRow(data));
@@ -70,7 +104,7 @@
 		});
 		r.saving = false;
 		if (error || !data) {
-			r.error = (error as { message?: string })?.message ?? 'Could not save';
+			r.error = errorText(error) ?? 'Could not save';
 			return;
 		}
 		r.saved = { question: data.question, answer: data.answer, isActive: data.isActive };
@@ -113,8 +147,10 @@
 		<div>
 			<h1 class="text-2xl font-semibold text-ds-text">FAQ</h1>
 			<p class="mt-1 text-sm text-ds-text-secondary">
-				Shows on the landing page and in the dashboard's faq window, in this order. Answers can use
-				<code>[links](https://…)</code>, <code>**bold**</code> and line breaks.
+				Shows on the landing page and in the dashboard's faq window, in this order.
+				{#if !synced}
+					Answers can use <code>[links](https://…)</code>, <code>**bold**</code> and line breaks.
+				{/if}
 			</p>
 		</div>
 
@@ -122,6 +158,42 @@
 			<p class="text-sm text-ds-text-secondary">Loading...</p>
 		{:else if loadError}
 			<p class="text-sm text-ds-red">{loadError}</p>
+		{:else if synced && canvas}
+			<section class="space-y-2 rounded-lg border border-ds-border bg-ds-surface p-4">
+				<p class="text-sm text-ds-text">
+					This FAQ is copied from the
+					<a class="underline" href={SLACK_DOCS + canvas.canvasId} target="_blank" rel="noopener noreferrer">FAQ Slack canvas</a>
+					every 5 minutes. To change it, edit the canvas: each question goes on a quote line
+					(<code>&gt;</code>) with its answer underneath.
+				</p>
+				<p class="text-xs text-ds-text-secondary">
+					Last checked {when(canvas.lastCheckedAt as unknown as string)}
+					{#if canvas.lastChangedAt}· last updated from the canvas {when(canvas.lastChangedAt as unknown as string)}{/if}
+					{#if canvas.questionCount !== null}· {canvas.questionCount} questions{/if}
+				</p>
+				{#if canvas.lastError}
+					<p class="text-sm text-ds-red">
+						The last sync didn't work, so the FAQ wasn't changed: {canvas.lastError}
+					</p>
+				{/if}
+				<div class="flex items-center gap-3">
+					<Button onclick={syncNow} disabled={syncing}>{syncing ? 'Syncing...' : 'Sync now'}</Button>
+					{#if syncError}<span class="text-sm text-ds-red">{syncError}</span>{/if}
+				</div>
+			</section>
+
+			{#if rows.length === 0}
+				<p class="text-sm text-ds-text-secondary">No questions yet. Players see "we'll have this soon".</p>
+			{/if}
+
+			<ol class="space-y-3">
+				{#each rows as r, i (r.faqItemId)}
+					<li class="space-y-1 rounded-lg border border-ds-border bg-ds-surface2 p-4 shadow-(--color-ds-shadow)">
+						<p class="text-sm font-semibold text-ds-text"><span class="text-xs text-ds-text-secondary">#{i + 1}</span> {r.question}</p>
+						<p class="whitespace-pre-line text-sm text-ds-text-secondary">{r.answer}</p>
+					</li>
+				{/each}
+			</ol>
 		{:else}
 			{#if orderError}
 				<p class="text-sm text-ds-red">{orderError}</p>
