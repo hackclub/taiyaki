@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { HuddlesController } from './huddles.controller';
 import { HuddlesService } from './huddles.service';
 import { HuddleTrackerService } from './huddle-tracker.service';
+import { HuddleRoomService } from './huddle-room.service';
 import { HuddleStatsService } from './huddle-stats.service';
 import { HuddleCommandController } from './huddle-command.controller';
 import { HuddlesAdminController } from './huddles-admin.controller';
@@ -18,6 +19,7 @@ import { PrismaService } from '../prisma.service';
   providers: [
     HuddlesService,
     HuddleTrackerService,
+    HuddleRoomService,
     HuddleStatsService,
     PrismaService,
   ],

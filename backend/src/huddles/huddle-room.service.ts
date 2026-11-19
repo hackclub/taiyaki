@@ -1,0 +1,143 @@
+import { Injectable, Logger } from '@nestjs/common';
+
+/** The `room` Slack attaches to the "A huddle started" message in a channel. */
+interface HuddleRoom {
+  id: string;
+  participants?: string[];
+  has_ended?: boolean;
+  date_end?: number;
+}
+
+interface HistoryMessage {
+  ts: string;
+  subtype?: string;
+  room?: HuddleRoom;
+}
+
+interface HistoryResponse {
+  ok: boolean;
+  error?: string;
+  messages?: HistoryMessage[];
+  has_more?: boolean;
+  response_metadata?: { next_cursor?: string };
+}
+
+export interface ChannelHuddle {
+  callId: string;
+  members: string[];
+}
+
+/** How far back to look for the message of a huddle that's still going. */
+const SCAN_HOURS = 24;
+/** Pages of 200 messages to read when looking for it, at most. */
+const MAX_PAGES = 5;
+
+/**
+ * Finds who is in a channel's huddle with the bot token. When a huddle starts,
+ * Slack posts a `huddle_thread` message in the channel whose `room` lists the
+ * current participants and says whether it has ended. Reading that message
+ * with conversations.history needs only `channels:history` and the bot being
+ * in the channel: no personal Slack session.
+ */
+@Injectable()
+export class HuddleRoomService {
+  private readonly logger = new Logger(HuddleRoomService.name);
+  /** ts of the live huddle's message per channel, so each poll reads one message. */
+  private readonly liveTs = new Map<string, string>();
+  /** Rooms already warned about having no participants, to log it once. */
+  private readonly warnedEmpty = new Set<string>();
+
+  /** The live huddle in a channel, or null if there isn't one. Throws if Slack refuses. */
+  async fetch(channelId: string): Promise<ChannelHuddle | null> {
+    const known = this.liveTs.get(channelId);
+    if (known) {
+      const [message] = await this.history(channelId, {
+        oldest: known,
+        latest: known,
+        inclusive: 'true',
+        limit: '1',
+      });
+      const room = live(message);
+      if (room) return this.toHuddle(room);
+      this.liveTs.delete(channelId);
+    }
+
+    const message = await this.findLive(channelId);
+    if (!message) return null;
+    this.liveTs.set(channelId, message.ts);
+    return this.toHuddle(message.room);
+  }
+
+  /** Newest message of a huddle that hasn't ended, from the last SCAN_HOURS. */
+  private async findLive(channelId: string): Promise<HistoryMessage | null> {
+    const oldest = String(Date.now() / 1000 - SCAN_HOURS * 3600);
+    let cursor: string | undefined;
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const params: Record<string, string> = { oldest, limit: '200' };
+      if (cursor) params.cursor = cursor;
+      const data = await this.call(channelId, params);
+      const found = (data.messages ?? []).find((m) => live(m));
+      if (found) return found;
+      cursor = data.response_metadata?.next_cursor || undefined;
+      if (!data.has_more || !cursor) break;
+    }
+    return null;
+  }
+
+  private async history(
+    channelId: string,
+    params: Record<string, string>,
+  ): Promise<HistoryMessage[]> {
+    return (await this.call(channelId, params)).messages ?? [];
+  }
+
+  private async call(
+    channelId: string,
+    params: Record<string, string>,
+  ): Promise<HistoryResponse> {
+    const token = process.env.SLACK_BOT_TOKEN;
+    if (!token) throw new Error('SLACK_BOT_TOKEN is not set');
+
+    const query = new URLSearchParams({ channel: channelId, ...params });
+    const response = await fetch(
+      `https://slack.com/api/conversations.history?${query.toString()}`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    if (response.status === 429) {
+      throw new Error('conversations.history is rate limited');
+    }
+    const data = (await response.json()) as HistoryResponse;
+    if (!data.ok) throw new Error(explain(data.error, channelId));
+    return data;
+  }
+
+  private toHuddle(room: HuddleRoom): ChannelHuddle {
+    const members = room.participants ?? [];
+    if (!members.length && !this.warnedEmpty.has(room.id)) {
+      // If this shows up while people are in the huddle, Slack isn't filling
+      // in participants for bot reads and this approach won't work.
+      this.warnedEmpty.add(room.id);
+      this.logger.warn(
+        `Huddle ${room.id} is live but Slack lists no participants`,
+      );
+    }
+    return { callId: room.id, members };
+  }
+}
+
+function live(message: HistoryMessage | undefined): HuddleRoom | null {
+  const room = message?.room;
+  if (message?.subtype !== 'huddle_thread' || !room) return null;
+  if (room.has_ended || room.date_end) return null;
+  return room;
+}
+
+function explain(error: string | undefined, channelId: string): string {
+  if (error === 'not_in_channel') {
+    return `the bot isn't in ${channelId}; invite it to the channel`;
+  }
+  if (error === 'missing_scope') {
+    return 'the bot is missing channels:history; add it and reinstall the app';
+  }
+  return `conversations.history ${channelId}: ${error}`;
+}
