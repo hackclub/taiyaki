@@ -73,7 +73,7 @@ Both share the same API client and auth layer but have different layouts and vis
 
 The `(app)` layout provides:
 - Dashboard metrics bar (total hours, approved hours, projects, users)
-- Navigation sidebar with links to all sections
+- Navigation sidebar grouped into collapsible categories (Review, People & Projects, Shop, Content, Admin); open/closed state is remembered per browser, the group holding the current page opens automatically, and the link list scrolls on its own so it fits any window height
 - Auth context and user role checks
 - Recalculate-all action
 
