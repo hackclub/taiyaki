@@ -65,24 +65,32 @@ export class HuddleCommandController {
     const body = (req.body ?? {}) as SlashCommandBody;
     const text = await this.answer(body);
     if (body.channel_id && body.channel_id === publicCommandsChannel()) {
-      // Everyone in the commands channel sees it. Mentions become plain
-      // names (no @), so the people on a leaderboard aren't pinged every time.
-      return { response_type: 'in_channel', text: await this.plainNames(text) };
+      // Everyone in the commands channel sees it. Other people become plain
+      // names (no @), so the people on a leaderboard aren't pinged every time;
+      // whoever ran the command keeps their real mention.
+      return {
+        response_type: 'in_channel',
+        text: await this.plainNames(text, body.user_id),
+      };
     }
     return { response_type: 'ephemeral', text };
   }
 
-  /** Swaps each <@U…> mention for the person's display name, without an @. */
-  private async plainNames(text: string): Promise<string> {
+  /**
+   * Swaps each <@U…> mention for the person's display name, without an @,
+   * except `keep` (the person who ran the command), who stays a mention.
+   */
+  private async plainNames(text: string, keep?: string): Promise<string> {
     const ids = [
       ...new Set([...text.matchAll(/<@([A-Z0-9]+)>/g)].map((m) => m[1])),
-    ];
+    ].filter((id) => id !== keep);
     if (!ids.length) return text;
     const names = await this.slack.getDisplayNames(ids);
-    return text.replace(
-      /<@([A-Z0-9]+)>/g,
-      // Never fall back to the mention itself: that would ping them.
-      (_: string, id: string) => names.get(id) ?? 'someone',
+    return text.replace(/<@([A-Z0-9]+)>/g, (full: string, id: string) =>
+      id === keep
+        ? full
+        : // Never fall back to the mention itself: that would ping them.
+          (names.get(id) ?? 'someone'),
     );
   }
 

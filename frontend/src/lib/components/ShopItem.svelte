@@ -68,6 +68,11 @@
 		return `Buy for ${totalCost}h`;
 	});
 
+	// What's left after this order, rounded to tenths like the rest of the shop.
+	const balanceAfter = $derived(
+		balance === null ? null : Math.round((balance - totalCost) * 10) / 10
+	);
+
 	const recipient = $derived(
 		address ? [address.firstName, address.lastName].filter(Boolean).join(' ') : ''
 	);
@@ -236,17 +241,21 @@
 					<p class="notice">The shop is closed right now. You can still look, but purchases are paused.</p>
 				{/if}
 
-				<section class="buy" class:confirming class:done={purchaseSuccess} aria-live="polite">
+				<!-- only the result is announced (errors use role="alert"), so screen
+				     readers don't re-read the whole box on every quantity or variant change -->
+				<section class="buy" class:confirming class:done={purchaseSuccess}>
 					{#if purchaseSuccess}
-						<h2>Order placed!</h2>
-						<p>
-							Your {item.name}{selectedVariant ? ` (${selectedVariant.name})` : ''}{orderQuantity > 1
-								? ` × ${orderQuantity}`
-								: ''} is on its way to the shop team.
-						</p>
-						{#if balance !== null}
-							<p class="balance-line">You've got <strong>{balance}h</strong> left to spend.</p>
-						{/if}
+						<div role="status">
+							<h2>Order placed!</h2>
+							<p>
+								Your {item.name}{selectedVariant ? ` (${selectedVariant.name})` : ''}{orderQuantity > 1
+									? ` × ${orderQuantity}`
+									: ''} is on its way to the shop team.
+							</p>
+							{#if balance !== null}
+								<p class="balance-line">You've got <strong>{balance}h</strong> left to spend.</p>
+							{/if}
+						</div>
 						<a href="/app?window=shop" class="tk-button tk-button--grass" onclick={backToShop}>keep shopping</a>
 					{:else if confirming}
 						<h2>Confirm your order</h2>
@@ -260,6 +269,12 @@
 								</span>
 								<strong>{totalCost}h</strong>
 							</p>
+							{#if balanceAfter !== null}
+								<p class="receipt-after">
+									<span>Balance after</span>
+									<span>{balanceAfter}h</span>
+								</p>
+							{/if}
 						</div>
 
 						<h3>Shipping to</h3>
@@ -356,31 +371,31 @@
 
 							{#if allowsQuantity}
 								<div class="qty-row">
-								<label for="quantity">How many?</label>
-								<div class="stepper">
-									<button
-										type="button"
-										aria-label="One fewer"
-										disabled={purchasing || quantity <= 1}
-										onclick={() => stepQuantity(-1)}>-</button
-									>
-									<input
-										id="quantity"
-										type="number"
-										min="1"
-										max={MAX_QUANTITY}
-										step="1"
-										required
-										disabled={purchasing}
-										bind:value={quantity}
-									/>
-									<button
-										type="button"
-										aria-label="One more"
-										disabled={purchasing || quantity >= MAX_QUANTITY}
-										onclick={() => stepQuantity(1)}>+</button
-									>
-								</div>
+									<label for="quantity">How many?</label>
+									<div class="stepper">
+										<button
+											type="button"
+											aria-label="One fewer"
+											disabled={purchasing || quantity <= 1}
+											onclick={() => stepQuantity(-1)}>-</button
+										>
+										<input
+											id="quantity"
+											type="number"
+											min="1"
+											max={MAX_QUANTITY}
+											step="1"
+											required
+											disabled={purchasing}
+											bind:value={quantity}
+										/>
+										<button
+											type="button"
+											aria-label="One more"
+											disabled={purchasing || quantity >= MAX_QUANTITY}
+											onclick={() => stepQuantity(1)}>+</button
+										>
+									</div>
 								</div>
 							{/if}
 
@@ -388,6 +403,9 @@
 								<span class="total-label">Total</span>
 								<strong class="total">{totalCost}h</strong>
 							</div>
+							{#if balance !== null}
+								<p class="you-have">You have <strong>{balance}h</strong></p>
+							{/if}
 
 							<button type="submit" class="tk-button--grass buy-button" disabled={purchaseDisabled}>
 								{purchasing ? 'Purchasing…' : purchaseLabel}
@@ -443,7 +461,8 @@
 	   whole window fits on one screen without scrolling. */
 	.media {
 		position: relative;
-		width: min(100%, calc(90svh - 260px));
+		/* never smaller than 180px, so it can't shrink away on short screens */
+		width: min(100%, max(180px, calc(90svh - 260px)));
 		justify-self: center;
 		padding: 14px 0 0 12px;
 	}
@@ -712,6 +731,13 @@
 		color: var(--grass-deep);
 	}
 
+	.you-have {
+		margin: 2px 0 0;
+		text-align: right;
+		font-size: 16px;
+		color: var(--ink);
+	}
+
 	.buy-button {
 		align-self: stretch;
 		margin: 10px 0 6px 6px;
@@ -732,10 +758,12 @@
 		display: flex;
 		justify-content: space-between;
 		gap: 16px;
+		margin-bottom: 0.2em;
 	}
 
-	.receipt p {
-		margin-bottom: 0.2em;
+	.receipt-after {
+		color: var(--ink);
+		font-size: 16px;
 	}
 
 	.receipt-item strong {
@@ -791,9 +819,9 @@
 		background: var(--grass-bg);
 	}
 
+	/* dark green on the light green card: white was too faint to read */
 	.buy.done h2 {
-		color: #fff;
-		text-shadow: -3px 2px 0 var(--grass-deep);
+		color: var(--grass-deep);
 		font-size: 32px;
 	}
 
@@ -813,6 +841,13 @@
 
 		.media {
 			width: min(100%, 300px);
+		}
+	}
+
+	/* short screens (a phone on its side): a modest photo instead of a sliver */
+	@media (max-height: 560px) {
+		.media {
+			width: min(100%, 220px);
 		}
 	}
 </style>
