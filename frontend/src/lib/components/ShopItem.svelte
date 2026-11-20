@@ -65,12 +65,9 @@
 		if (needsVariant && selectedVariantId == null) return 'Select a variant';
 		if (!validQuantity) return `Quantity must be 1–${MAX_QUANTITY}`;
 		if (!canAfford) return 'Insufficient balance';
-		return `Purchase (${totalCost}h)`;
+		return `Buy for ${totalCost}h`;
 	});
 
-	const balanceAfter = $derived(
-		balance === null ? null : Math.round((balance - totalCost) * 10) / 10
-	);
 	const recipient = $derived(
 		address ? [address.firstName, address.lastName].filter(Boolean).join(' ') : ''
 	);
@@ -108,6 +105,12 @@
 			loading = false;
 		}
 	});
+
+	// The − and + buttons beside the quantity field; typing still works too.
+	function stepQuantity(delta: number) {
+		const current = Number.isInteger(quantity) ? quantity : 1;
+		quantity = Math.min(MAX_QUANTITY, Math.max(1, current + delta));
+	}
 
 	async function openConfirm() {
 		if (!item || purchaseDisabled) return;
@@ -185,134 +188,631 @@
 	}
 </script>
 
-<div>
-	<a href="/app?window=shop" class="tk-button tk-button--ghost" onclick={backToShop}>back to shop</a>
-
-	<h1>{item ? item.name : 'Shop item'}</h1>
+<div class="shop-item">
+	<!-- the title and the way back share one row, beside the window's x -->
+	<div class="head">
+		<h1>{item ? item.name : 'Shop item'}</h1>
+		<a href="/app?window=shop" class="tk-button tk-button--ghost back" onclick={backToShop}>back to shop</a>
+	</div>
 
 	{#if loading}
-		<p>Loading…</p>
+		<p class="tk-muted">Loading…</p>
 	{:else if error}
-		<p>{error}</p>
+		<p class="tk-card" role="alert">{error}</p>
 	{:else if item}
-		{#if item.imageUrl}
-			<img src={item.imageUrl} alt={item.name} />
-		{/if}
+		<div class="layout">
+			<!-- left: the photo, pinned while the buy side scrolls -->
+			<div class="media">
+				<figure class="photo" class:faded={!item.isActive}>
+					{#if item.imageUrl}
+						<img src={item.imageUrl} alt={item.name} />
+					{:else}
+						<span class="no-photo">no photo yet</span>
+					{/if}
+				</figure>
+				<span class="sticker" aria-hidden="true">{unitCost}h</span>
+			</div>
 
-		{#if item.description}
-			<p>{item.description}</p>
-		{/if}
-
-		<dl>
-			<dt>Cost</dt>
-			<dd>{item.cost}h</dd>
-			{#if item.regions.length > 0}
-				<dt>Regions</dt>
-				<dd>{item.regions.join(', ')}</dd>
-			{/if}
-			<dt>Your balance</dt>
-			<dd>{balance !== null ? `${balance} hours` : '...'}</dd>
-		</dl>
-
-		{#if confirming}
-			<h2>Confirm order</h2>
-			<p>
-				{item.name}{selectedVariant ? ` (${selectedVariant.name})` : ''}{orderQuantity > 1 ? ` × ${orderQuantity}` : ''}
-			</p>
-			<dl>
-				<dt>Total</dt>
-				<dd>{totalCost}h</dd>
-				{#if balanceAfter !== null}
-					<dt>Balance after</dt>
-					<dd>{balanceAfter}h</dd>
-				{/if}
-			</dl>
-
-			<h3>Shipping to</h3>
-			{#if loadingAddress}
-				<p>Loading address...</p>
-			{:else if addressError}
-				<p>Couldn't load your address. Cancel and try again.</p>
-			{:else if address}
-				<p>
-					{recipient}<br />
-					{address.line1}<br />
-					{#if address.line2}{address.line2}<br />{/if}
-					{address.city}, {address.state} {address.postalCode}<br />
-					{address.country}
-				</p>
-				{#if address.nameSource === 'account'}
-					<p>This is your account name. Refresh from Hack Club to use the name on your address instead.</p>
-				{/if}
-			{:else}
-				<p>You don't have a shipping address yet. Add one on Hack Club, then refresh.</p>
-			{/if}
-			<p>
-				We ship to the primary address on your Hack Club account, using the name on that address.
-				<a href="https://auth.hackclub.com/" target="_blank" rel="noopener noreferrer">Edit it on Hack Club</a>,
-				then
-				<button type="button" disabled={refreshing || purchasing} onclick={refreshFromHackClub}>
-					{refreshing ? 'redirecting...' : 'refresh from Hack Club'}
-				</button>.
-			</p>
-
-			<form
-				onsubmit={(e) => {
-					e.preventDefault();
-					handlePurchase();
-				}}
-			>
-				<label>
-					Order notes (optional)
-					<textarea maxlength={ORDER_NOTES_MAX} disabled={purchasing} bind:value={orderNotes}></textarea>
-				</label>
-
-				{#if purchaseError}
-					<p>{purchaseError}</p>
+			<!-- right: what it is, then the buy box -->
+			<div class="details">
+				<!-- hidden while confirming so the confirm card fits on one screen -->
+				{#if !confirming && (!item.isActive || item.maxPerUser || item.regions.length > 0)}
+					<p class="tk-row tags">
+						{#if !item.isActive}<span class="tk-tag tk-tag--danger">unavailable</span>{/if}
+						{#if item.maxPerUser}
+							<span class="tk-tag tk-tag--warn">max {item.maxPerUser} per person</span>
+						{/if}
+						{#each item.regions as region (region)}
+							<span class="tk-tag tk-tag--blue">ships to {region}</span>
+						{/each}
+					</p>
 				{/if}
 
-				<button type="button" disabled={purchasing} onclick={() => (confirming = false)}>Cancel</button>
-				<button type="submit" disabled={confirmDisabled}>
-					{purchasing ? 'Purchasing...' : `Confirm (${totalCost}h)`}
-				</button>
-			</form>
-		{:else}
-			<form
-				onsubmit={(e) => {
-					e.preventDefault();
-					openConfirm();
-				}}
-			>
-				{#if item.variants.length > 0}
-					<label>
-						Variant
-						<select bind:value={selectedVariantId} disabled={purchasing || purchaseSuccess}>
-							{#each item.variants as variant (variant.variantId)}
-								<option value={variant.variantId}>{variant.name} ({variant.cost}h)</option>
-							{/each}
-						</select>
-					</label>
+				{#if item.description && !confirming}
+					<p class="description">{item.description}</p>
 				{/if}
 
-				{#if allowsQuantity}
-					<label>
-						Quantity
-						<input
-							type="number"
-							min="1"
-							max={MAX_QUANTITY}
-							step="1"
-							required
-							disabled={purchasing || purchaseSuccess}
-							bind:value={quantity}
-						/>
-					</label>
+				{#if !shopOpen}
+					<p class="notice">The shop is closed right now. You can still look, but purchases are paused.</p>
 				{/if}
 
-				<button type="submit" disabled={purchaseDisabled}>
-					{purchasing ? 'Purchasing...' : purchaseLabel}
-				</button>
-			</form>
-		{/if}
+				<section class="buy" class:confirming class:done={purchaseSuccess} aria-live="polite">
+					{#if purchaseSuccess}
+						<h2>Order placed!</h2>
+						<p>
+							Your {item.name}{selectedVariant ? ` (${selectedVariant.name})` : ''}{orderQuantity > 1
+								? ` × ${orderQuantity}`
+								: ''} is on its way to the shop team.
+						</p>
+						{#if balance !== null}
+							<p class="balance-line">You've got <strong>{balance}h</strong> left to spend.</p>
+						{/if}
+						<a href="/app?window=shop" class="tk-button tk-button--grass" onclick={backToShop}>keep shopping</a>
+					{:else if confirming}
+						<h2>Confirm your order</h2>
+
+						<div class="receipt">
+							<p class="receipt-item">
+								<span>
+									{item.name}{selectedVariant ? ` (${selectedVariant.name})` : ''}{orderQuantity > 1
+										? ` × ${orderQuantity}`
+										: ''}
+								</span>
+								<strong>{totalCost}h</strong>
+							</p>
+						</div>
+
+						<h3>Shipping to</h3>
+						<div class="address">
+							{#if loadingAddress}
+								<p class="tk-muted">Loading address…</p>
+							{:else if addressError}
+								<p role="alert">Couldn't load your address. Cancel and try again.</p>
+							{:else if address}
+								<p class="address-lines">
+									<strong>{recipient}</strong><br />
+									{address.line1}{#if address.line2}, {address.line2}{/if}<br />
+									{address.city}, {address.state} {address.postalCode}, {address.country}
+								</p>
+								{#if address.nameSource === 'account'}
+									<p class="tk-muted small">
+										This is your account name. Refresh from Hack Club to use the name on your address instead.
+									</p>
+								{/if}
+							{:else}
+								<p>You don't have a shipping address yet. Add one on Hack Club, then refresh.</p>
+							{/if}
+						</div>
+						<p class="small">
+							We ship to your primary Hack Club address.
+							<a href="https://auth.hackclub.com/" target="_blank" rel="noopener noreferrer">Edit it</a>, then
+							<button
+								type="button"
+								class="tk-plain"
+								disabled={refreshing || purchasing}
+								onclick={refreshFromHackClub}
+							>
+								{refreshing ? 'redirecting…' : 'refresh'}</button
+							>.
+						</p>
+
+						<form
+							onsubmit={(e) => {
+								e.preventDefault();
+								handlePurchase();
+							}}
+						>
+							<label for="order-notes">Order notes <span class="tk-muted">(optional)</span></label>
+							<textarea
+								id="order-notes"
+								rows="1"
+								maxlength={ORDER_NOTES_MAX}
+								disabled={purchasing}
+								placeholder="Anything the shop team should know?"
+								bind:value={orderNotes}
+							></textarea>
+
+							{#if purchaseError}
+								<p role="alert">{purchaseError}</p>
+							{/if}
+
+							<div class="tk-actions">
+								<button type="submit" class="tk-button--grass" disabled={confirmDisabled}>
+									{purchasing ? 'Purchasing…' : `Confirm (${totalCost}h)`}
+								</button>
+								<button
+									type="button"
+									class="tk-button--ghost"
+									disabled={purchasing}
+									onclick={() => (confirming = false)}>Cancel</button
+								>
+							</div>
+						</form>
+					{:else}
+						<form
+							onsubmit={(e) => {
+								e.preventDefault();
+								openConfirm();
+							}}
+						>
+							{#if item.variants.length > 0}
+								<fieldset class="variants">
+									<legend>Pick one</legend>
+									{#each item.variants as variant (variant.variantId)}
+										<label class:selected={selectedVariantId === variant.variantId}>
+											<input
+												type="radio"
+												name="variant"
+												value={variant.variantId}
+												disabled={purchasing}
+												bind:group={selectedVariantId}
+											/>
+											<span class="variant-name">{variant.name}</span>
+											<span class="variant-cost">{variant.cost}h</span>
+										</label>
+									{/each}
+								</fieldset>
+							{/if}
+
+							{#if allowsQuantity}
+								<div class="qty-row">
+								<label for="quantity">How many?</label>
+								<div class="stepper">
+									<button
+										type="button"
+										aria-label="One fewer"
+										disabled={purchasing || quantity <= 1}
+										onclick={() => stepQuantity(-1)}>-</button
+									>
+									<input
+										id="quantity"
+										type="number"
+										min="1"
+										max={MAX_QUANTITY}
+										step="1"
+										required
+										disabled={purchasing}
+										bind:value={quantity}
+									/>
+									<button
+										type="button"
+										aria-label="One more"
+										disabled={purchasing || quantity >= MAX_QUANTITY}
+										onclick={() => stepQuantity(1)}>+</button
+									>
+								</div>
+								</div>
+							{/if}
+
+							<div class="totals">
+								<span class="total-label">Total</span>
+								<strong class="total">{totalCost}h</strong>
+							</div>
+
+							<button type="submit" class="tk-button--grass buy-button" disabled={purchaseDisabled}>
+								{purchasing ? 'Purchasing…' : purchaseLabel}
+							</button>
+						</form>
+					{/if}
+				</section>
+			</div>
+		</div>
 	{/if}
 </div>
+
+<style>
+	/* Windows swap the theme's blues for the frame's tans, so the shop's own
+	   blue and the grass green are spelled out here to bring the colour back. */
+	.shop-item {
+		--blue: #0092ec;
+		--blue-soft: #6dc0f5;
+		--blue-pale: #eaf6fe;
+	}
+
+	/* title on the left, back to shop on the right, both level with the x */
+	.head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 8px 20px;
+		margin-top: clamp(16px, 2.5vw, 28px);
+		margin-bottom: 14px;
+	}
+
+	.head h1 {
+		margin: 0;
+		font-size: clamp(36px, 4.5vw, 56px);
+	}
+
+	.back {
+		margin: 0 8px 6px 0;
+		padding: 7px 18px 4px;
+		font-size: 18px;
+	}
+
+	.layout {
+		display: grid;
+		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+		gap: 28px clamp(28px, 4vw, 56px);
+		align-items: start;
+	}
+
+	/* ---------- left: the photo ---------- */
+	/* Square, and never taller than the room left under the title, so the
+	   whole window fits on one screen without scrolling. */
+	.media {
+		position: relative;
+		width: min(100%, calc(90svh - 260px));
+		justify-self: center;
+		padding: 14px 0 0 12px;
+	}
+
+	/* a white drawn box with a blue shadow, tipped a little like a polaroid */
+	.photo {
+		position: relative;
+		isolation: isolate;
+		margin: 0;
+		padding: 10px;
+		transform: rotate(-1.6deg);
+		filter: drop-shadow(-10px 8px 0 var(--blue));
+		transition: transform 180ms ease;
+	}
+
+	.photo::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: #fff;
+		border-radius: 11px 9px 10px 12px / 10px 12px 9px 11px;
+	}
+
+	.media:hover .photo {
+		transform: rotate(0deg) scale(1.01);
+	}
+
+	.photo img,
+	.no-photo {
+		display: block;
+		width: 100%;
+		aspect-ratio: 1;
+		border-radius: 6px 5px 7px 6px;
+		background: var(--blue-pale);
+	}
+
+	.photo img {
+		object-fit: contain;
+	}
+
+	.no-photo {
+		display: grid;
+		place-items: center;
+		color: var(--blue-soft);
+		font-size: 26px;
+		font-style: italic;
+	}
+
+	.faded {
+		filter: drop-shadow(-10px 8px 0 var(--blue)) saturate(0.3);
+		opacity: 0.75;
+	}
+
+	/* the price, as a round green sticker slapped on the photo's corner */
+	.sticker {
+		position: absolute;
+		top: 0;
+		right: -10px;
+		z-index: 1;
+		display: grid;
+		place-items: center;
+		min-width: 76px;
+		height: 76px;
+		padding: 5px 10px 0;
+		border-radius: 50% 48% 52% 50% / 50% 52% 48% 50%;
+		background: var(--grass);
+		box-shadow: -5px 4px 0 var(--grass-deep);
+		transform: rotate(8deg);
+		color: #fff;
+		font-size: 28px;
+		font-weight: 700;
+		line-height: 1;
+		text-shadow: -2px 2px 0 var(--grass-deep);
+	}
+
+	/* ---------- right: details and buying ---------- */
+	.tags {
+		margin-bottom: 10px;
+		gap: 8px;
+	}
+
+	.tk-tag--blue {
+		--box-fill: var(--blue-pale);
+		color: var(--blue);
+	}
+
+	.description {
+		margin-bottom: 0.6em;
+		font-size: 19px;
+		line-height: 1.4;
+		white-space: pre-line;
+	}
+
+	.notice {
+		padding: 12px 16px 8px;
+		border-left: 6px solid #e8a400;
+		background: #fff1c9;
+		color: #9a6b00;
+		font-style: italic;
+	}
+
+	/* the buy box: white card, grass shadow; blue while confirming */
+	.buy {
+		position: relative;
+		isolation: isolate;
+		margin: 12px 0 4px 10px;
+		padding: 16px 20px 12px;
+		filter: drop-shadow(-9px 7px 0 var(--grass));
+	}
+
+	.buy::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: #fff;
+		border-radius: 11px 9px 10px 12px / 10px 12px 9px 11px;
+		transform: rotate(-0.3deg);
+	}
+
+	.buy.confirming {
+		filter: drop-shadow(-9px 7px 0 var(--blue));
+	}
+
+	.buy h2 {
+		margin-bottom: 0.3em;
+		font-size: 23px;
+		color: var(--blue);
+	}
+
+	.buy h3 {
+		margin: 10px 0 6px;
+		font-size: 19px;
+		color: var(--ink);
+	}
+
+	.buy p {
+		margin-bottom: 0.5em;
+	}
+
+	.buy form {
+		max-width: none;
+		gap: 4px;
+	}
+
+	.buy label {
+		font-size: 18px;
+	}
+
+	/* variants as chips side by side instead of a dropdown */
+	.variants {
+		flex-direction: row;
+		flex-wrap: wrap;
+		gap: 8px 10px;
+		margin-bottom: 10px;
+	}
+
+	.variants legend {
+		margin-bottom: 6px;
+		font-size: 18px;
+		color: var(--ink);
+	}
+
+	.variants label {
+		align-items: center;
+		gap: 10px;
+		padding: 7px 14px 4px;
+		font-size: 18px;
+		cursor: var(--cursor-hand);
+		--box-fill: var(--blue-pale);
+		--box-shadow: 0 0 0 transparent;
+		transition: transform 120ms ease;
+	}
+
+	.variants label:hover {
+		transform: translate(2px, -2px);
+	}
+
+	.variants label.selected {
+		--box-fill: var(--grass-bg);
+		--box-shadow: -6px 5px 0 var(--grass-deep);
+		color: var(--grass-deep);
+	}
+
+	/* the radio stays for keyboards and screen readers; the card shows the choice */
+	.variants input {
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.variants label:has(input:focus-visible) {
+		outline: 3px solid var(--blue);
+		outline-offset: 3px;
+	}
+
+	.variant-cost {
+		font-weight: 700;
+	}
+
+	/* quantity: "how many?" then − [n] + on one line */
+	.qty-row {
+		display: flex;
+		align-items: center;
+		gap: 14px;
+		margin-bottom: 4px;
+	}
+
+	.stepper {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+	}
+
+	.stepper button {
+		width: 38px;
+		height: 38px;
+		margin: 0 4px 4px;
+		padding: 3px 0 0;
+		--box-fill: var(--blue);
+		--box-shadow: -3px 3px 0 var(--blue-soft);
+		color: #fff;
+		font-size: 22px;
+		font-style: normal;
+	}
+
+	/* the id outranks the theme's long input:not(...) selector */
+	.stepper input#quantity {
+		width: 64px;
+		margin: 0 2px 4px;
+		padding: 8px 6px 5px;
+		font-size: 19px;
+		text-align: center;
+		background: var(--blue-pale);
+		-moz-appearance: textfield;
+		appearance: textfield;
+	}
+
+	.stepper input::-webkit-inner-spin-button,
+	.stepper input::-webkit-outer-spin-button {
+		appearance: none;
+		margin: 0;
+	}
+
+	.totals {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		margin-top: 6px;
+		padding-top: 10px;
+		border-top: 3px dashed var(--blue-pale);
+	}
+
+	.total-label {
+		color: var(--ink);
+		font-size: 19px;
+		font-style: normal;
+		font-weight: 700;
+	}
+
+	.totals .total {
+		font-size: 32px;
+		line-height: 1;
+		color: var(--grass-deep);
+	}
+
+	.buy-button {
+		align-self: stretch;
+		margin: 10px 0 6px 6px;
+		padding: 9px 20px 6px;
+		font-size: 24px;
+		font-style: normal;
+		text-align: center;
+	}
+
+	/* ---------- confirm step ---------- */
+	.receipt {
+		padding: 10px 16px 2px;
+		border-radius: 10px 8px 11px 9px;
+		background: var(--blue-pale);
+	}
+
+	.receipt p {
+		display: flex;
+		justify-content: space-between;
+		gap: 16px;
+	}
+
+	.receipt p {
+		margin-bottom: 0.2em;
+	}
+
+	.receipt-item strong {
+		color: var(--grass-deep);
+		font-size: 22px;
+	}
+
+
+	.address {
+		padding: 10px 14px 2px;
+		font-size: 18px;
+		border: 3px dashed var(--blue-soft);
+		border-radius: 12px 10px 11px 13px;
+	}
+
+	.address-lines {
+		line-height: 1.35;
+	}
+
+	.small {
+		font-size: 15px;
+		line-height: 1.35;
+	}
+
+	.small .tk-plain {
+		font-size: inherit;
+		font-style: normal;
+	}
+
+	.buy textarea {
+		margin: 0 0 6px;
+		padding: 8px 14px 6px;
+		font-size: 18px;
+		resize: vertical;
+	}
+
+	.buy label[for='order-notes'] {
+		margin-top: 6px;
+	}
+
+	.buy .tk-actions button {
+		margin: 4px 10px 6px 6px;
+		padding: 8px 20px 5px;
+		font-size: 20px;
+	}
+
+	/* ---------- done ---------- */
+	.buy.done {
+		filter: drop-shadow(-9px 7px 0 var(--grass-deep));
+	}
+
+	.buy.done::before {
+		background: var(--grass-bg);
+	}
+
+	.buy.done h2 {
+		color: #fff;
+		text-shadow: -3px 2px 0 var(--grass-deep);
+		font-size: 32px;
+	}
+
+	.buy.done p {
+		color: var(--grass-deep);
+	}
+
+	.balance-line strong {
+		font-size: 26px;
+	}
+
+	/* stacked on narrow windows: photo on top, smaller */
+	@media (max-width: 820px) {
+		.layout {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.media {
+			width: min(100%, 300px);
+		}
+	}
+</style>
