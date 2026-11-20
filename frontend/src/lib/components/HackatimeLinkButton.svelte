@@ -14,7 +14,8 @@
 	let {
 		linked = $bindable(false),
 		label = 'Link Hackatime',
-		linkedLabel = 'Hackatime linked',
+		// "account", so it doesn't read as this project being linked
+		linkedLabel = 'Hackatime account linked',
 		inline = false,
 	}: Props = $props();
 
@@ -87,20 +88,20 @@
 	});
 </script>
 
-{#if inline && status === 'linked'}
-	<span class="done">{linkedLabel}</span>
+<!-- Once linked it's plain text, not a disabled button: the theme greys
+     disabled buttons out, which left light tan on the tan window. -->
+{#if status === 'linked'}
+	<span class="done" class:inline>{linkedLabel}</span>
 {:else}
 	<button
 		type="button"
-		class="tk-plain"
+		class="tk-plain link"
 		class:inline
 		onclick={handleClick}
-		disabled={status === 'loading' || status === 'linked'}
+		disabled={status === 'loading'}
 	>
 		{#if status === 'loading'}
 			Checking Hackatime…
-		{:else if status === 'linked'}
-			{linkedLabel}
 		{:else if linking}
 			Waiting… finish linking in the new tab
 		{:else if status === 'invalid'}
@@ -112,18 +113,35 @@
 {/if}
 
 <style>
-	/* sits in a sentence like a link */
-	.inline {
-		display: inline;
-		padding: 0;
-		margin: 0;
-		font: inherit;
+	/* .tk-plain's light tan accent barely shows on the window's tan, so this
+	   uses the body brown. button.link outranks the theme's `.tk .tk-plain`. */
+	button.link {
 		color: var(--ink);
-		text-decoration: underline;
 		text-underline-offset: 3px;
+	}
+
+	/* while it checks, a softer brown instead of the theme's greyed-out look */
+	button.link:disabled {
+		color: var(--ink-soft);
+		opacity: 1;
+		filter: none;
 	}
 
 	.done {
 		color: var(--ink);
+		font-style: italic;
+	}
+
+	/* sits in a sentence like a link */
+	button.inline {
+		display: inline;
+		padding: 0;
+		margin: 0;
+		font: inherit;
+		text-decoration: underline;
+	}
+
+	.done.inline {
+		font-style: inherit;
 	}
 </style>
