@@ -72,10 +72,12 @@
 	}}
 	onclick={onBackdropClick}
 >
-	<div class="body">
-		{#if onclose}
-			<button type="button" class="close" onclick={onclose} aria-label="Close">x</button>
-		{/if}
+	<!-- the x sits in the frame's corner, outside the scrolling part, so it
+	     stays put and the scrollbar can start below it -->
+	{#if onclose}
+		<button type="button" class="close" onclick={onclose} aria-label="Close">x</button>
+	{/if}
+	<div class="body" class:closable={!!onclose}>
 		{@render children()}
 	</div>
 </dialog>
@@ -143,37 +145,52 @@
 		width: min(640px, 92vw);
 	}
 
+	/* The scrolling part. Its corners are rounded and its top and bottom 28px
+	   fade out, so content scrolling past the edge softens away instead of
+	   being sliced off flat (half-cut headings, square-cut tiles). It's kept
+	   8px off the frame's right edge with a thin scrollbar, so the scrollbar
+	   has its own lane beside the x instead of sitting on the drawn border. */
 	.body {
 		position: relative;
 		max-height: calc(90svh - 36px);
 		overflow-y: auto;
-		/* the left side is a little tighter than the right, which also holds the x */
-		padding: clamp(8px, 1.5vw, 20px) clamp(24px, 5vw, 64px) clamp(24px, 4vw, 48px) clamp(16px, 3vw, 40px);
+		scrollbar-width: thin;
+		margin-right: 8px;
+		border-radius: 14px;
+		--fade: 28px;
+		mask-image: linear-gradient(
+			to bottom,
+			transparent 0,
+			#000 var(--fade),
+			#000 calc(100% - var(--fade)),
+			transparent 100%
+		);
+		/* the left side is a little tighter than the right */
+		padding: clamp(8px, 1.5vw, 20px) clamp(16px, 4vw, 56px) clamp(24px, 4vw, 48px) clamp(16px, 3vw, 40px);
 	}
 
-	/* The x hugs the top; the heading sits back where it was before the top
-	   padding shrank, with a tighter gap to the text under it. */
+	/* The heading sits a little way down, with a tighter gap to the text
+	   under it. In a window with an x it stops short of the x. */
 	.body :global(h1) {
 		margin-top: clamp(16px, 2.5vw, 28px);
 		margin-bottom: 0.45em;
-		/* Sits beside the floated x instead of wrapping around it, so on a
-		   narrow screen its white outline copy wraps at the same place. */
-		display: flow-root;
+	}
+
+	.body.closable :global(h1:first-child) {
+		margin-right: 76px;
 	}
 
 	/* close.webp is a drawn square with a little transparent margin, at 2x the
-	   button's 72px. The x is
-	   a plain letter because Taiyaki has no × symbol. z-index keeps it above
-	   the heading, whose white-fill filter puts it on its own layer. */
+	   button's 72px. The x is a plain letter because Taiyaki has no × symbol.
+	   It's pinned to the frame's top right, level with the heading, above the
+	   scrolling part (whose fade would otherwise wash it out), and just left
+	   of the scrollbar's lane (8px margin + a thin scrollbar + a gap). */
 	.tk-window .close {
-		position: sticky;
-		top: 0;
-		z-index: 1;
-		float: right;
-		/* pulled out of the body's side padding, toward the frame's edge */
-		margin-right: calc(16px - clamp(24px, 5vw, 64px));
-		/* level with the heading, which starts this far down */
-		margin-top: clamp(16px, 2.5vw, 28px);
+		position: absolute;
+		top: clamp(14px, 2.2vw, 24px);
+		right: 30px;
+		z-index: 2;
+		margin: 0;
 		width: 72px;
 		height: 72px;
 		padding: 0 0 6px;
