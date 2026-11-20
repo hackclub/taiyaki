@@ -592,6 +592,14 @@ a.tk-tile:hover { transform: translate(3px, -3px); }
   border-radius: 8px 6px 7px 9px / 7px 9px 6px 8px;
 }
 
+/* product photos (shop items) show whole instead of being cropped to fill
+   the box, with a little room around them on the pale background */
+.tk-tile-cover--whole {
+  object-fit: contain;
+  padding: 10px;
+  box-sizing: border-box;
+}
+
 .tk-tile-body { padding: 20px 20px 18px; }
 
 .tk-tile-body h3 { margin-bottom: 6px; }
