@@ -116,7 +116,7 @@
 				class:unavailable={!item.isActive}
 			>
 				{#if item.imageUrl}
-					<img src={item.imageUrl} alt="" class="tk-tile-cover" />
+					<img src={item.imageUrl} alt="" class="tk-tile-cover tk-tile-cover--whole" />
 				{/if}
 				<div class="tk-tile-body">
 					<h3>{item.name}</h3>
