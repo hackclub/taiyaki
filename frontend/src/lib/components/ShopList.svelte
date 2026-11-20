@@ -85,11 +85,12 @@
 </script>
 
 <section class="hero">
-	<div class="title">
-		<h1>Shop</h1>
-		<p class="balance">you've got {balance ?? '…'} beans!</p>
-	</div>
-	<p class="tk-onSky">Spend your approved hours on prizes.</p>
+	<h1>Shop</h1>
+	<!-- the bean count lives under the heading, well away from the window's x -->
+	<p class="tk-onSky">
+		Spend your approved hours on prizes. You've got <strong class="beans">{balance ?? '…'}</strong>
+		beans!
+	</p>
 </section>
 
 {#if !shopOpen}
@@ -159,22 +160,8 @@
 		margin-bottom: 8px;
 	}
 
-	/* the heading on the left, the balance as plain text on the right */
-	.title {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 16px;
-		flex-wrap: wrap;
-	}
-
-	/* kept clear of the window's x, which is pinned to the frame's top right
-	   (it covers the last ~100px of the frame; the content already stops
-	   10–60px short of that, depending on the window's width) */
-	.balance {
-		margin: 0 90px 0 0;
-		font-size: 26px;
-		color: var(--text-accent);
+	.beans {
+		font-size: 1.15em;
 	}
 
 	.unavailable {
