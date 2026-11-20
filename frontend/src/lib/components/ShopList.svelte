@@ -168,9 +168,11 @@
 		flex-wrap: wrap;
 	}
 
-	/* kept clear of the window's x on the right */
+	/* kept clear of the window's x, which is pinned to the frame's top right
+	   (it covers the last ~100px of the frame; the content already stops
+	   10–60px short of that, depending on the window's width) */
 	.balance {
-		margin: 0 32px 0 0;
+		margin: 0 90px 0 0;
 		font-size: 26px;
 		color: var(--text-accent);
 	}
