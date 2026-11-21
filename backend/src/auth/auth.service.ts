@@ -911,7 +911,7 @@ export class AuthService {
       currentStreak: decayedStreak,
       hasAddress,
       slackDisplayName,
-      // their Slack picture, for the sign and the profile window
+      // their Slack picture, for the profile window
       avatarUrl: slackAvatarUrl(session.user.slackUserId),
       agedOut,
     };

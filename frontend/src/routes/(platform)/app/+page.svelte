@@ -154,13 +154,6 @@
 			.catch(() => {});
 	});
 
-	// Your Slack picture goes in the photo frame on the sign, over the drawn
-	// cat. If it won't load, the cat stays.
-	let signPfpFailed = $state<string | null>(null);
-	const signPfp = $derived(
-		$userStore.avatarUrl && $userStore.avatarUrl !== signPfpFailed ? $userStore.avatarUrl : null,
-	);
-
 	async function logout() {
 		await api.POST('/api/user/auth/logout');
 		window.location.href = '/';
@@ -200,16 +193,6 @@
 			</button>
 			<div class="sign-art">
 				<enhanced:img src={sign} sizes={SCENE_SIZES} alt="" />
-				{#if signPfp}
-					<img
-						class="sign-pfp"
-						src={signPfp}
-						alt=""
-						decoding="async"
-						referrerpolicy="no-referrer"
-						onerror={() => (signPfpFailed = signPfp)}
-					/>
-				{/if}
 				<!-- written on the sign: the name above the fish, the balance to its left -->
 				<p class="sign-name" style:--name-len={Math.max($userStore.userName.length, 1)}>{$userStore.userName}</p>
 				{#if balance !== null}
@@ -430,21 +413,6 @@
 		top: 53%;
 		transform: translateY(-50%);
 		font-size: 1.5cqw;
-	}
-
-	/* Your Slack picture in the photo frame drawn on the sign, covering the
-	   cat drawn there. The frame's inside is about x 1683–1781, y 462–579 of
-	   1920×1080, and the frame leans about 2° anticlockwise, so the picture
-	   leans with it. (Under .sign-art so it outranks the scene art's
-	   full-size .layer img rule.) */
-	.sign-art .sign-pfp {
-		position: absolute;
-		left: 87.656%;
-		top: 42.778%;
-		width: 5.104%;
-		height: 10.833%;
-		object-fit: cover;
-		transform: rotate(-2deg);
 	}
 
 	.spot {
