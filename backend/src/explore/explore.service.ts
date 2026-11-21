@@ -11,19 +11,27 @@ import {
 export const EXPLORE_PAGE_SIZE = 20;
 
 /**
- * Explore only shows projects that have shipped: at least one submission
- * approved by review. That's stricter than the public project page and devlog
- * timeline (ProjectsService.getPublicProject, DevlogsService.listPublic),
- * which open up at the first submission. Fraud-failed, deleted and banned
- * users' projects are left out too.
+ * Projects explore can show anything from: not deleted, a fraud check that
+ * hasn't failed, and an author who isn't banned. The devlog feed uses this as
+ * is, so every devlog shows, shipped or not.
  */
-const VISIBLE_PROJECT: Prisma.ProjectWhereInput = {
+const LIVE_PROJECT: Prisma.ProjectWhereInput = {
   deletedAt: null,
-  submissions: { some: { approvalStatus: 'approved' } },
   // joeFraudPassed is null (not reviewed yet) or true; a plain NOT false
   // would also drop the nulls in SQL
   OR: [{ joeFraudPassed: null }, { joeFraudPassed: true }],
   user: { banned: false },
+};
+
+/**
+ * The projects tab only lists projects that have shipped: at least one
+ * submission approved by review. That's stricter than the public project page
+ * and devlog timeline (ProjectsService.getPublicProject,
+ * DevlogsService.listPublic), which open up at the first submission.
+ */
+const SHIPPED_PROJECT: Prisma.ProjectWhereInput = {
+  ...LIVE_PROJECT,
+  submissions: { some: { approvalStatus: 'approved' } },
 };
 
 @Injectable()
@@ -57,10 +65,14 @@ export class ExploreService {
     });
   }
 
-  /** Newest devlogs across every visible project. */
+  /**
+   * Newest devlogs across every live project, including ones that haven't
+   * been submitted yet. Drafts have no public page, so `project.hasPage` says
+   * whether the feed can link to it.
+   */
   async devlogs(cursor?: number) {
     const rows = await this.prisma.devlog.findMany({
-      where: { deletedAt: null, project: VISIBLE_PROJECT },
+      where: { deletedAt: null, project: LIVE_PROJECT },
       orderBy: [{ createdAt: 'desc' }, { devlogId: 'desc' }],
       take: EXPLORE_PAGE_SIZE + 1,
       ...(cursor ? { cursor: { devlogId: cursor }, skip: 1 } : {}),
@@ -72,7 +84,12 @@ export class ExploreService {
         videoUrl: true,
         createdAt: true,
         project: {
-          select: { projectId: true, projectTitle: true, screenshotUrl: true },
+          select: {
+            projectId: true,
+            projectTitle: true,
+            screenshotUrl: true,
+            _count: { select: { submissions: true } },
+          },
         },
         user: {
           select: {
@@ -90,22 +107,33 @@ export class ExploreService {
     return {
       // Tracked hours are left out on purpose: they're never public
       // (docs/data-scoping.md).
-      items: page.map(({ mediaUrl, user, imageUrls, ...devlog }) => ({
-        ...devlog,
-        // older devlogs kept their one screenshot in mediaUrl
-        imageUrls:
-          imageUrls.length > 0 ? imageUrls : mediaUrl ? [mediaUrl] : [],
-        author: author(user),
-      })),
+      items: page.map(
+        ({
+          mediaUrl,
+          user,
+          imageUrls,
+          project: { _count, ...project },
+          ...devlog
+        }) => ({
+          ...devlog,
+          // older devlogs kept their one screenshot in mediaUrl
+          imageUrls:
+            imageUrls.length > 0 ? imageUrls : mediaUrl ? [mediaUrl] : [],
+          // the public page opens at the first submission (fraud-failed
+          // projects are already filtered out above)
+          project: { ...project, hasPage: _count.submissions > 0 },
+          author: author(user),
+        }),
+      ),
       nextCursor:
         rows.length > EXPLORE_PAGE_SIZE ? page[page.length - 1].devlogId : null,
     };
   }
 
-  /** Visible projects, newest first. */
+  /** Shipped projects, newest first. */
   async projects(cursor?: number) {
     const rows = await this.prisma.project.findMany({
-      where: VISIBLE_PROJECT,
+      where: SHIPPED_PROJECT,
       orderBy: [{ createdAt: 'desc' }, { projectId: 'desc' }],
       take: EXPLORE_PAGE_SIZE + 1,
       ...(cursor ? { cursor: { projectId: cursor }, skip: 1 } : {}),

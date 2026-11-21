@@ -20,7 +20,7 @@ backend/src/
 ├── user/                        # User profile service
 ├── projects/                    # Project CRUD & submission creation
 ├── devlogs/                     # Per-project progress posts (devlogs)
-├── explore/                     # Feeds of everyone's shipped projects and devlogs
+├── explore/                     # Feeds of everyone's devlogs and shipped projects
 ├── reviewer/                    # Submission review queue & actions
 ├── admin/                       # Admin dashboard operations
 ├── shop/                        # Shop, items, variants, transactions
@@ -155,11 +155,13 @@ Feeds for the dashboard's explore window: what everyone else is making. Signed-i
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
-| GET | `/api/explore/devlogs?cursor=` | User | Newest devlogs across visible projects, 20 per page, with the project (id, title, screenshot) and author |
-| GET | `/api/explore/projects?cursor=` | User | Visible projects, newest first, 20 per page, with devlog count and author |
+| GET | `/api/explore/devlogs?cursor=` | User | Newest devlogs across every live project, shipped or not, 20 per page, with the project (id, title, screenshot, `hasPage`) and author |
+| GET | `/api/explore/projects?cursor=` | User | Shipped projects, newest first, 20 per page, with devlog count and author |
 
 **Key logic:**
-- Only shipped projects: live, with at least one **approved** submission, and a fraud check that hasn't failed (`joeFraudPassed` null or true). Banned users' projects are left out too. This is stricter than the public project page, which opens up at the first submission (pending or not).
+- Both feeds leave out deleted projects, projects whose fraud check failed (`joeFraudPassed` false; null or true is fine) and banned users' projects.
+- **Devlogs:** every devlog on those projects shows, including projects that haven't been submitted yet. `project.hasPage` is true once the project has a submission, which is when its public page opens. The feed only links the project name when it's true, since drafts have no page.
+- **Projects:** only shipped projects, with at least one **approved** submission. This is stricter than the public project page, which opens up at the first submission (pending or not).
 - Only fields the public project page already shows, and devlogs leave out `hackatimeHours`. Explore is signed-in only, unlike the public page, which never falls back to a first name.
 - Each author is shown by their display name (see **Display names** under Auth): the one they set, else Slack, else first name.
 - Cursor pagination: pass the last page's `nextCursor` (a devlog or project id); it's `null` on the last page.
