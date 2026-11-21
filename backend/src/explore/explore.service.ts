@@ -1,7 +1,15 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma.service';
 import { SlackService } from '../slack/slack.service';
+import { Role } from '../auth/enums/role.enum';
+import { hasRole } from '../auth/roles.util';
+import { REACTION_KINDS, type ReactionKind } from './devlog-social';
 import { slackAvatarUrl } from '../user/avatar';
 import {
   firstNameOrNull,
@@ -34,6 +42,15 @@ const SHIPPED_PROJECT: Prisma.ProjectWhereInput = {
   ...LIVE_PROJECT,
   submissions: { some: { approvalStatus: 'approved' } },
 };
+
+/** Comments that show: not deleted, and not by someone who's since been banned. */
+const VISIBLE_COMMENT: Prisma.DevlogCommentWhereInput = {
+  deletedAt: null,
+  user: { banned: false },
+};
+
+/** Who can delete anyone's comment (everyone can delete their own). */
+const MODERATORS = [Role.Admin, Role.Reviewer];
 
 @Injectable()
 export class ExploreService {
@@ -78,7 +95,7 @@ export class ExploreService {
    * been submitted yet. Drafts have no public page, so `project.hasPage` says
    * whether the feed can link to it.
    */
-  async devlogs(cursor?: number) {
+  async devlogs(userId: number, cursor?: number) {
     const rows = await this.prisma.devlog.findMany({
       where: { deletedAt: null, project: LIVE_PROJECT },
       orderBy: [{ createdAt: 'desc' }, { devlogId: 'desc' }],
@@ -106,11 +123,20 @@ export class ExploreService {
             displayName: true,
           },
         },
+        _count: {
+          select: { comments: { where: VISIBLE_COMMENT } },
+        },
       },
     });
 
     const page = rows.slice(0, EXPLORE_PAGE_SIZE);
-    const author = await this.authors(page.map((r) => r.user));
+    const [author, reactions] = await Promise.all([
+      this.authors(page.map((r) => r.user)),
+      this.reactionsFor(
+        page.map((r) => r.devlogId),
+        userId,
+      ),
+    ]);
 
     return {
       // Tracked hours are left out on purpose: they're never public
@@ -120,6 +146,7 @@ export class ExploreService {
           mediaUrl,
           user,
           imageUrls,
+          _count: devlogCount,
           project: { _count, ...project },
           ...devlog
         }) => ({
@@ -131,6 +158,8 @@ export class ExploreService {
           // projects are already filtered out above)
           project: { ...project, hasPage: _count.submissions > 0 },
           author: author(user),
+          reactions: reactions(devlog.devlogId),
+          commentCount: devlogCount.comments,
         }),
       ),
       nextCursor:
@@ -179,5 +208,148 @@ export class ExploreService {
           ? page[page.length - 1].projectId
           : null,
     };
+  }
+
+  // ---- Reactions and comments ----------------------------------------------
+
+  /**
+   * Reaction counts for these devlogs, with which ones `userId` added. Returns
+   * a lookup giving every kind in display order, so zeros show too.
+   */
+  private async reactionsFor(devlogIds: number[], userId: number) {
+    if (devlogIds.length === 0) return () => this.emptyReactions();
+    const [counts, mine] = await Promise.all([
+      this.prisma.devlogReaction.groupBy({
+        by: ['devlogId', 'kind'],
+        where: { devlogId: { in: devlogIds } },
+        _count: { _all: true },
+      }),
+      this.prisma.devlogReaction.findMany({
+        where: { devlogId: { in: devlogIds }, userId },
+        select: { devlogId: true, kind: true },
+      }),
+    ]);
+    const count = new Map(
+      counts.map((c) => [`${c.devlogId}:${c.kind}`, c._count._all]),
+    );
+    const own = new Set(mine.map((m) => `${m.devlogId}:${m.kind}`));
+    return (devlogId: number) =>
+      REACTION_KINDS.map((kind) => ({
+        kind,
+        count: count.get(`${devlogId}:${kind}`) ?? 0,
+        mine: own.has(`${devlogId}:${kind}`),
+      }));
+  }
+
+  private emptyReactions() {
+    return REACTION_KINDS.map((kind) => ({ kind, count: 0, mine: false }));
+  }
+
+  /** A devlog the explore feed shows, or 404 (deleted, or its project is hidden). */
+  private async visibleDevlog(devlogId: number) {
+    const devlog = await this.prisma.devlog.findFirst({
+      where: { devlogId, deletedAt: null, project: LIVE_PROJECT },
+      select: { devlogId: true },
+    });
+    if (!devlog) throw new NotFoundException('Devlog not found');
+  }
+
+  /** Adds (on) or removes (off) the user's reaction; returns the new counts. */
+  async react(
+    devlogId: number,
+    userId: number,
+    kind: ReactionKind,
+    on: boolean,
+  ) {
+    await this.visibleDevlog(devlogId);
+    if (on) {
+      await this.prisma.devlogReaction.upsert({
+        where: { devlogId_userId_kind: { devlogId, userId, kind } },
+        create: { devlogId, userId, kind },
+        update: {},
+      });
+    } else {
+      await this.prisma.devlogReaction.deleteMany({
+        where: { devlogId, userId, kind },
+      });
+    }
+    const reactions = await this.reactionsFor([devlogId], userId);
+    return { reactions: reactions(devlogId) };
+  }
+
+  /** A devlog's comments, oldest first, each with whether `viewer` can delete it. */
+  async comments(
+    devlogId: number,
+    viewer: { userId: number; roles: string[] },
+  ) {
+    await this.visibleDevlog(devlogId);
+    const rows = await this.prisma.devlogComment.findMany({
+      where: { devlogId, ...VISIBLE_COMMENT },
+      orderBy: [{ createdAt: 'asc' }, { commentId: 'asc' }],
+      take: 200,
+      select: {
+        commentId: true,
+        body: true,
+        createdAt: true,
+        userId: true,
+        user: {
+          select: { slackUserId: true, firstName: true, displayName: true },
+        },
+      },
+    });
+    const author = await this.authors(rows.map((r) => r.user));
+    const moderator = hasRole(viewer.roles, ...MODERATORS);
+    return rows.map(({ userId, user, ...c }) => ({
+      ...c,
+      author: author(user),
+      canDelete: moderator || userId === viewer.userId,
+    }));
+  }
+
+  async addComment(
+    devlogId: number,
+    viewer: { userId: number; roles: string[] },
+    body: string,
+  ) {
+    const text = body.trim();
+    if (!text) throw new BadRequestException('Comment is empty');
+    await this.visibleDevlog(devlogId);
+    const row = await this.prisma.devlogComment.create({
+      data: { devlogId, userId: viewer.userId, body: text },
+      select: {
+        commentId: true,
+        body: true,
+        createdAt: true,
+        user: {
+          select: { slackUserId: true, firstName: true, displayName: true },
+        },
+      },
+    });
+    const { user, ...c } = row;
+    const author = await this.authors([user]);
+    return { ...c, author: author(user), canDelete: true };
+  }
+
+  /** Soft deletes a comment: the author's own, or any for admins and reviewers. */
+  async deleteComment(
+    commentId: number,
+    viewer: { userId: number; roles: string[] },
+  ) {
+    const comment = await this.prisma.devlogComment.findFirst({
+      where: { commentId, deletedAt: null },
+      select: { userId: true },
+    });
+    if (!comment) throw new NotFoundException('Comment not found');
+    if (
+      comment.userId !== viewer.userId &&
+      !hasRole(viewer.roles, ...MODERATORS)
+    ) {
+      throw new ForbiddenException('You can only delete your own comments');
+    }
+    await this.prisma.devlogComment.update({
+      where: { commentId },
+      data: { deletedAt: new Date(), deletedBy: viewer.userId },
+    });
+    return { success: true };
   }
 }

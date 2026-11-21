@@ -35,6 +35,44 @@ export class ExploreAuthor {
   avatarUrl: string | null;
 }
 
+/** One kind of reaction on a devlog: how many, and whether you added it. */
+export class ExploreReaction {
+  @ApiProperty({ enum: ['heart', 'fire', 'eyes', 'sparkles', 'fish'] })
+  kind: string;
+
+  @ApiProperty()
+  count: number;
+
+  @ApiProperty({ description: 'Whether the signed-in user added this one' })
+  mine: boolean;
+}
+
+/** The reaction counts after adding or removing one. */
+export class ExploreReactionsResponse {
+  @ApiProperty({ type: [ExploreReaction] })
+  reactions: ExploreReaction[];
+}
+
+export class ExploreComment {
+  @ApiProperty()
+  commentId: number;
+
+  @ApiProperty()
+  body: string;
+
+  @ApiProperty()
+  createdAt: Date;
+
+  @ApiProperty({ type: () => ExploreAuthor })
+  author: ExploreAuthor;
+
+  @ApiProperty({
+    description:
+      'Whether the signed-in user can delete it: their own, or any if they are an admin or reviewer',
+  })
+  canDelete: boolean;
+}
+
 export class ExploreDevlog {
   @ApiProperty()
   devlogId: number;
@@ -56,6 +94,15 @@ export class ExploreDevlog {
 
   @ApiProperty({ type: ExploreAuthor })
   author: ExploreAuthor;
+
+  @ApiProperty({
+    type: [ExploreReaction],
+    description: 'Every reaction kind, in display order, even at 0',
+  })
+  reactions: ExploreReaction[];
+
+  @ApiProperty()
+  commentCount: number;
 }
 
 export class ExploreDevlogPage {

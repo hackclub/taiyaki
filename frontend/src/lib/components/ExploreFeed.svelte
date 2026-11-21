@@ -20,6 +20,7 @@
 	import { api } from '#lib/api/index.ts';
 	import Markdown from './announcements/Markdown.svelte';
 	import Avatar from './Avatar.svelte';
+	import DevlogSocial from './DevlogSocial.svelte';
 
 	// What everyone else is making: newest devlogs, or a tab to scroll through
 	// projects instead. Every devlog shows, shipped or not; the projects tab
@@ -115,7 +116,7 @@
 				<!-- who posted it on the left; the project as the card's heading,
 				     then their name and when -->
 				<header class="head">
-					<Avatar src={devlog.author.avatarUrl} size="52px" />
+					<Avatar src={devlog.author.avatarUrl} size="34px" />
 					<div class="head-text">
 						<h2 class="project">
 							<!-- a project that hasn't been submitted yet has no public page to open -->
@@ -153,6 +154,11 @@
 					<!-- svelte-ignore a11y_media_has_caption -->
 					<video src={devlog.videoUrl} controls playsinline preload="metadata"></video>
 				{/if}
+				<DevlogSocial
+					devlogId={devlog.devlogId}
+					bind:reactions={devlog.reactions}
+					bind:commentCount={devlog.commentCount}
+				/>
 			</li>
 		{/each}
 	</ol>
@@ -239,27 +245,46 @@
 		color: var(--sky-pale);
 	}
 
+	/* Compact cards, so several devlogs fit on screen at once: a small
+	   header, the text, small pictures, then reactions and comments. */
+	.tk-card.devlog {
+		padding: 14px 18px 12px;
+	}
+
 	.head {
 		display: flex;
 		align-items: center;
-		gap: 14px;
-		margin-bottom: 16px;
+		gap: 10px;
+		margin-bottom: 8px;
 	}
 
 	.head-text {
 		min-width: 0;
 	}
 
-	/* The project, as the card's heading: bigger than the text and in the
-	   caramel brown, so it doesn't read as the first line of the devlog.
-	   Not the theme's h2 (page sized, in the window's pale tan). */
+	/* The project, as the card's heading: a little bigger than the text and
+	   in the caramel brown, so it doesn't read as the first line of the
+	   devlog. Not the theme's h2 (page sized, in the window's pale tan). */
 	.tk-card .project {
-		margin: 0 0 4px;
-		/* 32px, down to about 25px on a phone */
-		font-size: clamp(24px, 3vw + 14px, 32px);
-		line-height: 1.1;
+		margin: 0 0 1px;
+		font-size: clamp(18px, 1vw + 14px, 22px);
+		line-height: 1.15;
 		color: #b5762f;
 		overflow-wrap: anywhere;
+	}
+
+	/* the devlog itself, a size down from the theme's body text */
+	.body {
+		font-size: 17px;
+		line-height: 1.45;
+	}
+
+	.body :global(p) {
+		margin: 0 0 0.5em;
+	}
+
+	.body :global(p:last-child) {
+		margin-bottom: 0;
 	}
 
 	.tk-card .project a {
@@ -277,9 +302,9 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		gap: 4px 8px;
+		gap: 2px 6px;
 		margin: 0;
-		font-size: 17px;
+		font-size: 14px;
 	}
 
 	.by-word {
@@ -293,7 +318,8 @@
 	.author {
 		--box-fill: #fdebc9;
 		color: #6b4a22;
-		font-size: 18px;
+		font-size: 14px;
+		padding: 2px 8px 0;
 		font-style: normal;
 		white-space: normal;
 		overflow-wrap: anywhere;
@@ -311,17 +337,16 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: 22px;
+		gap: 16px;
 	}
 
-
+	/* pictures as a row of small thumbnails (click for the full size) */
 	.gallery {
 		list-style: none;
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 14px;
-		max-width: 640px;
-		margin: 12px 0 0;
+		grid-template-columns: repeat(auto-fill, minmax(120px, 150px));
+		gap: 8px;
+		margin: 10px 0 0;
 		padding: 0;
 	}
 
@@ -332,8 +357,9 @@
 	.gallery img {
 		display: block;
 		width: 100%;
-		aspect-ratio: 16 / 10;
+		aspect-ratio: 4 / 3;
 		object-fit: cover;
+		border-radius: 8px 6px 7px 9px / 7px 9px 6px 8px;
 	}
 
 	.gallery.single {
@@ -342,17 +368,18 @@
 
 	.gallery.single img {
 		width: auto;
-		max-width: 100%;
-		max-height: 360px;
+		max-width: min(100%, 300px);
+		max-height: 170px;
 		aspect-ratio: auto;
 	}
 
 	video {
 		display: block;
-		max-width: min(100%, 640px);
-		max-height: 360px;
-		margin: 14px 0 0;
+		max-width: min(100%, 320px);
+		max-height: 180px;
+		margin: 10px 0 0;
 		background: #000;
+		border-radius: 8px;
 	}
 
 	.tags {
