@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma.service';
 import { SlackService } from '../slack/slack.service';
+import { slackAvatarUrl } from '../user/avatar';
 import {
   firstNameOrNull,
   resolveDisplayName,
@@ -44,15 +45,21 @@ export class ExploreService {
   /**
    * Each author is shown by the display name they set in their profile, else
    * their Slack display name, else their first name when Slack can't tell us
-   * (no linked Slack, or no SLACK_BOT_TOKEN). See user/display-name.ts.
+   * (no linked Slack, or no SLACK_BOT_TOKEN). See user/display-name.ts. Their
+   * picture is their Slack one, via Cachet (user/avatar.ts).
    */
-  private async authorNames(
+  private async authors(
     users: {
       slackUserId: string | null;
       firstName: string | null;
       displayName: string | null;
     }[],
-  ): Promise<(u: (typeof users)[number]) => { displayName: string | null }> {
+  ): Promise<
+    (u: (typeof users)[number]) => {
+      displayName: string | null;
+      avatarUrl: string | null;
+    }
+  > {
     const slackNames = await this.slack.getDisplayNames(
       slackIdsNeedingNames(users),
     );
@@ -62,6 +69,7 @@ export class ExploreService {
         slackNames,
         firstNameOrNull(u.firstName),
       ),
+      avatarUrl: slackAvatarUrl(u.slackUserId),
     });
   }
 
@@ -102,7 +110,7 @@ export class ExploreService {
     });
 
     const page = rows.slice(0, EXPLORE_PAGE_SIZE);
-    const author = await this.authorNames(page.map((r) => r.user));
+    const author = await this.authors(page.map((r) => r.user));
 
     return {
       // Tracked hours are left out on purpose: they're never public
@@ -158,7 +166,7 @@ export class ExploreService {
     });
 
     const page = rows.slice(0, EXPLORE_PAGE_SIZE);
-    const author = await this.authorNames(page.map((r) => r.user));
+    const author = await this.authors(page.map((r) => r.user));
 
     return {
       items: page.map(({ user, _count, ...project }) => ({

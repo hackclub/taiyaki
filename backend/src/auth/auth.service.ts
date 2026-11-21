@@ -18,6 +18,7 @@ import {
   resolveDisplayName,
   slackIdsNeedingNames,
 } from '../user/display-name';
+import { slackAvatarUrl } from '../user/avatar';
 import { Role } from './enums/role.enum';
 
 import { createHmac } from 'crypto';
@@ -910,6 +911,8 @@ export class AuthService {
       currentStreak: decayedStreak,
       hasAddress,
       slackDisplayName,
+      // their Slack picture, for the sign and the profile window
+      avatarUrl: slackAvatarUrl(session.user.slackUserId),
       agedOut,
     };
   }

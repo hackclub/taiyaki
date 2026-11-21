@@ -3123,6 +3123,8 @@ export interface components {
         };
         ExploreAuthor: {
             displayName?: string | null;
+            /** @description Their Slack profile picture via Cachet; null when they have no linked Slack */
+            avatarUrl?: string | null;
         };
         ExploreDevlog: {
             devlogId: number;
