@@ -11,6 +11,8 @@ import { IsCdnUrl } from '../../uploads/cdn-url.validator';
 
 export const MAX_DEVLOG_IMAGES = 4;
 
+// A devlog needs at least one of imageUrls or videoUrl; DevlogsService.create
+// checks that, since it spans two fields.
 export class CreateDevlogDto {
   // The service trims and rejects whitespace-only content.
   @ApiProperty({
@@ -24,7 +26,7 @@ export class CreateDevlogDto {
   content: string;
 
   @ApiPropertyOptional({
-    description: `Up to ${MAX_DEVLOG_IMAGES} screenshots (Hack Club CDN only)`,
+    description: `Up to ${MAX_DEVLOG_IMAGES} screenshots (Hack Club CDN only). A devlog needs at least one screenshot or a clip.`,
     type: [String],
     maxItems: MAX_DEVLOG_IMAGES,
   })
@@ -35,7 +37,8 @@ export class CreateDevlogDto {
   imageUrls?: string[];
 
   @ApiPropertyOptional({
-    description: 'A short clip (Hack Club CDN only)',
+    description:
+      'A short clip (Hack Club CDN only). A devlog needs at least one screenshot or a clip.',
   })
   @IsOptional()
   @IsCdnUrl()

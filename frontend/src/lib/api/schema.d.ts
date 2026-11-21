@@ -3106,9 +3106,9 @@ export interface components {
         CreateDevlogDto: {
             /** @description What changed since the last devlog */
             content: string;
-            /** @description Up to 4 screenshots (Hack Club CDN only) */
+            /** @description Up to 4 screenshots (Hack Club CDN only). A devlog needs at least one screenshot or a clip. */
             imageUrls?: string[];
-            /** @description A short clip (Hack Club CDN only) */
+            /** @description A short clip (Hack Club CDN only). A devlog needs at least one screenshot or a clip. */
             videoUrl?: string;
         };
         DeleteDevlogResponse: {
