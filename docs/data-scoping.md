@@ -148,6 +148,7 @@ Admins have **full access** to all data.
 | Ban state | `User.banned`, `User.bannedReason`, `User.bannedAt` |
 | Admin comments | Read/write on users and projects |
 | Submission audit logs | Full history: who reviewed, what changed, before/after values |
+| Devlogs | Every devlog, soft-deleted ones and those on deleted projects included, with tracked hours and the author's name, email and Slack ID (`/api/admin/devlogs`, Admin only) |
 | Hackatime access tokens | Stored but not returned in API responses |
 
 ### Admin-specific Prisma include
@@ -202,7 +203,7 @@ const projectAdminInclude = {
 | Hours justification | No | No | Read/write | Read/write |
 | Audit logs | No | No | No | Yes |
 | Own projects/submissions | — | Yes | — | — |
-| Devlogs | Content/screenshots/clip/date on shipped projects (no hours) | Own, with hours; others' in explore (every project that isn't deleted, fraud-failed or a banned user's, shipped or not; no hours) | — | — |
+| Devlogs | Content/screenshots/clip/date on shipped projects (no hours) | Own, with hours; others' in explore (every project that isn't deleted, fraud-failed or a banned user's, shipped or not; no hours) | — | All, including deleted, with hours and author email (`/api/admin/devlogs`) |
 | Other projects (shipped, not fraud) | Title/desc/links/screenshot only | No | Queue only | Yes |
 | All projects/submissions | No | No | Queue only | Yes |
 
