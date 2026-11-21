@@ -669,6 +669,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/devlogs/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Devlog counts, media, pace and top posters */
+        get: operations["DevlogsAdminController_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/devlogs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every devlog, filtered and paginated */
+        get: operations["DevlogsAdminController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/explore/devlogs": {
         parameters: {
             query?: never;
@@ -3113,6 +3147,131 @@ export interface components {
         };
         DeleteDevlogResponse: {
             success: boolean;
+        };
+        AdminDevlogCoverage: {
+            /** @description Projects that are not deleted */
+            liveProjects: number;
+            /** @description Of those, how many have at least one devlog */
+            withDevlog: number;
+            /** @description Live projects with at least one submission */
+            submittedProjects: number;
+            /** @description Of those, how many have at least one devlog */
+            submittedWithDevlog: number;
+        };
+        AdminDevlogDailyEntry: {
+            /** @description Eastern-time date, YYYY-MM-DD */
+            date: string;
+            count: number;
+        };
+        AdminDevlogTopAuthor: {
+            userId: number;
+            /** @description Display name the user set in their profile */
+            displayName: string | null;
+            /** @description First and last name from Hack Club Auth */
+            fullName: string;
+            email: string;
+            avatarUrl: string | null;
+            count: number;
+            /** Format: date-time */
+            lastPostedAt: string;
+        };
+        AdminDevlogTopProject: {
+            projectId: number;
+            projectTitle: string;
+            ownerUserId: number;
+            ownerName: string;
+            count: number;
+            /** Format: date-time */
+            lastPostedAt: string;
+        };
+        AdminDevlogStatsResponse: {
+            /** @description Rolling window in days; null is all time */
+            days: number | null;
+            /** @description Live devlogs posted in the window (the devlog and its project are not deleted) */
+            totalDevlogs: number;
+            /** @description Devlogs posted in the window that are now deleted, or whose project is */
+            deletedDevlogs: number;
+            /** @description Live devlogs posted in the last 24 hours */
+            last24h: number;
+            /** @description Distinct authors in the window */
+            authorCount: number;
+            /** @description Distinct projects in the window */
+            projectCount: number;
+            avgPerProject: number | null;
+            avgPerAuthor: number | null;
+            /** @description Devlogs with at least one screenshot */
+            withImages: number;
+            /** @description Devlogs with a video clip */
+            withVideo: number;
+            /** @description Devlogs with neither screenshots nor a clip */
+            withoutMedia: number;
+            /** @description Screenshots across all devlogs in the window */
+            imageCount: number;
+            avgWords: number | null;
+            medianWords: number | null;
+            /** @description Median tracked Hackatime hours between a devlog and the previous one on the same project */
+            medianHoursBetween: number | null;
+            /** @description Median days between a devlog and the previous one on the same project */
+            medianDaysBetween: number | null;
+            /** @description All time, regardless of the window */
+            coverage: components["schemas"]["AdminDevlogCoverage"];
+            daily: components["schemas"]["AdminDevlogDailyEntry"][];
+            topAuthors: components["schemas"]["AdminDevlogTopAuthor"][];
+            topProjects: components["schemas"]["AdminDevlogTopProject"][];
+        };
+        AdminDevlogProject: {
+            projectId: number;
+            projectTitle: string;
+            projectType: string;
+            /** Format: date-time */
+            deletedAt: string | null;
+            /** @description Fraud check: null not reviewed, true passed, false failed */
+            joeFraudPassed: boolean | null;
+            permReject: boolean;
+            /** @description Submission count; the public page opens at the first one */
+            submissionCount: number;
+            /** @description Has an approved submission */
+            shipped: boolean;
+        };
+        AdminDevlogAuthor: {
+            userId: number;
+            displayName: string | null;
+            firstName: string;
+            lastName: string;
+            email: string;
+            slackUserId: string | null;
+            avatarUrl: string | null;
+            banned: boolean;
+        };
+        AdminDevlogItem: {
+            devlogId: number;
+            /** @description Markdown */
+            content: string;
+            /** @description Screenshots, in posted order */
+            imageUrls: string[];
+            videoUrl: string | null;
+            /** @description Project's tracked Hackatime hours when this was posted */
+            hackatimeHours: number | null;
+            /** @description Tracked hours since the previous live devlog on the project; null for the first one or when either snapshot is missing */
+            hoursSincePrevious: number | null;
+            /** @description 1-based position in the project's live devlogs; null when hidden */
+            position: number | null;
+            /** @description Live devlogs on the project */
+            projectDevlogCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            deletedAt: string | null;
+            project: components["schemas"]["AdminDevlogProject"];
+            author: components["schemas"]["AdminDevlogAuthor"];
+        };
+        AdminDevlogListResponse: {
+            items: components["schemas"]["AdminDevlogItem"][];
+            total: number;
+            page: number;
+            limit: number;
         };
         ExploreProjectRef: {
             projectId: number;
@@ -6212,6 +6371,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DevlogResponse"][];
+                };
+            };
+        };
+    };
+    DevlogsAdminController_stats: {
+        parameters: {
+            query?: {
+                /** @description Rolling window; 0 or omitted is all time */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDevlogStatsResponse"];
+                };
+            };
+        };
+    };
+    DevlogsAdminController_list: {
+        parameters: {
+            query?: {
+                page?: number;
+                /** @description Page size, at most 100 */
+                limit?: number;
+                /** @description Search content, project title and author name/email/Slack ID; a number also matches devlog, project and user IDs */
+                q?: string;
+                userId?: number;
+                projectId?: number;
+                media?: "any" | "images" | "video" | "none";
+                /** @description live (default): the devlog and its project exist; deleted: either is deleted */
+                status?: "live" | "deleted" | "all";
+                sort?: "newest" | "oldest";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDevlogListResponse"];
                 };
             };
         };
