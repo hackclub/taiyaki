@@ -44,7 +44,7 @@
 				{/if}
 			</p>
 			<div class="body">
-				<Markdown source={devlog.content} />
+				<Markdown source={devlog.content} devlog />
 			</div>
 			{#if devlog.imageUrls.length > 0}
 				<ul class="gallery" class:single={devlog.imageUrls.length === 1}>
@@ -107,10 +107,6 @@
 
 	.meta {
 		margin-bottom: 4px;
-	}
-
-	.body :global(p:last-child) {
-		margin-bottom: 0;
 	}
 
 	.gallery {

@@ -135,7 +135,7 @@ Progress posts the owner writes on a project, shown as a timeline on the project
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
 | GET | `/api/projects/auth/:projectId/devlogs` | Owner | List devlogs, newest first |
-| POST | `/api/projects/auth/:projectId/devlogs` | Owner | Post a devlog (`content`, optional `imageUrls[]` up to 4, optional `videoUrl`) |
+| POST | `/api/projects/auth/:projectId/devlogs` | Owner | Post a devlog (`content`, `imageUrls[]` up to 4 and/or `videoUrl`; at least one screenshot or a clip is required) |
 | DELETE | `/api/projects/auth/:projectId/devlogs/:devlogId` | Owner | Soft-delete a devlog |
 | GET | `/api/projects/:projectId/devlogs` | Public | Timeline for the public project page |
 
@@ -143,6 +143,7 @@ Progress posts the owner writes on a project, shown as a timeline on the project
 - Each devlog snapshots the project's `nowHackatimeHours` into `hackatimeHours` when posted. The frontend shows the difference from the previous devlog as "+Xh"; nothing calls Hackatime at post time.
 - Posting is blocked on deleted and permanently rejected projects. Other users get 403, the same as other project routes.
 - Deletes are soft (`deletedAt`), matching projects, so reviewers and fraud checks can still see history in the DB.
+- Every new devlog needs media: at least one screenshot or a clip, else 400 (`DevlogsService.create`; it spans two fields, so it isn't a DTO decorator). Devlogs posted before the rule may have none and still show as they are.
 - Older devlogs kept one screenshot in `mediaUrl`. That column isn't written any more; responses fold it into `imageUrls` when `imageUrls` is empty, so the API only ever returns `imageUrls` + `videoUrl`.
 - The public list uses the same visibility rule as `GET /api/projects/:id`: drafts (no submissions), fraud-flagged and deleted projects return 404.
 - Responses carry no user fields. The public list also nulls `hackatimeHours`, since tracked hours are never public (see `docs/data-scoping.md`).
