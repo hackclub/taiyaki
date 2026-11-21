@@ -152,7 +152,7 @@
 </script>
 
 <div class="media">
-	<p class="label">Screenshots or a clip (optional)</p>
+	<p class="label">Screenshots or a clip (at least one)</p>
 	<div class="pickers">
 		<!-- The browser's own file button can't be restyled, so the real input is
 		     hidden inside a label that looks like a button (same as FileUpload). -->

@@ -111,13 +111,23 @@ export class DevlogsService {
       throw new BadRequestException('Devlog content is required');
     }
 
+    // Every new devlog shows what changed: at least one screenshot or a
+    // clip. Devlogs posted before this rule keep showing as they are.
+    const imageUrls = dto.imageUrls ?? [];
+    const videoUrl = dto.videoUrl || null;
+    if (imageUrls.length === 0 && !videoUrl) {
+      throw new BadRequestException(
+        'Add at least one screenshot or a clip to your devlog',
+      );
+    }
+
     const devlog = await this.prisma.devlog.create({
       data: {
         projectId,
         userId,
         content,
-        imageUrls: dto.imageUrls ?? [],
-        videoUrl: dto.videoUrl || null,
+        imageUrls,
+        videoUrl,
         hackatimeHours: project.nowHackatimeHours,
       },
       select: DEVLOG_SELECT,
