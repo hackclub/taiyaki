@@ -115,7 +115,7 @@
 				<!-- who posted it on the left; the project as the card's heading,
 				     then their name and when -->
 				<header class="head">
-					<Avatar src={devlog.author.avatarUrl} size="52px" />
+					<Avatar src={devlog.author.avatarUrl} size="60px" />
 					<div class="head-text">
 						<h2 class="project">
 							<!-- a project that hasn't been submitted yet has no public page to open -->
@@ -255,8 +255,8 @@
 	   Not the theme's h2 (page sized, in the window's pale tan). */
 	.tk-card .project {
 		margin: 0 0 4px;
-		/* 32px, down to about 25px on a phone */
-		font-size: clamp(24px, 3vw + 14px, 32px);
+		/* 44px, down to about 31px on a phone */
+		font-size: clamp(30px, 3vw + 20px, 44px);
 		line-height: 1.1;
 		color: #b5762f;
 		overflow-wrap: anywhere;

@@ -86,18 +86,18 @@
 		-webkit-text-stroke: 0.03em currentColor;
 	}
 
-	/* a little under the explore card's project title (32px), over the
-	   20px text */
+	/* well over the 20px text, but still under the explore card's project
+	   title (44px); a little smaller on a phone */
 	.devlog :global(h2) {
-		font-size: 26px;
+		font-size: clamp(28px, 1.5vw + 20px, 36px);
 	}
 
 	.devlog :global(h3) {
-		font-size: 23px;
+		font-size: clamp(25px, 1vw + 19px, 30px);
 	}
 
 	.devlog :global(:is(h4, h5, h6)) {
-		font-size: 21px;
+		font-size: 25px;
 	}
 
 	.devlog :global(:is(h2, h3)) {
