@@ -29,6 +29,11 @@
 			return;
 		}
 		if (uploading) return;
+		// the backend checks this too (DevlogsService.create)
+		if (imageUrls.length === 0 && !videoUrl) {
+			error = 'Add at least one screenshot or a clip of what you made.';
+			return;
+		}
 		posting = true;
 		error = null;
 

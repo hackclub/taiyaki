@@ -112,26 +112,32 @@
 	<ol class="feed">
 		{#each devlogs as devlog (devlog.devlogId)}
 			<li class="tk-card devlog">
-				<p class="tk-row meta">
-					<!-- a project that hasn't been submitted yet has no public page to open -->
-					{#if devlog.project.hasPage}
-						<a
-							href="/app?window=view-project&project={devlog.project.projectId}"
-							onclick={(e) => openProject(e, devlog.project.projectId)}
-							class="project"
-						>
-							{devlog.project.projectTitle}
-						</a>
-					{:else}
-						<span class="project">{devlog.project.projectTitle}</span>
-					{/if}
-					<span class="author">
-						<Avatar src={devlog.author.avatarUrl} size="30px" />
-						by {devlog.author.displayName ?? 'a Taiyaki maker'}
-					</span>
-					<span class="tk-muted">{formatDate(devlog.createdAt)}</span>
-				</p>
-				<div class="body"><Markdown source={devlog.content} /></div>
+				<!-- who posted it on the left; the project as the card's heading,
+				     then their name and when -->
+				<header class="head">
+					<Avatar src={devlog.author.avatarUrl} size="52px" />
+					<div class="head-text">
+						<h2 class="project">
+							<!-- a project that hasn't been submitted yet has no public page to open -->
+							{#if devlog.project.hasPage}
+								<a
+									href="/app?window=view-project&project={devlog.project.projectId}"
+									onclick={(e) => openProject(e, devlog.project.projectId)}
+								>
+									{devlog.project.projectTitle}
+								</a>
+							{:else}
+								{devlog.project.projectTitle}
+							{/if}
+						</h2>
+						<p class="byline">
+							<span class="by-word">by</span>
+							<span class="tk-tag author">{devlog.author.displayName ?? 'a Taiyaki maker'}</span>
+							<span class="tk-muted date">{formatDate(devlog.createdAt)}</span>
+						</p>
+					</div>
+				</header>
+				<div class="body"><Markdown source={devlog.content} devlog /></div>
 				{#if devlog.imageUrls.length > 0}
 					<ul class="gallery" class:single={devlog.imageUrls.length === 1}>
 						{#each devlog.imageUrls as url, n (n)}
@@ -233,15 +239,63 @@
 		color: var(--sky-pale);
 	}
 
-	/* their picture, then "by" and their name */
-	.author {
-		display: inline-flex;
+	.head {
+		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: 14px;
+		margin-bottom: 16px;
+	}
+
+	.head-text {
 		min-width: 0;
-		color: var(--ink);
-		/* display names are capped at 24 characters, but one long word still
-		   shouldn't push the date off the card */
+	}
+
+	/* The project, as the card's heading: bigger than the text and in the
+	   caramel brown, so it doesn't read as the first line of the devlog.
+	   Not the theme's h2 (page sized, in the window's pale tan). */
+	.tk-card .project {
+		margin: 0 0 4px;
+		/* 32px, down to about 25px on a phone */
+		font-size: clamp(24px, 3vw + 14px, 32px);
+		line-height: 1.1;
+		color: #b5762f;
+		overflow-wrap: anywhere;
+	}
+
+	.tk-card .project a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	.tk-card .project a:hover {
+		text-decoration: underline;
+		text-decoration-thickness: 3px;
+		text-underline-offset: 4px;
+	}
+
+	.byline {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 4px 8px;
+		margin: 0;
+		font-size: 17px;
+	}
+
+	.by-word {
+		color: var(--ink-soft);
+	}
+
+	/* the author's name on its own little cream box, upright and in the dark
+	   ink, so it stands apart from the project and the devlog text. Display
+	   names are capped at 24 characters, but one long word still shouldn't
+	   push the date off the card. */
+	.author {
+		--box-fill: #fdebc9;
+		color: #6b4a22;
+		font-size: 18px;
+		font-style: normal;
+		white-space: normal;
 		overflow-wrap: anywhere;
 	}
 
@@ -260,18 +314,6 @@
 		gap: 22px;
 	}
 
-	.meta {
-		margin-bottom: 6px;
-		gap: 6px 14px;
-	}
-
-	.project {
-		font-weight: 700;
-	}
-
-	.body :global(p:last-child) {
-		margin-bottom: 0;
-	}
 
 	.gallery {
 		list-style: none;
