@@ -194,7 +194,8 @@
 </script>
 
 <div class="shop-item">
-	<!-- the title and the way back share one row, beside the window's x -->
+	<!-- the title and the way back share one row. The window has no x here,
+	     since back to shop is the way out. -->
 	<div class="head">
 		<h1>{item ? item.name : 'Shop item'}</h1>
 		<a href="/app?window=shop" class="tk-button tk-button--ghost back" onclick={backToShop}>back to shop</a>
@@ -427,7 +428,7 @@
 		--blue-pale: #eaf6fe;
 	}
 
-	/* title on the left, back to shop on the right, both level with the x */
+	/* title on the left, back to shop on the right */
 	.head {
 		display: flex;
 		align-items: center;
