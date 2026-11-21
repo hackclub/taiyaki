@@ -25,6 +25,14 @@ export class ExploreProjectRef {
 export class ExploreAuthor {
   @ApiPropertyOptional({ type: String, nullable: true })
   displayName: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Their Slack profile picture via Cachet; null when they have no linked Slack',
+  })
+  avatarUrl: string | null;
 }
 
 export class ExploreDevlog {

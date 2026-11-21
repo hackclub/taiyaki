@@ -14,6 +14,8 @@ interface UserCache {
 	customDisplayName: string | null;
 	// what shows when you haven't set one: Slack display name, else first name
 	fallbackName: string | null;
+	// your Slack profile picture (via Cachet), or null without a linked Slack
+	avatarUrl: string | null;
 	referralCode: string;
 	roles: string[];
 	currentStreak: number;
@@ -26,6 +28,7 @@ const store = writable<UserCache>({
 	userName: '',
 	customDisplayName: null,
 	fallbackName: null,
+	avatarUrl: null,
 	referralCode: '',
 	roles: [],
 	currentStreak: 0,
@@ -64,6 +67,7 @@ export const userStore = {
 					userName: customDisplayName || fallbackName || 'you',
 					customDisplayName,
 					fallbackName,
+					avatarUrl: (userRes.data?.avatarUrl as string | null | undefined) || null,
 					referralCode: referralRes.data?.referralCode ?? '',
 					roles: (userRes.data?.roles as string[]) ?? [],
 					currentStreak: (userRes.data?.currentStreak as number) ?? 0,

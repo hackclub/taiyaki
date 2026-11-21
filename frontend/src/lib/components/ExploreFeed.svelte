@@ -19,6 +19,7 @@
 	import { pushState } from '$app/navigation';
 	import { api } from '#lib/api/index.ts';
 	import Markdown from './announcements/Markdown.svelte';
+	import Avatar from './Avatar.svelte';
 
 	// What everyone else is making: newest devlogs, or a tab to scroll through
 	// projects instead. Every devlog shows, shipped or not; the projects tab
@@ -124,7 +125,10 @@
 					{:else}
 						<span class="project">{devlog.project.projectTitle}</span>
 					{/if}
-					<span class="author">by {devlog.author.displayName ?? 'a Taiyaki maker'}</span>
+					<span class="author">
+						<Avatar src={devlog.author.avatarUrl} size="30px" />
+						by {devlog.author.displayName ?? 'a Taiyaki maker'}
+					</span>
 					<span class="tk-muted">{formatDate(devlog.createdAt)}</span>
 				</p>
 				<div class="body"><Markdown source={devlog.content} /></div>
@@ -229,7 +233,12 @@
 		color: var(--sky-pale);
 	}
 
+	/* their picture, then "by" and their name */
 	.author {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
 		color: var(--ink);
 		/* display names are capped at 24 characters, but one long word still
 		   shouldn't push the date off the card */

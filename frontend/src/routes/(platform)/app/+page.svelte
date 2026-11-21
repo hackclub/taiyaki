@@ -26,6 +26,7 @@
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
 	import SongOfTheDay from '#lib/components/SongOfTheDay.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
 
 	type WindowName = NonNullable<App.PageState['window']>;
@@ -153,6 +154,13 @@
 			.catch(() => {});
 	});
 
+	// Your Slack picture goes in the photo frame on the sign, over the drawn
+	// cat. If it won't load, the cat stays.
+	let signPfpFailed = $state<string | null>(null);
+	const signPfp = $derived(
+		$userStore.avatarUrl && $userStore.avatarUrl !== signPfpFailed ? $userStore.avatarUrl : null,
+	);
+
 	async function logout() {
 		await api.POST('/api/user/auth/logout');
 		window.location.href = '/';
@@ -192,6 +200,16 @@
 			</button>
 			<div class="sign-art">
 				<enhanced:img src={sign} sizes={SCENE_SIZES} alt="" />
+				{#if signPfp}
+					<img
+						class="sign-pfp"
+						src={signPfp}
+						alt=""
+						decoding="async"
+						referrerpolicy="no-referrer"
+						onerror={() => (signPfpFailed = signPfp)}
+					/>
+				{/if}
 				<!-- written on the sign: the name above the fish, the balance to its left -->
 				<p class="sign-name" style:--name-len={Math.max($userStore.userName.length, 1)}>{$userStore.userName}</p>
 				{#if balance !== null}
@@ -289,7 +307,12 @@
 	<Window label="Community events" narrow onclose={close}><CommunityEvents /></Window>
 {:else if openWindow === 'profile'}
 	<Window label="Profile" narrow onclose={close}>
-		<h1 class="profile-name" class:long={$userStore.userName.length > 12}>{$userStore.userName}</h1>
+		<!-- the picture comes after the name in the page but shows first, so the
+		     name stays the window's first heading and keeps clear of the x -->
+		<div class="profile-head">
+			<h1 class="profile-name" class:long={$userStore.userName.length > 12}>{$userStore.userName}</h1>
+			<Avatar src={$userStore.avatarUrl} size="clamp(64px, 9vw, 92px)" loading="eager" />
+		</div>
 		<ul class="tk-list profile-links">
 			<li><a href="/app?window=refer">refer a friend</a></li>
 			<li><a href="/app?window=community">community events</a></li>
@@ -407,6 +430,21 @@
 		top: 53%;
 		transform: translateY(-50%);
 		font-size: 1.5cqw;
+	}
+
+	/* Your Slack picture in the photo frame drawn on the sign, covering the
+	   cat drawn there. The frame's inside is about x 1683–1781, y 462–579 of
+	   1920×1080, and the frame leans about 2° anticlockwise, so the picture
+	   leans with it. (Under .sign-art so it outranks the scene art's
+	   full-size .layer img rule.) */
+	.sign-art .sign-pfp {
+		position: absolute;
+		left: 87.656%;
+		top: 42.778%;
+		width: 5.104%;
+		height: 10.833%;
+		object-fit: cover;
+		transform: rotate(-2deg);
 	}
 
 	.spot {
@@ -573,6 +611,25 @@
 
 	:global(.tk-window h1.profile-name.long) {
 		font-size: clamp(32px, 4.5vw, 52px);
+	}
+
+	/* your picture to the left of your name, the pair where the heading
+	   would be */
+	.profile-head {
+		display: flex;
+		align-items: center;
+		gap: clamp(14px, 2vw, 22px);
+		margin: clamp(16px, 2.5vw, 28px) 0 24px;
+	}
+
+	.profile-head > :global(img) {
+		order: -1;
+	}
+
+	.profile-head h1 {
+		min-width: 0;
+		margin-top: 0;
+		margin-bottom: 0;
 	}
 
 	/* the profile's links don't need the dashed rules between rows */
