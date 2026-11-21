@@ -147,6 +147,18 @@ Progress posts the owner writes on a project, shown as a timeline on the project
 - The public list uses the same visibility rule as `GET /api/projects/:id`: drafts (no submissions), fraud-flagged and deleted projects return 404.
 - Responses carry no user fields. The public list also nulls `hackatimeHours`, since tracked hours are never public (see `docs/data-scoping.md`).
 
+**Admin endpoints** (`devlogs-admin.controller.ts`, Admin only — they include author emails and deleted devlogs):
+
+| Method | Route | Auth | Description |
+|--------|-------|------|-------------|
+| GET | `/api/admin/devlogs/stats?days=` | Admin | Totals, media mix, typical length, pace and coverage, posts per Eastern day, and the top 10 authors and projects. `days` is a rolling window; 0 or omitted is all time |
+| GET | `/api/admin/devlogs` | Admin | Every devlog, newest first, with full author (name, email, Slack ID, banned) and project state (deleted, fraud, perm-reject, submissions, shipped). Query: `page`, `limit` (≤100), `q`, `userId`, `projectId`, `media` (`any`/`images`/`video`/`none`), `status` (`live`/`deleted`/`all`), `sort` (`newest`/`oldest`) |
+
+- **Live** means the devlog and its project are both undeleted. Stats only count live devlogs, except `deletedDevlogs`, which counts the rest. Fraud-failed projects and banned authors still count as live; the list flags them, since explore hides them.
+- `q` matches content, project title, and the author's email, first/last/display name or exact Slack ID; a bare number also matches devlog, project and user IDs.
+- Each list item carries its place in the project's live devlogs (`position` of `projectDevlogCount`) and `hoursSincePrevious`, the tracked-hours difference from the previous live devlog.
+- Pace stats (`medianDaysBetween`, `medianHoursBetween`) compare each devlog with the one before it on the same project. Hour gaps that went negative (a Hackatime recalculation) are left out. Word counts come from one SQL aggregate (`wordStats`); the rest is computed in memory over the live devlogs.
+
 ---
 
 ### Explore (`/api/explore`)
