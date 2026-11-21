@@ -49,7 +49,7 @@ Handles Hack Club Auth (HCA) OAuth login, session management, and onboarding.
 |--------|-------|------|-------------|
 | GET | `/login` | Public | Returns HCA OAuth URL (accepts optional `referralCode`, `email`) |
 | GET | `/callback` | Public | OAuth callback — exchanges code, creates/updates user, sets session cookie |
-| GET | `/me` | User | Returns current user with projects and submissions, plus `displayName` (the one they set, or null) and `slackDisplayName` |
+| GET | `/me` | User | Returns current user with projects and submissions, plus `displayName` (the one they set, or null), `slackDisplayName` and `avatarUrl` (their Slack picture via Cachet, null without a linked Slack) |
 | PUT | `/display-name` | User | `{ displayName }`: set the name other players see; empty or null goes back to the Slack name. Returns `{ customDisplayName, displayName }`. See **Display names** below |
 | POST | `/verify-session` | User | Validates session is still active |
 | POST | `/logout` | User | Clears session and cookies |
@@ -164,6 +164,7 @@ Feeds for the dashboard's explore window: what everyone else is making. Signed-i
 - **Projects:** only shipped projects, with at least one **approved** submission. This is stricter than the public project page, which opens up at the first submission (pending or not).
 - Only fields the public project page already shows, and devlogs leave out `hackatimeHours`. Explore is signed-in only, unlike the public page, which never falls back to a first name.
 - Each author is shown by their display name (see **Display names** under Auth): the one they set, else Slack, else first name.
+- Each author also has `avatarUrl`: their Slack profile picture, `https://cachet.hackclub.com/users/{slackUserId}/r` (`user/avatar.ts`), which redirects to the image, so nothing is fetched server-side. Null when they have no linked Slack; Cachet serves a default silhouette for IDs it doesn't know. The URL carries the Slack ID, so the public project page doesn't get it.
 - Cursor pagination: pass the last page's `nextCursor` (a devlog or project id); it's `null` on the last page.
 
 ---

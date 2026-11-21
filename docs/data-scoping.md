@@ -192,6 +192,7 @@ const projectAdminInclude = {
 | Own profile (name, email) | — | Yes | — | — |
 | Own address | — | `hasAddress`; full address only at checkout (`/api/shop/auth/shipping-address`) | — | — |
 | Other user's name | Display name only (the one they set, else Slack), on shipped projects | Display name in explore (anyone with a devlog, and approved projects) and referrals: the one they set, else Slack, else first name. Never their last name | Yes | Yes |
+| Other user's profile picture | No | Explore only: `author.avatarUrl`, their Slack picture via Cachet (`backend/src/user/avatar.ts`). The URL contains their Slack ID, which is why it stays off the public project page | — | — |
 | Other user's email | No | No | No | Yes |
 | Other user's age | No | No | Yes (computed) | Yes (raw birthday) |
 | Other user's country | No | No | Yes | Yes |
