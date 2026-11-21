@@ -24,7 +24,7 @@ export class ExploreController {
 
   @Get('devlogs')
   @ApiOperation({
-    summary: 'Newest public devlogs across all shipped projects',
+    summary: 'Newest devlogs across every project, shipped or not',
   })
   @ApiQuery({ name: 'cursor', required: false, type: Number })
   @ApiOkResponse({ type: ExploreDevlogPage })

@@ -21,8 +21,9 @@
 	import Markdown from './announcements/Markdown.svelte';
 
 	// What everyone else is making: newest devlogs, or a tab to scroll through
-	// projects instead. Only shipped projects show (an approved submission).
-	// Authors show by Slack display name, else first name.
+	// projects instead. Every devlog shows, shipped or not; the projects tab
+	// only lists shipped projects (an approved submission). Authors show by
+	// Slack display name, else first name.
 	const tab = $derived(view.tab);
 
 	// Opens someone's project in a window over explore, so closing it (or
@@ -111,13 +112,18 @@
 		{#each devlogs as devlog (devlog.devlogId)}
 			<li class="tk-card devlog">
 				<p class="tk-row meta">
-					<a
-						href="/app?window=view-project&project={devlog.project.projectId}"
-						onclick={(e) => openProject(e, devlog.project.projectId)}
-						class="project"
-					>
-						{devlog.project.projectTitle}
-					</a>
+					<!-- a project that hasn't been submitted yet has no public page to open -->
+					{#if devlog.project.hasPage}
+						<a
+							href="/app?window=view-project&project={devlog.project.projectId}"
+							onclick={(e) => openProject(e, devlog.project.projectId)}
+							class="project"
+						>
+							{devlog.project.projectTitle}
+						</a>
+					{:else}
+						<span class="project">{devlog.project.projectTitle}</span>
+					{/if}
 					<span class="author">by {devlog.author.displayName ?? 'a Taiyaki maker'}</span>
 					<span class="tk-muted">{formatDate(devlog.createdAt)}</span>
 				</p>
@@ -179,7 +185,9 @@
 {#if current.done}
 	{#if current.items.length === 0}
 		<p class="tk-onSky">
-			{tab === 'devlogs' ? 'No devlogs yet.' : 'No projects yet.'} Once people ship, they'll show up here.
+			{tab === 'devlogs'
+				? "No devlogs yet. Once people post some, they'll show up here."
+				: "No projects yet. Once people ship, they'll show up here."}
 		</p>
 	{:else}
 		<p class="tk-muted end">that's everything for now!</p>

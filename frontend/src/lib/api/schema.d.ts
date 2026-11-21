@@ -676,7 +676,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Newest public devlogs across all shipped projects */
+        /** Newest devlogs across every project, shipped or not */
         get: operations["ExploreController_devlogs"];
         put?: never;
         post?: never;
@@ -3118,6 +3118,8 @@ export interface components {
             projectId: number;
             projectTitle: string;
             screenshotUrl?: string | null;
+            /** @description Whether the project's public page is open (it has at least one submission). Drafts have none, so there's nothing to link to. */
+            hasPage: boolean;
         };
         ExploreAuthor: {
             displayName?: string | null;

@@ -191,7 +191,7 @@ const projectAdminInclude = {
 |------|--------|------|----------|-------|
 | Own profile (name, email) | — | Yes | — | — |
 | Own address | — | `hasAddress`; full address only at checkout (`/api/shop/auth/shipping-address`) | — | — |
-| Other user's name | Display name only (the one they set, else Slack), on shipped projects | Display name in explore (approved projects) and referrals: the one they set, else Slack, else first name. Never their last name | Yes | Yes |
+| Other user's name | Display name only (the one they set, else Slack), on shipped projects | Display name in explore (anyone with a devlog, and approved projects) and referrals: the one they set, else Slack, else first name. Never their last name | Yes | Yes |
 | Other user's email | No | No | No | Yes |
 | Other user's age | No | No | Yes (computed) | Yes (raw birthday) |
 | Other user's country | No | No | Yes | Yes |
@@ -201,7 +201,7 @@ const projectAdminInclude = {
 | Hours justification | No | No | Read/write | Read/write |
 | Audit logs | No | No | No | Yes |
 | Own projects/submissions | — | Yes | — | — |
-| Devlogs | Content/screenshots/clip/date on shipped projects (no hours) | Own, with hours; others' in explore (approved projects, no hours) | — | — |
+| Devlogs | Content/screenshots/clip/date on shipped projects (no hours) | Own, with hours; others' in explore (every project that isn't deleted, fraud-failed or a banned user's, shipped or not; no hours) | — | — |
 | Other projects (shipped, not fraud) | Title/desc/links/screenshot only | No | Queue only | Yes |
 | All projects/submissions | No | No | Queue only | Yes |
 

@@ -10,6 +10,12 @@ export class ExploreProjectRef {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   screenshotUrl: string | null;
+
+  @ApiProperty({
+    description:
+      "Whether the project's public page is open (it has at least one submission). Drafts have none, so there's nothing to link to.",
+  })
+  hasPage: boolean;
 }
 
 /**
