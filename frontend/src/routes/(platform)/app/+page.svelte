@@ -275,7 +275,7 @@
 	<Window label="Shop" onclose={close}><ShopList /></Window>
 	{:else if openWindow === 'shop-item' && page.state.itemId}
 		{#key page.state.itemId}
-			<Window label="Shop item" onclose={close}><ShopItem itemId={page.state.itemId} /></Window>
+			<Window label="Shop item" noX onclose={close}><ShopItem itemId={page.state.itemId} /></Window>
 		{/key}
 	{:else if openWindow === 'explore'}
 		<Window label="Explore" onclose={close}><ExploreFeed /></Window>

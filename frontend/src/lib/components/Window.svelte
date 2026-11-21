@@ -7,13 +7,25 @@
 	// width: any other width, for content that needs a bit more room.
 	// Without onclose the window can't be closed (onboarding): no x, Escape
 	// and outside clicks do nothing, and the scene behind isn't dimmed.
+	// noX: still closable with Escape or an outside click, but without the x,
+	// for windows that have their own way back (the shop item).
 	let {
 		label,
 		onclose,
+		noX = false,
 		narrow = false,
 		width,
 		children,
-	}: { label: string; onclose?: () => void; narrow?: boolean; width?: string; children: Snippet } = $props();
+	}: {
+		label: string;
+		onclose?: () => void;
+		noX?: boolean;
+		narrow?: boolean;
+		width?: string;
+		children: Snippet;
+	} = $props();
+
+	const showX = $derived(!!onclose && !noX);
 
 	let dialog: HTMLDialogElement;
 
@@ -74,10 +86,10 @@
 >
 	<!-- the x sits in the frame's corner, outside the scrolling part, so it
 	     stays put and the scrollbar can start below it -->
-	{#if onclose}
+	{#if showX}
 		<button type="button" class="close" onclick={onclose} aria-label="Close">x</button>
 	{/if}
-	<div class="body" class:closable={!!onclose}>
+	<div class="body" class:closable={showX}>
 		{@render children()}
 	</div>
 </dialog>
