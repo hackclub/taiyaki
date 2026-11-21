@@ -107,7 +107,7 @@
 {:else if items.length === 0}
 	<p class="tk-onSky">No items yet. Check back soon!</p>
 {:else}
-	<div class="tk-grid">
+	<div class="tk-grid shop-grid">
 		{#each items as item (item.itemId)}
 			<svelte:element
 				this={item.isActive ? 'a' : 'div'}
@@ -162,6 +162,13 @@
 
 	.beans {
 		font-size: 1.15em;
+	}
+
+	/* Four items to a row. Each column is at least a quarter of the row (less
+	   tk-grid's three 28px gaps), so there are never more than four, and at
+	   least 200px, so narrower windows drop to three, two, then one. */
+	.shop-grid {
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, max(200px, (100% - 3 * 28px) / 4)), 1fr));
 	}
 
 	.unavailable {
