@@ -1,5 +1,6 @@
 FROM node:26-alpine AS base
-RUN corepack enable && corepack prepare pnpm@latest --activate
+# Node 26 dropped corepack, so install the pnpm pinned in package.json directly.
+RUN npm install -g pnpm@10.19.0
 
 FROM base AS builder
 WORKDIR /app
