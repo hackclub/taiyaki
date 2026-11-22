@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma.service';
 import { HuddleRoomService } from './huddle-room.service';
+import { HuddleLockInService } from './huddle-lock-in.service';
 import { STALE_MS, huddleChannel } from './huddle-time';
 
 /**
@@ -18,6 +19,7 @@ export class HuddleTrackerService {
   constructor(
     private prisma: PrismaService,
     private rooms: HuddleRoomService,
+    private lockIns: HuddleLockInService,
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE)
@@ -48,7 +50,12 @@ export class HuddleTrackerService {
   async track(channelId: string, now: Date): Promise<void> {
     // Fetch first: if Slack can't be reached nothing below runs.
     const huddle = await this.rooms.fetch(channelId);
-    const present = new Set(huddle?.members ?? []);
+    // Opt-in: only people who pressed "lock in" (and answered their check-ins)
+    // are counted, not everyone in the huddle.
+    const plan = huddle
+      ? await this.lockIns.poll(channelId, huddle, now)
+      : { counted: new Set<string>(), pausedAt: new Map<string, Date>() };
+    const present = plan.counted;
 
     const open = await this.prisma.huddleSession.findMany({
       where: { channelId, leftAt: null },
@@ -58,7 +65,11 @@ export class HuddleTrackerService {
     const stale = open.filter((s) => s.lastSeenAt.getTime() < staleBefore);
     const live = open.filter((s) => s.lastSeenAt.getTime() >= staleBefore);
     const stillHere = live.filter((s) => present.has(s.slackUserId));
-    const gone = live.filter((s) => !present.has(s.slackUserId));
+    // Paused for not answering a check-in: their time stops at the check.
+    const paused = live.filter((s) => plan.pausedAt.has(s.slackUserId));
+    const gone = live.filter(
+      (s) => !present.has(s.slackUserId) && !plan.pausedAt.has(s.slackUserId),
+    );
 
     const tracked = new Set(stillHere.map((s) => s.slackUserId));
     const joined = [...present].filter((id) => !tracked.has(id));
@@ -78,6 +89,20 @@ export class HuddleTrackerService {
       this.prisma.huddleSession.updateMany({
         where: { id: { in: gone.map((s) => s.id) } },
         data: { leftAt: now },
+      }),
+      ...paused.map((s) => {
+        const at = plan.pausedAt.get(s.slackUserId);
+        return this.prisma.huddleSession.update({
+          where: { id: s.id },
+          data: {
+            leftAt:
+              at < s.joinedAt
+                ? s.joinedAt
+                : at < s.lastSeenAt
+                  ? at
+                  : s.lastSeenAt,
+          },
+        });
       }),
       this.prisma.huddleSession.createMany({
         data: joined.map((slackUserId) => ({

@@ -7,9 +7,10 @@ import { SlackLeftService } from './slack-left.service';
 import { SlackModule } from '../slack/slack.module';
 import { PrismaService } from '../prisma.service';
 import { YapModule } from '../yap/yap.module';
+import { HuddlesModule } from '../huddles/huddles.module';
 
 @Module({
-  imports: [SlackModule, YapModule],
+  imports: [SlackModule, YapModule, HuddlesModule],
   controllers: [
     SlackInteractivityController,
     SlackEventsController,

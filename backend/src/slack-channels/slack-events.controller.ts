@@ -14,6 +14,8 @@ import { SlackChannelsService, sharedChannels } from './slack-channels.service';
 import { SlackLeftService } from './slack-left.service';
 import { SlackService } from '../slack/slack.service';
 import { SlackMessageEvent, YapService } from '../yap/yap.service';
+import { HuddleLockInService } from '../huddles/huddle-lock-in.service';
+import { huddleChannel } from '../huddles/huddle-time';
 
 interface SlackEventPayload {
   type?: string;
@@ -40,6 +42,7 @@ export class SlackEventsController {
     private channels: SlackChannelsService,
     private slack: SlackService,
     private yap: YapService,
+    private lockIns: HuddleLockInService,
   ) {}
 
   private async onJoin(user: string, channel: string, inviter?: string) {
@@ -67,6 +70,12 @@ export class SlackEventsController {
       this.yap
         .onEvent(event)
         .catch((err) => console.error('[SlackEvents] yap failed:', err));
+      // "@shoku i'm back!" in the huddle channel restarts lock-in counting.
+      if (event.channel && event.channel === huddleChannel()) {
+        this.lockIns
+          .onMessage(event)
+          .catch((err) => console.error('[SlackEvents] lock-in failed:', err));
+      }
       return { ok: true };
     }
     if (

@@ -1,0 +1,344 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../prisma.service';
+import { SlackService } from '../slack/slack.service';
+import { STALE_MS } from './huddle-time';
+import type { ChannelHuddle } from './huddle-room.service';
+
+/** How long someone counts before the public "still here?" check. */
+export const CHECK_AFTER_MS = 2 * 60 * 60 * 1000;
+/** How long they have to answer it before their time pauses. */
+export const ANSWER_WITHIN_MS = 15 * 60 * 1000;
+/** Back within this long after dropping out and their choice still stands. */
+const REJOIN_GRACE_MS = 10 * 60 * 1000;
+
+export const LOCK_IN_ACTION = 'huddle_lock_in';
+export const CHILL_ACTION = 'huddle_chill';
+export const STILL_HERE_ACTION = 'huddle_still_here';
+
+type Status = 'asked' | 'locked' | 'chilling' | 'paused';
+
+interface Plan {
+  /** Present and locked in: their huddle time counts this minute. */
+  counted: Set<string>;
+  /** Paused this poll for not answering: end their time at the check. */
+  pausedAt: Map<string, Date>;
+}
+
+/**
+ * Opt-in huddle tracking. When someone joins the huddle shoku! asks them,
+ * privately in the huddle's thread, whether to track their lock-in time. Only
+ * people who press "lock in" are counted. Every 2 hours a public thread
+ * message checks on everyone due; anyone who doesn't answer within 15 minutes
+ * is paused from the check, and can start again with the button or by
+ * mentioning shoku! in #taiyaki. State lives in HuddleLockIn, one row per
+ * person per huddle. See docs/huddle-tracking.md.
+ */
+@Injectable()
+export class HuddleLockInService {
+  private readonly logger = new Logger(HuddleLockInService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    private slack: SlackService,
+  ) {}
+
+  /**
+   * Runs once a minute from the tracker with who's in the huddle. Asks new
+   * joiners, sends due check-ins, pauses non-answers, and says whose time
+   * counts this minute.
+   */
+  async poll(
+    channelId: string,
+    huddle: ChannelHuddle,
+    now: Date,
+  ): Promise<Plan> {
+    const plan: Plan = { counted: new Set(), pausedAt: new Map() };
+    const rows = await this.prisma.huddleLockIn.findMany({
+      where: { callId: huddle.callId },
+    });
+    const byUser = new Map(rows.map((r) => [r.slackUserId, r]));
+    const toAsk: string[] = [];
+    const due: string[] = [];
+
+    for (const userId of huddle.members) {
+      let row = byUser.get(userId);
+      const away = row
+        ? now.getTime() - row.lastSeenAt.getTime() > REJOIN_GRACE_MS
+        : false;
+
+      if (!row || away) {
+        // New to this huddle, or back after a real break: ask again.
+        const data = {
+          status: 'asked',
+          askedAt: now,
+          confirmedAt: null,
+          checkSentAt: null,
+          lastSeenAt: now,
+        };
+        row = row
+          ? await this.prisma.huddleLockIn.update({
+              where: { id: row.id },
+              data,
+            })
+          : await this.prisma.huddleLockIn.create({
+              data: {
+                ...data,
+                channelId,
+                callId: huddle.callId,
+                slackUserId: userId,
+              },
+            });
+        toAsk.push(userId);
+        continue;
+      }
+
+      await this.prisma.huddleLockIn.update({
+        where: { id: row.id },
+        data: { lastSeenAt: now },
+      });
+      if (row.status !== 'locked') continue;
+
+      if (
+        row.checkSentAt &&
+        now.getTime() - row.checkSentAt.getTime() >= ANSWER_WITHIN_MS
+      ) {
+        // No answer: stop counting from when we asked.
+        await this.prisma.huddleLockIn.update({
+          where: { id: row.id },
+          data: { status: 'paused' },
+        });
+        plan.pausedAt.set(userId, row.checkSentAt);
+        await this.ephemeral(
+          channelId,
+          userId,
+          huddle.threadTs,
+          "looks like you stepped away, so i paused your lock-in time :zzz: tap lock in or @shoku i'm back! when you're back",
+          [this.button('lock in', LOCK_IN_ACTION, huddle.callId, 'primary')],
+        );
+        continue;
+      }
+
+      plan.counted.add(userId);
+      const since = row.confirmedAt ?? row.askedAt;
+      if (
+        !row.checkSentAt &&
+        now.getTime() - since.getTime() >= CHECK_AFTER_MS
+      ) {
+        due.push(userId);
+      }
+    }
+
+    for (const userId of toAsk) {
+      await this.ephemeral(
+        channelId,
+        userId,
+        huddle.threadTs,
+        'hi hi :D want me to track your lock-in time? :thumbsup-dino:',
+        [
+          this.button('lock in', LOCK_IN_ACTION, huddle.callId, 'primary'),
+          this.button(
+            "no thanks, i'm just chilling!",
+            CHILL_ACTION,
+            huddle.callId,
+          ),
+        ],
+      );
+    }
+
+    if (due.length) {
+      const until = new Date(now.getTime() + ANSWER_WITHIN_MS);
+      const ok = await this.post(
+        channelId,
+        huddle.threadTs,
+        `${due.map((id) => `<@${id}>`).join(' ')} still locked in? tap the button if you're still here! i'll check back at ${clock(until)} :thumbsup-dino:`,
+        [
+          this.button(
+            'still locked in!',
+            STILL_HERE_ACTION,
+            huddle.callId,
+            'primary',
+          ),
+        ],
+      );
+      if (ok) {
+        await this.prisma.huddleLockIn.updateMany({
+          where: { callId: huddle.callId, slackUserId: { in: due } },
+          data: { checkSentAt: now },
+        });
+      }
+    }
+
+    return plan;
+  }
+
+  /** A lock-in button press. Returns the text for the person who pressed it. */
+  async onAction(
+    actionId: string,
+    callId: string,
+    userId: string,
+  ): Promise<string | null> {
+    if (![LOCK_IN_ACTION, CHILL_ACTION, STILL_HERE_ACTION].includes(actionId)) {
+      return null;
+    }
+    const row = await this.prisma.huddleLockIn.findUnique({
+      where: { callId_slackUserId: { callId, slackUserId: userId } },
+    });
+    const inHuddle = row && Date.now() - row.lastSeenAt.getTime() <= STALE_MS;
+    if (!inHuddle) return "you're not in the huddle right now! hop in first :D";
+
+    if (actionId === CHILL_ACTION) {
+      await this.setStatus(row.id, 'chilling');
+      return "no worries, enjoy chilling! i won't count this one :D";
+    }
+    if (actionId === STILL_HERE_ACTION && row.status === 'locked') {
+      await this.confirm(row.id);
+      return 'yay, still counting! see you in 2 hours :thumbsup-dino:';
+    }
+    await this.confirm(row.id);
+    return "locked in! i'm tracking your time now :thumbsup-dino:";
+  }
+
+  /**
+   * A message in the huddle channel. Mentioning shoku! while in the huddle
+   * starts (or keeps) counting, so nobody has to rejoin after a pause.
+   */
+  async onMessage(event: {
+    channel?: string;
+    user?: string;
+    text?: string;
+    ts?: string;
+    thread_ts?: string;
+    subtype?: string;
+    bot_id?: string;
+  }): Promise<void> {
+    if (!event.user || !event.text || event.subtype || event.bot_id) return;
+    const botId = await this.slack.getBotUserId();
+    if (!botId || !event.text.includes(`<@${botId}>`)) return;
+
+    const row = await this.prisma.huddleLockIn.findFirst({
+      where: {
+        channelId: event.channel,
+        slackUserId: event.user,
+        lastSeenAt: { gte: new Date(Date.now() - STALE_MS) },
+      },
+      orderBy: { lastSeenAt: 'desc' },
+    });
+    const thread = event.thread_ts ?? event.ts;
+    if (!row) {
+      await this.ephemeral(
+        event.channel,
+        event.user,
+        thread,
+        'hop in the huddle first and then i can count your time :D',
+      );
+      return;
+    }
+    const wasLocked = row.status === 'locked' && !row.checkSentAt;
+    await this.confirm(row.id);
+    await this.ephemeral(
+      event.channel,
+      event.user,
+      thread,
+      wasLocked
+        ? "you're already locked in, keep going! :thumbsup-dino:"
+        : 'welcome back! counting your lock-in time again :thumbsup-dino:',
+    );
+  }
+
+  private confirm(id: number) {
+    return this.prisma.huddleLockIn.update({
+      where: { id },
+      data: { status: 'locked', confirmedAt: new Date(), checkSentAt: null },
+    });
+  }
+
+  private setStatus(id: number, status: Status) {
+    return this.prisma.huddleLockIn.update({ where: { id }, data: { status } });
+  }
+
+  private button(
+    text: string,
+    actionId: string,
+    callId: string,
+    style?: 'primary',
+  ) {
+    return {
+      type: 'button',
+      text: { type: 'plain_text', text, emoji: true },
+      action_id: actionId,
+      value: callId,
+      ...(style ? { style } : {}),
+    };
+  }
+
+  private blocks(text: string, buttons?: Record<string, unknown>[]) {
+    return [
+      { type: 'section', text: { type: 'mrkdwn', text } },
+      ...(buttons?.length ? [{ type: 'actions', elements: buttons }] : []),
+    ];
+  }
+
+  /** A message only `user` sees, in the huddle's thread. */
+  private async ephemeral(
+    channel: string,
+    user: string,
+    threadTs: string,
+    text: string,
+    buttons?: Record<string, unknown>[],
+  ): Promise<boolean> {
+    return this.call('chat.postEphemeral', {
+      channel,
+      user,
+      thread_ts: threadTs,
+      text,
+      blocks: this.blocks(text, buttons),
+    });
+  }
+
+  /** A message everyone sees, in the huddle's thread. */
+  private post(
+    channel: string,
+    threadTs: string,
+    text: string,
+    buttons?: Record<string, unknown>[],
+  ): Promise<boolean> {
+    return this.call('chat.postMessage', {
+      channel,
+      thread_ts: threadTs,
+      text,
+      blocks: this.blocks(text, buttons),
+      unfurl_links: false,
+    });
+  }
+
+  private async call(method: string, body: Record<string, unknown>) {
+    try {
+      const response = await fetch(`https://slack.com/api/${method}`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${process.env.SLACK_BOT_TOKEN}`,
+          'Content-Type': 'application/json; charset=utf-8',
+        },
+        body: JSON.stringify(body),
+      });
+      const data = (await response.json()) as { ok: boolean; error?: string };
+      if (!data.ok) this.logger.warn(`${method} failed: ${data.error}`);
+      return data.ok;
+    } catch (err) {
+      this.logger.warn(`${method} threw: ${err}`);
+      return false;
+    }
+  }
+}
+
+/** "3:45pm ET". */
+function clock(d: Date): string {
+  return `${d
+    .toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZone: 'America/New_York',
+    })
+    .replace(' ', '')
+    .toLowerCase()} ET`;
+}
