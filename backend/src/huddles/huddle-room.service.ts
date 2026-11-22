@@ -26,6 +26,8 @@ interface HistoryResponse {
 export interface ChannelHuddle {
   callId: string;
   members: string[];
+  /** ts of the "A huddle started" message, for replying in its thread. */
+  threadTs: string;
 }
 
 /** How far back to look for the message of a huddle that's still going. */
@@ -59,14 +61,14 @@ export class HuddleRoomService {
         limit: '1',
       });
       const room = live(message);
-      if (room) return this.toHuddle(room);
+      if (room) return this.toHuddle(room, known);
       this.liveTs.delete(channelId);
     }
 
     const message = await this.findLive(channelId);
     if (!message) return null;
     this.liveTs.set(channelId, message.ts);
-    return this.toHuddle(message.room);
+    return this.toHuddle(message.room, message.ts);
   }
 
   /** Newest message of a huddle that hasn't ended, from the last SCAN_HOURS. */
@@ -112,7 +114,10 @@ export class HuddleRoomService {
     return data;
   }
 
-  private async toHuddle(room: HuddleRoom): Promise<ChannelHuddle> {
+  private async toHuddle(
+    room: HuddleRoom,
+    threadTs: string,
+  ): Promise<ChannelHuddle> {
     const everyone = room.participants ?? [];
     if (!everyone.length && !this.warnedEmpty.has(room.id)) {
       // If this shows up while people are in the huddle, Slack isn't filling
@@ -126,7 +131,7 @@ export class HuddleRoomService {
     // leaderboards or the daily shoutout.
     const isBot = await Promise.all(everyone.map((id) => isSlackBot(id)));
     const members = everyone.filter((_, i) => !isBot[i]);
-    return { callId: room.id, members };
+    return { callId: room.id, members, threadTs };
   }
 }
 

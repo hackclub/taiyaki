@@ -657,7 +657,8 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | **GiftCode** | code, email, filloutUrl, isClaimed | Promotional codes |
 | **GlobalSettings** | submissionsFrozen, totalSubmissionsFrozen, submissionWhitelist, shopDisabled, shopWhitelist | App-wide flags and whitelists |
 | **HackatimeLinkOtp** | otpCode, email, userId | OTP for Hackatime linking |
-| **HuddleSession** | slackUserId, channelId, callId, joinedAt, lastSeenAt, leftAt (null = still in) | One stretch of time someone spent in the tracked huddle. Keyed by Slack ID (no FK) so people without accounts are counted |
+| **HuddleSession** | slackUserId, channelId, callId, joinedAt, lastSeenAt, leftAt (null = still in) | One stretch of locked-in time someone spent in the tracked huddle. Keyed by Slack ID (no FK) so people without accounts are counted |
+| **HuddleLockIn** | callId + slackUserId (unique), channelId, status (asked / locked / chilling / paused), askedAt, confirmedAt, checkSentAt, lastSeenAt | Someone's opt-in for one huddle: only `locked` time is counted, with a public check-in every 2 hours (`huddles/huddle-lock-in.service.ts`, see `docs/huddle-tracking.md`) |
 | **SlackMessage** | channelId + ts (primary key), slackUserId, postedAt | One message in the yap channel, for `/taiyaki yap` counts. Keyed by Slack's own ids so retried events never double count |
 
 ### Enums

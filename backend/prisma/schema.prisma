@@ -701,6 +701,27 @@ model HuddleSession {
   @@map("huddle_sessions")
 }
 
+/// Someone's lock-in choice for one huddle (callId). Huddle time only counts
+/// while status is "locked". See docs/huddle-tracking.md.
+model HuddleLockIn {
+  id          Int       @id @default(autoincrement())
+  channelId   String    @map("channel_id")
+  callId      String    @map("call_id")
+  slackUserId String    @map("slack_user_id")
+  /// asked | locked | chilling | paused
+  status      String
+  askedAt     DateTime  @map("asked_at") @db.Timestamptz(6)
+  /// Last "lock in", "still here" or "i'm back": the 2-hour check counts from here.
+  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz(6)
+  /// When the public 2-hour check-in mentioned them; cleared when they answer.
+  checkSentAt DateTime? @map("check_sent_at") @db.Timestamptz(6)
+  lastSeenAt  DateTime  @map("last_seen_at") @db.Timestamptz(6)
+
+  @@unique([callId, slackUserId])
+  @@index([channelId, lastSeenAt])
+  @@map("huddle_lock_ins")
+}
+
 /// One Slack message in a tracked channel, for the /taiyaki yap counts.
 /// Keyed by Slack's own (channel, ts), so retried events never double count.
 model SlackMessage {

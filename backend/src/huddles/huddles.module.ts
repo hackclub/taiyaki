@@ -4,6 +4,7 @@ import { HuddlesService } from './huddles.service';
 import { HuddleTrackerService } from './huddle-tracker.service';
 import { HuddleRoomService } from './huddle-room.service';
 import { HuddleStatsService } from './huddle-stats.service';
+import { HuddleLockInService } from './huddle-lock-in.service';
 import { HuddleCommandController } from './huddle-command.controller';
 import { HuddlesAdminController } from './huddles-admin.controller';
 import { SlackModule } from '../slack/slack.module';
@@ -22,8 +23,9 @@ import { YapModule } from '../yap/yap.module';
     HuddleTrackerService,
     HuddleRoomService,
     HuddleStatsService,
+    HuddleLockInService,
     PrismaService,
   ],
-  exports: [HuddlesService, HuddleStatsService],
+  exports: [HuddlesService, HuddleStatsService, HuddleLockInService],
 })
 export class HuddlesModule {}
