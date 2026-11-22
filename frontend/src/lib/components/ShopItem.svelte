@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { pushState } from '$app/navigation';
+	import { page } from '$app/state';
+	import { replaceState } from '$app/navigation';
 	import { api } from '#lib/api/index.ts';
 	import type { components } from '#lib/api/index.ts';
 
@@ -186,10 +187,15 @@
 		}
 	}
 
+	// Opened from the shop: step back to it. Pushing a fresh shop window would
+	// leave this item underneath, so the shop's x (which goes back) would bring
+	// the item up again, over and over. Opened from a link there's no shop
+	// behind, so this window turns into the shop instead.
 	function backToShop(e: MouseEvent) {
 		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
 		e.preventDefault();
-		pushState('', { window: 'shop' });
+		if (page.state.fromShop) history.back();
+		else replaceState('', { window: 'shop' });
 	}
 </script>
 

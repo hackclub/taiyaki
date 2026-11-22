@@ -30,6 +30,9 @@ declare global {
 			projectId?: number;
 			// Which item the shop-item window shows.
 			itemId?: number;
+			// Set when the shop-item window was opened from the shop window, so
+			// "back to shop" can step back to it instead of stacking a new one.
+			fromShop?: boolean;
 			// Which guide the guide window shows.
 			guideId?: number;
 			// Which step the ship window is on.
