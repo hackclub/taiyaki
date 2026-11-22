@@ -1,4 +1,7 @@
 node_modules
+# each app's own installs and build output too, not just the root's
+**/node_modules
+**/.svelte-kit
 npm-debug.log
 .git
 .gitignore
