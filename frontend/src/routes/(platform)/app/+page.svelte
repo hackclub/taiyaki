@@ -279,7 +279,8 @@
 			<Window label="Shop item" noX onclose={close}><ShopItem itemId={page.state.itemId} /></Window>
 		{/key}
 	{:else if openWindow === 'explore'}
-		<Window label="Explore" onclose={close}><ExploreFeed /></Window>
+		<!-- a narrow feed, so a narrower window, with no scrollbar -->
+		<Window label="Explore" onclose={close} width="min(760px, 92vw)" noScrollbar><ExploreFeed /></Window>
 	{:else if projectId && openWindow === 'view-project'}
 		{#key projectId}
 			<Window label="Project" onclose={close}><PublicProjectView projectId={Number(projectId)} /></Window>

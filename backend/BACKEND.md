@@ -168,8 +168,15 @@ Feeds for the dashboard's explore window: what everyone else is making. Signed-i
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
-| GET | `/api/explore/devlogs?cursor=` | User | Newest devlogs across every live project, shipped or not, 20 per page, with the project (id, title, screenshot, `hasPage`) and author |
+| GET | `/api/explore/devlogs?cursor=` | User | Newest devlogs across every live project, shipped or not, 20 per page, with the project (id, title, screenshot, `hasPage`), author, `reactions` (every kind with its count and whether you added it) and `commentCount` |
 | GET | `/api/explore/projects?cursor=` | User | Shipped projects, newest first, 20 per page, with devlog count and author |
+| PUT | `/api/explore/devlogs/:devlogId/reactions/:kind` | User | Add your reaction (`heart`, `fire`, `eyes`, `sparkles`, `fish`); returns the new counts (60/min) |
+| DELETE | `/api/explore/devlogs/:devlogId/reactions/:kind` | User | Take your reaction back; returns the new counts (60/min) |
+| GET | `/api/explore/devlogs/:devlogId/comments` | User | The devlog's comments, oldest first (up to 200), each with author and `canDelete` |
+| POST | `/api/explore/devlogs/:devlogId/comments` | User | Comment: `{ body }`, 1–500 characters after trimming (8/min) |
+| DELETE | `/api/explore/comments/:commentId` | User | Delete a comment: your own, or any for admins and reviewers |
+
+**Reactions and comments** (`DevlogReaction`, `DevlogComment`): people can react to and comment on devlogs in the feed. Reactions are a fixed set (`explore/devlog-social.ts`), at most one of each kind per person, so there's nothing to moderate. Comments are plain text and soft deleted (`deletedAt`, `deletedBy`) so moderation leaves a record; a banned user's comments stop showing and stop counting. Both only work on devlogs the feed shows (not deleted, live project), and comment authors appear like devlog authors (display name and Slack picture only).
 
 **Key logic:**
 - Both feeds leave out deleted projects, projects whose fraud check failed (`joeFraudPassed` false; null or true is fine) and banned users' projects.
