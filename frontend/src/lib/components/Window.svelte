@@ -9,11 +9,14 @@
 	// and outside clicks do nothing, and the scene behind isn't dimmed.
 	// noX: still closable with Escape or an outside click, but without the x,
 	// for windows that have their own way back (the shop item).
+	// noScrollbar: still scrolls, but with no scrollbar drawn (the explore
+	// feed, where the fade at the edges already shows there's more).
 	let {
 		label,
 		onclose,
 		noX = false,
 		narrow = false,
+		noScrollbar = false,
 		width,
 		children,
 	}: {
@@ -21,6 +24,7 @@
 		onclose?: () => void;
 		noX?: boolean;
 		narrow?: boolean;
+		noScrollbar?: boolean;
 		width?: string;
 		children: Snippet;
 	} = $props();
@@ -89,12 +93,21 @@
 	{#if showX}
 		<button type="button" class="close" onclick={onclose} aria-label="Close">x</button>
 	{/if}
-	<div class="body" class:closable={showX}>
+	<div class="body" class:closable={showX} class:no-scrollbar={noScrollbar}>
 		{@render children()}
 	</div>
 </dialog>
 
 <style>
+	/* scrolls with the wheel, touch and keys, but draws no scrollbar */
+	.body.no-scrollbar {
+		scrollbar-width: none;
+	}
+
+	.body.no-scrollbar::-webkit-scrollbar {
+		display: none;
+	}
+
 	/* The dialog's own ::backdrop can't be animated out, so a plain fixed
 	   layer under it does the dimming instead. */
 	.backdrop {

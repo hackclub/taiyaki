@@ -96,6 +96,8 @@ model User {
   dailyActivity      UserDailyActivity[]
   announcementReads  AnnouncementRead[]
   reviewerPayouts    ReviewerPayout[]
+  devlogReactions    DevlogReaction[]
+  devlogComments     DevlogComment[]
 
   @@index([currentStreak(sort: Desc), lastActiveDate(sort: Desc), userId], name: "users_streak_leaderboard_idx")
   @@map("users")
@@ -184,9 +186,44 @@ model Devlog {
   deletedAt      DateTime? @map("deleted_at")
   project        Project   @relation(fields: [projectId], references: [projectId], onDelete: Cascade)
   user           User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  reactions      DevlogReaction[]
+  comments       DevlogComment[]
 
   @@index([projectId, createdAt])
   @@map("devlogs")
+}
+
+// A reaction on someone's devlog in the explore feed. `kind` is one of a fixed
+// set (explore/devlog-social.ts), so each person can add each kind once.
+model DevlogReaction {
+  devlogId  Int      @map("devlog_id")
+  userId    Int      @map("user_id")
+  kind      String   @db.VarChar(16)
+  createdAt DateTime @default(now()) @map("created_at")
+  devlog    Devlog   @relation(fields: [devlogId], references: [devlogId], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@id([devlogId, userId, kind])
+  @@index([userId])
+  @@map("devlog_reactions")
+}
+
+// A comment on a devlog in the explore feed. Soft deleted (by its author, or
+// an admin or reviewer) so moderation leaves a record.
+model DevlogComment {
+  commentId Int       @id @default(autoincrement()) @map("comment_id")
+  devlogId  Int       @map("devlog_id")
+  userId    Int       @map("user_id")
+  body      String    @db.VarChar(500)
+  createdAt DateTime  @default(now()) @map("created_at")
+  deletedAt DateTime? @map("deleted_at")
+  deletedBy Int?      @map("deleted_by")
+  devlog    Devlog    @relation(fields: [devlogId], references: [devlogId], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([devlogId, createdAt])
+  @@index([userId])
+  @@map("devlog_comments")
 }
 
 model Submission {

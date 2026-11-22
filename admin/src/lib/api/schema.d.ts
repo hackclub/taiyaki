@@ -737,6 +737,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/explore/devlogs/{devlogId}/reactions/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Add your reaction to a devlog */
+        put: operations["ExploreController_react"];
+        post?: never;
+        /** Take your reaction off a devlog */
+        delete: operations["ExploreController_unreact"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/devlogs/{devlogId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A devlog's comments, oldest first */
+        get: operations["ExploreController_comments"];
+        put?: never;
+        /** Comment on a devlog */
+        post: operations["ExploreController_addComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/explore/comments/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a comment (your own, or any for admins and reviewers) */
+        delete: operations["ExploreController_deleteComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/submissions": {
         parameters: {
             query?: never;
@@ -2723,6 +2776,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/daily-post/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DailyPostAdminController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/song-of-the-day": {
         parameters: {
             query?: never;
@@ -3285,6 +3354,13 @@ export interface components {
             /** @description Their Slack profile picture via Cachet; null when they have no linked Slack */
             avatarUrl?: string | null;
         };
+        ExploreReaction: {
+            /** @enum {string} */
+            kind: "heart" | "fire" | "eyes" | "sparkles" | "fish";
+            count: number;
+            /** @description Whether the signed-in user added this one */
+            mine: boolean;
+        };
         ExploreDevlog: {
             devlogId: number;
             content: string;
@@ -3295,6 +3371,9 @@ export interface components {
             createdAt: string;
             project: components["schemas"]["ExploreProjectRef"];
             author: components["schemas"]["ExploreAuthor"];
+            /** @description Every reaction kind, in display order, even at 0 */
+            reactions: components["schemas"]["ExploreReaction"][];
+            commentCount: number;
         };
         ExploreDevlogPage: {
             items: components["schemas"]["ExploreDevlog"][];
@@ -3319,6 +3398,22 @@ export interface components {
             /** @description Pass as `cursor` to get the next page; null at the end */
             nextCursor?: number | null;
         };
+        ExploreReactionsResponse: {
+            reactions: components["schemas"]["ExploreReaction"][];
+        };
+        ExploreComment: {
+            commentId: number;
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+            author: components["schemas"]["ExploreAuthor"];
+            /** @description Whether the signed-in user can delete it: their own, or any if they are an admin or reviewer */
+            canDelete: boolean;
+        };
+        CreateCommentDto: {
+            body: string;
+        };
+        SuccessResponse: Record<string, never>;
         AdminSubmissionProjectUserResponse: {
             userId: number;
             firstName: string | null;
@@ -5340,6 +5435,10 @@ export interface components {
             /** @description Number of users this user has referred */
             referralCount: number;
         };
+        DailyPostPreviewResponse: {
+            /** @description shoku!'s daily post as Slack mrkdwn, built from live data right now; null when there'd be nothing to post */
+            text: string | null;
+        };
         SongOfTheDay: {
             title: string;
             artist: string | null;
@@ -6466,6 +6565,117 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExploreProjectPage"];
+                };
+            };
+        };
+    };
+    ExploreController_react: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                devlogId: number;
+                kind: "heart" | "fire" | "eyes" | "sparkles" | "fish";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreReactionsResponse"];
+                };
+            };
+        };
+    };
+    ExploreController_unreact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                devlogId: number;
+                kind: "heart" | "fire" | "eyes" | "sparkles" | "fish";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreReactionsResponse"];
+                };
+            };
+        };
+    };
+    ExploreController_comments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                devlogId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreComment"][];
+                };
+            };
+        };
+    };
+    ExploreController_addComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                devlogId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCommentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreComment"];
+                };
+            };
+        };
+    };
+    ExploreController_deleteComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"];
                 };
             };
         };
@@ -9767,6 +9977,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReferralResponse"];
+                };
+            };
+        };
+    };
+    DailyPostAdminController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailyPostPreviewResponse"];
                 };
             };
         };

@@ -25,7 +25,7 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `user/` — User profile service (RSVP system currently disabled)
 - `projects/` — Project CRUD, submission creation, Hackatime project linking
 - `devlogs/` — Owner-posted progress updates on a project (timeline), plus a public read-only list
-- `explore/` — Paginated feeds of everyone's shipped projects and their devlogs for the dashboard's explore window (public fields only)
+- `explore/` — Paginated feeds of everyone's shipped projects and their devlogs for the dashboard's explore window (public fields only), plus reactions and comments on devlogs
 - `reviewer/` — Review queue, approve/reject flow, notes, checklist (PII-scoped)
 - `admin/` — Metrics, user/project management, fraud flags, settings, Slack lookup
 - `shop/` — Shops, items, variants, purchases, transaction fulfillment
