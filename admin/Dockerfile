@@ -2,7 +2,7 @@ FROM node:26-alpine AS builder
 
 WORKDIR /app
 
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN npm install -g pnpm@10.19.0
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY admin/package.json ./admin/
@@ -15,7 +15,7 @@ FROM node:26-alpine
 
 WORKDIR /app
 
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN npm install -g pnpm@10.19.0
 
 COPY --from=builder /app/admin/package.json ./admin/
 COPY --from=builder /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./

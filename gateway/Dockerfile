@@ -4,7 +4,7 @@ ENV PATH="$PNPM_HOME:$PATH"
 # The gateway builds outside the workspace, so the root packageManager pin
 # doesn't apply. Keep this in sync with it: newer pnpm fails on esbuild's
 # ignored build script.
-RUN corepack enable && corepack prepare pnpm@10.19.0 --activate
+RUN npm install -g pnpm@10.19.0
 
 FROM base AS deps
 WORKDIR /app/gateway
