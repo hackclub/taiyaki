@@ -18,6 +18,7 @@ export interface SlackMessageEvent {
   deleted_ts?: string;
   thread_ts?: string;
   reply_count?: number;
+  text?: string;
 }
 
 export interface YapRow {
