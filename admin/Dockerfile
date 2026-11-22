@@ -1,8 +1,10 @@
-FROM node:26-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-RUN corepack enable && corepack prepare pnpm@latest --activate
+# pnpm comes from npm (not corepack, which Node 25+ no longer ships), at the
+# version the root package.json pins in packageManager
+RUN npm install -g pnpm@10.19.0
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY admin/package.json ./admin/
@@ -11,11 +13,11 @@ RUN pnpm install --frozen-lockfile --filter admin
 COPY admin ./admin
 RUN pnpm --filter admin run build
 
-FROM node:26-alpine
+FROM node:22-alpine
 
 WORKDIR /app
 
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN npm install -g pnpm@10.19.0
 
 COPY --from=builder /app/admin/package.json ./admin/
 COPY --from=builder /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./

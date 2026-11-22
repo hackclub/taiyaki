@@ -1,5 +1,7 @@
-FROM node:26-alpine AS base
-RUN corepack enable && corepack prepare pnpm@latest --activate
+FROM node:22-alpine AS base
+# pnpm comes from npm (not corepack, which Node 25+ no longer ships), at the
+# version the root package.json pins in packageManager
+RUN npm install -g pnpm@10.19.0
 
 FROM base AS builder
 WORKDIR /app

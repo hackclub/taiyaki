@@ -1,8 +1,10 @@
-FROM node:26-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-RUN corepack enable && corepack prepare pnpm@latest --activate
+# pnpm comes from npm (not corepack, which Node 25+ no longer ships), at the
+# version the root package.json pins in packageManager
+RUN npm install -g pnpm@10.19.0
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY frontend/package.json ./frontend/
@@ -14,11 +16,11 @@ COPY frontend ./frontend
 ARG ORIGIN=https://taiyaki.hackclub.com
 RUN ORIGIN=$ORIGIN pnpm --filter frontend run build
 
-FROM node:26-alpine
+FROM node:22-alpine
 
 WORKDIR /app
 
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN npm install -g pnpm@10.19.0
 
 COPY --from=builder /app/frontend/package.json ./frontend/
 COPY --from=builder /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./

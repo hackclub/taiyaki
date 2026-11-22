@@ -36,6 +36,12 @@ updates:
       interval: monthly
     cooldown:
       default-days: 4
+    # Node majors change what ships in the image (Node 25+ dropped corepack,
+    # which broke every build), so bump those by hand after testing.
+    ignore:
+      - dependency-name: node
+        update-types:
+          - version-update:semver-major
     groups:
       # One PR that bumps all four Dockerfiles together.
       docker-base-images:
