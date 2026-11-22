@@ -27,7 +27,7 @@
 	function openItem(e: MouseEvent, itemId: number) {
 		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
 		e.preventDefault();
-		pushState('', { window: 'shop-item', itemId });
+		pushState('', { window: 'shop-item', itemId, fromShop: true });
 	}
 
 	async function loadItems() {
