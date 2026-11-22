@@ -1,4 +1,4 @@
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 
 WORKDIR /app
 
@@ -14,7 +14,7 @@ COPY frontend ./frontend
 ARG ORIGIN=https://taiyaki.hackclub.com
 RUN ORIGIN=$ORIGIN pnpm --filter frontend run build
 
-FROM node:22-alpine
+FROM node:26-alpine
 
 WORKDIR /app
 
