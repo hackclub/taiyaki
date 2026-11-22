@@ -1,7 +1,10 @@
 <script lang="ts">
-	// Reactions and comments under a devlog in the explore feed. Quiet on
-	// purpose: small pills, no animation beyond a soft fade, and the comments
-	// stay tucked away until you open them.
+	// The actions on a devlog in the explore feed, kept minimal: a slim rail on
+	// the card's right with a heart on top, comments under it and an add-emoji
+	// button, plus tiny chips for the emoji people have actually used and the
+	// comment thread underneath. Its parts sit straight in the card's grid
+	// (areas rail, chips and thread; see ExploreFeed), so the root is
+	// `display: contents`.
 	import { api } from '#lib/api/index.ts';
 	import type { components } from '#lib/api/index.ts';
 	import { reactionEmoji, reactionLabel } from '#lib/devlog-reactions.ts';
@@ -18,24 +21,58 @@
 
 	const COMMENT_MAX = 500;
 
+	const heart = $derived(reactions.find((r) => r.kind === 'heart'));
+	// the other kinds: the ones in use show as chips, all of them in the picker
+	const emojiKinds = $derived(reactions.filter((r) => r.kind !== 'heart'));
+	const usedEmoji = $derived(emojiKinds.filter((r) => r.count > 0));
+
 	// ---- reactions -------------------------------------------------------
 	// Flips straight away, then settles on what the server says (or flips back
 	// if it fails).
 	let busy = $state<string | null>(null);
+	let popHeart = $state(0);
 
-	async function toggle(r: Reaction) {
-		if (busy) return;
-		busy = r.kind;
+	async function toggle(kind: string) {
+		const r = reactions.find((x) => x.kind === kind);
+		if (!r || busy) return;
+		busy = kind;
 		const on = !r.mine;
 		const before = reactions.map((x) => ({ ...x }));
 		r.mine = on;
 		r.count += on ? 1 : -1;
+		if (kind === 'heart' && on) popHeart++;
 		const params = { params: { path: { devlogId, kind: r.kind } } };
 		const { data } = on
 			? await api.PUT('/api/explore/devlogs/{devlogId}/reactions/{kind}', params)
 			: await api.DELETE('/api/explore/devlogs/{devlogId}/reactions/{kind}', params);
 		reactions = data?.reactions ?? before;
 		busy = null;
+	}
+
+	// the emoji picker: a small row that opens beside the rail
+	let picking = $state(false);
+
+	function pick(kind: string) {
+		picking = false;
+		toggle(kind);
+	}
+
+	// closes the picker on a click anywhere else, or Escape
+	function dismiss(node: HTMLElement) {
+		const onDown = (e: PointerEvent) => {
+			if (!node.contains(e.target as Node)) picking = false;
+		};
+		const onKey = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') picking = false;
+		};
+		document.addEventListener('pointerdown', onDown, true);
+		document.addEventListener('keydown', onKey);
+		return {
+			destroy() {
+				document.removeEventListener('pointerdown', onDown, true);
+				document.removeEventListener('keydown', onKey);
+			},
+		};
 	}
 
 	// ---- comments --------------------------------------------------------
@@ -92,7 +129,7 @@
 
 	const ago = (iso: string) => {
 		const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-		if (mins < 1) return 'just now';
+		if (mins < 1) return 'now';
 		if (mins < 60) return `${mins}m`;
 		const hours = Math.round(mins / 60);
 		if (hours < 24) return `${hours}h`;
@@ -101,35 +138,99 @@
 </script>
 
 <div class="social">
-	<div class="bar">
-		{#each reactions as r (r.kind)}
+	<!-- the rail: heart, comments, add emoji -->
+	<div class="rail">
+		{#if heart}
 			<button
 				type="button"
-				class="tk-plain pill"
-				class:mine={r.mine}
-				class:zero={r.count === 0}
-				aria-pressed={r.mine}
-				aria-label="{reactionLabel(r.kind)}, {r.count}"
-				title={r.mine ? `take back your ${reactionLabel(r.kind)}` : reactionLabel(r.kind)}
-				disabled={busy === r.kind}
-				onclick={() => toggle(r)}
+				class="tk-plain act heart"
+				class:on={heart.mine}
+				aria-pressed={heart.mine}
+				aria-label={heart.mine ? `unheart (${heart.count})` : `heart (${heart.count})`}
+				disabled={busy === 'heart'}
+				onclick={() => toggle('heart')}
 			>
-				<span class="emoji" aria-hidden="true">{reactionEmoji(r.kind)}</span>
-				{#if r.count > 0}<span class="count">{r.count}</span>{/if}
+				{#key popHeart}
+					<svg viewBox="0 0 24 24" class="icon" class:pop={popHeart > 0} aria-hidden="true">
+						<path
+							d="M12 20.5s-7.5-4.6-9.2-9.3C1.6 7.8 3.8 4.5 7.2 4.5c2 0 3.5 1.1 4.8 2.9 1.3-1.8 2.8-2.9 4.8-2.9 3.4 0 5.6 3.3 4.4 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"
+						/>
+					</svg>
+				{/key}
+				<span class="n">{heart.count || ''}</span>
 			</button>
-		{/each}
+		{/if}
 
 		<button
 			type="button"
-			class="tk-plain pill comments-toggle"
-			class:active={open}
+			class="tk-plain act"
+			class:on={open}
 			aria-expanded={open}
+			aria-label="comments ({commentCount})"
 			onclick={toggleComments}
 		>
-			<span aria-hidden="true">💬</span>
-			{commentCount > 0 ? `${commentCount} comment${commentCount === 1 ? '' : 's'}` : 'comment'}
+			<svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
+				<path d="M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5h-1A1.5 1.5 0 0 1 3 16V7a1.5 1.5 0 0 1 1.5-1.5z" />
+			</svg>
+			<span class="n">{commentCount || ''}</span>
 		</button>
+
+		<div class="picker-anchor" use:dismiss>
+			<button
+				type="button"
+				class="tk-plain act"
+				class:on={picking}
+				aria-expanded={picking}
+				aria-label="add an emoji"
+				onclick={() => (picking = !picking)}
+			>
+				<svg viewBox="0 0 24 24" class="icon" aria-hidden="true">
+					<circle cx="11" cy="12.5" r="7.5" />
+					<path d="M8.2 14.4c.8 1 1.8 1.5 2.8 1.5s2-.5 2.8-1.5" />
+					<circle cx="8.6" cy="10.6" r=".6" class="dot" />
+					<circle cx="13.4" cy="10.6" r=".6" class="dot" />
+					<path d="M19.5 2.5v5M17 5h5" />
+				</svg>
+			</button>
+			{#if picking}
+				<div class="picker" role="menu" aria-label="emoji">
+					{#each emojiKinds as r (r.kind)}
+						<button
+							type="button"
+							role="menuitemcheckbox"
+							aria-checked={r.mine}
+							class="tk-plain choice"
+							class:on={r.mine}
+							aria-label={reactionLabel(r.kind)}
+							onclick={() => pick(r.kind)}
+						>
+							<span class="emoji">{reactionEmoji(r.kind)}</span>
+						</button>
+					{/each}
+				</div>
+			{/if}
+		</div>
 	</div>
+
+	<!-- the emoji people have used, small, under the devlog -->
+	{#if usedEmoji.length > 0}
+		<div class="chips">
+			{#each usedEmoji as r (r.kind)}
+				<button
+					type="button"
+					class="tk-plain chip"
+					class:on={r.mine}
+					aria-pressed={r.mine}
+					aria-label="{reactionLabel(r.kind)}, {r.count}"
+					disabled={busy === r.kind}
+					onclick={() => toggle(r.kind)}
+				>
+					<span class="emoji">{reactionEmoji(r.kind)}</span>
+					<span class="n">{r.count}</span>
+				</button>
+			{/each}
+		</div>
+	{/if}
 
 	{#if open}
 		<div class="thread">
@@ -144,17 +245,17 @@
 				<ul class="comments">
 					{#each comments as c (c.commentId)}
 						<li>
-							<Avatar src={c.author.avatarUrl} size="26px" />
-							<div class="comment-text">
-								<p class="who">
-									<span class="name">{c.author.displayName ?? 'a Taiyaki maker'}</span>
-									<span class="when">{ago(c.createdAt as unknown as string)}</span>
+							<Avatar src={c.author.avatarUrl} size="22px" />
+							<p class="line">
+								<span class="name">{c.author.displayName ?? 'a Taiyaki maker'}</span>
+								<span class="body">{c.body}</span>
+								<span class="meta">
+									{ago(c.createdAt as unknown as string)}
 									{#if c.canDelete}
-										<button type="button" class="tk-plain delete" onclick={() => remove(c)}>delete</button>
+										· <button type="button" class="tk-plain delete" onclick={() => remove(c)}>delete</button>
 									{/if}
-								</p>
-								<p class="body">{c.body}</p>
-							</div>
+								</span>
+							</p>
 						</li>
 					{/each}
 				</ul>
@@ -165,7 +266,7 @@
 				<input
 					id="comment-{devlogId}"
 					type="text"
-					placeholder="write a comment…"
+					placeholder="add a comment…"
 					maxlength={COMMENT_MAX}
 					autocomplete="off"
 					bind:value={draft}
@@ -182,94 +283,228 @@
 
 <style>
 	.social {
-		margin-top: 10px;
+		display: contents;
 	}
 
-	/* reactions and the comment button in one quiet row */
-	.bar {
+	/* above the card's box, which is drawn behind the left column */
+	.rail,
+	.chips,
+	.thread {
+		position: relative;
+		z-index: 1;
+	}
+
+	/* ---- the rail ---- */
+	/* just outside the card, on the window's cream, from the card's top */
+	.rail {
+		grid-area: rail;
+		align-self: start;
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px;
-	}
-
-	.pill {
-		display: inline-flex;
+		flex-direction: column;
 		align-items: center;
 		gap: 4px;
-		min-height: 30px;
+		padding-top: 6px;
+	}
+
+	.act {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0;
+		width: 40px;
 		margin: 0;
-		padding: 2px 10px;
-		border: 2px solid #efdcb8;
-		border-radius: 999px;
-		background: #fffaf1;
-		color: #8a6738;
-		font-size: 15px;
-		line-height: 1;
-		/* the theme underlines plain buttons */
+		padding: 4px 0 2px;
+		border: 0;
+		border-radius: 12px;
+		background: none;
+		/* a little darker than inside the card, to read on the cream */
+		color: #b88d5c;
 		text-decoration: none;
 		cursor: var(--cursor-hand, pointer);
 		transition:
-			background 120ms ease,
-			border-color 120ms ease,
-			opacity 120ms ease;
+			color 160ms ease,
+			background 160ms ease;
 	}
 
-	.pill:hover {
-		border-color: #e1b779;
+	.act:hover,
+	.act:focus-visible {
+		color: #a3784a;
+		background: rgb(255 255 255 / 0.45);
 	}
 
-	/* nobody's added this one yet: just the faint emoji */
-	.pill.zero:not(.mine) {
-		opacity: 0.55;
+	.act.on {
+		color: #a3784a;
 	}
 
-	.pill.zero:not(.mine):hover {
-		opacity: 1;
+	.icon {
+		width: 24px;
+		height: 24px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 1.8;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		transition: transform 160ms ease;
 	}
 
-	.pill.mine {
-		background: #fdebc9;
-		border-color: #e1b779;
-		color: #6b4a22;
+	.act:hover .icon {
+		transform: scale(1.08);
 	}
 
-	.pill:disabled {
-		cursor: progress;
+	.icon .dot {
+		fill: currentColor;
+		stroke: none;
 	}
 
-	/* the system's colour emoji, not the site's hand-drawn font */
-	.emoji,
-	.comments-toggle > span {
-		font-size: 16px;
-		font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+	/* a filled heart once you've hearted it, with a little pop */
+	.heart.on {
+		color: #e0607e;
 	}
 
-	.count {
+	.heart.on .icon {
+		fill: currentColor;
+	}
+
+	.icon.pop {
+		animation: pop 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+
+	@keyframes pop {
+		0% {
+			transform: scale(0.6);
+		}
+		55% {
+			transform: scale(1.25);
+		}
+		100% {
+			transform: scale(1);
+		}
+	}
+
+	.n {
+		min-height: 14px;
+		font-size: 13px;
+		line-height: 14px;
 		font-variant-numeric: tabular-nums;
 	}
 
-	/* a small gap after the reactions (not pushed to the far right, where the
-	   window's x would sit over it while scrolling) */
-	.comments-toggle {
-		margin-left: 8px;
+	/* ---- the emoji picker ---- */
+	.picker-anchor {
+		position: relative;
 	}
 
-	.comments-toggle.active {
-		background: #fdebc9;
-		border-color: #e1b779;
+	.picker {
+		position: absolute;
+		top: 50%;
+		right: calc(100% + 6px);
+		z-index: 3;
+		display: flex;
+		gap: 2px;
+		padding: 4px;
+		border: 2px solid #f0dfbd;
+		border-radius: 999px;
+		background: #fffdf8;
+		box-shadow: 0 6px 18px rgb(120 80 30 / 0.12);
+		transform-origin: right center;
+		animation: picker-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+		translate: 0 -50%;
 	}
 
-	.thread {
-		margin-top: 10px;
-		padding-top: 10px;
-		border-top: 2px dashed #f1e2c4;
-		animation: fade 160ms ease;
-	}
-
-	@keyframes fade {
+	@keyframes picker-in {
 		from {
 			opacity: 0;
+			transform: scale(0.85);
+		}
+	}
+
+	.choice {
+		width: 34px;
+		height: 34px;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: none;
+		text-decoration: none;
+		cursor: var(--cursor-hand, pointer);
+		transition:
+			transform 140ms ease,
+			background 140ms ease;
+	}
+
+	.choice:hover {
+		transform: scale(1.18);
+		background: #fff3dd;
+	}
+
+	.choice.on {
+		background: #fdebc9;
+	}
+
+	/* the system's colour emoji, not the site's hand-drawn font */
+	.emoji {
+		font-size: 18px;
+		line-height: 1;
+		font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+	}
+
+	/* ---- used emoji ---- */
+	/* inside the card, under the devlog */
+	.chips {
+		grid-area: chips;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin-top: -6px;
+		padding: 0 18px 12px;
+	}
+
+	.chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+		margin: 0;
+		padding: 2px 7px;
+		border: 1.5px solid #f0dfbd;
+		border-radius: 999px;
+		background: #fffaf1;
+		color: #a3845a;
+		font-size: 12px;
+		text-decoration: none;
+		cursor: var(--cursor-hand, pointer);
+		animation: chip-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	.chip .emoji {
+		font-size: 13px;
+	}
+
+	.chip.on {
+		border-color: #e1b779;
+		background: #fdebc9;
+		color: #6b4a22;
+	}
+
+	@keyframes chip-in {
+		from {
+			opacity: 0;
+			transform: scale(0.7);
+		}
+	}
+
+	/* ---- comments ---- */
+	/* inside the card, under the devlog (and its emoji) */
+	.thread {
+		grid-area: thread;
+		padding: 2px 18px 14px;
+		animation: thread-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+
+	@keyframes thread-in {
+		from {
+			opacity: 0;
+			transform: translateY(-6px);
 		}
 	}
 
@@ -278,7 +513,7 @@
 		margin: 0;
 		padding: 0;
 		display: grid;
-		gap: 10px;
+		gap: 8px;
 	}
 
 	.comments li {
@@ -287,38 +522,38 @@
 		align-items: flex-start;
 	}
 
-	.comment-text {
-		min-width: 0;
-		flex: 1;
-	}
-
-	.who {
-		display: flex;
-		align-items: baseline;
-		gap: 8px;
+	.line {
 		margin: 0;
+		min-width: 0;
 		font-size: 14px;
-	}
-
-	.name {
-		color: #6b4a22;
-		font-weight: 700;
+		line-height: 1.4;
+		color: #7a5a30;
 		overflow-wrap: anywhere;
 	}
 
-	.when {
-		color: #b39a74;
-		font-size: 13px;
+	.name {
+		margin-right: 6px;
+		color: #6b4a22;
+		font-weight: 700;
 	}
 
-	/* beside the time (not at the far right, under the window's x) */
+	.body {
+		white-space: pre-wrap;
+	}
+
+	.meta {
+		display: block;
+		color: #c0a57f;
+		font-size: 12px;
+	}
+
 	.delete {
 		margin: 0;
 		padding: 0;
 		border: 0;
 		background: none;
-		color: #b39a74;
-		font-size: 13px;
+		color: inherit;
+		font-size: 12px;
 		text-decoration: underline;
 		cursor: var(--cursor-hand, pointer);
 	}
@@ -327,18 +562,10 @@
 		color: #a2453a;
 	}
 
-	.body {
-		margin: 2px 0 0;
-		font-size: 15px;
-		color: #7a5a30;
-		overflow-wrap: anywhere;
-		white-space: pre-wrap;
-	}
-
 	.note {
 		margin: 0 0 8px;
-		font-size: 14px;
-		color: #b39a74;
+		font-size: 13px;
+		color: #c0a57f;
 	}
 
 	.note.error {
@@ -351,8 +578,7 @@
 		display: flex;
 		flex-direction: row !important;
 		align-items: center !important;
-		gap: 8px;
-		max-width: 560px;
+		gap: 6px;
 		margin: 10px 0 0;
 	}
 
@@ -368,35 +594,36 @@
 		width: auto !important;
 		min-width: 0;
 		margin: 0 !important;
-		padding: 7px 12px 5px !important;
-		border: 2px solid #efdcb8 !important;
+		padding: 6px 12px 4px !important;
+		border: 1.5px solid #f0dfbd !important;
 		border-radius: 999px !important;
 		background: #fffaf1 !important;
 		box-shadow: none !important;
-		font-size: 15px !important;
+		font-size: 14px !important;
 		line-height: 1.2;
 		color: #6b4a22;
 	}
 
 	.compose input[type='text']:focus {
 		outline: none;
-		border-color: #e1b779;
+		border-color: #e1b779 !important;
 	}
 
 	.send {
 		margin: 0;
-		padding: 4px 16px;
+		padding: 4px 12px;
 		border: 0;
 		border-radius: 999px;
-		background: #e1b779;
-		color: #fff;
-		font-size: 15px;
+		background: none;
+		color: #b5762f;
+		font-size: 14px;
+		font-weight: 700;
 		text-decoration: none;
 		cursor: var(--cursor-hand, pointer);
 	}
 
 	.send:disabled {
-		opacity: 0.5;
+		opacity: 0.35;
 		cursor: default;
 	}
 
@@ -410,11 +637,14 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.thread {
+		.icon,
+		.icon.pop,
+		.picker,
+		.chip,
+		.thread,
+		.choice,
+		.act {
 			animation: none;
-		}
-
-		.pill {
 			transition: none;
 		}
 	}

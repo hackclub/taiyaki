@@ -76,6 +76,30 @@
 		return { destroy: () => observer.disconnect() };
 	}
 
+	// Each card glides up and fades in the first time it scrolls into view,
+	// so scrolling the feed feels smooth. Cards already on screen show at
+	// once; people who turn motion off just see them.
+	const reducedMotion =
+		typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	function reveal(node: HTMLElement) {
+		if (reducedMotion || typeof IntersectionObserver === 'undefined') return;
+		node.classList.add('hidden');
+		const observer = new IntersectionObserver(
+			(entries) => {
+				for (const e of entries) {
+					if (!e.isIntersecting) continue;
+					node.classList.remove('hidden');
+					node.classList.add('shown');
+					observer.disconnect();
+				}
+			},
+			{ rootMargin: '0px 0px -40px 0px', threshold: 0.05 },
+		);
+		observer.observe(node);
+		return { destroy: () => observer.disconnect() };
+	}
+
 	function formatDate(iso: string) {
 		return new Date(iso).toLocaleDateString('en-US', {
 			month: 'short',
@@ -112,9 +136,15 @@
 {#if tab === 'devlogs'}
 	<ol class="feed">
 		{#each devlogs as devlog (devlog.devlogId)}
-			<li class="tk-card devlog">
-				<!-- who posted it on the left; the project as the card's heading,
-				     then their name and when -->
+			<!-- the devlog in its white card, and a slim rail of actions just
+			     outside it on the right. The card is drawn by its own layer
+			     behind the left column, so the rail stays off it. DevlogSocial
+			     places its parts (rail, emoji, comments) in this grid. -->
+			<li class="devlog" use:reveal>
+				<div class="tk-card box" aria-hidden="true"></div>
+				<div class="main">
+				<!-- who posted it; the project as the card's heading, then their
+				     name and when -->
 				<header class="head">
 					<Avatar src={devlog.author.avatarUrl} size="34px" />
 					<div class="head-text">
@@ -154,6 +184,7 @@
 					<!-- svelte-ignore a11y_media_has_caption -->
 					<video src={devlog.videoUrl} controls playsinline preload="metadata"></video>
 				{/if}
+				</div>
 				<DevlogSocial
 					devlogId={devlog.devlogId}
 					bind:reactions={devlog.reactions}
@@ -245,10 +276,52 @@
 		color: var(--sky-pale);
 	}
 
-	/* Compact cards, so several devlogs fit on screen at once: a small
-	   header, the text, small pictures, then reactions and comments. */
-	.tk-card.devlog {
-		padding: 14px 18px 12px;
+	/* Compact cards, so the feed reads like a calm scroll: the devlog in a
+	   white card on the left (with its emoji and comments inside), and a slim
+	   rail of actions (heart, comment, add emoji) just outside on the right.
+	   The card's box is a layer spanning the left column, behind everything. */
+	.devlog {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 44px;
+		grid-template-rows: auto auto auto;
+		grid-template-areas:
+			'main rail'
+			'chips rail'
+			'thread rail';
+		column-gap: 6px;
+	}
+
+	.box {
+		grid-column: 1;
+		grid-row: 1 / -1;
+		margin: 0;
+		padding: 0;
+	}
+
+	/* everything in the card sits above the box, inset from its edges */
+	.devlog > :global(:not(.box)) {
+		position: relative;
+		z-index: 1;
+	}
+
+	.main {
+		grid-area: main;
+		min-width: 0;
+		padding: 14px 18px 14px;
+	}
+
+	/* the scroll-in: up a little and faded until it's in view */
+	.devlog:global(.hidden) {
+		opacity: 0;
+		transform: translateY(18px) scale(0.985);
+	}
+
+	.devlog:global(.shown) {
+		opacity: 1;
+		transform: none;
+		transition:
+			opacity 420ms ease-out,
+			transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
 	}
 
 	.head {
@@ -265,7 +338,7 @@
 	/* The project, as the card's heading: a little bigger than the text and
 	   in the caramel brown, so it doesn't read as the first line of the
 	   devlog. Not the theme's h2 (page sized, in the window's pale tan). */
-	.tk-card .project {
+	.devlog .project {
 		margin: 0 0 1px;
 		font-size: clamp(18px, 1vw + 14px, 22px);
 		line-height: 1.15;
@@ -287,12 +360,12 @@
 		margin-bottom: 0;
 	}
 
-	.tk-card .project a {
+	.devlog .project a {
 		color: inherit;
 		text-decoration: none;
 	}
 
-	.tk-card .project a:hover {
+	.devlog .project a:hover {
 		text-decoration: underline;
 		text-decoration-thickness: 3px;
 		text-underline-offset: 4px;
@@ -332,19 +405,24 @@
 		text-overflow: ellipsis;
 	}
 
+	/* fills the (narrow) explore window, lined up on the left with the
+	   heading and the tabs */
 	.feed {
 		list-style: none;
+		width: 100%;
 		margin: 0;
-		padding: 0;
+		/* keeps the action rail clear of the window's x, which stays pinned to
+		   the top right while the feed scrolls under it */
+		padding: 0 52px 0 0;
 		display: grid;
-		gap: 16px;
+		gap: 14px;
 	}
 
 	/* pictures as a row of small thumbnails (click for the full size) */
 	.gallery {
 		list-style: none;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(120px, 150px));
+		grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
 		gap: 8px;
 		margin: 10px 0 0;
 		padding: 0;
@@ -368,8 +446,8 @@
 
 	.gallery.single img {
 		width: auto;
-		max-width: min(100%, 300px);
-		max-height: 170px;
+		max-width: 100%;
+		max-height: 200px;
 		aspect-ratio: auto;
 	}
 
