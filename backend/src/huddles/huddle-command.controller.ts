@@ -12,6 +12,7 @@ import { verifySlackSignature } from '../slack-channels/slack-signature';
 import { YapService, yapChannel } from '../yap/yap.service';
 import { SlackService } from '../slack/slack.service';
 import { HuddleStatsService, sinceFromDays } from './huddle-stats.service';
+import { HuddleLockInService } from './huddle-lock-in.service';
 import {
   bucketSessions,
   dateKeysBetween,
@@ -55,6 +56,7 @@ export class HuddleCommandController {
     private stats: HuddleStatsService,
     private yap: YapService,
     private slack: SlackService,
+    private lockIns: HuddleLockInService,
   ) {}
 
   @Post()
@@ -108,6 +110,12 @@ export class HuddleCommandController {
         if (!arg) return await this.personText(callerId, callerId);
         if (target) return await this.personText(target, callerId);
         break;
+      case 'track':
+        if (!arg) return await this.lockIns.setTracking(callerId);
+        if (lowerArg === 'on' || lowerArg === 'off') {
+          return await this.lockIns.setTracking(callerId, lowerArg);
+        }
+        break;
       case 'yap':
         if (!yapChannel()) return OFF;
         if (!arg) return await this.yapText(callerId, callerId);
@@ -144,6 +152,7 @@ export class HuddleCommandController {
       '`/taiyaki yap` your message count and heatmap',
       '`/taiyaki yap @someone` their message count',
       '`/taiyaki all yap` / `/taiyaki week yap` yap leaderboards',
+      "`/taiyaki track` turn shoku!'s lock-in messages off (or back on)",
     ].join('\n');
   }
 
