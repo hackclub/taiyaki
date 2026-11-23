@@ -215,21 +215,43 @@ main {
 }
 
 /* ---------- sign-up form ---------- */
-/* sits lower now that the RSVP heading above it is gone */
+/*
+  The sign-up is the one thing to do here, so it's drawn bigger than the rest
+  of the right side and in the platform's own block style: a white box with a
+  sky-deep shadow (like .tk-paper), which stands off the white cloud behind it
+  where the old pale-sky shadow melted into it.
+*/
+
+/* white on the sky with a hard sky-deep shadow, like the app's nav links */
+.rsvpLabel {
+  position: absolute;
+  left: calc(1140 * var(--u));
+  top: calc(536 * var(--u));
+  margin: 0;
+  font-style: italic;
+  font-size: calc(50 * var(--u));
+  line-height: normal;
+  white-space: nowrap;
+  color: #fff;
+  text-shadow: calc(-4 * var(--u)) calc(3 * var(--u)) 0 var(--sky-deep);
+}
+
 .rsvpInput {
   position: absolute;
-  left: calc(1195 * var(--u));
-  top: calc(610 * var(--u));
-  width: calc(617 * var(--u));
-  height: calc(82 * var(--u));
-  /* right padding keeps typed text from running under the submit button */
-  padding: 0 calc(168 * var(--u)) 0 calc(32 * var(--u));
+  left: calc(1140 * var(--u));
+  top: calc(615 * var(--u));
+  width: calc(735 * var(--u));
+  height: calc(96 * var(--u));
+  /* right padding keeps typed text (and the whole placeholder) clear of the
+     submit button and its shadow */
+  padding: 0 calc(235 * var(--u)) 0 calc(34 * var(--u));
   border: 0;
   border-radius: 0;
   background: #fff;
-  box-shadow: calc(-24 * var(--u)) calc(16 * var(--u)) 0 var(--sky);
-  font: italic calc(45 * var(--u)) var(--font-taiyaki), var(--font-judson), Georgia, serif;
-  color: var(--sky-link);
+  box-shadow: calc(-24 * var(--u)) calc(16 * var(--u)) 0 var(--sky-deep);
+  font: italic calc(50 * var(--u)) var(--font-taiyaki), var(--font-judson), Georgia, serif;
+  /* typed text reads clearly; the placeholder keeps the lighter link blue */
+  color: var(--sky-deep);
 }
 
 /* signed-in players see the same box with a greeting instead of the input */
@@ -247,16 +269,16 @@ main {
 
 .rsvpButton {
   position: absolute;
-  left: calc(1655 * var(--u));
-  top: calc(640 * var(--u));
-  width: calc(207 * var(--u));
-  height: calc(79 * var(--u));
+  left: calc(1660 * var(--u));
+  top: calc(648 * var(--u));
+  width: calc(225 * var(--u));
+  height: calc(92 * var(--u));
   padding: 0;
   border: 0;
   border-radius: 0;
   background: var(--sky-deep);
   box-shadow: calc(-19 * var(--u)) calc(20 * var(--u)) 0 var(--sky);
-  font: italic calc(50 * var(--u)) var(--font-taiyaki), var(--font-judson), Georgia, serif;
+  font: italic calc(56 * var(--u)) var(--font-taiyaki), var(--font-judson), Georgia, serif;
   color: var(--sky-pale);
   cursor: var(--cursor-hand);
 }
@@ -284,28 +306,29 @@ main {
 /* under the faq link, so an error never pushes into it */
 .rsvpStatus {
   position: absolute;
-  left: calc(1195 * var(--u));
-  top: calc(770 * var(--u));
+  left: calc(1140 * var(--u));
+  top: calc(790 * var(--u));
   margin: 0;
   font-style: italic;
   font-size: calc(40 * var(--u));
   line-height: normal;
   color: #fff;
-  text-shadow: calc(-3 * var(--u)) calc(2 * var(--u)) 0 var(--sky);
+  /* sky-deep like the label above, so it reads on the white cloud */
+  text-shadow: calc(-3 * var(--u)) calc(2 * var(--u)) 0 var(--sky-deep);
 }
 
 .rsvpInput:disabled,
 .rsvpButton:disabled { cursor: default; }
 .rsvpButton:disabled { filter: saturate(0.7); }
 
-/* tucked right under the email box (which ends at 692 plus its 16 of
+/* tucked right under the email box (which ends at 711 plus its 16 of
    shadow), in the same blue as the box's placeholder, no underline */
 .faqLink {
   position: absolute;
-  left: calc(1195 * var(--u));
-  top: calc(716 * var(--u));
+  left: calc(1140 * var(--u));
+  top: calc(735 * var(--u));
   font-style: italic;
-  font-size: calc(34 * var(--u));
+  font-size: calc(36 * var(--u));
   line-height: normal;
   color: var(--sky-link);
   text-decoration: none;

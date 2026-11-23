@@ -27,6 +27,7 @@
 	);
 
 	let email = $state('');
+	let emailInput = $state<HTMLInputElement>();
 	let showInvalidHint = $state(false);
 	let isReturningUser = $state(false);
 	let sending = $state(false);
@@ -48,6 +49,13 @@
 	// they followed a link from another site (the session cookie is
 	// SameSite=Strict, so it isn't sent), so they get "welcome back" here.
 	onMount(() => {
+		// On a computer, start with the cursor in the email box so people can
+		// type straight away. Touch screens skip this: it would throw the
+		// keyboard up over the page before anyone has seen it.
+		if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+			emailInput?.focus({ preventScroll: true });
+		}
+
 		api
 			.GET('/api/user/auth/me')
 			.then((response) => {
@@ -130,8 +138,9 @@
 				<button type="button" class="rsvpButton" onclick={goToApp}>go!</button>
 			{:else}
 				<form onsubmit={handleSignup} novalidate>
-					<label class="sr-only" for="signup-email">Email address</label>
+					<label class="rsvpLabel" for="signup-email">sign up with your email</label>
 					<input
+						bind:this={emailInput}
 						id="signup-email"
 						type="email"
 						name="email"
