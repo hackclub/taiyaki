@@ -3,7 +3,6 @@
 	import { page } from '$app/state';
 	import { api } from '#lib/api/index.ts';
 	import HackatimeLinkButton from '#lib/components/HackatimeLinkButton.svelte';
-	import { FileUpload } from '#lib/components/form/index.ts';
 	import { invalidateAllProjectCaches } from '#lib/store/projectDetailCache.ts';
 	import SceneBackdrop from '#lib/components/SceneBackdrop.svelte';
 	import Window from '#lib/components/Window.svelte';
@@ -23,12 +22,11 @@
 	let projectDescription = $state('');
 	let projectSubmitting = $state(false);
 	let projectError = $state<string | null>(null);
-	let mediaUrl = $state<string | null>(null);
 
 	async function handleProjectSubmit(e: SubmitEvent) {
 		e.preventDefault();
 		if (!projectTitle.trim() || !projectDescription.trim()) {
-			projectError = 'Title and description are required';
+			projectError = 'Your project needs a name and a description';
 			return;
 		}
 
@@ -40,7 +38,6 @@
 				projectTitle: projectTitle.trim(),
 				projectType: 'web_playable',
 				projectDescription: projectDescription.trim(),
-				screenshotUrl: mediaUrl || undefined,
 			},
 		});
 
@@ -76,21 +73,43 @@
 
 		{#if step === 0}
 			<h2>Set up your coding environment</h2>
-			<p>
-				Install an editor (recommended).
-				<a href="https://code.visualstudio.com/docs/setup/setup-overview" target="_blank" rel="noopener">Set up VSCode</a>
-			</p>
-			<p>
-				Then, set up Hackatime (required). It tracks the hours you spend coding.
-				<HackatimeLinkButton
-					bind:linked={hackatimeLinked}
-					inline
-					label="Link it now!"
-					linkedLabel="Your Hackatime's linked! awesome"
-				/>
-			</p>
+			<!-- each thing to do on its own row, with its button beside it -->
+			<ul class="tasks">
+				<li>
+					<div>
+						<p class="task">Get an editor <span class="tk-tag">recommended</span></p>
+						<p class="hint">Godot for making the game, VS Code for code. Both free.</p>
+					</div>
+					<div class="links">
+						<a class="tk-button tk-button--ghost" href="https://godotengine.org/download" target="_blank" rel="noopener"
+							>Godot</a
+						>
+						<a
+							class="tk-button tk-button--ghost"
+							href="https://code.visualstudio.com/download"
+							target="_blank"
+							rel="noopener">VS Code</a
+						>
+					</div>
+				</li>
+				<li>
+					<div>
+						<p class="task">Link Hackatime <span class="tk-tag tk-tag--warn">required</span></p>
+						<p class="hint">It tracks the hours you spend coding.</p>
+					</div>
+					<HackatimeLinkButton
+						bind:linked={hackatimeLinked}
+						asButton
+						label="link it now!"
+						linkedLabel="linked! awesome"
+					/>
+				</li>
+			</ul>
 			<div class="tk-actions">
 				<button type="button" onclick={nextStep} disabled={!hackatimeLinked}>continue</button>
+				{#if !hackatimeLinked}
+					<span class="tk-muted">link Hackatime to continue</span>
+				{/if}
 			</div>
 		{:else if step === 1}
 			<h2>Pick something to make</h2>
@@ -103,13 +122,17 @@
 			<h2>Create your project</h2>
 			<p>You'll be able to change this later! Just write down anything you've got now.</p>
 			<form onsubmit={handleProjectSubmit}>
-				<label for="title">Title</label>
-				<input id="title" maxlength={30} bind:value={projectTitle} />
+				<label for="title">Project name</label>
+				<input id="title" maxlength={30} placeholder="e.g. Cookie Clicker 3000" bind:value={projectTitle} />
 
 				<label for="description">Description</label>
-				<textarea id="description" maxlength={500} rows={4} bind:value={projectDescription}></textarea>
-
-				<FileUpload label="Screenshot (optional)" hideHint bind:mediaUrl onerror={(msg) => (projectError = msg)} />
+				<textarea
+					id="description"
+					maxlength={500}
+					rows={4}
+					placeholder="What's the game about? How do you play?"
+					bind:value={projectDescription}
+				></textarea>
 
 				{#if projectError}
 					<p role="alert">{projectError}</p>
@@ -128,5 +151,57 @@
 		margin-top: 4px;
 		font-size: clamp(26px, 5vw, 64px);
 		white-space: nowrap;
+	}
+
+	.tasks {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		margin: 0 0 22px;
+		padding: 0;
+		list-style: none;
+	}
+
+	/* a pale card per task: what to do on the left, its button on the right
+	   (under it on a narrow screen) */
+	.tasks li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px 24px;
+		padding: 16px 20px 14px;
+		background: rgb(255 255 255 / 0.55);
+		border-radius: 11px 9px 10px 12px / 10px 12px 9px 11px;
+	}
+
+	.tasks p {
+		margin: 0;
+	}
+
+	.task {
+		font-weight: 700;
+	}
+
+	.task .tk-tag {
+		margin-left: 6px;
+		font-weight: 400;
+		vertical-align: 2px;
+	}
+
+	.hint {
+		color: var(--ink-soft);
+		font-size: 18px;
+	}
+
+	/* the theme's margins are for buttons in a row; these sit in a card */
+	.tasks :global(.tk-button) {
+		margin: 0 0 4px 6px;
+	}
+
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px 14px;
 	}
 </style>
