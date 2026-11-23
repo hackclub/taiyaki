@@ -47,7 +47,7 @@
     "loops": "^7.5.0",
     "papaparse": "^5.5.3",
     "pg": "^8.18.0",
-    "posthog-node": "^5.11.2",
+    "posthog-node": "^6.0.4",
     "prisma": "^7.10.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
