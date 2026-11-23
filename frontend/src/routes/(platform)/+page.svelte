@@ -104,16 +104,17 @@
 <main>
 	<section class="stage" use:parallax>
 		<div
-			class="frame"
+			class="frame frameArt"
 			role="img"
 			aria-label="Two kids on a grassy hill under a big blue sky, with the Taiyaki Hack Club logo in the clouds"
 		>
 			<div class="layer sky"></div>
 			<!-- 981.6 of the 1920×1440 frame, which fits the screen by height when
-			     it's wider than 4:3 and by width otherwise -->
+			     it's wider than 4:3 and by width otherwise; portrait screens get
+			     the phone layout, where it's up to 70vw wide (rsvp.css) -->
 			<enhanced:img
 				src="#lib/assets/hero/logo.webp?w=1407;1080;768;540"
-				sizes="(min-aspect-ratio: 4/3) 68vh, 52vw"
+				sizes="(min-aspect-ratio: 4/3) 68vh, (max-aspect-ratio: 1/1) 70vw, 52vw"
 				fetchpriority="high"
 				alt=""
 				class="logo"
@@ -121,7 +122,7 @@
 			<div class="layer ground"></div>
 		</div>
 
-		<div class="frame">
+		<div class="frame frameText">
 			<h1 class="sr-only">Taiyaki by Hack Club</h1>
 
 			{#if isReturningUser}
@@ -136,6 +137,9 @@
 						type="email"
 						name="email"
 						autocomplete="email"
+						autocapitalize="none"
+						spellcheck={false}
+						enterkeyhint="go"
 						placeholder="itsgotime@email.here"
 						class="rsvpInput"
 						bind:value={email}
