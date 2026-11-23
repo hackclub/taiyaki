@@ -5,10 +5,12 @@
 	interface Props {
 		linked?: boolean;
 		// what it says before and after linking, and whether it reads as an
-		// underlined link inside a sentence
+		// underlined link inside a sentence, or as a full button (onboarding,
+		// where it's the one thing to do)
 		label?: string;
 		linkedLabel?: string;
 		inline?: boolean;
+		asButton?: boolean;
 	}
 
 	let {
@@ -17,6 +19,7 @@
 		// "account", so it doesn't read as this project being linked
 		linkedLabel = 'Hackatime account linked',
 		inline = false,
+		asButton = false,
 	}: Props = $props();
 
 	let status = $state<'loading' | 'unlinked' | 'linked' | 'invalid'>('loading');
@@ -91,12 +94,12 @@
 <!-- Once linked it's plain text, not a disabled button: the theme greys
      disabled buttons out, which left light tan on the tan window. -->
 {#if status === 'linked'}
-	<span class="done" class:inline>{linkedLabel}</span>
+	<span class="done" class:inline class:chip={asButton}>{linkedLabel}</span>
 {:else}
 	<button
 		type="button"
-		class="tk-plain link"
-		class:inline
+		class={asButton ? 'linkButton' : 'tk-plain link'}
+		class:inline={inline && !asButton}
 		onclick={handleClick}
 		disabled={status === 'loading'}
 	>
@@ -143,5 +146,20 @@
 
 	.done.inline {
 		font-style: inherit;
+	}
+
+	/* the button version sits on its own, so no outer margin to fight with */
+	button.linkButton {
+		margin: 0;
+	}
+
+	/* once linked, a green "done" tag where the button was */
+	.done.chip {
+		display: inline-block;
+		padding: 8px 16px 5px;
+		border-radius: 11px 9px 10px 12px / 10px 12px 9px 11px;
+		background: #d9f2c0;
+		color: #2f6b0e;
+		font-weight: 700;
 	}
 </style>
