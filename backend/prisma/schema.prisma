@@ -722,6 +722,15 @@ model HuddleLockIn {
   @@map("huddle_lock_ins")
 }
 
+/// Someone who turned off shoku!'s lock-in messages with `/taiyaki track off`:
+/// no join prompt and no check-ins. They can still lock in by mentioning shoku!.
+model HuddleOptOut {
+  slackUserId String   @id @map("slack_user_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("huddle_opt_outs")
+}
+
 /// One Slack message in a tracked channel, for the /taiyaki yap counts.
 /// Keyed by Slack's own (channel, ts), so retried events never double count.
 model SlackMessage {
