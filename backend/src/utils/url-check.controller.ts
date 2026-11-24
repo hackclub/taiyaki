@@ -3,6 +3,7 @@ import {
   Get,
   Query,
   BadRequestException,
+  Header,
   Logger,
 } from '@nestjs/common';
 import {
@@ -47,6 +48,7 @@ export class UrlCheckController {
   private readonly logger = new Logger(UrlCheckController.name);
 
   @Get('check-url')
+  @Header('Cache-Control', 'no-store')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Check if a URL is reachable (forwarded to isolated worker)',

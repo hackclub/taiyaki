@@ -20,7 +20,10 @@ export function checkUrl(url: string, type: UrlCheckType = 'url') {
 	if (inFlight) return inFlight;
 
 	const request = api
-		.GET('/api/utils/check-url', { params: { query: { url, type } } })
+		.GET('/api/utils/check-url', {
+			params: { query: { url, type } },
+			cache: 'no-store',
+		})
 		.then(({ data, error }) => (error ? null : (data ?? null)))
 		.catch(() => null)
 		.then((result) => {
