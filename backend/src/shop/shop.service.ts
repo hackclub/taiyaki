@@ -93,7 +93,12 @@ export class ShopService {
         isDraft: false,
         shop: { isActive: true, isPublic: true },
       },
-      orderBy: [{ isActive: 'desc' }, { cost: 'asc' }],
+      // Admin-pinned items lead, newest pin first.
+      orderBy: [
+        { pinnedAt: { sort: 'desc', nulls: 'last' } },
+        { isActive: 'desc' },
+        { cost: 'asc' },
+      ],
       include: {
         shop: { select: { slug: true } },
         variants: {
@@ -130,7 +135,10 @@ export class ShopService {
   async getAllItems(shopId: number) {
     const items = await this.prisma.shopItem.findMany({
       where: { shopId },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [
+        { pinnedAt: { sort: 'desc', nulls: 'last' } },
+        { updatedAt: 'desc' },
+      ],
       include: {
         shop: { select: { slug: true } },
         variants: {
@@ -193,9 +201,15 @@ export class ShopService {
       throw new NotFoundException('Item not found');
     }
 
+    const { isPinned, ...fields } = updateItemDto;
     const updated = await this.prisma.shopItem.update({
       where: { itemId },
-      data: updateItemDto,
+      data: {
+        ...fields,
+        ...(isPinned !== undefined && {
+          pinnedAt: isPinned ? new Date() : null,
+        }),
+      },
       include: {
         shop: { select: { slug: true } },
         variants: true,
