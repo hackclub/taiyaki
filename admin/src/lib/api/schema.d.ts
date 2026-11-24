@@ -4960,6 +4960,11 @@ export interface components {
             isActive: boolean;
             /** @description Admin-only draft. Public endpoints never return drafts, so this is always false there */
             isDraft: boolean;
+            /**
+             * Format: date-time
+             * @description When an admin pinned the item. Pinned items come first in the public shop, newest pin first; null means unpinned
+             */
+            pinnedAt: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -5073,6 +5078,8 @@ export interface components {
         UpdateItemDto: {
             shopId?: number;
             isDraft?: boolean;
+            /** @description true pins the item to the start of the public shop (re-pinning moves it back to the very start); false unpins it */
+            isPinned?: boolean;
             name?: string;
             description?: string;
             imageUrl?: string;

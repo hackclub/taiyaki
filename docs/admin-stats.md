@@ -59,10 +59,13 @@ DAU is determined by the **Hackatime API**, not from our database. The daily cro
 | % DAU growth (7d) | `(avg_last_7_days - avg_previous_7_days) / avg_previous_7_days * 100` — compares this week's average DAU to last week's |
 
 **How DAU is computed (cron job):**
-1. Query all users with a non-null `hackatimeAccount`
-2. For each user, call `GET /api/v1/users/{account}/stats?features=projects&start_date={date}&end_date={date}`
-3. If `total_seconds > 0`, the user was active that day
-4. DAU = count of active users
+1. Query all users with a non-null `hackatimeAccount` and at least one project with linked Hackatime projects (`nowHackatimeProjects`)
+2. For each user, call `GET /api/v1/users/{account}/stats?features=projects&start_date={date}&end_date={date+1}`
+3. Sum `total_seconds` across only the Hackatime projects linked to that user's projects
+4. If that sum is over 600 seconds (10 minutes, `DAU_MIN_SECONDS`), the user was active that day
+5. DAU = count of active users
+
+The threshold was `> 0` seconds until 2026-11-24. That day every stored `dau` row (2026-10-19 to 2026-11-23) was recalculated under the 10-minute rule, using each user's linked projects as of that day, so the whole chart uses one rule. Only `dau` rows were rewritten; the backfill endpoint wasn't used because it also rewrites the other metrics using current data. Comparing both rules over Nov 10–23 showed the 10-minute cutoff gives about 15% fewer daily actives, with the same week-over-week growth.
 
 **Chart:** DAU over time (30d) — from `historical_metrics` where `metric = 'dau'`.
 
@@ -167,7 +170,7 @@ The cron computes all metrics for the **previous day** and upserts them into `hi
 
 | Metric key | Value |
 |-----------|-------|
-| `dau` | Count of users with Hackatime activity (via API) |
+| `dau` | Count of users with more than 10 minutes on linked Hackatime projects that day (via API) |
 | `new_signups` | Users created that day |
 | `submissions_created` | Submissions created that day |
 | `reviews_completed` | Submissions reviewed that day |
@@ -181,7 +184,14 @@ The cron computes all metrics for the **previous day** and upserts them into `hi
 | `review_projects` | JSON object with shipped/fraudChecked/inQueue/reviewed/approved |
 | `utm_sources` | JSON array of `{ source, count }` |
 
-**Backfill:** `POST /api/admin/stats/backfill?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` recomputes all metrics for the given date range. DAU will be 0 for backfilled dates since the Hackatime API cannot provide historical daily activity retroactively.
+**Backfill:** `POST /api/admin/stats/backfill?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD[&overwrite=true]` runs the daily snapshot for each date in the range. Without `overwrite`, it skips any date that already has metrics saved; with `overwrite=true`, it replaces every metric for every date.
+
+How accurate a backfilled day is depends on the metric:
+- **Counted by date (accurate):** `new_signups`, `submissions_created`, `reviews_completed`, median review and fraud-check times, `total_users`, `utm_sources`.
+- **Pulled again from Hackatime:** `dau` and `daily_hours_logged` are fetched for that day, filtered to each user's *currently* linked projects. Users who linked projects later now count toward earlier days.
+- **Uses today's values (overstated for past days):** `total_tracked_hours`, `total_approved_hours`, the hours-based funnel steps, and `review_hours` all sum each project's current hours, so past days read higher than they really were.
+
+To fix a single metric's history without touching the others, update just those `historical_metrics` rows rather than running the backfill with `overwrite`.
 
 ### Database Schema
 

@@ -10,7 +10,7 @@ const recentChecks = new Map<
 	{ result: UrlCheckResponse | null; expiresAt: number }
 >();
 
-/** Share concurrent and recent checks across the top bar, iframe, and checklist. */
+/** Share concurrent and recent checks across UserInfo, the iframe, and checklist. */
 export function checkUrl(url: string, type: UrlCheckType = 'url') {
 	const key = `${type}:${url}`;
 	const recent = recentChecks.get(key);
