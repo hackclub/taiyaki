@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api } from '#lib/api/index.ts';
+	import { checkUrl } from '../url-check';
 
 	interface Props {
 		demoUrl: string | null;
@@ -56,10 +56,7 @@
 	const btnClass = "bg-rv-surface2 border border-rv-border text-rv-dim p-1.5 rounded-md cursor-pointer transition-all duration-150 hover:not-disabled:border-rv-accent hover:not-disabled:text-rv-accent disabled:opacity-30 disabled:cursor-not-allowed";
 
 	// Reset state on navigation and probe whether the demo allows framing.
-	// The probe reuses the isolated URL-check worker (the only SSRF-safe place
-	// that fetches student-supplied URLs); it reports `embeddable` from the
-	// target's X-Frame-Options / CSP frame-ancestors headers. Until the worker
-	// populates that field it stays null and we fall back to attempting the iframe.
+	// The checklist shares this isolated URL check to show the link's status.
 	$effect(() => {
 		const url = demoUrl;
 		iframeLoaded = false;
@@ -69,14 +66,10 @@
 
 		let cancelled = false;
 		checkingEmbed = true;
-		api
-			.GET('/api/utils/check-url', { params: { query: { url } } })
-			.then(({ data }) => {
+		checkUrl(url)
+			.then((data) => {
 				if (cancelled) return;
 				embeddable = typeof data?.embeddable === 'boolean' ? data.embeddable : null;
-			})
-			.catch(() => {
-				if (!cancelled) embeddable = null;
 			})
 			.finally(() => {
 				if (!cancelled) checkingEmbed = false;

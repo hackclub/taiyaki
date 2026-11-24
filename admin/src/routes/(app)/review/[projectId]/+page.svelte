@@ -780,6 +780,7 @@
 		<TopBar
 			{currentIndex}
 			totalCount={queueLength}
+
 			onNext={navigateNext}
 			onPrev={navigatePrev}
 			onBackToGallery={goBack}
@@ -793,8 +794,8 @@
 				<UserInfo
 					user={currentSubmission?.project.user}
 					projectId={currentSubmission?.project.projectId ?? null}
-					repoUrl={currentSubmission?.project.repoUrl ?? currentSubmission?.repoUrl ?? null}
-					playableUrl={currentSubmission?.project.playableUrl ?? currentSubmission?.playableUrl ?? null}
+					repoUrl={currentSubmission?.repoUrl ?? currentSubmission?.project.repoUrl ?? null}
+					playableUrl={currentSubmission?.playableUrl ?? currentSubmission?.project.playableUrl ?? null}
 					readmeUrl={currentSubmission?.project.readmeUrl ?? null}
 					hackatimeHours={currentSubmission?.hackatimeHours ?? null}
 					userBalance={currentSubmission?.userBalance ?? null}
@@ -967,6 +968,8 @@
 
 				<ReviewChecklist
 					submissionId={currentSubmission?.submissionId ?? 0}
+					playableUrl={currentSubmission?.playableUrl ?? currentSubmission?.project.playableUrl ?? null}
+					repoUrl={currentSubmission?.repoUrl ?? currentSubmission?.project.repoUrl ?? null}
 					bind:checkedItems
 					loading={checklistLoading}
 					readOnly={readOnlyMode}
