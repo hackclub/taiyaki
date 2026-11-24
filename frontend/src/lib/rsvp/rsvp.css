@@ -214,6 +214,34 @@ main {
   color: #fff;
 }
 
+/* ---------- where & when ---------- */
+/* On the open sky right above the email box, lined up with it. The bottom is
+   pinned just above the box (which starts at 610), so the block grows upward
+   and can't run into it whatever the font's line height. The deep-blue drop
+   shadow matches the box's and keeps the white legible over the cloud's edge. */
+.when {
+  position: absolute;
+  left: calc(1195 * var(--u));
+  bottom: calc((1440 - 590) * var(--u));
+  margin: 0;
+  line-height: 1.05;
+  white-space: nowrap;
+  color: #fff;
+  text-shadow: calc(-4 * var(--u)) calc(4 * var(--u)) 0 var(--sky-deep);
+}
+
+.whenPlace {
+  display: block;
+  font-weight: 700;
+  font-size: calc(72 * var(--u));
+}
+
+.whenDates {
+  display: block;
+  font-style: italic;
+  font-size: calc(50 * var(--u));
+}
+
 /* ---------- sign-up form ---------- */
 /* sits lower now that the RSVP heading above it is gone */
 .rsvpInput {
@@ -393,6 +421,22 @@ main {
     flex-direction: column;
     align-items: flex-end;
   }
+
+  /* above the email box, under the logo; it sits on the cloud here, so the
+     colors flip to deep blue with a white shadow */
+  .when {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    align-self: flex-start;
+    margin-bottom: 14px;
+    white-space: normal;
+    color: var(--sky-deep);
+    text-shadow: -2px 2px 0 #fff;
+  }
+
+  .whenPlace { font-size: clamp(26px, 7.4vw, 36px); }
+  .whenDates { font-size: clamp(17px, 4.8vw, 22px); }
 
   .rsvpInput,
   .rsvpButton,

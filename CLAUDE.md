@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Taiyaki is a Hack Club event platform built from the Horizons codebase — a pnpm monorepo with four services: frontend (SvelteKit 5), admin (SvelteKit 5), backend (NestJS 11 + Prisma), and gateway (Express.js proxy). See `README.md`, `frontend/FRONTEND.md`, `admin/ADMIN.md`, `backend/BACKEND.md` and `docs/backend-overview.md` for detailed architecture docs.
+Taiyaki is a Hack Club event platform built from the Horizons codebase — a pnpm monorepo with four services: frontend (SvelteKit 5), admin (SvelteKit 5), backend (NestJS 12 + Prisma), and gateway (Express.js proxy). See `README.md`, `frontend/FRONTEND.md`, `admin/ADMIN.md`, `backend/BACKEND.md` and `docs/backend-overview.md` for detailed architecture docs.
 
 Frontend pages live in `frontend/src/routes/(platform)/`; new pages go there too. See `frontend/FRONTEND.md`.
 
@@ -94,6 +94,7 @@ The admin app is mounted at `/admin` via `paths.base` in the `sveltekit()` optio
 
 - **Forgot to regenerate API types** — after backend changes, run `generate:api` for frontend/admin or you'll get type errors.
 - **Prisma client not generated** — run `pnpx prisma generate` in `backend/` before first run or after schema changes.
+- **Backend tests** — run `pnpm --filter backend test`, not `jest` directly: NestJS 12 is ESM-only, so the script adds `--experimental-vm-modules` (needs Node 24.9+).
 - **Admin base path** — admin routes must account for the `/admin` base path. Use SvelteKit's `base` import from `$app/paths`.
 - **Gateway must be running** — frontend and admin call `/api/*` which routes through the gateway. All 4 services need to be up for full functionality.
 
