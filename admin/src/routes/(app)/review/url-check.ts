@@ -10,7 +10,7 @@ const recentChecks = new Map<
 	{ result: UrlCheckResponse | null; expiresAt: number }
 >();
 
-/** Share concurrent and recent checks across UserInfo, the iframe, and checklist. */
+/** Share concurrent and recent checks across the top bar, iframe, and checklist. */
 export function checkUrl(url: string, type: UrlCheckType = 'url') {
 	const key = `${type}:${url}`;
 	const recent = recentChecks.get(key);
@@ -20,10 +20,7 @@ export function checkUrl(url: string, type: UrlCheckType = 'url') {
 	if (inFlight) return inFlight;
 
 	const request = api
-		.GET('/api/utils/check-url', {
-			params: { query: { url, type } },
-			cache: 'no-store',
-		})
+		.GET('/api/utils/check-url', { params: { query: { url, type } } })
 		.then(({ data, error }) => (error ? null : (data ?? null)))
 		.catch(() => null)
 		.then((result) => {
