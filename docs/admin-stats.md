@@ -184,7 +184,14 @@ The cron computes all metrics for the **previous day** and upserts them into `hi
 | `review_projects` | JSON object with shipped/fraudChecked/inQueue/reviewed/approved |
 | `utm_sources` | JSON array of `{ source, count }` |
 
-**Backfill:** `POST /api/admin/stats/backfill?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` recomputes all metrics for the given date range. DAU will be 0 for backfilled dates since the Hackatime API cannot provide historical daily activity retroactively.
+**Backfill:** `POST /api/admin/stats/backfill?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD[&overwrite=true]` runs the daily snapshot for each date in the range. Without `overwrite`, it skips any date that already has metrics saved; with `overwrite=true`, it replaces every metric for every date.
+
+How accurate a backfilled day is depends on the metric:
+- **Counted by date (accurate):** `new_signups`, `submissions_created`, `reviews_completed`, median review and fraud-check times, `total_users`, `utm_sources`.
+- **Pulled again from Hackatime:** `dau` and `daily_hours_logged` are fetched for that day, filtered to each user's *currently* linked projects. Users who linked projects later now count toward earlier days.
+- **Uses today's values (overstated for past days):** `total_tracked_hours`, `total_approved_hours`, the hours-based funnel steps, and `review_hours` all sum each project's current hours, so past days read higher than they really were.
+
+To fix a single metric's history without touching the others, update just those `historical_metrics` rows rather than running the backfill with `overwrite`.
 
 ### Database Schema
 
