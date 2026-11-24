@@ -71,7 +71,7 @@ export class HuddleLockInService {
     const due: string[] = [];
 
     for (const userId of huddle.members) {
-      let row = byUser.get(userId);
+      const row = byUser.get(userId);
       const away = row
         ? now.getTime() - row.lastSeenAt.getTime() > REJOIN_GRACE_MS
         : false;
@@ -87,19 +87,21 @@ export class HuddleLockInService {
           checkSentAt: null,
           lastSeenAt: now,
         };
-        row = row
-          ? await this.prisma.huddleLockIn.update({
-              where: { id: row.id },
-              data,
-            })
-          : await this.prisma.huddleLockIn.create({
-              data: {
-                ...data,
-                channelId,
-                callId: huddle.callId,
-                slackUserId: userId,
-              },
-            });
+        if (row) {
+          await this.prisma.huddleLockIn.update({
+            where: { id: row.id },
+            data,
+          });
+        } else {
+          await this.prisma.huddleLockIn.create({
+            data: {
+              ...data,
+              channelId,
+              callId: huddle.callId,
+              slackUserId: userId,
+            },
+          });
+        }
         if (!quiet) toAsk.push(userId);
         continue;
       }
