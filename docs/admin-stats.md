@@ -65,7 +65,7 @@ DAU is determined by the **Hackatime API**, not from our database. The daily cro
 4. If that sum is over 600 seconds (10 minutes, `DAU_MIN_SECONDS`), the user was active that day
 5. DAU = count of active users
 
-The threshold was `> 0` seconds until 2026-11-24. Snapshots before that date were stored under the old rule; re-running both rules over Nov 10–23 showed the 10-minute cutoff gives about 15% fewer daily actives, with the same week-over-week growth.
+The threshold was `> 0` seconds until 2026-11-24. That day every stored `dau` row (2026-10-19 to 2026-11-23) was recalculated under the 10-minute rule, using each user's linked projects as of that day, so the whole chart uses one rule. Only `dau` rows were rewritten; the backfill endpoint wasn't used because it also rewrites the other metrics using current data. Comparing both rules over Nov 10–23 showed the 10-minute cutoff gives about 15% fewer daily actives, with the same week-over-week growth.
 
 **Chart:** DAU over time (30d) — from `historical_metrics` where `metric = 'dau'`.
 
