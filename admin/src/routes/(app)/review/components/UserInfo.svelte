@@ -141,20 +141,12 @@
 		return () => { cancelled = true; };
 	});
 
-	function statusLabel(name: string, url: string | null, status: number | null, checking: boolean) {
-		if (!url) return `${name} — Missing`;
-		if (checking) return `${name} … Checking`;
-		if (status === 200) return `${name} ✓ HTTP 200`;
-		if (status === null || status === 0) return `${name} ? Unverified`;
-		return `${name} ✕ Not 200`;
-	}
-
-	function statusClass(url: string | null, status: number | null, checking: boolean) {
-		if (!url || checking || status === null || status === 0) {
-			return 'text-rv-dim border-rv-border bg-rv-surface2';
+	function linkStatusClass(status: number | null, checking: boolean) {
+		if (checking || status === null || status === 0) return '';
+		if (status === 200) {
+			return 'bg-rv-green-bg! text-rv-green! border-rv-green/30! hover:bg-rv-green-bg! hover:text-rv-green! hover:border-rv-green/30!';
 		}
-		if (status === 200) return 'text-rv-green border-rv-green/30 bg-rv-green/10';
-		return 'text-rv-red border-rv-red/30 bg-rv-red/10';
+		return 'bg-[rgba(239,83,80,0.15)]! text-rv-red! border-[rgba(239,83,80,0.3)]! hover:bg-[rgba(239,83,80,0.25)]! hover:text-rv-red! hover:border-[rgba(239,83,80,0.3)]!';
 	}
 
 	function statusTitle(name: string, url: string | null, status: number | null, checking: boolean) {
@@ -268,7 +260,13 @@
 
 	<div class="grid grid-cols-2 gap-2 mb-3.5 [&_a]:flex [&_a]:items-center [&_a]:gap-1.25 [&_a]:text-rv-dim [&_a]:no-underline [&_a]:text-[13px] [&_a]:font-medium [&_a]:py-1.5 [&_a]:px-3.5 [&_a]:border [&_a]:border-rv-border [&_a]:rounded-md [&_a]:transition-all [&_a]:duration-150 [&_a:hover]:text-rv-accent [&_a:hover]:border-rv-accent [&_a_svg]:w-3.5 [&_a_svg]:h-3.5">
 		{#if repoUrl}
-			<a href={repoUrl} target="_blank" rel="noopener noreferrer">
+			<a
+				href={repoUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				class={linkStatusClass(repoStatus, repoChecking)}
+				title={statusTitle('Code', repoUrl, repoStatus, repoChecking)}
+			>
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<polyline points="16 18 22 12 16 6" />
 					<polyline points="8 6 2 12 8 18" />
@@ -277,7 +275,13 @@
 			</a>
 		{/if}
 		{#if playableUrl}
-			<a href={playableUrl} target="_blank" rel="noopener noreferrer" class="bg-[rgba(239,83,80,0.15)]! text-rv-red! border-[rgba(239,83,80,0.3)]! hover:bg-[rgba(239,83,80,0.25)]!">
+			<a
+				href={playableUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				class={linkStatusClass(playableStatus, playableChecking)}
+				title={statusTitle('Playable', playableUrl, playableStatus, playableChecking)}
+			>
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<polygon points="5 3 19 12 5 21 5 3" />
 				</svg>
@@ -332,14 +336,6 @@
 		{/if}
 	</div>
 
-	<div class="flex flex-wrap items-center gap-1.5 mb-3.5" aria-label="Playable and code URL status">
-		<span class="inline-flex items-center rounded border px-2 py-1 text-[10px] font-semibold {statusClass(playableUrl, playableStatus, playableChecking)}" title={statusTitle('Playable', playableUrl, playableStatus, playableChecking)}>
-			{statusLabel('Playable', playableUrl, playableStatus, playableChecking)}
-		</span>
-		<span class="inline-flex items-center rounded border px-2 py-1 text-[10px] font-semibold {statusClass(repoUrl, repoStatus, repoChecking)}" title={statusTitle('Code', repoUrl, repoStatus, repoChecking)}>
-			{statusLabel('Code', repoUrl, repoStatus, repoChecking)}
-		</span>
-	</div>
 
 	<HoursBreakdown submittedHours={hackatimeHours} />
 
