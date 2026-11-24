@@ -241,7 +241,7 @@
 					<line x1="8" y1="21" x2="16" y2="21" />
 					<line x1="12" y1="17" x2="12" y2="21" />
 				</svg>
-				Project ↗
+				Taiyaki ↗
 			</a>
 		{/if}
 		<a href={introspectUrl} target="_blank" rel="noopener noreferrer" class="border-rv-accent! text-rv-accent! hover:bg-rv-tag-bg!" title="Open in Introspect with this submission prefilled">
