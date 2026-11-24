@@ -60,6 +60,10 @@
 </svelte:head>
 
 <h1>Taiyaki</h1>
+<p>
+	Osaka, Japan ·
+	<time datetime="2027-01-28">January 28</time> – <time datetime="2027-02-01">February 1, 2027</time>
+</p>
 
 {#if isReturningUser}
 	<button type="button" onclick={goToApp}>Go to app</button>
