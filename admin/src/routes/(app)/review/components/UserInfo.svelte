@@ -4,6 +4,7 @@
 	type ScopedUser = components['schemas']['ScopedUserResponse'];
 	import HoursBreakdown from './HoursBreakdown.svelte';
 	import { Skeleton } from '#lib/components/index.ts';
+	import { checkUrl } from '../url-check';
 
 	interface Props {
 		user?: ScopedUser;
@@ -103,6 +104,58 @@
 
 	let slackIdCopied = $state(false);
 	let copyTimeout: ReturnType<typeof setTimeout> | null = null;
+	let playableStatus = $state<number | null>(null);
+	let playableChecking = $state(false);
+	let repoStatus = $state<number | null>(null);
+	let repoChecking = $state(false);
+
+	$effect(() => {
+		const url = playableUrl;
+		playableStatus = null;
+		playableChecking = false;
+		if (!url) return;
+
+		let cancelled = false;
+		playableChecking = true;
+		void checkUrl(url).then((result) => {
+			if (!cancelled) playableStatus = result?.status ?? null;
+		}).finally(() => {
+			if (!cancelled) playableChecking = false;
+		});
+		return () => { cancelled = true; };
+	});
+
+	$effect(() => {
+		const url = repoUrl;
+		repoStatus = null;
+		repoChecking = false;
+		if (!url) return;
+
+		let cancelled = false;
+		repoChecking = true;
+		void checkUrl(url, 'repo').then((result) => {
+			if (!cancelled) repoStatus = result?.status ?? null;
+		}).finally(() => {
+			if (!cancelled) repoChecking = false;
+		});
+		return () => { cancelled = true; };
+	});
+
+	function linkStatusClass(status: number | null, checking: boolean) {
+		if (checking || status === null || status === 0) return '';
+		if (status === 200) {
+			return 'bg-rv-green-bg! text-rv-green! border-rv-green/30! hover:bg-rv-green-bg! hover:text-rv-green! hover:border-rv-green/30!';
+		}
+		return 'bg-[rgba(239,83,80,0.15)]! text-rv-red! border-[rgba(239,83,80,0.3)]! hover:bg-[rgba(239,83,80,0.25)]! hover:text-rv-red! hover:border-[rgba(239,83,80,0.3)]!';
+	}
+
+	function statusTitle(name: string, url: string | null, status: number | null, checking: boolean) {
+		if (!url) return `${name} URL is missing`;
+		if (checking) return `Checking ${name.toLowerCase()} URL`;
+		if (status === 200) return `${name} URL passed the isolated check (HTTP 200 status bucket)`;
+		if (status === null || status === 0) return `${name} URL could not be verified by the isolated URL-check service`;
+		return `${name} URL did not pass the HTTP 200 status check`;
+	}
 	async function copySlackId() {
 		if (!user?.slackUserId) return;
 		try {
@@ -207,7 +260,13 @@
 
 	<div class="grid grid-cols-2 gap-2 mb-3.5 [&_a]:flex [&_a]:items-center [&_a]:gap-1.25 [&_a]:text-rv-dim [&_a]:no-underline [&_a]:text-[13px] [&_a]:font-medium [&_a]:py-1.5 [&_a]:px-3.5 [&_a]:border [&_a]:border-rv-border [&_a]:rounded-md [&_a]:transition-all [&_a]:duration-150 [&_a:hover]:text-rv-accent [&_a:hover]:border-rv-accent [&_a_svg]:w-3.5 [&_a_svg]:h-3.5">
 		{#if repoUrl}
-			<a href={repoUrl} target="_blank" rel="noopener noreferrer">
+			<a
+				href={repoUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				class={linkStatusClass(repoStatus, repoChecking)}
+				title={statusTitle('Code', repoUrl, repoStatus, repoChecking)}
+			>
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<polyline points="16 18 22 12 16 6" />
 					<polyline points="8 6 2 12 8 18" />
@@ -216,7 +275,13 @@
 			</a>
 		{/if}
 		{#if playableUrl}
-			<a href={playableUrl} target="_blank" rel="noopener noreferrer" class="bg-[rgba(239,83,80,0.15)]! text-rv-red! border-[rgba(239,83,80,0.3)]! hover:bg-[rgba(239,83,80,0.25)]!">
+			<a
+				href={playableUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				class={linkStatusClass(playableStatus, playableChecking)}
+				title={statusTitle('Playable', playableUrl, playableStatus, playableChecking)}
+			>
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<polygon points="5 3 19 12 5 21 5 3" />
 				</svg>
@@ -270,6 +335,7 @@
 			</a>
 		{/if}
 	</div>
+
 
 	<HoursBreakdown submittedHours={hackatimeHours} />
 
