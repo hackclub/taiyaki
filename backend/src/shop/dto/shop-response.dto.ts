@@ -86,6 +86,14 @@ export class ShopItemResponse {
   })
   isDraft: boolean;
 
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      'When an admin pinned the item. Pinned items come first in the public shop, newest pin first; null means unpinned',
+  })
+  pinnedAt: Date | null;
+
   @ApiProperty()
   createdAt: Date;
 

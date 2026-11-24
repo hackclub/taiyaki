@@ -330,7 +330,7 @@ Shop items, variants, purchases, and transaction management.
 |--------|-------|------|-------------|
 | **Public** |||
 | GET | `/shops` | Public | List public shops |
-| GET | `/items` | Public | List items from active public shops. Inactive items are included (the shop shows them as unavailable); drafts are left out |
+| GET | `/items` | Public | List items from active public shops. Inactive items are included (the shop shows them as unavailable); drafts are left out. Admin-pinned items come first (newest pin first), then active before inactive, then cheapest first |
 | GET | `/items/:id` | Public | Get one item. 404 for drafts and for items in an inactive or private shop |
 | **User** |||
 | GET | `/auth/balance` | User | User's balance (approved hours - spent) |
@@ -347,7 +347,7 @@ Shop items, variants, purchases, and transaction management.
 | PUT | `/admin/shops/:id` | Admin | Update shop |
 | DELETE | `/admin/shops/:id` | Admin | Delete shop. Refused if any of its items have purchases — set it inactive instead (transactions cascade off items, so a delete would refund every buyer) |
 | POST | `/admin/shops/:shopId/items` | Admin | Create item. Optional `isDraft` |
-| PUT | `/admin/items/:id` | Admin | Update item, including `isActive` and `isDraft` |
+| PUT | `/admin/items/:id` | Admin | Update item, including `isActive` and `isDraft`. `isPinned: true` sets `pinnedAt` to now (so re-pinning moves the item back to the very start), `false` clears it |
 | DELETE | `/admin/items/:id` | Admin | Delete item. Refused if it has purchases — set it inactive instead |
 | POST | `/admin/items/:id/variants` | Admin | Create variant |
 | PUT | `/admin/variants/:id` | Admin | Update variant |
@@ -647,7 +647,7 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | Model | Key Fields | Purpose |
 |-------|------------|---------|
 | **Shop** | slug, description, isActive, isPublic | Shop containers |
-| **ShopItem** | shopId, name, cost, maxPerUser, isActive, isDraft, imageUrl | Purchasable items. Inactive items still show in the shop as unavailable; drafts (`isDraft`) are admin-only and never reach a user endpoint |
+| **ShopItem** | shopId, name, cost, maxPerUser, isActive, isDraft, pinnedAt, imageUrl | Purchasable items. Inactive items still show in the shop as unavailable; drafts (`isDraft`) are admin-only and never reach a user endpoint. `pinnedAt` is set when an admin pins the item to the start of the shop (null when unpinned); it's separate from `PinnedItem`, a user's goal item |
 | **ShopItemVariant** | itemId, name, cost, isActive | Item variants |
 | **Transaction** | userId, kind, itemId, variantId, cost, isFulfilled, refundedAt, orderNotes, airtableRecId | Purchase records (mirrored to Airtable) |
 | **PinnedItem** | userId, itemId | User's pinned shop item |
