@@ -57,6 +57,16 @@ export class HuddleLockInService {
       where: { callId: huddle.callId },
     });
     const byUser = new Map(rows.map((r) => [r.slackUserId, r]));
+    // People who ran `/taiyaki track off`: never asked, so never counted
+    // unless they lock in themselves by mentioning shoku!.
+    const optedOut = new Set(
+      (
+        await this.prisma.huddleOptOut.findMany({
+          where: { slackUserId: { in: huddle.members } },
+          select: { slackUserId: true },
+        })
+      ).map((o) => o.slackUserId),
+    );
     const toAsk: string[] = [];
     const due: string[] = [];
 
@@ -67,9 +77,11 @@ export class HuddleLockInService {
         : false;
 
       if (!row || away) {
-        // New to this huddle, or back after a real break: ask again.
+        // New to this huddle, or back after a real break: ask again
+        // (or, for opted-out people, quietly mark them as just chilling).
+        const quiet = optedOut.has(userId);
         const data = {
-          status: 'asked',
+          status: quiet ? 'chilling' : 'asked',
           askedAt: now,
           confirmedAt: null,
           checkSentAt: null,
@@ -88,7 +100,7 @@ export class HuddleLockInService {
                 slackUserId: userId,
               },
             });
-        toAsk.push(userId);
+        if (!quiet) toAsk.push(userId);
         continue;
       }
 
@@ -243,6 +255,39 @@ export class HuddleLockInService {
         ? "you're already locked in, keep going! :thumbsup-dino:"
         : 'welcome back! counting your lock-in time again :thumbsup-dino:',
     );
+  }
+
+  /**
+   * `/taiyaki track [on|off]`. With no argument it flips the setting.
+   * Returns the reply for the person who ran it.
+   */
+  async setTracking(userId: string, want?: 'on' | 'off'): Promise<string> {
+    const isOff = !!(await this.prisma.huddleOptOut.findUnique({
+      where: { slackUserId: userId },
+    }));
+    const turnOff = want ? want === 'off' : !isOff;
+
+    if (turnOff) {
+      await this.prisma.huddleOptOut.upsert({
+        where: { slackUserId: userId },
+        create: { slackUserId: userId },
+        update: {},
+      });
+      // Already locked in somewhere? Stop pinging them there too.
+      await this.prisma.huddleLockIn.updateMany({
+        where: {
+          slackUserId: userId,
+          status: { in: ['asked', 'locked', 'paused'] },
+        },
+        data: { status: 'chilling', checkSentAt: null },
+      });
+      return "okay! i won't ask about lock-ins or check in on you anymore. if you ever want to lock in anyway, just @shoku in the channel while you're in the huddle. `/taiyaki track on` turns the messages back on :thumbsup-dino:";
+    }
+
+    await this.prisma.huddleOptOut.deleteMany({
+      where: { slackUserId: userId },
+    });
+    return "yay! i'll ask about tracking your lock-in time the next time you join the huddle :thumbsup-dino:";
   }
 
   private confirm(id: number) {
