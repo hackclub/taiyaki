@@ -7,7 +7,7 @@
 	type Goal = components['schemas']['ShipGoalResponse'];
 
 	// The dashboard's ship goal: a community challenge from GET /api/ship-goal
-	// (right now: ship 500 reviewed hours in a week and the core team gets water
+	// (right now: ship 500 reviewed hours in a week and the org team gets water
 	// ballooned), in the bottom-right corner. The minus shrinks it to a pill,
 	// and that choice is remembered.
 	const POLL_MS = 60_000;

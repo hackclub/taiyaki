@@ -8,19 +8,19 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * The water balloon challenge. Daamin posted in #taiyaki at Slack ts
  * 1795541477.287129 (2026-11-24 17:31:17 UTC): "if you guys ship 500 hours in
- * the next 7 days, the taiyaki core team will be water ballooned", adding that
+ * the next 7 days, the @taiyaki-core team will be water ballooned", adding that
  * the hours have to make it past review.
  */
 const STARTS_AT = new Date(1795541477287);
 
 export const SHIP_GOAL = {
-  title: 'Water balloon the core team',
+  title: 'Water balloon the org team',
   startsAt: STARTS_AT,
   endsAt: new Date(STARTS_AT.getTime() + 7 * DAY_MS),
   targetHours: 500,
   messageUrl:
     'https://hackclub.slack.com/archives/C0BSEPMAA5U/p1795541477287129?thread_ts=1795539243.279989&cid=C0BSEPMAA5U',
-  // the taiyaki core team (@taiyaki-core)
+  // the org team (the @taiyaki-core Slack group)
   team: [
     { name: 'Daamin', slackId: 'U07GLQY6UN4' },
     { name: 'yessa', slackId: 'U0810GB0HE3' },
