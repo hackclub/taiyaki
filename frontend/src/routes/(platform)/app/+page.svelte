@@ -222,12 +222,11 @@
 		{/each}
 	</nav>
 
-	<!-- top-right corner: today's song (a mini CD player) on the edge, and the
-	     ship goal tracker to its left -->
-	<div class="corner">
-		<SongOfTheDay />
-		<ShipGoal />
-	</div>
+	<!-- today's song, a mini CD player in the top-right corner -->
+	<SongOfTheDay />
+
+	<!-- the ship goal tracker, in the bottom-right corner -->
+	<ShipGoal />
 </div>
 
 {#if openWindow === 'projects'}
@@ -312,24 +311,6 @@
 {/if}
 
 <style>
-	/* Top-right corner, over the sky and under any window: the song CD on the
-	   right edge and the ship goal to its left. As a row they can't overlap
-	   however long the song title gets, and on narrow screens the ship goal
-	   wraps under the CD. Only the widgets themselves take clicks. */
-	.corner {
-		position: absolute;
-		top: clamp(12px, 2.2vw, 32px);
-		right: clamp(12px, 2.2vw, 32px);
-		z-index: 2;
-		display: flex;
-		flex-direction: row-reverse;
-		flex-wrap: wrap;
-		align-items: flex-start;
-		gap: 14px 22px;
-		max-width: calc(100vw - 2 * clamp(12px, 2.2vw, 32px));
-		pointer-events: none;
-	}
-
 	/* the scene is art, not text, so select-all skips it */
 	.stage {
 		position: fixed;
