@@ -4,6 +4,7 @@
 	type ScopedUser = components['schemas']['ScopedUserResponse'];
 	import HoursBreakdown from './HoursBreakdown.svelte';
 	import { Skeleton } from '#lib/components/index.ts';
+	import { checkUrl } from '../url-check';
 
 	interface Props {
 		user?: ScopedUser;
@@ -103,6 +104,66 @@
 
 	let slackIdCopied = $state(false);
 	let copyTimeout: ReturnType<typeof setTimeout> | null = null;
+	let playableStatus = $state<number | null>(null);
+	let playableChecking = $state(false);
+	let repoStatus = $state<number | null>(null);
+	let repoChecking = $state(false);
+
+	$effect(() => {
+		const url = playableUrl;
+		playableStatus = null;
+		playableChecking = false;
+		if (!url) return;
+
+		let cancelled = false;
+		playableChecking = true;
+		void checkUrl(url).then((result) => {
+			if (!cancelled) playableStatus = result?.status ?? null;
+		}).finally(() => {
+			if (!cancelled) playableChecking = false;
+		});
+		return () => { cancelled = true; };
+	});
+
+	$effect(() => {
+		const url = repoUrl;
+		repoStatus = null;
+		repoChecking = false;
+		if (!url) return;
+
+		let cancelled = false;
+		repoChecking = true;
+		void checkUrl(url, 'repo').then((result) => {
+			if (!cancelled) repoStatus = result?.status ?? null;
+		}).finally(() => {
+			if (!cancelled) repoChecking = false;
+		});
+		return () => { cancelled = true; };
+	});
+
+	function statusLabel(name: string, url: string | null, status: number | null, checking: boolean) {
+		if (!url) return `${name} — Missing`;
+		if (checking) return `${name} … Checking`;
+		if (status === 200) return `${name} ✓ HTTP 200`;
+		if (status === null || status === 0) return `${name} ? Unverified`;
+		return `${name} ✕ Not 200`;
+	}
+
+	function statusClass(url: string | null, status: number | null, checking: boolean) {
+		if (!url || checking || status === null || status === 0) {
+			return 'text-rv-dim border-rv-border bg-rv-surface2';
+		}
+		if (status === 200) return 'text-rv-green border-rv-green/30 bg-rv-green/10';
+		return 'text-rv-red border-rv-red/30 bg-rv-red/10';
+	}
+
+	function statusTitle(name: string, url: string | null, status: number | null, checking: boolean) {
+		if (!url) return `${name} URL is missing`;
+		if (checking) return `Checking ${name.toLowerCase()} URL`;
+		if (status === 200) return `${name} URL passed the isolated check (HTTP 200 status bucket)`;
+		if (status === null || status === 0) return `${name} URL could not be verified by the isolated URL-check service`;
+		return `${name} URL did not pass the HTTP 200 status check`;
+	}
 	async function copySlackId() {
 		if (!user?.slackUserId) return;
 		try {
@@ -269,6 +330,15 @@
 				Projects ↗
 			</a>
 		{/if}
+	</div>
+
+	<div class="flex flex-wrap items-center gap-1.5 mb-3.5" aria-label="Playable and code URL status">
+		<span class="inline-flex items-center rounded border px-2 py-1 text-[10px] font-semibold {statusClass(playableUrl, playableStatus, playableChecking)}" title={statusTitle('Playable', playableUrl, playableStatus, playableChecking)}>
+			{statusLabel('Playable', playableUrl, playableStatus, playableChecking)}
+		</span>
+		<span class="inline-flex items-center rounded border px-2 py-1 text-[10px] font-semibold {statusClass(repoUrl, repoStatus, repoChecking)}" title={statusTitle('Code', repoUrl, repoStatus, repoChecking)}>
+			{statusLabel('Code', repoUrl, repoStatus, repoChecking)}
+		</span>
 	</div>
 
 	<HoursBreakdown submittedHours={hackatimeHours} />

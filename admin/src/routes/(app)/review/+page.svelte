@@ -278,6 +278,7 @@
 		<TopBar
 			{currentIndex}
 			totalCount={queueLength}
+
 			onNext={navigateNext}
 			onPrev={navigatePrev}
 			onBackToGallery={returnToGallery}
@@ -290,8 +291,8 @@
 					<UserInfo
 						user={currentSubmission.project.user}
 						projectId={currentSubmission.project.projectId}
-						repoUrl={currentSubmission.project.repoUrl ?? currentSubmission.repoUrl}
-						playableUrl={currentSubmission.project.playableUrl ?? currentSubmission.playableUrl}
+						repoUrl={currentSubmission.repoUrl ?? currentSubmission.project.repoUrl}
+						playableUrl={currentSubmission.playableUrl ?? currentSubmission.project.playableUrl}
 						readmeUrl={currentSubmission.project.readmeUrl}
 						hackatimeHours={currentSubmission.hackatimeHours}
 						userBalance={currentSubmission.userBalance ?? null}
@@ -393,6 +394,8 @@
 				{#if currentSubmission}
 					<ReviewChecklist
 						submissionId={currentSubmission.submissionId}
+						playableUrl={currentSubmission.playableUrl ?? currentSubmission.project.playableUrl}
+						repoUrl={currentSubmission.repoUrl ?? currentSubmission.project.repoUrl}
 						bind:checkedItems
 					/>
 				{/if}

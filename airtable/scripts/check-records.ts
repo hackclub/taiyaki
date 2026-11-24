@@ -6,10 +6,10 @@
  * Current checks:
  *   missing-screenshot    Screenshot attachment is empty
  *   missing-playable-url  Playable URL field is empty
- *   dead-playable-url     Playable URL doesn't respond (DNS failure,
- *                         connection error, timeout, or HTTP >= 400)
+ *   dead-playable-url     Playable URL doesn't return HTTP 200 (DNS failure,
+ *                         connection error, timeout, or another status)
  *   missing-code-url      Code URL field is empty
- *   dead-code-url         Code URL doesn't respond
+ *   dead-code-url         Code URL doesn't return HTTP 200
  *
  * By default this is read-only: it prints a per-record report and a
  * summary. Pass --write to also PATCH each record's "Check Issues" field
@@ -90,11 +90,10 @@ interface ProbeResult {
 const probeCache = new Map<string, Promise<ProbeResult>>();
 
 /**
- * Check whether a URL responds. HEAD first (cheap), falling back to GET
- * because plenty of hosts 403/404/405 HEAD requests they'd serve fine as
- * GET. Network-level failures (DNS, refused connection, timeout) are
- * reported distinctly from HTTP error statuses so "domain doesn't work"
- * is tellable apart from "site is up but page is gone".
+ * Check whether a URL returns HTTP 200. HEAD first (cheap), falling back to
+ * GET because plenty of hosts reject HEAD requests they'd serve fine as GET.
+ * Network-level failures (DNS, refused connection, timeout) are reported
+ * distinctly from unexpected HTTP statuses.
  */
 function probeUrl(rawUrl: string): Promise<ProbeResult> {
   const cached = probeCache.get(rawUrl);
@@ -129,13 +128,13 @@ async function doProbe(rawUrl: string): Promise<ProbeResult> {
       } catch {
         /* noop */
       }
-      if (res.status < 400) return { ok: true, detail: `HTTP ${res.status}` };
+      if (res.status === 200) return { ok: true, detail: 'HTTP 200' };
       // 403 is often bot-blocking rather than a dead page — still flagged,
       // but the detail says so, so a human can eyeball those separately.
       lastDetail =
         res.status === 403
-          ? `HTTP 403 (may be bot-blocking, check manually)`
-          : `HTTP ${res.status}`;
+          ? `expected HTTP 200, got HTTP 403 (may be bot-blocking, check manually)`
+          : `expected HTTP 200, got HTTP ${res.status}`;
     } catch (err) {
       const e = err as Error;
       lastDetail =
