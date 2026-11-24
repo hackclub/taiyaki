@@ -1,6 +1,14 @@
 # Backend
 
-NestJS 11 API server for Horizons. Manages authentication, projects, submissions, reviews, the shop, and integrations with Hack Club Auth, Hackatime, Airtable, Slack, and GitHub.
+NestJS 12 API server for Horizons. Manages authentication, projects, submissions, reviews, the shop, and integrations with Hack Club Auth, Hackatime, Airtable, Slack, and GitHub.
+
+## Toolchain
+
+- **NestJS 12 + TypeScript 6.0.** TypeScript is pinned to `~6.0`: `typescript-eslint` doesn't support 6.1+ yet, and TypeScript 7 removes options this setup relied on (such as `baseUrl`).
+- **ESM-only Nest packages.** NestJS 12 ships as ESM only. The backend stays CommonJS and loads them through Node's `require(esm)`, which needs Node 20.19+ or 22.12+ (the Docker image uses Node 26).
+- **tsconfig.** TypeScript 6 turned `strict` on and made `types` default to `[]`, so `tsconfig.json` sets `"strict": false` (keeping the old checks) and `"types": ["node", "jest", "multer"]` (so globals like `Express.Multer` still resolve).
+- **Build.** `nest build` uses the webpack builder (`"webpack": true` in `nest-cli.json`). Nest CLI 12 no longer bundles webpack, so `webpack`, `webpack-node-externals`, `tsconfig-paths-webpack-plugin` and `fork-ts-checker-webpack-plugin` are devDependencies. The CLI now prints that the webpack builder is deprecated in favor of rspack.
+- **Tests.** Run them with `pnpm --filter backend test`. The script starts Jest with `--experimental-vm-modules` so it can `require()` the ESM-only Nest packages; that needs Node 24.9+. Plain `jest` fails with "Must use import to load ES Module".
 
 ## Directory Structure
 
