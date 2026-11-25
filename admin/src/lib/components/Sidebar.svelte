@@ -22,6 +22,7 @@
 		ShieldCheck,
 		HandCoins,
 		Headphones,
+		Send,
 		ShieldAlert,
 		Upload,
 		PanelLeftClose,
@@ -103,13 +104,14 @@
 				{ href: '/community-events', url: resolve('community-events'), label: 'Community Events', icon: CalendarDays },
 				{ href: '/announcements', url: resolve('announcements'), label: 'Announcements', icon: Megaphone },
 				{ href: '/faq', url: resolve('faq'), label: 'FAQ', icon: CircleHelp },
-				{ href: '/guides', url: resolve('guides'), label: 'Guides', icon: BookOpen }
+				{ href: '/guides', url: resolve('guides'), label: 'Guides', icon: BookOpen },
+				{ href: '/shoku', url: resolve('shoku'), label: 'Post as shoku!', icon: Send }
 			]
 		}
 	];
 
 	// Pages whose endpoints are admin-only; reviewers would only get a 403.
-	const adminOnlyHrefs = ['/huddles', '/devlogs'];
+	const adminOnlyHrefs = ['/huddles', '/devlogs', '/shoku'];
 
 	// event_viewer is scoped to homepage stats and player-facing copy
 	// (announcements, FAQ, guides); hide everything else.
