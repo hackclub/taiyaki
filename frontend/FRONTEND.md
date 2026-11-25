@@ -18,8 +18,8 @@ frontend/src/
 │       ├── projects/[id]/          # Public project page
 │       └── app/                    # Authenticated routes
 │           ├── +layout.svelte      # Auth + onboarding redirect, plain nav, announcements
-│           ├── +page.svelte        # Home: hours, streak, projects, leaderboard, community events
-│           ├── onboarding/         # First-time user flow
+│           ├── +page.svelte        # Home: "link Hackatime" nudge, hours, streak, projects, leaderboard, community events
+│           ├── onboarding/         # First-time user flow (ends with a skippable "link Hackatime project" step)
 │           │   └── tutorial/       # Tutorial walkthrough
 │           ├── projects/
 │           │   ├── +page.svelte    # Project list
@@ -57,7 +57,8 @@ frontend/src/
 │   │   │   ├── Announcements.svelte # Announcements list (<details> per item)
 │   │   │   └── Markdown.svelte     # Markdown body (marked + DOMPurify)
 │   │   ├── FAQ.svelte              # FAQ list
-│   │   └── HackatimeLinkButton.svelte
+│   │   ├── HackatimeLinkButton.svelte  # Links the Hackatime account (OAuth popup)
+│   │   └── LinkHackatimeStep.svelte    # Onboarding step: link a new project to Hackatime project(s), skippable
 │   ├── store/
 │   │   ├── projectCache.ts         # Project list store (5 min TTL cache)
 │   │   ├── projectDetailCache.ts   # Project detail + submission store (3 min TTL)

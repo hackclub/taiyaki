@@ -4,11 +4,13 @@
 	import { api } from '$lib/api';
 	import { FileUpload } from '$lib/components/form';
 	import HackatimeLinkButton from '$lib/components/HackatimeLinkButton.svelte';
+	import LinkHackatimeStep from '$lib/components/LinkHackatimeStep.svelte';
 	import { invalidateAllProjectCaches } from '$lib/store/projectDetailCache';
 	import { fetchProjects } from '$lib/store/projectCache';
 
 	let hasProjects = $state<boolean | null>(null);
-	let step = $state<'experience' | 'hackatime' | 'project'>('experience');
+	let step = $state<'experience' | 'hackatime' | 'project' | 'link'>('experience');
+	let createdProjectId = $state<number | null>(null);
 
 	onMount(async () => {
 		const projects = await fetchProjects().catch(() => []);
@@ -49,7 +51,8 @@
 
 		if (data) {
 			invalidateAllProjectCaches();
-			goto('/app?post-onboarding');
+			createdProjectId = data.projectId;
+			step = 'link';
 		} else {
 			let message = response.statusText || 'An unknown error occurred';
 			try {
@@ -79,6 +82,8 @@
 	<p>Install the Hackatime extension and link your Hackatime account to continue.</p>
 	<HackatimeLinkButton bind:linked={hackatimeLinked} />
 	<button type="button" onclick={() => (step = 'project')} disabled={!hackatimeLinked}>Continue</button>
+{:else if step === 'link' && createdProjectId !== null}
+	<LinkHackatimeStep projectId={createdProjectId} onDone={() => goto('/app?post-onboarding')} />
 {:else}
 	<h2>Create your project</h2>
 	<p>You can use an existing project or the idea for a new one. You can change all of this later.</p>

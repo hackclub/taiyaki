@@ -2,10 +2,12 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import HackatimeLinkButton from '$lib/components/HackatimeLinkButton.svelte';
+	import LinkHackatimeStep from '$lib/components/LinkHackatimeStep.svelte';
 	import { FileUpload } from '$lib/components/form';
 	import { invalidateAllProjectCaches } from '$lib/store/projectDetailCache';
 
 	let step = $state(1);
+	let createdProjectId = $state<number | null>(null);
 	let hackatimeLinked = $state(false);
 
 	// Project form state
@@ -36,7 +38,8 @@
 
 		if (data) {
 			invalidateAllProjectCaches();
-			goto('/app?post-onboarding');
+			createdProjectId = data.projectId;
+			step = 4;
 		} else {
 			let message = response.statusText || 'An unknown error occurred';
 			try {
@@ -65,6 +68,8 @@
 	<h2>Step 2: Pick a project you want to work on</h2>
 	<p>Once you've figured out what type of project you want to make, continue.</p>
 	<button type="button" onclick={() => step++}>Continue</button>
+{:else if step === 4 && createdProjectId !== null}
+	<LinkHackatimeStep projectId={createdProjectId} onDone={() => goto('/app?post-onboarding')} />
 {:else}
 	<h2>Step 3: Create your project</h2>
 	<p>You don't need a completed project. You can just put an idea for a new one, and change all of this later.</p>

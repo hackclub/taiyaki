@@ -25,6 +25,13 @@
 	let huddleMembers = $state(0);
 
 	const now = new Date();
+	// Projects with no Hackatime project linked track no time, so they can never
+	// ship. Permanently rejected projects can't be linked, so skip them.
+	const unlinkedProjects = $derived(
+		$projectsStore.projects.filter(
+			(p) => !p.permReject && (p.nowHackatimeProjects?.length ?? 0) === 0,
+		),
+	);
 	const isAdmin = $derived(hasRole($userStore.roles, 'admin', 'reviewer', 'event_viewer'));
 	const upcomingEvents = $derived(
 		(data.communityEvents ?? [])
@@ -113,6 +120,24 @@
 </script>
 
 <h1>Taiyaki</h1>
+
+{#if unlinkedProjects.length > 0}
+	<section aria-label="Link Hackatime">
+		<h2>Your time isn't being tracked yet</h2>
+		<p>
+			Link a Hackatime project so the time you spend coding counts toward your hours. You can't ship
+			a project until it's linked.
+		</p>
+		<ul>
+			{#each unlinkedProjects as project (project.projectId)}
+				<li>
+					{project.projectTitle}:
+					<a href="/app/projects/{project.projectId}/hackatime">Link Hackatime</a>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
 
 {#if !loaded}
 	<p>Loading…</p>

@@ -186,7 +186,7 @@ Both sync an `onboardingCompleted` event to Airtable.
 
 ### Frontend Enforcement
 
-The app layout (`/app/+layout.svelte`) checks onboarding status on mount. If `PUBLIC_ENABLE_ONBOARDING=true` and `onboardComplete` is false, the user is redirected to `/app/onboarding`. The onboarding page is a multi-step flow: an experience question (first-timers go to `/app/onboarding/tutorial`), Hackatime linking, and project setup.
+The app layout (`/app/+layout.svelte`) checks onboarding status on mount. If `PUBLIC_ENABLE_ONBOARDING=true` and `onboardComplete` is false, the user is redirected to `/app/onboarding`. The onboarding page is a multi-step flow: an experience question (first-timers go to `/app/onboarding/tutorial`), Hackatime account linking, project setup, then linking the new project to Hackatime project(s) (`LinkHackatimeStep`). The last step can be skipped. Creating the project already marks onboarding complete, so a user who skips or leaves at that step isn't sent back to onboarding. Instead the `/app` home page lists every project with no linked Hackatime project, each with a link to `/app/projects/:id/hackatime`, until it's linked.
 
 ## Frontend Auth
 

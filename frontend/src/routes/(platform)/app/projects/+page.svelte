@@ -41,9 +41,14 @@
 					<p>{project.description}</p>
 				{/if}
 				<p>
-					{(project.nowHackatimeHours ?? 0) === 0
-						? 'Not linked to Hackatime'
-						: `${project.nowHackatimeHours} hrs tracked`}
+					{#if (project.nowHackatimeProjects?.length ?? 0) === 0}
+						Not linked to Hackatime
+						{#if !project.permReject}
+							(<a href="/app/projects/{project.projectId}/hackatime">link it</a>)
+						{/if}
+					{:else}
+						{project.nowHackatimeHours ?? 0} hrs tracked
+					{/if}
 					{#if (project.approvedHours ?? 0) > 0}
 						· {project.approvedHours} hrs approved
 					{/if}
