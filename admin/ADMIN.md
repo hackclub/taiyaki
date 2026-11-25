@@ -163,6 +163,7 @@ pnpm --filter admin generate:api
 | Announcements | `/admin/announcements` | Create/edit announcements (global: every user sees the active ones) — markdown body with live preview and "show on open" / "show as tag" / active toggles. Admin, Superadmin, and Event Viewer. |
 | Devlogs | `/admin/devlogs` | Stats on every devlog, with a 7-day / 30-day / all-time switch: totals and last 24 hours, authors and projects (with averages), deleted count, screenshot/clip/text-only mix, median length in words, median gap between devlogs on a project (days and tracked hours), share of projects (and submitted projects) with at least one devlog, posts per Eastern day (per week past 90 days), and the top 10 authors and projects. Below, every devlog as a card, 25 per page: author (name, email, user ID, Slack avatar; links to `/admin/users`), project (links to the admin project page, plus the public page when it has one), "#N of M" on the project, hours since the previous devlog, badges (Deleted, Project deleted, Fraud failed, Perm rejected, Author banned, Draft/Submitted/Shipped), rendered markdown (clamped, "Show more"), screenshots and clip. Search (text, project, author name/email/Slack ID, any ID), media/status/sort filters, and "This author"/"This project" filters (also from the top-10 tables). Filters sync to the URL (`?q=&userId=&projectId=&media=&status=&sort=&page=`). Admin-only (hidden from reviewers in the sidebar) |
 | Huddles | `/admin/huddles` | Time spent in the tracked Slack huddle (`SLACK_HUDDLE_CHANNEL`), with a 7-day / 30-day / all-time switch: totals, who's in the huddle now, a GitHub-style daily heatmap and an hour-of-week heatmap (Eastern time) for everyone, and the top-100 leaderboard. Clicking a person (row or live chip) opens their own heatmaps and recent sessions. Shows a banner when tracking is off. Admin-only (hidden from reviewers in the sidebar). See [`docs/huddle-tracking.md`](../docs/huddle-tracking.md) |
+| Post as shoku! | `/admin/shoku` | Send a Slack message as shoku! (the bot): pick one of the channels shoku! is in, or paste a message link to reply in its thread (optionally also sent to the channel). The message is Slack mrkdwn, with a rough live preview; link previews are off unless ticked. Sending asks for a second click, then shows an "Open in Slack" link. The backend logs which admin sent each message. Admin-only (hidden from reviewers in the sidebar) |
 | Settings | `/admin/settings` | Global submissions freeze and shop disable toggles, submission/shop whitelists (superadmin, via `WhitelistEditor`), reviewer leaderboard, priority users |
 
 ### Review Tool
@@ -211,6 +212,8 @@ The admin app is served under `/admin` (`paths.base` in the `sveltekit()` plugin
 - `/api/admin/devlogs` - Every devlog, filtered and paginated
 - `/api/admin/huddles` - Huddle leaderboard, heatmaps and who's live (`?days=`)
 - `/api/admin/huddles/users/{slackUserId}` - One person's huddle stats (`?days=`)
+- `/api/admin/shoku/channels` - Channels shoku! is in
+- `/api/admin/shoku/messages` - Post a message as shoku!
 
 **Reviewer endpoints** (`/api/reviewer/*`):
 - `/api/reviewer/queue` - Submission review queue

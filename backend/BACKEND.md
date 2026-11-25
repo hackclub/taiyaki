@@ -586,6 +586,17 @@ Taiyaki channel membership for `SLACK_CHANNEL_IDS`. The two Slack endpoints are 
 
 ---
 
+### Post as shoku! (`shoku/`)
+
+Lets admins send Slack messages as the bot from `/admin/shoku`, with `SLACK_BOT_TOKEN`. The channel list uses `users.conversations` (`channels:read`, plus `groups:read` for private channels). Each send is logged with the admin's user ID. Slack errors come back as plain sentences (for example, `not_in_channel` says to `/invite @shoku!`).
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| GET | `/api/admin/shoku/channels` | Admin | Channels shoku! is a member of (`id`, `name`, `isPrivate`), sorted by name |
+| POST | `/api/admin/shoku/messages` | Admin | `{ text, channel?, threadUrl?, broadcast?, unfurl? }`: posts `text` (mrkdwn) in `channel`, or in the thread of the message `threadUrl` links to (its channel wins). `broadcast` also shows a thread reply in the channel; link previews are off unless `unfurl`. Returns `{ channel, ts, permalink }` |
+
+---
+
 ### Huddles (`huddles/`)
 
 Live huddle status and huddle time tracking for one channel (`SLACK_HUDDLE_CHANNEL`). Tracking reads who's in the huddle from the channel's "A huddle started" message (`room.participants`) with the bot token and `channels:history`. The live status endpoint still uses Slack's undocumented edge API on a real person's session (`SLACK_CLIENT_TOKEN` + `SLACK_EDGE_HEADERS`). Full write-up: [`docs/huddle-tracking.md`](../docs/huddle-tracking.md).
