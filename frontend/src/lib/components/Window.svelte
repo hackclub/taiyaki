@@ -141,25 +141,55 @@
 		background: #fbd9a5 padding-box;
 		color: var(--ink);
 		overflow: visible;
-		/* the theme's blues, swapped for the frame's browns inside windows */
-		/* the same tan as the frame's outline */
-		--text-accent: #e1b779;
-		--sky-deep: #e1b779;
-		--sky: #c4a06a;
+		/* Colours tuned for the cream frame (about #e8dbb0). Tan on cream was
+		   1.4:1 and unreadable, so: a darker body brown (7.4:1), deep sky blue
+		   for headings, accents and buttons (3.8:1 as large text, and about 5:1
+		   for the cream button text on it), and the light sky blue for button
+		   shadows and finished steps. */
+		--ink: #5a3a14;
+		--ink-soft: #7a5a30;
+		--text-accent: #0a6fb8;
+		--sky-deep: #0a6fb8;
+		--sky: #6dc0f5;
 		--sky-pale: #fff8ec;
-		--sky-link: #c4a06a;
+		--sky-link: #8a7656;
+	}
+
+	/* The outlined title keeps the frame's tan: its white outline carries it. */
+	.tk-window :global(h1) {
+		color: #e1b779;
+	}
+
+	/* The theme greys disabled buttons by fading them, which left pale text on
+	   a pale box. Here they're a flat blue-grey with dark text: clearly not
+	   ready, still readable (4.9:1). */
+	.tk-window :global(button:disabled:not(.spot, .close, .tk-plain)) {
+		--box-fill: #c9d8e3;
+		--box-shadow: -6px 5px 0 #a9bccb;
+		color: #3f5b72;
+		opacity: 1;
+		filter: drop-shadow(var(--box-shadow));
+		cursor: not-allowed;
+	}
+
+	/* fields are white with a tan edge, so they stand out from the cream */
+	.tk-window :global(input:not([type='checkbox']):not([type='radio']):not([type='file'])),
+	.tk-window :global(textarea),
+	.tk-window :global(select) {
+		background: #fff;
+		box-shadow: inset 0 0 0 2px #d9c08c;
+	}
+
+	.tk-window :global(input:not([type='checkbox']):not([type='radio']):not([type='file']):focus),
+	.tk-window :global(textarea:focus),
+	.tk-window :global(select:focus) {
+		box-shadow: inset 0 0 0 3px var(--sky-deep);
 	}
 
 	/* With no close button the dialog focuses itself, and Chrome rings it */
 	.tk-window:focus,
 	.tk-window:focus-visible {
 		outline: none;
-	}
-
-	/* step bars fill in the frame's outline tan as you go */
-	.tk-window :global(.tk-steps li.done),
-	.tk-window :global(.tk-steps li.current) {
-		background: #e1b779;
 	}
 
 	.tk-window::backdrop {
@@ -235,8 +265,7 @@
 		transform: scale(0.94);
 	}
 
-	/* The light brown is for outlined headings; plain links and list rows on
-	   the cream frame need the darker body brown to read. */
+	/* Plain links and list rows on the cream frame use the body brown. */
 	.tk-window :global(a:not(.tk-button)),
 	.tk-window :global(.tk-list li) {
 		color: var(--ink);

@@ -27,6 +27,8 @@
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
 	import SongOfTheDay from '#lib/components/SongOfTheDay.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import WelcomeTour from '#lib/components/WelcomeTour.svelte';
+	import { fetchProjects } from '#lib/store/projectCache.ts';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
 
 	type WindowName = NonNullable<App.PageState['window']>;
@@ -115,6 +117,26 @@
 		if (nav.type !== 'popstate') openFromAddress();
 	});
 
+	// Onboarding ends by sending people to /app?post-onboarding: show the
+	// welcome tour once, about the project they just made (their newest), and
+	// drop the flag from the address so a reload doesn't replay it.
+	let touring = $state(false);
+	let tourProject = $state<string | null>(null);
+	let tourFocus = $state<string | null>(null);
+
+	onMount(() => {
+		if (!page.url.searchParams.has('post-onboarding')) return;
+		replaceState('/app', {});
+		touring = true;
+		// forced: onboarding cached the list from before the project existed
+		fetchProjects(true)
+			.then((projects) => {
+				const newest = [...(projects ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+				tourProject = newest?.projectTitle ?? null;
+			})
+			.catch(() => {});
+	});
+
 	function openFromAddress() {
 		const params = page.url.searchParams;
 		const name = params.get('window') as WindowName | null;
@@ -167,7 +189,8 @@
 		typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 	function onPointerMove(e: PointerEvent) {
-		if (reducedMotion || e.pointerType === 'touch') return;
+		// held still during the tour, so the lit things stay inside their hole
+		if (reducedMotion || touring || e.pointerType === 'touch') return;
 		px = (e.clientX / innerWidth) * 2 - 1;
 		py = (e.clientY / innerHeight) * 2 - 1;
 	}
@@ -178,7 +201,8 @@
 <!-- The scene art is already loaded by the time this shows: app/+layout.svelte
      fetches the same files (via $lib/scene.ts) behind the loading screen, along
      with the sidebar and window frame. -->
-<div class="stage">
+<!-- inert during the tour, so Tab can't wander off into the dimmed scene -->
+<div class="stage" inert={touring}>
 	<!-- The sky fills the whole screen on its own; cropping a gradient doesn't show. -->
 	<enhanced:img class="sky" style:--px={px} style:--py={py} src={sky} sizes={SCENE_SIZES} alt="" />
 
@@ -188,7 +212,13 @@
 		<div class="layer" style:--depth="0.5">
 			<!-- the grass covers this, but the drawings let clicks through. It comes
 			     first so hovering it can grow the sign art right after it. -->
-			<button type="button" class="spot sign" onclick={(e) => open(e, 'profile')}>
+			<button
+				type="button"
+				class="spot sign"
+				class:lit={tourFocus === 'sign'}
+				data-tour="sign"
+				onclick={(e) => open(e, 'profile')}
+			>
 				<span class="sr-only">{$userStore.userName || 'your profile'}</span>
 			</button>
 			<div class="sign-art">
@@ -212,6 +242,8 @@
 			<a
 				href="/app?window={link.window}"
 				class="icon"
+				class:lit={tourFocus === link.window}
+				data-tour={link.window}
 				style={iconStyle(link.box)}
 				onclick={(e) => open(e, link.window)}
 			>
@@ -224,6 +256,10 @@
 	<!-- today's song, a mini CD player in the top-right corner -->
 	<SongOfTheDay />
 </div>
+
+{#if touring}
+	<WelcomeTour projectName={tourProject} bind:focus={tourFocus} onfinish={() => (touring = false)} />
+{/if}
 
 {#if openWindow === 'projects'}
 	<Window label="Projects" onclose={close}><ProjectsList /></Window>
@@ -453,7 +489,8 @@
 	}
 
 	.sign:hover + .sign-art,
-	.sign:focus-visible + .sign-art {
+	.sign:focus-visible + .sign-art,
+	.sign.lit + .sign-art {
 		transform: scale(1.05);
 	}
 
@@ -497,8 +534,10 @@
 			transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
 	}
 
+	/* .lit: what the welcome tour is pointing at, shown as if hovered */
 	.icon:hover .fill,
-	.icon:focus-visible .fill {
+	.icon:focus-visible .fill,
+	.icon.lit .fill {
 		opacity: 1;
 		transform: scale(1.12);
 	}
@@ -539,7 +578,8 @@
 	}
 
 	.icon:hover .label,
-	.icon:focus-visible .label {
+	.icon:focus-visible .label,
+	.icon.lit .label {
 		opacity: 1;
 		transform: translate(0, -50%);
 	}

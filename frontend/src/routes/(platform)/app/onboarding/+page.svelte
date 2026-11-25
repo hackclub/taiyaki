@@ -3,7 +3,6 @@
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api/index.ts';
-	import { FileUpload } from '#lib/components/form/index.ts';
 	import HackatimeLinkButton from '#lib/components/HackatimeLinkButton.svelte';
 	import { invalidateAllProjectCaches } from '#lib/store/projectDetailCache.ts';
 	import { fetchProjects } from '#lib/store/projectCache.ts';
@@ -36,13 +35,12 @@
 	let projectDescription = $state('');
 	let projectSubmitting = $state(false);
 	let projectError = $state<string | null>(null);
-	let mediaUrl = $state<string | null>(null);
 	let hackatimeLinked = $state(false);
 
 	async function handleProjectSubmit(e: SubmitEvent) {
 		e.preventDefault();
 		if (!projectTitle.trim() || !projectDescription.trim()) {
-			projectError = 'Title and description are required';
+			projectError = 'Your project needs a name and a description';
 			return;
 		}
 
@@ -54,7 +52,6 @@
 				projectTitle: projectTitle.trim(),
 				projectType: 'web_playable',
 				projectDescription: projectDescription.trim(),
-				screenshotUrl: mediaUrl || undefined,
 			},
 		});
 
@@ -107,27 +104,36 @@
 				<p>
 					Hackatime counts the hours you spend coding. Install the extension in your editor, then link
 					your account so Taiyaki can see your time.
+				</p>
+				<div class="link-row">
 					<HackatimeLinkButton
 						bind:linked={hackatimeLinked}
-						inline
-						label="Link it now!"
-						linkedLabel="Your Hackatime's linked! awesome"
+						asButton
+						label="link it now!"
+						linkedLabel="your Hackatime's linked! awesome"
 					/>
-				</p>
+				</div>
 				<div class="tk-actions">
 					<button type="button" onclick={nextStep} disabled={!hackatimeLinked}>continue</button>
+					{#if !hackatimeLinked}
+						<span class="tk-muted">link Hackatime to continue</span>
+					{/if}
 				</div>
 			{:else}
 				<h2>Create your project</h2>
 				<p>You can use an existing project or the idea for a new one. You can change all of this later.</p>
 				<form onsubmit={handleProjectSubmit}>
-					<label for="title">Title</label>
-					<input id="title" maxlength={30} bind:value={projectTitle} />
+					<label for="title">Project name</label>
+					<input id="title" maxlength={30} placeholder="e.g. Cookie Clicker 3000" bind:value={projectTitle} />
 
 					<label for="description">Description</label>
-					<textarea id="description" maxlength={500} rows={4} bind:value={projectDescription}></textarea>
-
-					<FileUpload label="Screenshot (optional)" hideHint bind:mediaUrl onerror={(msg) => (projectError = msg)} />
+					<textarea
+						id="description"
+						maxlength={500}
+						rows={4}
+						placeholder="What's the game about? How do you play?"
+						bind:value={projectDescription}
+					></textarea>
 
 					{#if projectError}
 						<p role="alert">{projectError}</p>
@@ -146,5 +152,11 @@
 	.title {
 		font-size: clamp(26px, 4.6vw, 54px);
 		white-space: nowrap;
+	}
+
+	/* the link button gets its own line, a little in from the text so its
+	   drawn shadow isn't clipped */
+	.link-row {
+		margin: 4px 0 18px 8px;
 	}
 </style>
