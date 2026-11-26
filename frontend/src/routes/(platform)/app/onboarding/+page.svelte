@@ -5,17 +5,20 @@
 	import { api } from '#lib/api/index.ts';
 	import { FileUpload } from '#lib/components/form/index.ts';
 	import HackatimeLinkButton from '#lib/components/HackatimeLinkButton.svelte';
+	import LinkHackatimeStep from '#lib/components/LinkHackatimeStep.svelte';
 	import { invalidateAllProjectCaches } from '#lib/store/projectDetailCache.ts';
 	import { fetchProjects } from '#lib/store/projectCache.ts';
 	import SceneBackdrop from '#lib/components/SceneBackdrop.svelte';
 	import Window from '#lib/components/Window.svelte';
 
 	let hasProjects = $state<boolean | null>(null);
-	const STEPS = ['experience', 'hackatime', 'project'] as const;
+	const STEPS = ['experience', 'hackatime', 'project', 'link'] as const;
 	// Each step gets its own history entry, so the browser's back button goes
 	// back a step instead of leaving onboarding.
 	const stepIndex = $derived(Math.min(page.state.onboardingStep ?? 0, STEPS.length - 1));
 	const step = $derived(STEPS[stepIndex]);
+	// set once the project exists; the link step needs it
+	let createdProjectId = $state<number | null>(null);
 
 	function nextStep() {
 		goto('', { shallow: true, state: { onboardingStep: stepIndex + 1 } });
@@ -60,7 +63,9 @@
 
 		if (data) {
 			invalidateAllProjectCaches();
-			goto('/app?post-onboarding');
+			createdProjectId = data.projectId;
+			// replaces the form's history entry, so back can't make a second project
+			goto('', { shallow: true, replace: true, state: { onboardingStep: STEPS.indexOf('link') } });
 		} else {
 			let message = response.statusText || 'An unknown error occurred';
 			try {
@@ -117,6 +122,8 @@
 				<div class="tk-actions">
 					<button type="button" onclick={nextStep} disabled={!hackatimeLinked}>continue</button>
 				</div>
+			{:else if step === 'link' && createdProjectId !== null}
+				<LinkHackatimeStep projectId={createdProjectId} onDone={() => goto('/app?post-onboarding')} />
 			{:else}
 				<h2>Create your project</h2>
 				<p>You can use an existing project or the idea for a new one. You can change all of this later.</p>
