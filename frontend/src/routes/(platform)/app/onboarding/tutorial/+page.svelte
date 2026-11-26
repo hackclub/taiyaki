@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { api } from '#lib/api/index.ts';
 	import HackatimeLinkButton from '#lib/components/HackatimeLinkButton.svelte';
+	import LinkHackatimeStep from '#lib/components/LinkHackatimeStep.svelte';
 	import { FileUpload } from '#lib/components/form/index.ts';
 	import { invalidateAllProjectCaches } from '#lib/store/projectDetailCache.ts';
 	import SceneBackdrop from '#lib/components/SceneBackdrop.svelte';
@@ -10,9 +11,13 @@
 
 	// Each step gets its own history entry, so the browser's back button goes
 	// back a step instead of leaving the tutorial.
-	const STEP_COUNT = 3;
+	// the last step links the new project to Hackatime
+	const STEP_COUNT = 4;
+	const LINK_STEP = 3;
 	const step = $derived(Math.min(page.state.onboardingStep ?? 0, STEP_COUNT - 1));
 	let hackatimeLinked = $state(false);
+	// set once the project exists; the link step needs it
+	let createdProjectId = $state<number | null>(null);
 
 	function nextStep() {
 		goto('', { shallow: true, state: { onboardingStep: step + 1 } });
@@ -46,7 +51,9 @@
 
 		if (data) {
 			invalidateAllProjectCaches();
-			goto('/app?post-onboarding');
+			createdProjectId = data.projectId;
+			// replaces the form's history entry, so back can't make a second project
+			goto('', { shallow: true, replace: true, state: { onboardingStep: LINK_STEP } });
 		} else {
 			let message = response.statusText || 'An unknown error occurred';
 			try {
@@ -99,6 +106,8 @@
 				to brainstorm !!
 			</p>
 			<button type="button" onclick={nextStep}>i've got my idea!</button>
+		{:else if step === LINK_STEP && createdProjectId !== null}
+			<LinkHackatimeStep projectId={createdProjectId} onDone={() => goto('/app?post-onboarding')} />
 		{:else}
 			<h2>Create your project</h2>
 			<p>You'll be able to change this later! Just write down anything you've got now.</p>

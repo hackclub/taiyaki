@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api/index.ts';
 	import { userStore } from '#lib/store/userCache.ts';
+	import { projectsStore, fetchProjects } from '#lib/store/projectCache.ts';
 	import Window from '#lib/components/Window.svelte';
 	import FAQ from '#lib/components/FAQ.svelte';
 	import Guides from '#lib/components/Guides.svelte';
@@ -154,6 +155,32 @@
 			.catch(() => {});
 	});
 
+	// Projects with no Hackatime project linked count no time, so they can never
+	// ship. A note at the top of the scene stays until each one's linked (linking
+	// is skippable in onboarding). Permanently rejected projects can't be linked.
+	// Re-read whenever a window opens or closes: linking clears the list cache,
+	// so this refetches then and the note goes away (otherwise it's a cache hit).
+	$effect(() => {
+		void openWindow;
+		fetchProjects().catch(() => {});
+	});
+	const unlinked = $derived(
+		$projectsStore.projects.filter((p) => !p.permReject && (p.nowHackatimeProjects?.length ?? 0) === 0),
+	);
+	// one project goes straight to linking it; several go to the list, where
+	// each unlinked tile has its own button
+	const linkTarget = $derived(
+		unlinked.length === 1
+			? { href: `/app?window=hackatime&project=${unlinked[0].projectId}`, state: { window: 'hackatime' as const, projectId: unlinked[0].projectId } }
+			: { href: '/app?window=projects', state: { window: 'projects' as const } },
+	);
+
+	function openLink(e: MouseEvent) {
+		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+		e.preventDefault();
+		pushState('', linkTarget.state);
+	}
+
 	async function logout() {
 		await api.POST('/api/user/auth/logout');
 		window.location.href = '/';
@@ -223,6 +250,18 @@
 
 	<!-- today's song, a mini CD player in the top-right corner -->
 	<SongOfTheDay />
+
+	{#if unlinked.length > 0}
+		<div class="tk-card link-note" role="status">
+			<p>
+				<strong>Your time isn't being tracked yet!</strong>
+				{unlinked.length === 1
+					? `Link "${unlinked[0].projectTitle}" to Hackatime so your hours count.`
+					: `${unlinked.length} of your projects aren't linked to Hackatime, so their hours don't count.`}
+			</p>
+			<a href={linkTarget.href} class="tk-button tk-button--grass" onclick={openLink}>link Hackatime</a>
+		</div>
+	{/if}
 </div>
 
 {#if openWindow === 'projects'}
@@ -542,6 +581,57 @@
 	.icon:focus-visible .label {
 		opacity: 1;
 		transform: translate(0, -50%);
+	}
+
+	/* The "link Hackatime" note, top centre over the sky, clear of the CD in
+	   the top-right corner and under any window. */
+	.link-note {
+		position: absolute;
+		top: clamp(12px, 2.2vw, 32px);
+		left: 50%;
+		z-index: 2;
+		width: min(640px, calc(100vw - 2 * clamp(150px, 16vw, 240px)));
+		margin: 0;
+		padding: 16px 20px 12px;
+		display: flex;
+		align-items: center;
+		gap: 8px 18px;
+		transform: translateX(-50%);
+		user-select: text;
+	}
+
+	.link-note p {
+		margin: 0;
+		font-size: 19px;
+		line-height: 1.25;
+	}
+
+	/* the font has one weight, so the headline stands out by size and colour */
+	.link-note strong {
+		display: block;
+		font-size: 1.2em;
+		color: var(--text-accent);
+	}
+
+	.link-note a {
+		flex: none;
+		margin: 0;
+	}
+
+	/* on a phone there's no room beside the CD to centre it, so it sits in the
+	   top-left corner and the button drops under the text */
+	@media (max-width: 760px) {
+		.link-note {
+			left: 12px;
+			width: calc(100vw - 12px - clamp(126px, 30vw, 150px));
+			flex-direction: column;
+			align-items: flex-start;
+			transform: none;
+		}
+
+		.link-note p {
+			font-size: 17px;
+		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
