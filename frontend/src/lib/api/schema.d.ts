@@ -4454,7 +4454,7 @@ export interface components {
         };
         UpdateUserRoleDto: {
             /** @description Full set of roles to assign. Superadmin cannot be assigned here. */
-            roles: ("user" | "admin" | "reviewer" | "event_viewer")[];
+            roles: ("user" | "admin" | "reviewer" | "event_viewer" | "faq_editor")[];
         };
         UpdateUserRoleResponse: {
             userId: number;

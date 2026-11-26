@@ -8,6 +8,7 @@ import {
   ParseIntPipe,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
@@ -18,7 +19,9 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Public } from '../auth/public.decorator';
 import { HelpService } from './help.service';
 import { FaqCanvasSyncService } from './faq-canvas-sync.service';
+import { FaqEditorsService } from './faq-editors.service';
 import {
+  AddFaqEditorDto,
   CreateFaqItemDto,
   CreateGuideDto,
   ReorderDto,
@@ -29,6 +32,7 @@ import {
   AdminFaqItemResponse,
   AdminGuideResponse,
   FaqCanvasStatusResponse,
+  FaqEditorResponse,
   FaqItemResponse,
   GuideResponse,
   GuideSummaryResponse,
@@ -60,7 +64,11 @@ export class HelpController {
   }
 }
 
-// Admins and event viewers edit these, like announcements.
+// Admins and event viewers edit these, like announcements. FAQ collaborators
+// (faq_editor) can edit the FAQ only: those routes list the role themselves,
+// which overrides the class-level list.
+const FAQ_EDITORS = [Role.Admin, Role.EventViewer, Role.FaqEditor];
+
 @Controller('api/help/admin')
 @UseGuards(RolesGuard)
 @Roles(Role.Admin, Role.EventViewer)
@@ -68,9 +76,11 @@ export class HelpAdminController {
   constructor(
     private service: HelpService,
     private canvasSync: FaqCanvasSyncService,
+    private editors: FaqEditorsService,
   ) {}
 
   @Get('faq')
+  @Roles(...FAQ_EDITORS)
   @ApiOkResponse({ type: [AdminFaqItemResponse] })
   listFaq() {
     return this.service.adminListFaq();
@@ -78,6 +88,7 @@ export class HelpAdminController {
 
   /** Whether FAQ changes are copied to the Slack canvas, and how the last copy went. */
   @Get('faq/canvas')
+  @Roles(...FAQ_EDITORS)
   @ApiOkResponse({ type: FaqCanvasStatusResponse })
   faqCanvasStatus() {
     return this.canvasSync.getStatus();
@@ -85,6 +96,7 @@ export class HelpAdminController {
 
   /** Rewrites the Slack canvas from the website FAQ now. */
   @Post('faq/canvas/push')
+  @Roles(...FAQ_EDITORS)
   @HttpCode(200)
   @Throttle({ default: { limit: 6, ttl: 60_000 } })
   @ApiOkResponse({ type: FaqCanvasStatusResponse })
@@ -92,7 +104,39 @@ export class HelpAdminController {
     return this.canvasSync.push();
   }
 
+  /** FAQ collaborators: people who can edit only the FAQ. Admins only. */
+  @Get('faq/editors')
+  @Roles(Role.Admin)
+  @ApiOkResponse({ type: [FaqEditorResponse] })
+  listFaqEditors() {
+    return this.editors.list();
+  }
+
+  /** People to add as FAQ collaborators, by name, email or Slack ID. */
+  @Get('faq/editors/search')
+  @Roles(Role.Admin)
+  @ApiOkResponse({ type: [FaqEditorResponse] })
+  searchFaqEditors(@Query('q') q: string) {
+    return this.editors.search(q);
+  }
+
+  @Post('faq/editors')
+  @Roles(Role.Admin)
+  @HttpCode(200)
+  @ApiOkResponse({ type: FaqEditorResponse })
+  addFaqEditor(@Body() dto: AddFaqEditorDto) {
+    return this.editors.add(dto.userId);
+  }
+
+  @Delete('faq/editors/:userId')
+  @Roles(Role.Admin)
+  @ApiOkResponse({ type: HelpSuccessResponse })
+  removeFaqEditor(@Param('userId', ParseIntPipe) userId: number) {
+    return this.editors.remove(userId);
+  }
+
   @Post('faq')
+  @Roles(...FAQ_EDITORS)
   @ApiCreatedResponse({ type: AdminFaqItemResponse })
   createFaq(@Body() dto: CreateFaqItemDto) {
     return this.service.createFaq(dto);
@@ -100,12 +144,14 @@ export class HelpAdminController {
 
   // before faq/:id so "order" isn't read as an id
   @Put('faq/order')
+  @Roles(...FAQ_EDITORS)
   @ApiOkResponse({ type: HelpSuccessResponse })
   reorderFaq(@Body() dto: ReorderDto) {
     return this.service.reorderFaq(dto.ids);
   }
 
   @Put('faq/:id')
+  @Roles(...FAQ_EDITORS)
   @ApiOkResponse({ type: AdminFaqItemResponse })
   updateFaq(
     @Param('id', ParseIntPipe) id: number,
@@ -115,6 +161,7 @@ export class HelpAdminController {
   }
 
   @Delete('faq/:id')
+  @Roles(...FAQ_EDITORS)
   @ApiOkResponse({ type: HelpSuccessResponse })
   removeFaq(@Param('id', ParseIntPipe) id: number) {
     return this.service.removeFaq(id);

@@ -4,7 +4,7 @@
 	import { theme, toggleTheme } from '#lib/themeStore.ts';
 	import { api } from '#lib/api/index.ts';
 	import { clearUser } from '#lib/auth.ts';
-	import { hasRole } from '#lib/roles.ts';
+	import { hasRole, isFaqEditorOnly } from '#lib/roles.ts';
 	import {
 		Home,
 		PlaySquare,
@@ -61,6 +61,8 @@
 	const isEventViewerOnly = $derived(
 		!!user?.roles?.includes('event_viewer') && !hasRole(user?.roles, 'admin', 'reviewer'),
 	);
+	// FAQ collaborators get only the FAQ page.
+	const isFaqOnly = $derived(isFaqEditorOnly(user?.roles));
 	const isSuperadmin = $derived(!!user?.roles?.includes('superadmin'));
 	const isAdmin = $derived(hasRole(user?.roles, 'admin'));
 
@@ -136,9 +138,11 @@
 			.map((g) => ({
 				...g,
 				items: g.items.filter((i) =>
-					isEventViewerOnly
-						? EVENT_VIEWER_PAGES.includes(i.href)
-						: !adminOnlyHrefs.includes(i.href) || isAdmin,
+					isFaqOnly
+						? i.href === '/faq'
+						: isEventViewerOnly
+							? EVENT_VIEWER_PAGES.includes(i.href)
+							: !adminOnlyHrefs.includes(i.href) || isAdmin,
 				),
 			}))
 			.filter((g) => g.items.length > 0),
@@ -296,7 +300,7 @@
 
 	<!-- Bottom: theme toggle + admin group -->
 	<div class="flex shrink-0 flex-col gap-1 px-2 {collapsed ? 'items-center' : ''}">
-		{#if !isEventViewerOnly}
+		{#if !isEventViewerOnly && !isFaqOnly}
 			{#if collapsed}<div class="mx-auto mb-1 h-px w-6 bg-ds-border"></div>{/if}
 			{@render group(adminGroup)}
 		{/if}
