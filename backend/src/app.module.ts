@@ -31,6 +31,7 @@ import { LoopsModule } from './loops/loops.module';
 import { QuestionOfTheDayModule } from './question-of-the-day/question-of-the-day.module';
 import { SongOfTheDayModule } from './song-of-the-day/song-of-the-day.module';
 import { ShokuModule } from './shoku/shoku.module';
+import { ShipGoalModule } from './ship-goal/ship-goal.module';
 import { AuthGuard } from './auth/auth.guard';
 import { AppThrottlerGuard } from './auth/app-throttler.guard';
 import { PrismaService } from './prisma.service';
@@ -75,6 +76,7 @@ import { PrismaService } from './prisma.service';
     QuestionOfTheDayModule,
     SongOfTheDayModule,
     ShokuModule,
+    ShipGoalModule,
   ],
   providers: [
     PrismaService,

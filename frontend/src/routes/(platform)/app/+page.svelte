@@ -27,6 +27,7 @@
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
 	import SongOfTheDay from '#lib/components/SongOfTheDay.svelte';
+	import ShipGoal from '#lib/components/ShipGoal.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
 
@@ -250,6 +251,9 @@
 
 	<!-- today's song, a mini CD player in the top-right corner -->
 	<SongOfTheDay />
+
+	<!-- the ship goal tracker, in the bottom-right corner -->
+	<ShipGoal />
 
 	{#if unlinked.length > 0}
 		<div class="tk-card link-note" role="status">
