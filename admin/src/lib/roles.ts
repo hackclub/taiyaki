@@ -9,9 +9,17 @@ export function hasRole(roles: string[] | undefined, ...want: string[]): boolean
 }
 
 /** The roles that may sign into the admin dashboard at all. */
-export const PRIVILEGED_ROLES = ['admin', 'reviewer', 'event_viewer', 'superadmin'];
+export const PRIVILEGED_ROLES = ['admin', 'reviewer', 'event_viewer', 'faq_editor', 'superadmin'];
 
 /** True if the user may access the admin dashboard (holds any elevated role). */
 export function isPrivileged(roles: string[] | undefined): boolean {
-	return hasRole(roles, 'admin', 'reviewer', 'event_viewer');
+	return hasRole(roles, 'admin', 'reviewer', 'event_viewer', 'faq_editor');
+}
+
+/**
+ * An FAQ collaborator with no other dashboard role: they only get the FAQ
+ * page, so the sidebar shows just that and every other page sends them there.
+ */
+export function isFaqEditorOnly(roles: string[] | undefined): boolean {
+	return !!roles?.includes('faq_editor') && !hasRole(roles, 'admin', 'reviewer', 'event_viewer');
 }
