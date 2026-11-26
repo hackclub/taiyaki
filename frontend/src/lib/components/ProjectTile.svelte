@@ -11,6 +11,10 @@
 
 	const hours = $derived(project.nowHackatimeHours ?? 0);
 	const approved = $derived(project.approvedHours ?? 0);
+	// Hours only count once a Hackatime project is linked, so an unlinked
+	// project is a different problem from a linked one with no time yet.
+	const linked = $derived((project.nowHackatimeProjects?.length ?? 0) > 0);
+	const needsLink = $derived(!linked && !project.permReject);
 
 	// Same first-ship rule as the project window and the backend's
 	// `createSubmission`: 3 tracked hours, hardware exempt. Re-shipping an
@@ -34,8 +38,8 @@
 				<p class="tk-muted">{project.description}</p>
 			{/if}
 			<p class="tk-row tags">
-				{#if hours === 0}
-					<span class="tk-tag tk-tag--warn">no Hackatime yet</span>
+				{#if !linked}
+					<span class="tk-tag tk-tag--warn">not linked to Hackatime</span>
 				{:else}
 					<span class="tk-tag">{hours.toFixed(1)}h tracked</span>
 				{/if}
@@ -49,7 +53,13 @@
 		</div>
 	</a>
 
-	{#if shippable}
+	{#if needsLink}
+		<div class="ship">
+			<a href="/app?window=hackatime&project={project.projectId}" class="tk-button tk-button--grass ship-button">
+				link Hackatime
+			</a>
+		</div>
+	{:else if shippable}
 		<div class="ship">
 			{#if hasEnoughHours}
 				<a
