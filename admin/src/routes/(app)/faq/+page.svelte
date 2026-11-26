@@ -3,6 +3,9 @@
 	import { api } from '#lib/api/index.ts';
 	import { Button, Checkbox, TextField } from '#lib/components/index.ts';
 	import type { components } from '#lib/api/index.ts';
+	import { currentUser } from '#lib/auth.ts';
+	import { hasRole } from '#lib/roles.ts';
+	import FaqCollaborators from './FaqCollaborators.svelte';
 
 	type Item = components['schemas']['AdminFaqItemResponse'];
 	type CanvasStatus = components['schemas']['FaqCanvasStatusResponse'];
@@ -250,6 +253,11 @@
 					<span class="text-ds-text-secondary">Not copied to Slack (SLACK_FAQ_CANVAS_ID isn't set).</span>
 				{/if}
 			</div>
+		{/if}
+
+		<!-- who else can edit the FAQ (admins only) -->
+		{#if hasRole($currentUser?.roles, 'admin')}
+			<FaqCollaborators />
 		{/if}
 
 		{#if adding}

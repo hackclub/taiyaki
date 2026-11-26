@@ -2488,6 +2488,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/help/admin/faq/editors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description FAQ collaborators: people who can edit only the FAQ. Admins only. */
+        get: operations["HelpAdminController_listFaqEditors"];
+        put?: never;
+        post: operations["HelpAdminController_addFaqEditor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/admin/faq/editors/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description People to add as FAQ collaborators, by name, email or Slack ID. */
+        get: operations["HelpAdminController_searchFaqEditors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/admin/faq/editors/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["HelpAdminController_removeFaqEditor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/help/admin/faq/order": {
         parameters: {
             query?: never;
@@ -4512,7 +4562,7 @@ export interface components {
         };
         UpdateUserRoleDto: {
             /** @description Full set of roles to assign. Superadmin cannot be assigned here. */
-            roles: ("user" | "admin" | "reviewer" | "event_viewer")[];
+            roles: ("user" | "admin" | "reviewer" | "event_viewer" | "faq_editor")[];
         };
         UpdateUserRoleResponse: {
             userId: number;
@@ -5275,6 +5325,19 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        FaqEditorResponse: {
+            userId: number;
+            name: string;
+            email: string;
+            slackUserId: string | null;
+            /** @description Has the faq_editor role */
+            isEditor: boolean;
+            /** @description Admin or event viewer: can edit the FAQ without being added */
+            canEditAlready: boolean;
+        };
+        AddFaqEditorDto: {
+            userId: number;
         };
         FaqCanvasStatusResponse: {
             /** @description null when nothing is copied to Slack */
@@ -9423,6 +9486,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FaqCanvasStatusResponse"];
+                };
+            };
+        };
+    };
+    HelpAdminController_listFaqEditors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaqEditorResponse"][];
+                };
+            };
+        };
+    };
+    HelpAdminController_searchFaqEditors: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaqEditorResponse"][];
+                };
+            };
+        };
+    };
+    HelpAdminController_addFaqEditor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddFaqEditorDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaqEditorResponse"];
+                };
+            };
+        };
+    };
+    HelpAdminController_removeFaqEditor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpSuccessResponse"];
                 };
             };
         };

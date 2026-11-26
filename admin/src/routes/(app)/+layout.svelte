@@ -1,10 +1,11 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { page } from '$app/state';
+    import { goto } from '$app/navigation';
     import { resolve } from '$app/paths';
     import { Sidebar, CommandPalette } from '#lib/components/index.ts';
     import { ensureUser } from '#lib/auth.ts';
-    import { isPrivileged } from '#lib/roles.ts';
+    import { isFaqEditorOnly, isPrivileged } from '#lib/roles.ts';
 
     let { children } = $props();
 
@@ -34,6 +35,15 @@
         loading = false;
     });
 
+    // FAQ collaborators only have the FAQ page; anywhere else would just 403,
+    // so other pages aren't even rendered for them.
+    const offLimits = $derived(
+        !!user && isFaqEditorOnly(user.roles) && !page.url.pathname.startsWith(resolve('faq')),
+    );
+    $effect(() => {
+        if (offLimits) goto(resolve('faq'), { replaceState: true });
+    });
+
     $effect(() => {
         const isOnReview = page.url.pathname.startsWith(resolve('review'));
         if (isOnReview && !wasOnReview) {
@@ -43,7 +53,7 @@
     });
 </script>
 
-{#if loading}
+{#if loading || offLimits}
     <div class="flex min-h-screen items-center justify-center bg-ds-bg">
         <p class="font-dm text-lg text-ds-text-secondary">Loading...</p>
     </div>

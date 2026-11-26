@@ -236,7 +236,7 @@ The admin app is self-contained for auth — reviewers and admins never need the
 - **Global 401 handling** (`#lib/api/client.ts` middleware): any 401 mid-session redirects to `/admin/login?next=<current path>` (skipped on the login page itself, which probes `/me` while signed out).
 - **Sign out**: the sidebar's sign-out button calls `POST /api/user/auth/logout`, clears the store, and lands on `/admin/login`.
 
-Privileged roles for the admin app: `admin`, `superadmin`, `reviewer`, `event_viewer`.
+Privileged roles for the admin app: `admin`, `superadmin`, `reviewer`, `event_viewer`, `faq_editor`. A `faq_editor` with no other role (an FAQ collaborator, added from the FAQ page) sees only the FAQ page: the sidebar lists just that, and the layout sends every other admin path to `/admin/faq` without rendering it.
 
 ## Security Summary
 

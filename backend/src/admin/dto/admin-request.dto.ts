@@ -104,7 +104,7 @@ export class AddWhitelistDto {
 export class UpdateUserRoleDto {
   @ApiProperty({
     isArray: true,
-    enum: ['user', 'admin', 'reviewer', 'event_viewer'],
+    enum: ['user', 'admin', 'reviewer', 'event_viewer', 'faq_editor'],
     description:
       'Full set of roles to assign. Superadmin cannot be assigned here.',
   })
@@ -112,8 +112,10 @@ export class UpdateUserRoleDto {
   @ArrayNotEmpty()
   @ArrayUnique()
   @IsString({ each: true })
-  @IsIn(['user', 'admin', 'reviewer', 'event_viewer'], { each: true })
-  roles: ('user' | 'admin' | 'reviewer' | 'event_viewer')[];
+  @IsIn(['user', 'admin', 'reviewer', 'event_viewer', 'faq_editor'], {
+    each: true,
+  })
+  roles: ('user' | 'admin' | 'reviewer' | 'event_viewer' | 'faq_editor')[];
 }
 
 export class AdjustUserHoursDto {

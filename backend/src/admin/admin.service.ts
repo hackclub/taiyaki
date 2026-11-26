@@ -2169,7 +2169,13 @@ export class AdminService {
 
     // Normalize: dedupe and enforce the assignable set. Superadmin is never
     // assignable via this endpoint (it's all-encompassing and set out-of-band).
-    const assignable = ['user', 'admin', 'reviewer', 'event_viewer'];
+    const assignable = [
+      'user',
+      'admin',
+      'reviewer',
+      'event_viewer',
+      'faq_editor',
+    ];
     const nextRoles = [...new Set(roles)];
 
     if (nextRoles.length === 0) {
