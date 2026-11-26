@@ -23,12 +23,9 @@
 	let collapsed = $state(readCollapsed());
 
 	const visible = $derived(goal !== null && now < new Date(goal.endsAt).getTime() + LINGER_MS);
-	const reached = $derived(!!goal && goal.approvedHours >= goal.targetHours);
-	const approvedPct = $derived(goal ? Math.min(100, (goal.approvedHours / goal.targetHours) * 100) : 0);
-	const pendingPct = $derived(
-		goal ? Math.min(100 - approvedPct, (goal.pendingHours / goal.targetHours) * 100) : 0,
-	);
-	const hoursLeft = $derived(goal ? Math.max(0, goal.targetHours - goal.approvedHours) : 0);
+	const reached = $derived(!!goal && goal.shippedHours >= goal.targetHours);
+	const pct = $derived(goal ? Math.min(100, (goal.shippedHours / goal.targetHours) * 100) : 0);
+	const hoursLeft = $derived(goal ? Math.max(0, goal.targetHours - goal.shippedHours) : 0);
 
 	// The viewer's last choice wins; otherwise phones start with the pill, since
 	// the open card would cover a lot of the scene there.
@@ -77,14 +74,14 @@
 				type="button"
 				class="pill"
 				onclick={() => setCollapsed(false)}
-				aria-label="Open the ship goal: {fmt(goal.approvedHours)} of {goal.targetHours} hours"
+				aria-label="Open the ship goal: {fmt(goal.shippedHours)} of {goal.targetHours} hours shipped"
 			>
 				<span class="faces-small" aria-hidden="true">
 					{#each goal.members as m (m.slackId)}
 						<Avatar src={m.avatarUrl} size="30px" loading="eager" />
 					{/each}
 				</span>
-				<span class="pill-hours">{fmt(goal.approvedHours)}<small>/{goal.targetHours}h</small></span>
+				<span class="pill-hours">{fmt(goal.shippedHours)}<small>/{goal.targetHours}h</small></span>
 			</button>
 		{:else}
 			<section class="card" class:reached aria-label="Ship goal">
@@ -108,23 +105,20 @@
 						{/each}
 					</ul>
 					<div class="tally">
-						<p><strong>{fmt(goal.approvedHours)}</strong>/{goal.targetHours}h</p>
-						<p class="small">
-							{#if goal.pendingHours > 0}~{fmt(goal.pendingHours)}h in review{:else}approved{/if}
-						</p>
+						<p><strong>{fmt(goal.shippedHours)}</strong>/{goal.targetHours}h</p>
+						<p class="small">shipped</p>
 					</div>
 				</div>
 
 				<div
 					class="bar"
 					role="progressbar"
-					aria-label="Approved hours"
+					aria-label="Hours shipped"
 					aria-valuemin={0}
 					aria-valuemax={goal.targetHours}
-					aria-valuenow={goal.approvedHours}
+					aria-valuenow={goal.shippedHours}
 				>
-					<span class="fill" style:width="{approvedPct}%"></span>
-					<span class="pending" style:left="{approvedPct}%" style:width="{pendingPct}%"></span>
+					<span class="fill" style:width="{pct}%"></span>
 				</div>
 
 				<p class="small foot">
@@ -262,7 +256,7 @@
 		color: var(--brown-soft);
 	}
 
-	/* water filling up a tan trough; hours still in review are striped after it */
+	/* water filling up a tan trough */
 	.bar {
 		position: relative;
 		height: 16px;
@@ -272,27 +266,17 @@
 		border-radius: 9px 7px 8px 10px / 8px 10px 7px 9px;
 	}
 
-	.fill,
-	.pending {
+	.fill {
 		position: absolute;
 		top: 0;
 		bottom: 0;
-		transition:
-			width 600ms ease,
-			left 600ms ease;
-	}
-
-	.fill {
 		left: 0;
 		background: linear-gradient(180deg, var(--sky) 0%, var(--sky-deep) 100%);
+		transition: width 600ms ease;
 	}
 
 	.reached .fill {
 		background: linear-gradient(180deg, var(--grass) 0%, var(--grass-deep) 100%);
-	}
-
-	.pending {
-		background: repeating-linear-gradient(-45deg, #b5ddf8 0 5px, var(--sky-pale) 5px 10px);
 	}
 
 	:global(.tk) .foot {
@@ -373,6 +357,16 @@
 		}
 		50% {
 			transform: translateY(-3px);
+		}
+	}
+
+	/* on phones the total wraps under the faces, so "shipped" sits beside it */
+	@media (max-width: 440px) {
+		.tally {
+			display: flex;
+			align-items: baseline;
+			gap: 8px;
+			text-align: left;
 		}
 	}
 

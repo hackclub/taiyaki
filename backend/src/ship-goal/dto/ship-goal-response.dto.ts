@@ -25,26 +25,17 @@ export class ShipGoalResponse {
   @ApiProperty({ description: 'ISO time the goal closes' })
   endsAt: string;
 
-  @ApiProperty({ description: 'Approved hours needed to hit the goal' })
+  @ApiProperty({ description: 'Shipped hours needed to hit the goal' })
   targetHours: number;
 
   @ApiProperty({
     description:
-      'Hours shipped inside the window that have passed review. Re-ships count only the hours added since the previous approval.',
+      'Hours shipped inside the window, leaving out rejected ships. A re-ship counts only the hours added since the previous approval.',
   })
-  approvedHours: number;
+  shippedHours: number;
 
-  @ApiProperty({
-    description:
-      'Hours shipped inside the window that are still waiting on review (Hackatime hours at ship time, less any earlier approval)',
-  })
-  pendingHours: number;
-
-  @ApiProperty({ description: 'Approved ships inside the window' })
-  approvedShips: number;
-
-  @ApiProperty({ description: 'Ships inside the window still in review' })
-  pendingShips: number;
+  @ApiProperty({ description: 'Ships inside the window that count' })
+  ships: number;
 
   @ApiProperty({
     description: 'Permalink to the Slack message that set the goal',

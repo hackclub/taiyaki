@@ -217,16 +217,16 @@ The dashboard's mini CD player. Signed-in users only.
 
 ### Ship goal (`/api/ship-goal`)
 
-The dashboard's ship goal tracker: progress toward a community challenge. Signed-in users only. Right now it's Daamin's challenge from #taiyaki: ship 500 hours that pass review within 7 days of the message (2026-11-24 17:31:17 UTC) and the org team gets water ballooned. The goal lives in the `SHIP_GOAL` constant in `ship-goal/ship-goal.service.ts`; edit it to run another one.
+The dashboard's ship goal tracker: progress toward a community challenge. Signed-in users only. Right now it's Daamin's challenge from #taiyaki: ship 500 hours within 7 days of the message (2026-11-24 17:31:17 UTC) and the org team gets water ballooned. The goal lives in the `SHIP_GOAL` constant in `ship-goal/ship-goal.service.ts`; edit it to run another one.
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
-| GET | `/api/ship-goal` | User | The window, target, approved and in-review hours and ship counts, a link to the Slack message, and the four org team members with their Cachet avatars |
+| GET | `/api/ship-goal` | User | The window, target, hours shipped and ship count, a link to the Slack message, and the four org team members with their Cachet avatars |
 
 **Key logic:**
-- Counts every submission created inside the window on a project that isn't deleted. An approved one adds its `approvedHours` minus the project's previous approved submission's (approved hours are cumulative per project, so a re-ship only counts what it added); "previous" uses the same predicate as the reviewer flow. Silent rejects and ships a reviewer rejected are left out.
-- In-review hours are an estimate shown separately: a pending ship's `hackatimeHours` at ship time, minus that same prior approval.
-- Ships made inside the window still count when they're approved after the deadline.
+- `shippedHours` counts every submission created inside the window on a project that isn't deleted, approved or still waiting on review. An approved ship counts its `approvedHours`, and one waiting on review counts its `hackatimeHours` at ship time.
+- Both are cumulative per project, so each ship counts only what it adds over the project's previous approved submission; "previous" uses the same predicate as the reviewer flow.
+- Rejected ships (a reviewer's reject or a silent fraud reject) drop out. When a waiting ship is approved with different hours, the total moves to the approved figure.
 - The totals are cached in memory for 60 seconds, with one query in flight at a time, since every dashboard polls this.
 - Returns totals only, never per-user data. The team's avatars are Cachet URLs (`user/avatar.ts`), which carry their Slack IDs, so like explore this is for signed-in users only.
 

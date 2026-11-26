@@ -8,8 +8,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /**
  * The water balloon challenge. Daamin posted in #taiyaki at Slack ts
  * 1795541477.287129 (2026-11-24 17:31:17 UTC): "if you guys ship 500 hours in
- * the next 7 days, the @taiyaki-core team will be water ballooned", adding that
- * the hours have to make it past review.
+ * the next 7 days, the @taiyaki-core team will be water ballooned". The goal
+ * people see is 500 hours shipped; a ship that gets rejected drops back out.
  */
 const STARTS_AT = new Date(1795541477287);
 
@@ -32,10 +32,7 @@ export const SHIP_GOAL = {
 // Every dashboard polls this, so the aggregate is cached briefly.
 const PROGRESS_TTL_MS = 60 * 1000;
 
-type Progress = Pick<
-  ShipGoalResponse,
-  'approvedHours' | 'pendingHours' | 'approvedShips' | 'pendingShips'
->;
+type Progress = Pick<ShipGoalResponse, 'shippedHours' | 'ships'>;
 
 @Injectable()
 export class ShipGoalService {
@@ -83,29 +80,26 @@ export class ShipGoalService {
   }
 
   /**
-   * Sums ships (submissions) created inside the window. Approved hours on a
-   * submission are cumulative for the project, so each one counts only what it
-   * adds over the project's previous approved submission. "Previous" uses the
-   * same predicate as the reviewer flow: approved, created earlier, latest
-   * first. Pending ships are estimated from the Hackatime hours they were
-   * shipped with, less that same prior approval.
+   * Sums ships (submissions) created inside the window that haven't been
+   * rejected. An approved ship counts its approved hours; one still waiting
+   * on review counts the Hackatime hours it was shipped with. Both are
+   * cumulative for the project, so each ship counts only what it adds over the
+   * project's previous approved submission. "Previous" uses the same predicate
+   * as the reviewer flow: approved, created earlier, latest first.
    */
   private async computeProgress(): Promise<Progress> {
     const rows = await this.prisma.$queryRaw<
-      Array<{
-        approved_hours: number | null;
-        pending_hours: number | null;
-        approved_ships: bigint;
-        pending_ships: bigint;
-      }>
+      Array<{ shipped_hours: number | null; ships: bigint }>
     >`
       SELECT
-        SUM(GREATEST(COALESCE(s.approved_hours, 0) - COALESCE(prior.approved_hours, 0), 0))
-          FILTER (WHERE s.approval_status = 'approved') AS approved_hours,
-        SUM(GREATEST(COALESCE(s.hackatime_hours, 0) - COALESCE(prior.approved_hours, 0), 0))
-          FILTER (WHERE s.approval_status = 'pending') AS pending_hours,
-        COUNT(*) FILTER (WHERE s.approval_status = 'approved') AS approved_ships,
-        COUNT(*) FILTER (WHERE s.approval_status = 'pending') AS pending_ships
+        SUM(GREATEST(
+          CASE WHEN s.approval_status = 'approved'
+            THEN COALESCE(s.approved_hours, 0)
+            ELSE COALESCE(s.hackatime_hours, 0)
+          END - COALESCE(prior.approved_hours, 0),
+          0
+        )) AS shipped_hours,
+        COUNT(*) AS ships
       FROM submissions s
       JOIN projects p
         ON p.project_id = s.project_id
@@ -121,16 +115,15 @@ export class ShipGoalService {
       ) prior ON TRUE
       WHERE s.created_at >= ${SHIP_GOAL.startsAt}
         AND s.created_at < ${SHIP_GOAL.endsAt}
+        AND s.approval_status IN ('approved', 'pending')
         AND s.silent_reject = FALSE
         AND s.review_passed IS DISTINCT FROM FALSE
     `;
 
     const row = rows[0];
     return {
-      approvedHours: round1(Number(row?.approved_hours ?? 0)),
-      pendingHours: round1(Number(row?.pending_hours ?? 0)),
-      approvedShips: Number(row?.approved_ships ?? 0),
-      pendingShips: Number(row?.pending_ships ?? 0),
+      shippedHours: round1(Number(row?.shipped_hours ?? 0)),
+      ships: Number(row?.ships ?? 0),
     };
   }
 }

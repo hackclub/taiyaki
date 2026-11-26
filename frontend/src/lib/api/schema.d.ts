@@ -5492,16 +5492,12 @@ export interface components {
             startsAt: string;
             /** @description ISO time the goal closes */
             endsAt: string;
-            /** @description Approved hours needed to hit the goal */
+            /** @description Shipped hours needed to hit the goal */
             targetHours: number;
-            /** @description Hours shipped inside the window that have passed review. Re-ships count only the hours added since the previous approval. */
-            approvedHours: number;
-            /** @description Hours shipped inside the window that are still waiting on review (Hackatime hours at ship time, less any earlier approval) */
-            pendingHours: number;
-            /** @description Approved ships inside the window */
-            approvedShips: number;
-            /** @description Ships inside the window still in review */
-            pendingShips: number;
+            /** @description Hours shipped inside the window, leaving out rejected ships. A re-ship counts only the hours added since the previous approval. */
+            shippedHours: number;
+            /** @description Ships inside the window that count */
+            ships: number;
             /** @description Permalink to the Slack message that set the goal */
             messageUrl: string;
             members: components["schemas"]["ShipGoalMemberResponse"][];
