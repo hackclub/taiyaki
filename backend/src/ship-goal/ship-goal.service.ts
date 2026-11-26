@@ -14,7 +14,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const STARTS_AT = new Date(1795541477287);
 
 export const SHIP_GOAL = {
-  title: 'Water balloon the org team',
+  title: 'Water balloon the team',
   startsAt: STARTS_AT,
   endsAt: new Date(STARTS_AT.getTime() + 7 * DAY_MS),
   targetHours: 500,
