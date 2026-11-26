@@ -25,7 +25,6 @@
 	const visible = $derived(goal !== null && now < new Date(goal.endsAt).getTime() + LINGER_MS);
 	const reached = $derived(!!goal && goal.shippedHours >= goal.targetHours);
 	const pct = $derived(goal ? Math.min(100, (goal.shippedHours / goal.targetHours) * 100) : 0);
-	const hoursLeft = $derived(goal ? Math.max(0, goal.targetHours - goal.shippedHours) : 0);
 
 	// The viewer's last choice wins; otherwise phones start with the pill, since
 	// the open card would cover a lot of the scene there.
@@ -100,7 +99,6 @@
 						{#each goal.members as m (m.slackId)}
 							<li>
 								<Avatar src={m.avatarUrl} size="42px" alt={m.name} loading="eager" />
-								<span>{m.name}</span>
 							</li>
 						{/each}
 					</ul>
@@ -122,12 +120,8 @@
 				</div>
 
 				<p class="small foot">
-					{#if reached}
-						<b>goal hit!</b>
-					{:else}
-						<b>{fmt(hoursLeft)}h</b> to go
-					{/if}
-					· <a href={goal.messageUrl} target="_blank" rel="noopener noreferrer">the message</a>
+					{#if reached}<b>goal hit!</b> ·{/if}
+					<a href={goal.messageUrl} target="_blank" rel="noopener noreferrer">the message</a>
 				</p>
 			</section>
 		{/if}
@@ -224,19 +218,12 @@
 
 	.faces li {
 		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 1px;
-		min-width: 46px;
-		font-size: 14px;
 	}
 
-	.faces li:nth-child(odd) :global(img) {
-		animation: bob 3.2s ease-in-out infinite;
-	}
-
-	.faces li:nth-child(even) :global(img) {
-		animation: bob 3.2s ease-in-out -1.6s infinite;
+	/* just the pictures, without Avatar's tan frame */
+	.faces li :global(img.avatar),
+	.faces-small :global(img.avatar) {
+		border: 0;
 	}
 
 	.tally {
@@ -259,10 +246,9 @@
 	/* water filling up a tan trough */
 	.bar {
 		position: relative;
-		height: 16px;
+		height: 12px;
 		overflow: hidden;
 		background: #f3e3c4;
-		border: 3px solid var(--tan);
 		border-radius: 9px 7px 8px 10px / 8px 10px 7px 9px;
 	}
 
@@ -324,10 +310,7 @@
 
 	.faces-small {
 		display: flex;
-	}
-
-	.faces-small :global(img + img) {
-		margin-left: -5px;
+		gap: 4px;
 	}
 
 	.pill-hours {
@@ -350,16 +333,6 @@
 		}
 	}
 
-	@keyframes bob {
-		0%,
-		100% {
-			transform: translateY(0);
-		}
-		50% {
-			transform: translateY(-3px);
-		}
-	}
-
 	/* on phones the total wraps under the faces, so "shipped" sits beside it */
 	@media (max-width: 440px) {
 		.tally {
@@ -371,8 +344,7 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.card,
-		.faces li :global(img) {
+		.card {
 			animation: none;
 		}
 
