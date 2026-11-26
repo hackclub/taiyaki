@@ -322,8 +322,9 @@
 			<Window label="Shop item" noX onclose={close}><ShopItem itemId={page.state.itemId} /></Window>
 		{/key}
 	{:else if openWindow === 'explore'}
-		<!-- a narrow feed, so a narrower window, with no scrollbar -->
-		<Window label="Explore" onclose={close} width="min(760px, 92vw)" noScrollbar><ExploreFeed /></Window>
+		<!-- full width, so comments can open in a pane beside the feed; no
+		     scrollbar, since the fade at the edges already shows there's more -->
+		<Window label="Explore" onclose={close} noScrollbar><ExploreFeed /></Window>
 	{:else if projectId && openWindow === 'view-project'}
 		{#key projectId}
 			<Window label="Project" onclose={close}><PublicProjectView projectId={Number(projectId)} /></Window>
