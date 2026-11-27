@@ -16,9 +16,12 @@ export function isPrivileged(roles: string[] | undefined): boolean {
 	return hasRole(roles, 'admin', 'reviewer', 'event_viewer', 'faq_editor');
 }
 
+/** Admin pages a collaborator with no other dashboard role may open. */
+export const FAQ_EDITOR_PAGES = ['/faq', '/guides'];
+
 /**
- * An FAQ collaborator with no other dashboard role: they only get the FAQ
- * page, so the sidebar shows just that and every other page sends them there.
+ * An FAQ collaborator with no other dashboard role: they get the FAQ and guides
+ * pages, so the sidebar shows just those and every other page sends them to FAQ.
  */
 export function isFaqEditorOnly(roles: string[] | undefined): boolean {
 	return !!roles?.includes('faq_editor') && !hasRole(roles, 'admin', 'reviewer', 'event_viewer');

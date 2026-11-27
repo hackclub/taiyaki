@@ -4,7 +4,7 @@
 	import { theme, toggleTheme } from '#lib/themeStore.ts';
 	import { api } from '#lib/api/index.ts';
 	import { clearUser } from '#lib/auth.ts';
-	import { hasRole, isFaqEditorOnly } from '#lib/roles.ts';
+	import { FAQ_EDITOR_PAGES, hasRole, isFaqEditorOnly } from '#lib/roles.ts';
 	import {
 		Home,
 		PlaySquare,
@@ -61,7 +61,7 @@
 	const isEventViewerOnly = $derived(
 		!!user?.roles?.includes('event_viewer') && !hasRole(user?.roles, 'admin', 'reviewer'),
 	);
-	// FAQ collaborators get only the FAQ page.
+	// FAQ collaborators get only the FAQ and guides pages.
 	const isFaqOnly = $derived(isFaqEditorOnly(user?.roles));
 	const isSuperadmin = $derived(!!user?.roles?.includes('superadmin'));
 	const isAdmin = $derived(hasRole(user?.roles, 'admin'));
@@ -139,7 +139,7 @@
 				...g,
 				items: g.items.filter((i) =>
 					isFaqOnly
-						? i.href === '/faq'
+						? FAQ_EDITOR_PAGES.includes(i.href)
 						: isEventViewerOnly
 							? EVENT_VIEWER_PAGES.includes(i.href)
 							: !adminOnlyHrefs.includes(i.href) || isAdmin,

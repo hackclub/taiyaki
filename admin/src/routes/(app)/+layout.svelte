@@ -35,10 +35,13 @@
         loading = false;
     });
 
-    // FAQ collaborators only have the FAQ page; anywhere else would just 403,
-    // so other pages aren't even rendered for them.
+    // FAQ collaborators only have the FAQ and guides pages; anywhere else
+    // would just 403, so other pages aren't even rendered for them.
+    const faqEditorPaths = [resolve('faq'), resolve('guides')];
     const offLimits = $derived(
-        !!user && isFaqEditorOnly(user.roles) && !page.url.pathname.startsWith(resolve('faq')),
+        !!user &&
+            isFaqEditorOnly(user.roles) &&
+            !faqEditorPaths.some((p) => page.url.pathname.startsWith(p)),
     );
     $effect(() => {
         if (offLimits) goto(resolve('faq'), { replaceState: true });
