@@ -928,6 +928,12 @@ export class ReviewerService {
           dto,
           { allowOverride: isAdmin },
         );
+        // An approval that's still waiting on the fraud gate goes to Robert
+        // now. Fire-and-forget: it no-ops when fraud already resolved (or is
+        // off), and the 5-minute poll retries it if Robert is unreachable.
+        if (passed) {
+          void this.fraudReviewService.submitAndPersist(submission.projectId);
+        }
         // Fire-and-forget: notify reviewers channel of the fresh verdict.
         void this.notifyReviewersChannelOfReview({
           submissionId,
@@ -1188,6 +1194,10 @@ export class ReviewerService {
       },
       { allowOverride: isAdmin },
     );
+
+    // Same as reviewSubmission: the approval now goes to Robert for fraud
+    // review unless the fraud gate already resolved.
+    void this.fraudReviewService.submitAndPersist(submission.projectId);
 
     // Fire-and-forget: notify reviewers channel of the quick-approve verdict.
     void this.notifyReviewersChannelOfReview({

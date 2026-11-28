@@ -4,6 +4,7 @@ import {
   formatJustification,
   outcomeFor,
   parseSubmissionId,
+  readyForFraudReview,
   verdictFrom,
   type RobertProject,
 } from './robert-mapping';
@@ -48,6 +49,24 @@ describe('externalIdFor / parseSubmissionId', () => {
       expect(parseSubmissionId(externalId)).toBeNull();
     },
   );
+});
+
+describe('readyForFraudReview', () => {
+  it('is ready once a reviewer approved a ship that is still pending', () => {
+    expect(
+      readyForFraudReview({ approvalStatus: 'pending', reviewPassed: true }),
+    ).toBe(true);
+  });
+
+  it.each([
+    { approvalStatus: 'pending', reviewPassed: null },
+    { approvalStatus: 'pending', reviewPassed: false },
+    { approvalStatus: 'approved', reviewPassed: true },
+    { approvalStatus: 'rejected', reviewPassed: false },
+    { approvalStatus: 'rejected', reviewPassed: true },
+  ])('is not ready for %o', (submission) => {
+    expect(readyForFraudReview(submission)).toBe(false);
+  });
 });
 
 describe('buildSubmitPayload', () => {

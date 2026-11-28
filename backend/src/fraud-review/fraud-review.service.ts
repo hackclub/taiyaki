@@ -15,6 +15,7 @@ import {
   buildSubmitPayload,
   outcomeFor,
   parseSubmissionId,
+  readyForFraudReview,
   verdictFrom,
   type RobertProject,
   type RobertState,
@@ -60,12 +61,13 @@ function describeError(error: unknown): string {
 /**
  * Fraud review through Robert, Telescreen's YSWS review desk (Joe's successor).
  *
- * Each ship goes to Robert as its own project. A Telescreen fraud reviewer
- * scores it from 1 to 10: 4 or below is a final fraud rejection
- * (`rejected_fraud`), anything higher moves it to `awaiting_outcome`. That
- * score is our fraud gate (`Project.joeFraudPassed`; the columns keep their
- * Joe-era names). Taiyaki's own reviewers then make the organizer's call, and
- * the poll records it back in Robert as the project's outcome.
+ * A ship goes to Robert as its own project once a Taiyaki reviewer approves it
+ * (reviewers go first, so the fraud team only sees projects worth paying out).
+ * A Telescreen fraud reviewer scores it from 1 to 10: 4 or below is a final
+ * fraud rejection (`rejected_fraud`), anything higher moves it to
+ * `awaiting_outcome`. That score is our fraud gate (`Project.joeFraudPassed`;
+ * the columns keep their Joe-era names), and the approval finalizes once it
+ * passes. The poll then records the decision back in Robert as the outcome.
  */
 @Injectable()
 export class FraudReviewService {
@@ -174,8 +176,11 @@ export class FraudReviewService {
 
   /**
    * Send a project's latest ship to Robert and store the returned id on the
-   * project. Never throws: a refusal is written to the audit log as
-   * fraud_enqueue_failed with Robert's reason. Returns true when enqueued.
+   * project. Only a ship a reviewer has approved and that is still waiting on
+   * the fraud gate is sent (see `readyForFraudReview`); anything else is a
+   * no-op, so callers can fire this after any verdict. Never throws: a refusal
+   * is written to the audit log as fraud_enqueue_failed with Robert's reason.
+   * Returns true when enqueued.
    *
    * `opts.dedupSuffix` makes a new externalId, so an admin requeue gets a fresh
    * review instead of the existing project.
@@ -205,6 +210,7 @@ export class FraudReviewService {
               submissionId: true,
               createdAt: true,
               approvalStatus: true,
+              reviewPassed: true,
             },
           },
         },
@@ -212,7 +218,7 @@ export class FraudReviewService {
 
       if (!project || project.deletedAt || project.joeProjectId) return false;
       const [latest, ...earlier] = project.submissions;
-      if (!latest) return false;
+      if (!latest || !readyForFraudReview(latest)) return false;
       latestSubmissionId = latest.submissionId;
 
       const priorApproval = earlier.find(
@@ -277,7 +283,8 @@ export class FraudReviewService {
   /**
    * Runs every 5 minutes, and on demand from the reviewer "Refresh Queue"
    * button. Three steps:
-   * 1. send ships Robert never got (it was down, or refused them),
+   * 1. send reviewer-approved ships Robert never got (it was down, or refused
+   *    them),
    * 2. copy Robert's fraud verdicts onto our projects and re-run the
    *    approval state machine,
    * 3. record our reviewers' final decisions as Robert outcomes.
@@ -325,9 +332,9 @@ export class FraudReviewService {
   }
 
   /**
-   * Step 1. Only projects with a pending submission: projects shipped before
-   * fraud review was switched on are not sent, and neither is a ship a
-   * reviewer already decided while Robert was unreachable.
+   * Step 1. The safety net behind the send on reviewer approval: projects
+   * whose pending submission a reviewer approved but that never reached
+   * Robert. Unreviewed and reviewer-rejected ships are never sent.
    */
   private async enqueueMissing(): Promise<number> {
     const candidates = await this.prisma.project.findMany({
@@ -335,7 +342,9 @@ export class FraudReviewService {
         deletedAt: null,
         joeProjectId: null,
         joeFraudPassed: null,
-        submissions: { some: { approvalStatus: 'pending' } },
+        submissions: {
+          some: { approvalStatus: 'pending', reviewPassed: true },
+        },
       },
       select: {
         projectId: true,
