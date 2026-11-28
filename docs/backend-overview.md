@@ -60,7 +60,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 
 **Session checks.** The global `AuthGuard` reads the `sessionId` cookie on every route. It returns 401 when there's no valid session and 403 when the user is banned. Routes marked `@Public()` skip it. `GET /api/user/auth/me` returns the current user.
 
-**Roles** live in `User.roles[]`: `user`, `reviewer`, `admin`, `event_viewer`, `faq_editor`, `superadmin`. Superadmin passes every check. `faq_editor` only opens the FAQ endpoints; admins grant it from the FAQ page.
+**Roles** live in `User.roles[]`: `user`, `reviewer`, `admin`, `event_viewer`, `faq_editor`, `superadmin`. Superadmin passes every check. `faq_editor` opens the FAQ and guides endpoints; admins grant it from the FAQ page.
 - `superadmin` can't be granted through the API, so **the first admin has to be set directly in the database**.
 - `@Roles()` only applies on controllers that also use `RolesGuard`.
 

@@ -489,9 +489,9 @@ Admin-authored announcements with a markdown body. Announcements are global: eve
 
 ### Help: FAQ and guides (`/api/help`)
 
-The FAQ (landing page and the dashboard's faq window) and the guides (the dashboard's guides window), written in the admin dashboard. Each list shows in `sortOrder`; hidden (`isActive: false`) rows are kept for admins only. FAQ answers are inline markdown (links, bold, italics, line breaks); guide bodies are full markdown. Managed by Admin + Event Viewer, like announcements.
+The FAQ (landing page and the dashboard's faq window) and the guides (the dashboard's guides window), written in the admin dashboard. Each list shows in `sortOrder`; hidden (`isActive: false`) rows are kept for admins only. FAQ answers are inline markdown (links, bold, italics, line breaks); guide bodies are full markdown. Managed by Admin + Event Viewer, like announcements; FAQ collaborators can edit both too.
 
-**FAQ collaborators.** Admins can give specific people access to the FAQ only, from the Collaborators box on the admin FAQ page. That adds the `faq_editor` role (`FaqEditorsService`), which passes the FAQ routes below (marked "+FaqEditor") and nothing else: not guides, not announcements, not the collaborator list. Removing someone takes the role off and leaves their other roles alone; if it was their only role they go back to `user`. Admins and event viewers can already edit, so they can't be added.
+**FAQ collaborators.** Admins can give specific people access to the FAQ and guides, from the Collaborators box on the admin FAQ page. That adds the `faq_editor` role (`FaqEditorsService`), which passes the FAQ and guide routes below (marked "+FaqEditor") and nothing else: not announcements, not the collaborator list. Removing someone takes the role off and leaves their other roles alone; if it was their only role they go back to `user`. Admins and event viewers can already edit, so they can't be added.
 
 **FAQ copied to the Slack canvas.** The website FAQ is the source. When `SLACK_FAQ_CANVAS_ID` is set, `FaqCanvasSyncService` rewrites that Slack canvas from it: 3 seconds after any FAQ change (quick edits in a row become one write), at startup, and from the admin page's "update canvas now". It writes the shown questions in the website's order, in the canvas's own format (`faq-canvas.ts`): each question as a bold line starting with a plain `>` character (written as `\> **question**` so Slack doesn't turn it into an indented quote) with each line of its answer as a paragraph underneath, and an empty paragraph (a non-breaking space) between questions. The title isn't written: Slack keeps a canvas's top heading on a whole-canvas replace, so writing it would show it twice. Answer lines that would turn into headings, quotes or lists are escaped. The canvas is read first (`canvases.getContent`) to skip the write when nothing below the title changed (it still writes once if the title shows twice, which cleans it up), then replaced whole with `canvases.edit`. The bot needs the `canvases:read` and `canvases:write` scopes and edit access to the canvas. If Slack refuses, the canvas is left as it was and the reason shows on the admin FAQ page; the next change or "update canvas now" tries again. Nothing is read back from the canvas, so edits made directly on it are overwritten by the next website change.
 
@@ -513,12 +513,12 @@ The FAQ (landing page and the dashboard's faq window) and the guides (the dashbo
 | GET | `/admin/faq/editors/search?q=` | Admin | Up to 10 people matching a name, email, Slack username or Slack ID, flagged `isEditor` / `canEditAlready` |
 | POST | `/admin/faq/editors` | Admin | `{ userId }`: add the `faq_editor` role. 400 for admins and event viewers, who can already edit |
 | DELETE | `/admin/faq/editors/:userId` | Admin | Take the `faq_editor` role off |
-| GET | `/admin/guides` | Admin/EventViewer | Every guide, hidden ones too |
-| POST | `/admin/guides` | Admin/EventViewer | Add a guide (goes to the bottom) |
-| PUT | `/admin/guides/order` | Admin/EventViewer | Save a new order: `{ ids }`, every id once |
-| GET | `/admin/guides/:id` | Admin/EventViewer | Get one |
-| PUT | `/admin/guides/:id` | Admin/EventViewer | Edit title, summary, body or shown |
-| DELETE | `/admin/guides/:id` | Admin/EventViewer | Delete |
+| GET | `/admin/guides` | Admin/EventViewer/+FaqEditor | Every guide, hidden ones too |
+| POST | `/admin/guides` | Admin/EventViewer/+FaqEditor | Add a guide (goes to the bottom) |
+| PUT | `/admin/guides/order` | Admin/EventViewer/+FaqEditor | Save a new order: `{ ids }`, every id once |
+| GET | `/admin/guides/:id` | Admin/EventViewer/+FaqEditor | Get one |
+| PUT | `/admin/guides/:id` | Admin/EventViewer/+FaqEditor | Edit title, summary, body or shown |
+| DELETE | `/admin/guides/:id` | Admin/EventViewer/+FaqEditor | Delete |
 
 ---
 

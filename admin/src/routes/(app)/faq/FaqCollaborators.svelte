@@ -84,8 +84,8 @@
 	<div>
 		<h2 class="text-base font-semibold text-ds-text">Collaborators</h2>
 		<p class="text-xs text-ds-text-secondary">
-			People here can sign into the admin dashboard and edit the FAQ, and nothing else. Admins and event
-			viewers can already edit it.
+			People here can sign into the admin dashboard and edit the FAQ and guides, and nothing else. Admins
+			and event viewers can already edit them.
 		</p>
 	</div>
 
