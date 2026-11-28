@@ -542,11 +542,11 @@ User-URL reachability checks for the project ship/edit flows.
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
-| GET | `/check-url?url=...&type=url\|repo` | User | Forwards to the Cloudflare URL-check Worker (30 req/min throttle) |
+| GET | `/check-url?url=...&type=url\|repo` | User | Forwards to the URL-check worker (30 req/min throttle) |
 
-**Why this is a thin forwarder.** The backend does *not* fetch user-submitted URLs directly. Any outbound request whose host comes from user input is sent to an isolated [Cloudflare Worker](#cloudflare-url-check-worker) which runs the fetch on Cloudflare's edge — a network with no path to the backend's VPC or internal services. This removes the SSRF surface from the application entirely; the backend's responsibility shrinks to: parse the URL for basic UX errors, forward to the Worker over a bearer-authed POST, relay the JSON response.
+**Why this is a thin forwarder.** The backend does *not* fetch user-submitted URLs directly. Any outbound request whose host comes from user input is sent to the separate [URL-check worker](#url-check-worker) (`url-check/` in this repo), which refuses anything that resolves to a private or internal address. The backend's responsibility shrinks to: parse the URL for basic UX errors, forward to the worker over a bearer-authed POST, relay the JSON response.
 
-**Env vars:** `URL_CHECK_WORKER_URL` (deployed Worker URL), `URL_CHECK_WORKER_SECRET` (matches the Worker's `SHARED_SECRET`). If either is unset, the endpoint skips the check and returns `{ ok: true, status: 0, embeddable: null }` (with a warning in the log), so the ship and edit forms aren't blocked. Reviewers still open each link themselves.
+**Env vars:** `URL_CHECK_WORKER_URL` (the worker's address), `URL_CHECK_WORKER_SECRET` (the same value as the worker's `URL_CHECK_WORKER_SECRET`). If either is unset, the endpoint skips the check and returns `{ ok: true, status: 0, embeddable: null }` (with a warning in the log), so the ship and edit forms aren't blocked. Reviewers still open each link themselves.
 
 **If you add a feature that fetches a user-supplied URL** (link preview, OG image, webhook verification, "import from URL", favicon probe — anything where the host comes from user input), **route it through the Worker too.** Do not call `fetch()` directly on a user URL from backend code. The pattern is one POST to the Worker; everything else stays the same.
 
@@ -730,7 +730,7 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 - Applied via NestJS `ThrottlerModule`
 
 ### Server-Side Request Forgery (SSRF)
-The backend never makes outbound HTTP requests against user-supplied URLs. The one feature that needs to (`/api/utils/check-url`) forwards to an isolated Cloudflare Worker; see the [Utils module](#utils-apiutils) and [Cloudflare URL-check Worker](#cloudflare-url-check-worker) for details. Any new feature that needs to fetch a user URL must use the same Worker — do not introduce direct `fetch(userUrl)` calls in backend code.
+The backend never makes outbound HTTP requests against user-supplied URLs. The one feature that needs to (`/api/utils/check-url`) forwards to the separate URL-check worker; see the [Utils module](#utils-apiutils) and [URL-check worker](#url-check-worker) for details. Any new feature that needs to fetch a user URL must use the same worker — do not introduce direct `fetch(userUrl)` calls in backend code.
 
 ### Audit Trail
 - `SubmissionAuditLog` records every review action with admin ID, status change, hours, and diff of changes
@@ -750,39 +750,20 @@ The backend never makes outbound HTTP requests against user-supplied URLs. The o
 | **PostHog** | Analytics | `POSTHOG_API_KEY` |
 | **Datadog** | APM tracing | `DD_TRACE_ENABLED` |
 | **attend.hackclub.com** | Midnight ticket registration | Called on item #1 purchase |
-| **Cloudflare URL-check Worker** | Isolated outbound fetch for user-supplied URLs (SSRF mitigation) | `URL_CHECK_WORKER_URL`, `URL_CHECK_WORKER_SECRET` |
+| **URL-check worker** | Isolated outbound fetch for user-supplied URLs (SSRF mitigation) | `URL_CHECK_WORKER_URL`, `URL_CHECK_WORKER_SECRET` |
 
-### Cloudflare URL-check Worker
+### URL-check worker
 
-Deployed separately (not in this repo). A small Cloudflare Worker that accepts `POST { url, type }` with a bearer secret, performs the actual `fetch()` against the user-supplied URL from Cloudflare's edge runtime, and returns `{ ok, status, error?, favicon?, embeddable? }`. The Worker:
+Lives in [`url-check/`](../url-check/README.md) and runs as its own deployment (its own Dockerfile, no dependencies), reached by the backend over the cluster's internal address. It accepts `POST /` `{ url, type }` with a bearer secret and returns `{ ok, status, error?, favicon?, embeddable? }`. The worker:
 
-- Lives on Cloudflare's public-internet edge with no network path to Horizons infrastructure — any SSRF blast radius is contained there, not in our VPC.
-- Re-validates everything: rejects non-http(s) schemes, IP-literal hostnames (incl. octal/decimal/IPv6 forms after WHATWG normalization), and self-references to `*.workers.dev`.
-- Never reads response bodies (status + headers only — no ReDoS / memory-DoS surface).
+- Runs inside our cluster, so it refuses anything that could reach internal services: non-http(s) schemes, credentials in the URL, non-web ports, IP-literal hostnames (incl. octal/decimal/IPv6 forms after WHATWG normalization), single-label and internal names (`localhost`, `*.svc.cluster.local`, `*.internal`, …) and its own hostname.
+- Resolves DNS itself and refuses private, loopback, link-local, CGNAT and reserved addresses (IPv4-mapped and NAT64 forms are judged by their embedded IPv4 address), then connects to exactly the address it checked, so DNS rebinding can't slip past. Redirects are followed by hand (at most 5), re-checking every hop. 8-second timeout.
+- Never reads response bodies (status + headers only).
 - Buckets status codes so the backend can't be used as a fingerprinting tool for external services.
-- Handles both `type=url` (with `/favicon.ico`/`.png` probe) and `type=repo` (with `/info/refs?service=git-upload-pack` probe).
-- Reports `embeddable` for `type=url` by inspecting the response's `X-Frame-Options` and CSP `frame-ancestors` headers (it already reads headers, so this adds no new fetch). Logic: any `X-Frame-Options` (`DENY`/`SAMEORIGIN`/`ALLOW-FROM`) → `false`; a CSP `frame-ancestors` directive → `false` unless it contains a bare `*`; `'none'` → `false`; neither header present → `true`. Reference implementation for the Worker repo:
-  ```js
-  function computeEmbeddable(headers) {
-    const xfo = headers.get('x-frame-options');
-    if (xfo && /deny|sameorigin|allow-from/i.test(xfo)) return false;
-    const csp = headers.get('content-security-policy');
-    if (csp) {
-      const fa = csp.split(';').map((d) => d.trim().toLowerCase())
-        .find((d) => d.startsWith('frame-ancestors'));
-      if (fa) {
-        const sources = fa.replace('frame-ancestors', '').trim().split(/\s+/);
-        if (sources.includes('*')) return true; // explicitly allows any framer
-        return false; // 'none' or a host allowlist that won't include the review dash
-      }
-    }
-    return true;
-  }
-  ```
+- `type=url`: reachability, `favicon` (`<origin>/favicon.ico`, not probed) and `embeddable`. `type=repo`: probes `<repo root>/info/refs?service=git-upload-pack` (path after `/tree/`, `/blob/` or `/-/` is dropped), so only public git repos pass.
+- `embeddable`: any `X-Frame-Options` (`DENY`/`SAMEORIGIN`/`ALLOW-FROM`) → `false`; a CSP `frame-ancestors` directive → `false` unless it contains a bare `*`; neither → `true`.
 
-> **Companion change required:** the framing check runs in the Worker, whose source lives in a separate repo. Until that repo is updated to add `embeddable` to its JSON response, `check-url` simply omits the field and the review dash falls back to attempting the iframe as before (no regression) — the "Open in new tab" fallback activates once the Worker ships.
-
-To run the local test suite against the Worker: `bun backend/scripts/url-check-test.ts`. See the script for required env vars.
+Tests: `node --test url-check/check.test.mjs` (unit tests plus a few live checks; `URL_CHECK_OFFLINE=1` skips the live ones), and `bun backend/scripts/url-check-test.ts --worker` end to end against a running worker. See the script for required env vars.
 
 ## Key Business Flows
 
