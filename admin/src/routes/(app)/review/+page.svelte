@@ -268,11 +268,9 @@
 			<p class="text-xs text-rv-dim max-w-[400px] text-center">{queueError}</p>
 			<button class="mt-3 bg-rv-surface2 border border-rv-border text-rv-text px-5 py-2 rounded-md cursor-pointer font-inherit" onclick={() => loadQueue()}>Retry</button>
 		</div>
-	{:else if !queueLoading && queueLength === 0}
-		<div class="flex flex-col items-center justify-center h-screen gap-2 font-[Inter,sans-serif] text-rv-dim bg-rv-bg">
-			<p>No pending submissions to review.</p>
-		</div>
 	{:else if galleryMode}
+		<!-- Shown even with an empty queue: past reviews, search, Stats/Settings
+		     and Refresh live here too. The gallery has its own empty state. -->
 		<ProjectGallery items={queue} onRefresh={refreshQueue} refreshing={queueRefreshing} loading={queueLoading} />
 	{:else}
 		<TopBar

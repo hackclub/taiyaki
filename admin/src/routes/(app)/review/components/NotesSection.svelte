@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '#lib/api/index.ts';
 	import { Skeleton } from '#lib/components/index.ts';
+	import { errorMessage } from '#lib/errors.ts';
 
 	interface Props {
 		title: string;
@@ -51,12 +52,11 @@
 				params: { path: { id: targetId } },
 				body: { content },
 			});
-			if (error) throw new Error(`Failed to save ${targetType} note`);
+			if (error) throw new Error(errorMessage(error, `Failed to save ${targetType} note`));
 			savedFlash = true;
 			setTimeout(() => (savedFlash = false), 2000);
 		} catch (error) {
-			const message = error instanceof Error ? error.message : 'Save failed';
-			saveError = message;
+			saveError = errorMessage(error, 'Save failed');
 			setTimeout(() => (saveError = null), 5000);
 			console.error(`Failed to save ${targetType} note:`, error);
 		} finally {
@@ -83,7 +83,7 @@
 		</div>
 		<div class="flex items-center gap-1.5">
 			{#if saveError}
-				<span class="text-[11px] text-rv-red max-w-[120px] overflow-hidden text-ellipsis whitespace-nowrap">{saveError}</span>
+				<span class="text-[11px] text-rv-red max-w-[120px] overflow-hidden text-ellipsis whitespace-nowrap" title={saveError}>{saveError}</span>
 			{:else if savedFlash}
 				<span class="text-[11px] text-rv-green">Saved</span>
 			{/if}

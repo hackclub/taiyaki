@@ -389,6 +389,13 @@
 		return `You rejected this project's previous submission${when} — the user has reshipped it.`;
 	}
 
+	// Nothing pending at all (escalations aside), as opposed to filters
+	// hiding everything — drives the empty-state wording.
+	let hasPendingItems = $derived(items.some((item) => !item.sentToAdmin));
+	let emptyQueueMessage = $derived(
+		hasPendingItems ? 'No projects match your filters.' : 'No pending submissions to review.',
+	);
+
 	// Escalated submissions live in the admin-only section below, not the
 	// regular pending queue — reviewers shouldn't pick them up.
 	let filteredItems = $derived(
@@ -834,7 +841,7 @@
 							{/if}
 						</a>
 					{:else}
-						<p class="col-span-full text-center text-rv-dim py-6 text-sm">No projects match your filters.</p>
+						<p class="col-span-full text-center text-rv-dim py-6 text-sm">{emptyQueueMessage}</p>
 					{/each}
 					{/if}
 				</div>
@@ -982,7 +989,7 @@
 								</a>
 							{:else}
 								<div class="p-6 text-center text-rv-dim text-sm">
-									No projects match your filters.
+									{emptyQueueMessage}
 								</div>
 							{/each}
 						</div>
