@@ -1,0 +1,13 @@
+{
+  "name": "url-check",
+  "private": true,
+  "type": "module",
+  "description": "Isolated URL reachability checker the Taiyaki backend calls (URL_CHECK_WORKER_URL)",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test"
+  }
+}
