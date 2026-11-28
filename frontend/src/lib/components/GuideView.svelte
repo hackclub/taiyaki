@@ -34,6 +34,12 @@
 {/if}
 
 <style>
+	.guide-body :global(:is(h2, h3, h4, h5, h6)) {
+		color: #6b4a22;
+		text-shadow: none;
+		-webkit-text-stroke: 0.02em currentColor;
+	}
+
 	.guide-body :global(img) {
 		max-width: 100%;
 		height: auto;
