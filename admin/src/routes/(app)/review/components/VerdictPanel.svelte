@@ -1,5 +1,7 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { api, type components } from '#lib/api/index.ts';
+	import { errorMessage } from '#lib/errors.ts';
 	import { toast } from '#lib/toastStore.ts';
 	import { timeAgo, formatDate } from '../utils';
 	import JustificationBuilder from './JustificationBuilder.svelte';
@@ -107,6 +109,12 @@
 	// Escalated submissions only accept verdicts from admins — the backend
 	// refuses reviewer verdicts, so gray the submit buttons with a hint.
 	let escalationBlocked = $derived(!!sentToAdmin && !isAdmin);
+	// One reviewer verdict per pending submission: once the reviewer gate is
+	// decided (row still pending, waiting on fraud) only admins can change it —
+	// the backend answers anyone else with a 409.
+	let verdictRecordedBlocked = $derived(
+		approvalStatus === 'pending' && reviewPassed !== null && !isAdmin,
+	);
 	let submitting = $state(false);
 	let savingDraft = $state(false);
 	let draftSavedFlash = $state(false);
@@ -118,7 +126,11 @@
 	// Approval form fields
 	let hoursJustification = $state('');
 	let approveComment = $state('');
-	let approvedHours = $state(hackatimeHours ?? 0);
+	// null when the reviewer clears the box (Svelte's number binding).
+	let approvedHours = $state<number | null>(hackatimeHours ?? 0);
+	let approvedHoursValid = $derived(
+		approvedHours != null && Number.isFinite(approvedHours) && approvedHours >= 0,
+	);
 	let reviewerManuallyEditedHours = $state(false);
 	let approvedHoursLocked = $state(true);
 	let sendEmail = $state(true);
@@ -203,7 +215,7 @@
 	// 0.05h ≈ 3min — the same tolerance buildFullJustification uses to decide
 	// whether to report a manual adjustment.
 	let manuallyAdjusted = $derived(
-		Math.abs(approvedHours - autoApprovedHours) >= 0.05,
+		approvedHours != null && Math.abs(approvedHours - autoApprovedHours) >= 0.05,
 	);
 
 	function fmtH(hours: number): string {
@@ -222,8 +234,9 @@
 	let changesComment = $state('');
 	let rejectSendEmail = $state(true);
 	let permReject = $state(false);
-	// Internal note written to project.adminComment. Only shown when permReject
-	// is checked — the reject form is otherwise single-textarea.
+	// Internal note appended (dated) to project.adminComment — the shared
+	// project notes — by the backend. Only shown when permReject is checked;
+	// the reject form is otherwise single-textarea.
 	let permRejectInternalNote = $state('');
 
 	// Send-to-admin form fields
@@ -252,38 +265,43 @@
 	// decision (reviewPassed), not approvalStatus — a reviewer-approved submission
 	// stuck on pending fraud should still surface the prior verdict. Drafts saved
 	// without a verdict also persist via priorUserFeedback / priorReviewerAnalysis.
+	// Only submissionId is tracked: the parent echoes reviewPassed / sentToAdmin
+	// back after a verdict or escalation, and re-running on those would wipe the
+	// form and re-enable Submit (justSubmitted) on the same submission.
 	$effect(() => {
-		submissionId; // track
-		const reviewerApproved = reviewPassed === true;
-		// Escalated + undecided lands on the admin tab so whoever opens the
-		// verdict panel sees the escalation context first.
-		activeForm = reviewerApproved
-			? 'approve'
-			: sentToAdmin
-				? 'admin'
-				: 'changes';
-		sendToAdminNote = '';
-		hoursJustification = priorReviewerAnalysis ?? '';
-		const feedback = priorUserFeedback ?? '';
-		approveComment = reviewPassed === false ? '' : feedback;
-		approvedHours = reviewerApproved
-			? priorApprovedHours ?? hackatimeHours ?? 0
-			: hackatimeHours ?? 0;
-		// An already-reviewed submission keeps the toggle the reviewer chose;
-		// anything else starts ticked.
-		reduceAiHours = priorAiReductionApplied ?? true;
-		useLiveAiBreakdown = false;
-		// A prior verdict's hours stand as-is — don't let the auto-default
-		// overwrite what the last reviewer decided.
-		reviewerManuallyEditedHours = reviewerApproved;
-		approvedHoursLocked = true;
-		sendEmail = true;
-		changesComment = reviewPassed === true ? '' : feedback;
-		rejectSendEmail = true;
-		permReject = false;
-		permRejectInternalNote = '';
-		justSubmitted = false;
-		reshipNoticeDismissed = false;
+		submissionId; // the only dependency
+		untrack(() => {
+			const reviewerApproved = reviewPassed === true;
+			// Escalated + undecided lands on the admin tab so whoever opens the
+			// verdict panel sees the escalation context first.
+			activeForm = reviewerApproved
+				? 'approve'
+				: sentToAdmin
+					? 'admin'
+					: 'changes';
+			sendToAdminNote = '';
+			hoursJustification = priorReviewerAnalysis ?? '';
+			const feedback = priorUserFeedback ?? '';
+			approveComment = reviewPassed === false ? '' : feedback;
+			approvedHours = reviewerApproved
+				? priorApprovedHours ?? hackatimeHours ?? 0
+				: hackatimeHours ?? 0;
+			// An already-reviewed submission keeps the toggle the reviewer chose;
+			// anything else starts ticked.
+			reduceAiHours = priorAiReductionApplied ?? true;
+			useLiveAiBreakdown = false;
+			// A prior verdict's hours stand as-is — don't let the auto-default
+			// overwrite what the last reviewer decided.
+			reviewerManuallyEditedHours = reviewerApproved;
+			approvedHoursLocked = true;
+			sendEmail = true;
+			changesComment = reviewPassed === true ? '' : feedback;
+			rejectSendEmail = true;
+			permReject = false;
+			permRejectInternalNote = '';
+			justSubmitted = false;
+			reshipNoticeDismissed = false;
+		});
 	});
 
 	function setVerdict(type: 'approve' | 'changes' | 'admin') {
@@ -307,8 +325,7 @@
 			);
 			if (error)
 				throw new Error(
-					(error as { message?: string })?.message ??
-						`Failed to send submission ${submissionId} to second review`,
+					errorMessage(error, `Failed to send submission ${submissionId} to second review`),
 				);
 			toast.success('Sent to second review');
 			justSubmitted = true;
@@ -321,9 +338,7 @@
 			});
 		} catch (error) {
 			console.error('Send to second review failed:', error);
-			toast.error(
-				`Send to second review failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
-			);
+			toast.error(`Send to second review failed: ${errorMessage(error, 'Unknown error')}`);
 		} finally {
 			sendingToAdmin = false;
 		}
@@ -338,22 +353,27 @@
 			);
 			if (error)
 				throw new Error(
-					(error as { message?: string })?.message ??
+					errorMessage(
+						error,
 						`Failed to return submission ${submissionId} to the reviewer queue`,
+					),
 				);
 			toast.success('Returned to the reviewer queue');
 			onSentToAdminChange?.(null);
 		} catch (error) {
 			console.error('Return to queue failed:', error);
-			toast.error(
-				`Return to queue failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
-			);
+			toast.error(`Return to queue failed: ${errorMessage(error, 'Unknown error')}`);
 		} finally {
 			returningToQueue = false;
 		}
 	}
 
 	async function submitApproval() {
+		// A cleared box binds to null and would approve with no hours at all.
+		if (!approvedHoursValid) {
+			toast.error('Enter the approved hours (0 or more) before approving.');
+			return;
+		}
 		submitting = true;
 		try {
 			const { error } = await api.PUT('/api/reviewer/submissions/{id}/review', {
@@ -373,15 +393,14 @@
 					sendEmail,
 				} as any,
 			});
-			if (error) throw new Error(`Failed to approve submission ${submissionId}`);
+			if (error)
+				throw new Error(errorMessage(error, `Failed to approve submission ${submissionId}`));
 			toast.success('Project approved');
 			justSubmitted = true;
 			onReviewComplete(true);
 		} catch (error) {
 			console.error('Approval failed:', error);
-			toast.error(
-				`Approval failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
-			);
+			toast.error(`Approval failed: ${errorMessage(error, 'Unknown error')}`);
 		} finally {
 			submitting = false;
 		}
@@ -426,15 +445,13 @@
 				} as any,
 			});
 			if (error)
-				throw new Error(`Failed to reject submission ${submissionId}`);
+				throw new Error(errorMessage(error, `Failed to reject submission ${submissionId}`));
 			toast.success(permReject ? 'Project permanently rejected' : 'Changes requested');
 			justSubmitted = true;
 			onReviewComplete(false);
 		} catch (error) {
 			console.error('Review failed:', error);
-			toast.error(
-				`Review failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
-			);
+			toast.error(`Review failed: ${errorMessage(error, 'Unknown error')}`);
 		} finally {
 			submitting = false;
 		}
@@ -450,7 +467,8 @@
 					? {
 							userFeedback: approveComment,
 							hoursJustification,
-							approvedHours,
+							// A cleared box would wipe the stored figure — leave it out.
+							...(approvedHoursValid ? { approvedHours: approvedHours as number } : {}),
 							...(effectiveAiHours != null
 								? { aiHours: effectiveAiHours, aiReductionApplied: reduceAiHours }
 								: {}),
@@ -460,14 +478,15 @@
 				params: { path: { id: submissionId } },
 				body,
 			});
-			if (error) throw new Error(`Failed to save draft for submission ${submissionId}`);
+			if (error)
+				throw new Error(
+					errorMessage(error, `Failed to save draft for submission ${submissionId}`),
+				);
 			draftSavedFlash = true;
 			setTimeout(() => (draftSavedFlash = false), 2000);
 		} catch (error) {
 			console.error('Save draft failed:', error);
-			toast.error(
-				`Save failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
-			);
+			toast.error(`Save failed: ${errorMessage(error, 'Unknown error')}`);
 		} finally {
 			savingDraft = false;
 		}
@@ -485,22 +504,17 @@
 				params: { path: { id: submissionId } },
 				body: {
 					userFeedback: feedbackText,
-					approvedHours: approvedHours,
+					...(approvedHoursValid ? { approvedHours: approvedHours as number } : {}),
 					approved: isApproved,
 				},
 			});
 
-			if (error) {
-				const errMsg = (error as { message?: string })?.message || 'Unknown error';
-				throw new Error(errMsg);
-			}
+			if (error) throw new Error(errorMessage(error, 'Unknown error'));
 
 			toast.success('Preview DM sent to your Slack!');
 		} catch (error) {
 			console.error('Preview Slack DM failed:', error);
-			toast.error(
-				`Preview failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
-			);
+			toast.error(`Preview failed: ${errorMessage(error, 'Unknown error')}`);
 		} finally {
 			sendingPreview = false;
 		}
@@ -577,7 +591,9 @@
 						bind:value={approvedHours}
 						disabled={approvedHoursLocked}
 						oninput={() => { reviewerManuallyEditedHours = true; }}
-						class="w-[100px] bg-rv-surface border border-rv-border rounded-md p-2.5 text-rv-text text-[13px] font-semibold resize-vertical focus:outline-none focus:border-rv-accent disabled:opacity-60 disabled:cursor-not-allowed"
+						aria-invalid={!approvedHoursValid}
+						aria-describedby={approvedHoursValid ? undefined : 'approved-hours-error'}
+						class="w-[100px] bg-rv-surface border rounded-md p-2.5 text-rv-text text-[13px] font-semibold resize-vertical focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed {approvedHoursValid ? 'border-rv-border focus:border-rv-accent' : 'border-rv-red focus:border-rv-red'}"
 					/>
 					{#if approvedHoursLocked}
 						<button
@@ -611,6 +627,11 @@
 						</button>
 					{/if}
 				</div>
+				{#if !approvedHoursValid}
+					<p id="approved-hours-error" class="mt-1 mb-0 text-[11px] font-semibold text-rv-red">
+						Enter the approved hours (0 or more) — approving is blocked while this is empty.
+					</p>
+				{/if}
 
 				<!-- AI reduction toggle + where the number in the box comes from -->
 				<div class="mt-2 rounded-md border border-rv-border bg-rv-surface/50 px-2.5 py-2">
@@ -670,7 +691,7 @@
 						{#if manuallyAdjusted}
 							<br />
 							<span class="text-amber-600 font-semibold">
-								Manual adjustment: {fmtH(autoApprovedHours)} → {fmtH(approvedHours)}
+								Manual adjustment: {fmtH(autoApprovedHours)} → {fmtH(approvedHours ?? 0)}
 							</span>
 						{/if}
 						{#if usingPriorSnapshot}
@@ -762,12 +783,16 @@
 				<button
 					class="px-[18px] py-[7px] rounded-md text-[13px] font-semibold font-inherit cursor-pointer border transition-all duration-150 bg-rv-green text-white border-rv-green disabled:opacity-50 disabled:cursor-not-allowed"
 					onclick={submitApproval}
-					disabled={submitting || savingDraft || justSubmitted || readOnly || flipBlocked || escalationBlocked}
+					disabled={submitting || savingDraft || justSubmitted || readOnly || flipBlocked || escalationBlocked || verdictRecordedBlocked || !approvedHoursValid}
 					title={flipBlocked
 						? 'Superadmin only: flipping a rejected submission to approved'
 						: escalationBlocked
 							? 'This submission is in second review — only admins can submit a verdict'
-							: undefined}
+							: verdictRecordedBlocked
+								? 'A reviewer verdict is already recorded — only admins can change it'
+								: !approvedHoursValid
+									? 'Enter the approved hours first'
+									: undefined}
 				>
 					{submitting
 						? 'Submitting...'
@@ -781,6 +806,10 @@
 			{#if flipBlocked}
 				<p class="mt-2 text-right text-[11px] text-rv-dim">
 					This submission is already rejected. Only superadmins can flip it to approved.
+				</p>
+			{:else if verdictRecordedBlocked && !justSubmitted}
+				<p class="mt-2 text-right text-[11px] text-rv-dim">
+					A reviewer verdict is already recorded and waiting on fraud review. Only admins can change it.
 				</p>
 			{/if}
 		</div>
@@ -821,7 +850,7 @@
 				{#if permReject}
 					<label class="block">
 						<span class="block text-[11px] uppercase tracking-wide text-rv-dim mb-1">
-							Internal note <span class="normal-case font-normal opacity-80 italic">(admin-only)</span>
+							Internal note <span class="normal-case font-normal opacity-80 italic">(not shown to the user — appended to the project notes)</span>
 						</span>
 						<textarea
 							bind:value={permRejectInternalNote}
@@ -854,12 +883,14 @@
 				<button
 					class="px-[18px] py-[7px] rounded-md text-[13px] font-semibold font-inherit cursor-pointer border transition-all duration-150 bg-rv-red text-white border-rv-red disabled:opacity-50 disabled:cursor-not-allowed"
 					onclick={() => submitChangesNeeded()}
-					disabled={submitting || savingDraft || justSubmitted || readOnly || flipBlocked || escalationBlocked}
+					disabled={submitting || savingDraft || justSubmitted || readOnly || flipBlocked || escalationBlocked || verdictRecordedBlocked}
 					title={flipBlocked
 						? 'Superadmin only: flipping an approved submission to rejected'
 						: escalationBlocked
 							? 'This submission is in second review — only admins can submit a verdict'
-							: undefined}
+							: verdictRecordedBlocked
+								? 'A reviewer verdict is already recorded — only admins can change it'
+								: undefined}
 				>
 					{submitting
 						? 'Submitting...'
@@ -885,6 +916,10 @@
 			{#if flipBlocked}
 				<p class="mt-2 text-right text-[11px] text-rv-dim">
 					This submission is already approved. Only superadmins can flip it to rejected.
+				</p>
+			{:else if verdictRecordedBlocked && !justSubmitted}
+				<p class="mt-2 text-right text-[11px] text-rv-dim">
+					A reviewer verdict is already recorded and waiting on fraud review. Only admins can change it.
 				</p>
 			{/if}
 		</div>

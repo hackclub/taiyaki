@@ -56,9 +56,9 @@
 
 	// Projects this reviewer Skipped this tab session. Persisted in
 	// sessionStorage because this page remounts on each navigation between
-	// projects — without persistence, hitting Skip would bounce between two
-	// projects since each lands on the longest-wait candidate that excludes
-	// only the current one.
+	// projects (./+layout.svelte keys it on the project id) — without
+	// persistence, hitting Skip would bounce between two projects since each
+	// lands on the longest-wait candidate that excludes only the current one.
 	const SKIP_STORAGE_KEY = 'horizons-review-skipped-projects';
 	let sessionSkippedProjectIds = $state<Set<number>>(new Set());
 
@@ -204,6 +204,9 @@
 	// Claim/lock state — keeps two reviewers from working the same submission.
 	const claimManager = createClaimManager();
 	let conflictClaim = $state<ClaimInfo | null>(null);
+	// True when the conflict is a takeover of a claim this reviewer held
+	// (seen on a heartbeat) rather than one already held on arrival.
+	let claimLost = $state(false);
 	let takingOver = $state(false);
 	// Set when the reviewer chose to view a claimed submission without taking
 	// over. We don't hold a claim, can't submit a verdict, and notes/checklist
@@ -381,9 +384,11 @@
 
 	async function attachClaim(submissionId: number) {
 		conflictClaim = null;
+		claimLost = false;
 		await claimManager.attach(submissionId, {
-			onConflict: (claim) => {
+			onConflict: (claim, { lost }) => {
 				conflictClaim = claim;
+				claimLost = lost;
 			},
 		});
 	}
@@ -395,6 +400,7 @@
 			const ok = await claimManager.takeover(currentSubmission.submissionId);
 			if (ok) {
 				conflictClaim = null;
+				claimLost = false;
 				// Successful takeover means the previous holder lost their claim;
 				// we own it now and edits are safe again.
 				readOnlyMode = false;
@@ -982,6 +988,7 @@
 		<ClaimConflictModal
 			claim={conflictClaim}
 			taking={takingOver}
+			lost={claimLost}
 			onCancel={dismissClaimConflict}
 			onTakeover={takeOverClaim}
 			onReadOnly={viewReadOnly}

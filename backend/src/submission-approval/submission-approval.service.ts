@@ -1,10 +1,16 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { AirtableService } from '../airtable/airtable.service';
 import { SlackService } from '../slack/slack.service';
 import { LoopsService } from '../loops/loops.service';
 import { ReviewSubmissionDto } from '../reviewer/dto/review-submission.dto';
 import { AUDIT_ACTIONS } from './audit-actions';
+import { isFraudReviewConfigured } from '../fraud-review/robert-config';
 
 function describeDetermination(
   newStatus: 'approved' | 'rejected',
@@ -311,12 +317,20 @@ export class SubmissionApprovalService {
    * Record the reviewer's decision and attempt to reconcile. If the fraud gate
    * hasn't produced a result yet, approvalStatus stays pending and nothing else
    * fires — the fraud poll will re-run this reconciliation when fraud resolves.
+   *
+   * One reviewer verdict per pending submission: the write only lands while
+   * the row is pending and its reviewer gate is still open, so a second
+   * verdict can't silently replace the first (reviewPassed / reviewedBy) while
+   * it waits on fraud — it gets a 409 instead. `allowOverride` (admins) lifts
+   * the reviewer-gate condition so a recorded verdict can be corrected before
+   * fraud resolves; the row must still be pending.
    */
   async recordReviewerDecision(
     submissionId: number,
     passed: boolean,
     reviewerId: number,
     dto: ReviewSubmissionDto,
+    opts: { allowOverride?: boolean } = {},
   ): Promise<void> {
     const data: Record<string, unknown> = {
       reviewPassed: passed,
@@ -327,10 +341,28 @@ export class SubmissionApprovalService {
     if (dto.hoursJustification !== undefined) {
       data.reviewerAnalysis = dto.hoursJustification;
     }
-    await this.prisma.submission.update({
-      where: { submissionId },
+    const { count } = await this.prisma.submission.updateMany({
+      where: {
+        submissionId,
+        approvalStatus: 'pending',
+        ...(opts.allowOverride ? {} : { reviewPassed: null }),
+      },
       data,
     });
+    if (count === 0) {
+      const current = await this.prisma.submission.findUnique({
+        where: { submissionId },
+        select: { approvalStatus: true },
+      });
+      if (!current) {
+        throw new NotFoundException(`Submission ${submissionId} not found`);
+      }
+      throw new ConflictException(
+        current.approvalStatus === 'pending'
+          ? 'This submission already has a reviewer verdict and is waiting on fraud review'
+          : 'This submission was finalized while you were reviewing it — reload to see the outcome',
+      );
+    }
     await this.evaluateAndFinalize(submissionId, reviewerId);
   }
 
@@ -596,11 +628,7 @@ export class SubmissionApprovalService {
   }
 
   private isFraudEnabled(): boolean {
-    return !!(
-      process.env.JOE_API_BASE_URL &&
-      process.env.JOE_API_KEY &&
-      process.env.JOE_EVENT_ID
-    );
+    return isFraudReviewConfigured();
   }
 
   /**

@@ -76,7 +76,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 | Projects | `projects/` | Create, edit, delete drafts, link Hackatime projects, ship (submit) |
 | Hours | `hackatime/` | Hackatime OAuth link, live hours, recalculation; hours only count after `HACKATIME_CUTOFF_DATE` |
 | Review | `reviewer/` | Queue, claim with heartbeat, verdicts, notes, checklist, escalate to admin, AI-hour breakdown |
-| Fraud | `fraud-review/`, `admin/` | Sends shipped projects to Joe, polls every 5 min, silent rejects, permanent rejects |
+| Fraud | `fraud-review/`, `admin/` | Sends each ship to Robert (Telescreen), polls every 5 min for verdicts and records our outcomes there, silent rejects, permanent rejects. See `docs/review-gates.md` |
 | Currency | `balance/` | The currency is **hours**: balance = approved hours − spent |
 | Shop | `shop/` | Shops, items, variants, purchases, fulfilment, refunds, shop on/off switch and whitelist |
 | Announcements | `announcements/` | Markdown announcements shown to every user, with read state |
@@ -155,7 +155,7 @@ Project types are `windows_playable`, `mac_playable`, `linux_playable`, `web_pla
 | Loops | Approved and rejected emails |
 | Airtable | Users, approved projects (the YSWS handoff) and transactions mirror |
 | Hack Club CDN | Image uploads |
-| Joe | Fraud review |
+| Robert (Telescreen) | Fraud review |
 | Manifest | Cross-YSWS duplicate check |
 | GitHub, Lapse | Repo info and timelapses for reviewers |
 | PostHog, Datadog | Analytics and tracing |
@@ -164,7 +164,7 @@ Project types are `windows_playable`, `mac_playable`, `linux_playable`, `web_pla
 
 Every replica runs every job, since there is no Redis lock.
 
-- **Joe poll:** every 5 min.
+- **Robert poll:** every 5 min (overlapping runs on one replica share one call).
 - **Airtable sync:** user stats hourly, transactions every 10 min, justifications every 30 min.
 - **Streak sync:** hourly, one Hackatime call per eligible user.
 - **Metrics snapshot:** daily at midnight.

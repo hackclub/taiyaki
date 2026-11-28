@@ -55,7 +55,7 @@ Users can only see **their own data**. All project/submission endpoints check `u
 | Silent-reject state (reviewer approved + fraud failed) | **No** | Remapped to `approvalStatus='pending'` for users via `scopeSubmissionForUser()`. `GET /api/projects/auth/:id/ship-check` and submit both report it as the plain `pending` issue ("You have a pending submission."), and a project with `joeFraudPassed === false` gets no issue at all, so neither can be used to probe fraud state |
 | Submission `verifyingHours` (reviewer approved; fraud gate pending or silently failed) | Yes (derived) | Computed in `scopeSubmissionForUser()` as `reviewPassed===true && (rawApprovalStatus==='pending' \|\| silentReject===true)`. Drives the "Verifying hours" tracker label. Deliberately **stays `true` for silent-rejected rows** so a fraud-failed submission freezes on "Verifying hours" — it never reverts to "under review" and never signals the rejection. Only exposes that review passed, never the fraud outcome. |
 
-The legacy `Project.isFraud` admin flag has been removed. Fraud state is driven exclusively by Joe (`joeFraudPassed`).
+The legacy `Project.isFraud` admin flag has been removed. Fraud state is driven exclusively by Robert, Telescreen's review desk (`joeFraudPassed`).
 
 ### Enforcement
 
@@ -144,7 +144,7 @@ Admins have **full access** to all data.
 | User emails | Full email addresses |
 | User birthdays | Raw dates, not just age |
 | User addresses | Complete: line 1, line 2, city, state, country, zip, plus the address recipient name (`addressFirstName`/`addressLastName`) |
-| Fraud signals | `User.isFraud`, `User.isSus` (manual admin flags) and `Project.joeFraudPassed` / `joeTrustScore` / `joeJustification` (Joe-driven) |
+| Fraud signals | `User.isFraud`, `User.isSus` (manual admin flags) and `Project.joeFraudPassed` / `joeTrustScore` / `joeJustification` (Robert-driven) |
 | Ban state | `User.banned`, `User.bannedReason`, `User.bannedAt` |
 | Admin comments | Read/write on users and projects |
 | Submission audit logs | Full history: who reviewed, what changed, before/after values |
@@ -174,7 +174,7 @@ const projectAdminInclude = {
 
 | Data | Notes |
 |------|-------|
-| Fraud flag on users | `PUT /api/admin/users/:id/fraud-flag` (project-level fraud is read-only, driven by Joe) |
+| Fraud flag on users | `PUT /api/admin/users/:id/fraud-flag` (project-level fraud is read-only, driven by Robert) |
 | Sus flag on users | `PUT /api/admin/users/:id/sus-flag` |
 | IDV bypass on users | `PUT /api/admin/users/:id/bypass-idv` — sets `bypassIdv`, which skips the HCA identity-verification check in `createSubmission`. Admin-dashboard-only: `/api/user/auth/me` uses an explicit select, so it is never returned to the user |
 | Ban users | `PUT /api/admin/users/:id/ban` — sets `banned` (+ admin-only `bannedReason`); enforced in `AuthGuard`. `banned`/`bannedReason` are admin-only and never returned to users or reviewers |

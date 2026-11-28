@@ -4,6 +4,7 @@
 	import { api, type components } from '#lib/api/index.ts';
 	import { ensureUser } from '#lib/auth.ts';
 	import { TextField, Card } from '#lib/components/index.ts';
+	import { errorMessage } from '#lib/errors.ts';
 	import { toast } from '#lib/toastStore.ts';
 
 	type ReviewerRow = components['schemas']['ReviewerPayoutSummaryResponse'];
@@ -88,7 +89,7 @@
 		} catch (err) {
 			console.error('Failed to update payout flags:', err);
 			setRow(row.userId, flag === 'payouts' ? { payoutsEnabled: current } : { boostedRateEnabled: current });
-			toast.error('Failed to update flags');
+			toast.error(errorMessage(err, 'Failed to update flags'));
 		} finally {
 			flagBusy = null;
 		}
@@ -122,7 +123,7 @@
 					toast.error('Review counts changed since the page loaded — refreshing');
 					await loadReviewers();
 				} else {
-					toast.error((error as any)?.message || 'Payout failed');
+					toast.error(errorMessage(error, 'Payout failed'));
 				}
 				return;
 			}
@@ -137,7 +138,7 @@
 			}
 		} catch (err) {
 			console.error('Payout failed:', err);
-			toast.error('Payout failed');
+			toast.error(errorMessage(err, 'Payout failed'));
 		} finally {
 			payingUserId = null;
 		}
@@ -160,7 +161,7 @@
 			if (data) historyByUser = { ...historyByUser, [userId]: data.payouts };
 		} catch (err) {
 			console.error('Failed to load payout history:', err);
-			toast.error('Failed to load payout history');
+			toast.error(errorMessage(err, 'Failed to load payout history'));
 		} finally {
 			historyLoadingUserId = null;
 		}
