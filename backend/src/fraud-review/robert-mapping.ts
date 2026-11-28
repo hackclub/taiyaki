@@ -118,6 +118,20 @@ export function formatJustification(
 }
 
 /**
+ * A ship goes to Robert only once a Taiyaki reviewer has approved it and it is
+ * still waiting on the fraud gate. Reviewers go first so the fraud team never
+ * spends time on projects that are rejected for quality anyway.
+ */
+export function readyForFraudReview(submission: {
+  approvalStatus: string;
+  reviewPassed: boolean | null;
+}): boolean {
+  return (
+    submission.approvalStatus === 'pending' && submission.reviewPassed === true
+  );
+}
+
+/**
  * The Robert submission for a project's latest ship. Throws with a readable
  * reason when the project can't be sent (it goes into the audit log).
  */

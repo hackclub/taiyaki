@@ -526,7 +526,7 @@
                 addToast(errorMessage(error, 'Failed to reset fraud review'), 'error');
                 return;
             }
-            addToast('Fraud review reset — project re-sent to Robert', 'success');
+            addToast('Fraud review reset — sent back to Robert once a reviewer has approved it', 'success');
             await Promise.all([loadProject(), loadSubmissions()]);
             invalidateTimeline();
         } catch {

@@ -27,7 +27,7 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `devlogs/` — Owner-posted progress updates on a project (timeline), plus a public read-only list
 - `explore/` — Paginated feeds of everyone's shipped projects and their devlogs for the dashboard's explore window (public fields only), plus reactions and comments on devlogs
 - `reviewer/` — Review queue, approve/reject flow, notes, checklist (PII-scoped)
-- `fraud-review/` — The fraud gate: sends each ship to Robert (Telescreen's YSWS review desk, Joe's successor; on when `ROBERT_API_KEY` is set), polls every 5 min for fraud verdicts, and records our final decisions there as outcomes (see `docs/review-gates.md`)
+- `fraud-review/` — The fraud gate: sends each ship to Robert (Telescreen's YSWS review desk, Joe's successor; on when `ROBERT_API_KEY` is set) once a reviewer approves it, polls every 5 min for fraud verdicts, and records our final decisions there as outcomes (see `docs/review-gates.md`)
 - `admin/` — Metrics, user/project management, fraud flags, settings, Slack lookup
 - `shop/` — Shops, items, variants, purchases, transaction fulfillment
 - `gift-codes/` — Gift code generation, email distribution, claiming

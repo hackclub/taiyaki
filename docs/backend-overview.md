@@ -76,7 +76,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 | Projects | `projects/` | Create, edit, delete drafts, link Hackatime projects, ship (submit) |
 | Hours | `hackatime/` | Hackatime OAuth link, live hours, recalculation; hours only count after `HACKATIME_CUTOFF_DATE` |
 | Review | `reviewer/` | Queue, claim with heartbeat, verdicts, notes, checklist, escalate to admin, AI-hour breakdown |
-| Fraud | `fraud-review/`, `admin/` | Sends each ship to Robert (Telescreen), polls every 5 min for verdicts and records our outcomes there, silent rejects, permanent rejects. See `docs/review-gates.md` |
+| Fraud | `fraud-review/`, `admin/` | Sends each ship to Robert (Telescreen) once a reviewer approves it, polls every 5 min for verdicts and records our outcomes there, silent rejects, permanent rejects. See `docs/review-gates.md` |
 | Currency | `balance/` | The currency is **hours**: balance = approved hours − spent |
 | Shop | `shop/` | Shops, items, variants, purchases, fulfilment, refunds, shop on/off switch and whitelist |
 | Announcements | `announcements/` | Markdown announcements shown to every user, with read state |
