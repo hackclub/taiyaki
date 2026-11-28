@@ -3828,10 +3828,10 @@ export class AdminService {
 
     await this.prisma.$transaction(ops);
 
-    // Resubmit to Joe immediately with a fresh dedup suffix. Without it, Joe's
-    // dedup-by-organizerPlatformId would return the cached prior decision
-    // (which is what we're trying to overturn). Fire-and-forget —
-    // submitAndPersist swallows errors and audits its own outcome.
+    // Resubmit to Robert immediately with a fresh dedup suffix. Without it,
+    // Robert's dedup-by-externalId would return the existing project and its
+    // prior decision (which is what we're trying to overturn). Fire-and-forget —
+    // submitAndPersist never throws and audits its own outcome.
     void this.fraudReviewService.submitAndPersist(projectId, {
       dedupSuffix: `requeue-${Date.now()}`,
     });

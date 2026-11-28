@@ -6,61 +6,87 @@ import {
   AUDIT_ACTIONS,
   SYSTEM_ACTOR_ID,
 } from '../submission-approval/audit-actions';
+import {
+  isFraudReviewConfigured,
+  robertApiKey,
+  robertBaseUrl,
+} from './robert-config';
+import {
+  buildSubmitPayload,
+  outcomeFor,
+  parseSubmissionId,
+  verdictFrom,
+  type RobertProject,
+  type RobertState,
+  type SubmitProjectPayload,
+} from './robert-mapping';
 
 const FRAUD_POLL_INTERVAL_MS = 5 * 60 * 1000;
+// A project Robert refuses (no Hackatime projects, bad repo link…) is retried
+// at most this often, so one bad project doesn't write an audit row every tick.
+const ENQUEUE_RETRY_BACKOFF_MS = 60 * 60 * 1000;
+const REQUEST_TIMEOUT_MS = 20_000;
+const PAGE_SIZE = 100;
+// Stops a list loop if Robert ever ignores `offset` (10,000 projects per state).
+const MAX_PAGES = 100;
 
-/** Shape of a single project returned by GET /events/{eventId}/projects */
-interface JoeProject {
-  id: string;
-  name: string;
-  organizerPlatformId: string | null;
-  status: 'pending' | 'complete';
-  review: {
-    trustScore: number;
-    justification: string;
-    reviewedAt: string;
-  } | null;
-  outcome: {
-    status: 'approved' | 'rejected';
-    reason: string | null;
-    recordedAt: string;
-  } | null;
+/** States before a decision. Decided projects are read one at a time, only when needed. */
+const OPEN_STATES: RobertState[] = [
+  'awaiting_review',
+  'awaiting_outcome',
+  'rejected_fraud',
+];
+
+export interface FraudPollResult {
+  submitted: number;
+  updated: number;
+  outcomesSent: number;
 }
 
-interface SubmitProjectPayload {
-  name: string;
-  codeLink: string;
-  demoLink?: string;
-  submitter: { hackatimeId: string } | { slackId: string } | { email: string };
-  hackatimeProjects?: string[];
-  organizerPlatformId?: string;
+export class RobertApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly detail: string,
+  ) {
+    super(`Robert ${status}: ${detail}`);
+  }
 }
 
+function describeError(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return typeof error === 'string' ? error : JSON.stringify(error);
+}
+
+/**
+ * Fraud review through Robert, Telescreen's YSWS review desk (Joe's successor).
+ *
+ * Each ship goes to Robert as its own project. A Telescreen fraud reviewer
+ * scores it from 1 to 10: 4 or below is a final fraud rejection
+ * (`rejected_fraud`), anything higher moves it to `awaiting_outcome`. That
+ * score is our fraud gate (`Project.joeFraudPassed`; the columns keep their
+ * Joe-era names). Taiyaki's own reviewers then make the organizer's call, and
+ * the poll records it back in Robert as the project's outcome.
+ */
 @Injectable()
 export class FraudReviewService {
   private readonly logger = new Logger(FraudReviewService.name);
-  private readonly baseUrl: string;
-  private readonly apiKey: string;
-  private readonly eventId: string;
-  private readonly enabled: boolean;
+  private readonly baseUrl = robertBaseUrl();
+  private readonly apiKey = robertApiKey();
+  private readonly enabled = isFraudReviewConfigured();
+  // The 5-minute interval and reviewers' "Refresh Queue" share one run, so
+  // two polls never overlap and write duplicate audit rows.
+  private inFlightPoll: Promise<FraudPollResult> | null = null;
 
   constructor(
     private prisma: PrismaService,
     private submissionApprovalService: SubmissionApprovalService,
   ) {
-    this.baseUrl = (process.env.JOE_API_BASE_URL || '').replace(/\/$/, '');
-    this.apiKey = process.env.JOE_API_KEY || '';
-    this.eventId = process.env.JOE_EVENT_ID || '';
-    this.enabled = !!(this.baseUrl && this.apiKey && this.eventId);
-
     if (!this.enabled) {
       this.logger.warn(
-        'Fraud review API not configured — set JOE_API_BASE_URL, JOE_API_KEY, and JOE_EVENT_ID to enable',
+        'Fraud review not configured — set ROBERT_API_KEY to enable Robert',
       );
     } else {
-      this.logger.log(
-        `Fraud review enabled — base=${this.baseUrl} eventId=${this.eventId}`,
-      );
+      this.logger.log(`Fraud review enabled — Robert at ${this.baseUrl}`);
     }
   }
 
@@ -68,273 +94,290 @@ export class FraudReviewService {
     return this.enabled;
   }
 
-  private authHeaders() {
-    return {
-      Authorization: `Bearer ${this.apiKey}`,
-      'Content-Type': 'application/json',
-    };
+  private async request<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    body?: unknown,
+  ): Promise<T> {
+    const response = await fetch(`${this.baseUrl}/api/v1/ysws${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${this.apiKey}`,
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    const text = await response.text();
+    let data: unknown = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
+    if (!response.ok) {
+      const message =
+        data && typeof (data as { message?: unknown }).message === 'string'
+          ? (data as { message: string }).message
+          : text.slice(0, 300) || response.statusText;
+      throw new RobertApiError(response.status, message);
+    }
+    return data as T;
   }
 
-  /**
-   * Submit a project to the fraud review platform.
-   * Returns the platform-assigned UUID, or null if the call fails.
-   */
-  async submitProject(payload: SubmitProjectPayload): Promise<string | null> {
-    if (!this.enabled) return null;
-
-    const response = await fetch(
-      `${this.baseUrl}/events/${this.eventId}/projects`,
-      {
-        method: 'POST',
-        headers: this.authHeaders(),
-        body: JSON.stringify(payload),
-      },
+  /** Submit one ship. Robert dedupes on externalId, so a retry returns the same id. */
+  private async submitProject(payload: SubmitProjectPayload): Promise<string> {
+    const data = await this.request<{ id?: string }>(
+      'POST',
+      '/projects',
+      payload,
     );
-
-    const data = (await response.json()) as { id?: string };
-
-    if (!response.ok && response.status !== 200) {
-      const body = JSON.stringify(data);
-      this.logger.error(`Fraud review submit failed (${response.status}): ${body}`);
-      // Throw so submitAndPersist's catch records a fraud_enqueue_failed audit
-      // entry with the upstream reason. Returning null here would silently drop
-      // the project into "Not submitted" state with no recorded explanation.
-      throw new Error(`Joe ${response.status}: ${body}`);
-    }
-
-    // 201 = created, 200 = already exists (deduplicated by organizerPlatformId).
-    // Joe must echo back the id in either case; a 2xx without an id is a
-    // protocol-level failure. Throw so submitAndPersist records an audit entry
-    // — otherwise the project stays joeProjectId=null with no recorded reason
-    // and the poll tick re-attempts forever in silence.
-    if (!data.id) {
-      const body = JSON.stringify(data);
-      this.logger.error(
-        `Fraud review accepted (${response.status}) but response had no id: ${body}`,
+    if (!data?.id) {
+      throw new Error(
+        `Robert accepted the project but returned no id: ${JSON.stringify(data)}`,
       );
-      throw new Error(`Joe ${response.status} ok but no id: ${body}`);
     }
-
     return data.id;
   }
 
-  /**
-   * Fetch all projects for this event from the fraud review platform.
-   * Returns a map of organizerPlatformId -> JoeProject for easy lookup.
-   */
-  async listAllProjects(): Promise<Map<string, JoeProject> | null> {
-    if (!this.enabled) return null;
-
-    try {
-      const response = await fetch(
-        `${this.baseUrl}/events/${this.eventId}/projects`,
-        { headers: this.authHeaders() },
+  private async listProjects(state: RobertState): Promise<RobertProject[]> {
+    const projects: RobertProject[] = [];
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const data = await this.request<{
+        total: number;
+        projects: RobertProject[];
+      }>(
+        'GET',
+        `/projects?state=${state}&limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`,
       );
-
-      if (!response.ok) {
-        this.logger.error(
-          `Fraud review list projects failed (${response.status})`,
-        );
-        return null;
+      projects.push(...data.projects);
+      if (data.projects.length < PAGE_SIZE || projects.length >= data.total) {
+        break;
       }
+    }
+    return projects;
+  }
 
-      const data = (await response.json()) as { projects: JoeProject[] };
-      const projectMap = new Map<string, JoeProject>();
-
-      for (const project of data.projects) {
-        // Index by organizerPlatformId so we can match to our DB rows
-        if (project.organizerPlatformId) {
-          projectMap.set(project.organizerPlatformId, project);
-        }
-        // Also index by Joe's UUID for lookups by joeProjectId
-        projectMap.set(project.id, project);
-      }
-
-      return projectMap;
+  /** A single project, or null when Robert no longer has it (deleted). */
+  private async getProject(robertId: string): Promise<RobertProject | null> {
+    try {
+      const data = await this.request<{ project: RobertProject }>(
+        'GET',
+        `/projects/${encodeURIComponent(robertId)}`,
+      );
+      return data.project;
     } catch (error) {
-      this.logger.error('Fraud review list projects threw', error);
-      return null;
+      if (error instanceof RobertApiError && error.status === 404) return null;
+      throw error;
     }
   }
 
   /**
-   * Submit a project to fraud review and persist the returned ID on the project row.
-   * Fire-and-forget safe: errors are logged but not re-thrown.
+   * Send a project's latest ship to Robert and store the returned id on the
+   * project. Never throws: a refusal is written to the audit log as
+   * fraud_enqueue_failed with Robert's reason. Returns true when enqueued.
    *
-   * `opts.dedupSuffix` appends to the organizerPlatformId so an admin-triggered
-   * requeue can force Joe to re-review instead of returning the cached decision
-   * keyed on the (unchanged) latest submission id.
+   * `opts.dedupSuffix` makes a new externalId, so an admin requeue gets a fresh
+   * review instead of the existing project.
    */
   async submitAndPersist(
     projectId: number,
     opts: { dedupSuffix?: string } = {},
-  ): Promise<void> {
+  ): Promise<boolean> {
+    if (!this.enabled) return false;
+
+    let latestSubmissionId: number | undefined;
     try {
       const project = await this.prisma.project.findUnique({
         where: { projectId },
-        include: {
-          user: {
-            select: {
-              hackatimeAccount: true,
-              slackUserId: true,
-              email: true,
-            },
-          },
+        select: {
+          projectId: true,
+          projectTitle: true,
+          repoUrl: true,
+          playableUrl: true,
+          nowHackatimeProjects: true,
+          deletedAt: true,
+          joeProjectId: true,
+          user: { select: { hackatimeAccount: true, slackUserId: true } },
           submissions: {
             orderBy: { createdAt: 'desc' },
-            take: 1,
-            select: { submissionId: true },
+            select: {
+              submissionId: true,
+              createdAt: true,
+              approvalStatus: true,
+            },
           },
         },
       });
 
-      if (!project) return;
-      if (project.joeProjectId) return;
+      if (!project || project.deletedAt || project.joeProjectId) return false;
+      const [latest, ...earlier] = project.submissions;
+      if (!latest) return false;
+      latestSubmissionId = latest.submissionId;
 
-      const latestSubmissionId = project.submissions[0]?.submissionId;
-      if (!latestSubmissionId) return;
+      const priorApproval = earlier.find(
+        (s) => s.approvalStatus === 'approved',
+      );
+      const payload = buildSubmitPayload(
+        project,
+        latest,
+        priorApproval,
+        opts.dedupSuffix,
+      );
+      const robertId = await this.submitProject(payload);
 
-      // Prefer hackatimeId — Joe gates submission on the user existing in the
-      // event's Hackatime roster, so passing the Hackatime user ID directly
-      // skips the slackId/email→Hackatime lookup that 400s for users whose
-      // Slack identity isn't indexed by Joe.
-      const submitter: SubmitProjectPayload['submitter'] = project.user
-        .hackatimeAccount
-        ? { hackatimeId: project.user.hackatimeAccount }
-        : project.user.slackUserId
-          ? { slackId: project.user.slackUserId }
-          : { email: project.user.email };
-
-      const organizerPlatformId = opts.dedupSuffix
-        ? `project-${projectId}-submission-${latestSubmissionId}-${opts.dedupSuffix}`
-        : `project-${projectId}-submission-${latestSubmissionId}`;
-      const fraudReviewId = await this.submitProject({
-        name: project.projectTitle,
-        codeLink: project.repoUrl || '',
-        demoLink: project.playableUrl || undefined,
-        submitter,
-        hackatimeProjects:
-          project.nowHackatimeProjects.length > 0
-            ? project.nowHackatimeProjects
-            : undefined,
-        // Per-submission dedup key so each resubmission triggers a fresh
-        // Joe review instead of returning the cached previous decision.
-        organizerPlatformId,
+      // createSubmission and the poll can both enqueue the same ship; Robert
+      // returns the same id for both, and only the first write is audited.
+      const { count } = await this.prisma.project.updateMany({
+        where: { projectId, joeProjectId: null },
+        data: { joeProjectId: robertId },
       });
-
-      if (fraudReviewId) {
-        await this.prisma.project.update({
-          where: { projectId },
-          data: { joeProjectId: fraudReviewId },
-        });
+      if (count > 0) {
         await this.prisma.submissionAuditLog.create({
           data: {
-            submissionId: latestSubmissionId,
+            submissionId: latest.submissionId,
             adminId: SYSTEM_ACTOR_ID,
             action: AUDIT_ACTIONS.fraudEnqueued,
             changes: {
-              joeProjectId: fraudReviewId,
-              organizerPlatformId,
+              joeProjectId: robertId,
+              externalId: payload.externalId,
+              window: payload.window,
+              hackatimeProjects: payload.hackatimeProjects,
             },
           },
         });
       }
+      return count > 0;
     } catch (error) {
+      const message = describeError(error);
       this.logger.error(
-        `submitAndPersist failed for project ${projectId}`,
-        error,
+        `Robert submit failed for project ${projectId}: ${message}`,
       );
-      try {
-        const latest = await this.prisma.submission.findFirst({
-          where: { projectId },
-          orderBy: { createdAt: 'desc' },
-          select: { submissionId: true },
-        });
-        if (latest) {
+      if (latestSubmissionId !== undefined) {
+        try {
           await this.prisma.submissionAuditLog.create({
             data: {
-              submissionId: latest.submissionId,
+              submissionId: latestSubmissionId,
               adminId: SYSTEM_ACTOR_ID,
               action: AUDIT_ACTIONS.fraudEnqueueFailed,
-              changes: {
-                error: error instanceof Error ? error.message : String(error),
-              },
+              changes: { error: message },
             },
           });
+        } catch (logError) {
+          this.logger.error(
+            `failed to write fraud_enqueue_failed audit for project ${projectId}`,
+            logError,
+          );
         }
-      } catch (logError) {
-        this.logger.error(
-          `failed to write fraud_enqueue_failed audit for project ${projectId}`,
-          logError,
-        );
       }
+      return false;
     }
   }
 
   /**
-   * Pass/fail is driven solely by Joe's recorded outcome. Auto-rejected
-   * projects (trustScore ≤ 4) never get an outcome and remain null here,
-   * which the queue filter also excludes.
+   * Runs every 5 minutes, and on demand from the reviewer "Refresh Queue"
+   * button. Three steps:
+   * 1. send ships Robert never got (it was down, or refused them),
+   * 2. copy Robert's fraud verdicts onto our projects and re-run the
+   *    approval state machine,
+   * 3. record our reviewers' final decisions as Robert outcomes.
    */
-  private didPassFraudReview(joeProject: JoeProject): boolean {
-    return joeProject.outcome?.status === 'approved';
+  @Interval(FRAUD_POLL_INTERVAL_MS)
+  pollPendingProjects(): Promise<FraudPollResult> {
+    if (!this.enabled) {
+      return Promise.resolve({ submitted: 0, updated: 0, outcomesSent: 0 });
+    }
+    if (this.inFlightPoll === null) {
+      this.inFlightPoll = this.runPoll().finally(() => {
+        this.inFlightPoll = null;
+      });
+    }
+    return this.inFlightPoll;
+  }
+
+  private async runPoll(): Promise<FraudPollResult> {
+    const startedAt = Date.now();
+    const submitted = await this.enqueueMissing();
+
+    const open = new Map<string, RobertProject>();
+    try {
+      for (const state of OPEN_STATES) {
+        for (const project of await this.listProjects(state)) {
+          open.set(project.id, project);
+        }
+      }
+    } catch (error) {
+      // Without the full open set, "missing" can't be told apart from
+      // "decided", so skip syncing rather than read every project singly.
+      this.logger.error(
+        `poll: listing Robert projects failed, skipping sync: ${describeError(error)}`,
+      );
+      return { submitted, updated: 0, outcomesSent: 0 };
+    }
+
+    const updated = await this.syncFraudVerdicts(open);
+    const outcomesSent = await this.sendOutcomes(open);
+
+    this.logger.log(
+      `poll done: submitted=${submitted}, updated=${updated}, outcomesSent=${outcomesSent}, open=${open.size}, durationMs=${Date.now() - startedAt}`,
+    );
+    return { submitted, updated, outcomesSent };
   }
 
   /**
-   * Poll the fraud review platform for all projects awaiting a decision
-   * and update their joeFraudPassed status in the DB.
-   *
-   * Also catches projects that were never submitted (e.g. API was down at
-   * submission time) and submits them now.
-   *
-   * Runs automatically every 5 minutes via @nestjs/schedule, and can also
-   * be triggered manually from the reviewer controller.
+   * Step 1. Only projects with a pending submission: projects shipped before
+   * fraud review was switched on are not sent, and neither is a ship a
+   * reviewer already decided while Robert was unreachable.
    */
-  @Interval(FRAUD_POLL_INTERVAL_MS)
-  async pollPendingProjects(): Promise<{ submitted: number; updated: number }> {
-    if (!this.enabled) return { submitted: 0, updated: 0 };
-
-    const tickStartedAt = Date.now();
-    this.logger.log('poll tick start');
-
-    // Step 1: submit any projects that never got sent to fraud review.
-    // Don't gate on the latest submission still being pending — even when a
-    // reviewer rejected before Joe could weigh in, we want Joe's verdict
-    // recorded against the project so a future resubmission can use the
-    // reuseFraud / preDeterminedFraud paths instead of starting from scratch.
-    const unsubmittedProjects = await this.prisma.project.findMany({
+  private async enqueueMissing(): Promise<number> {
+    const candidates = await this.prisma.project.findMany({
       where: {
         deletedAt: null,
         joeProjectId: null,
         joeFraudPassed: null,
-        submissions: { some: {} },
+        submissions: { some: { approvalStatus: 'pending' } },
       },
-      select: { projectId: true },
+      select: {
+        projectId: true,
+        submissions: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { submissionId: true },
+        },
+      },
     });
+    if (candidates.length === 0) return 0;
+
+    const latestIds = candidates
+      .map((c) => c.submissions[0]?.submissionId)
+      .filter((id): id is number => id !== undefined);
+    const recentFailures = await this.prisma.submissionAuditLog.findMany({
+      where: {
+        submissionId: { in: latestIds },
+        action: AUDIT_ACTIONS.fraudEnqueueFailed,
+        createdAt: { gte: new Date(Date.now() - ENQUEUE_RETRY_BACKOFF_MS) },
+      },
+      select: { submissionId: true },
+    });
+    const backingOff = new Set(recentFailures.map((f) => f.submissionId));
 
     let submitted = 0;
-    for (const project of unsubmittedProjects) {
-      await this.submitAndPersist(project.projectId);
-      submitted++;
+    for (const candidate of candidates) {
+      const latestId = candidate.submissions[0]?.submissionId;
+      if (latestId === undefined || backingOff.has(latestId)) continue;
+      if (await this.submitAndPersist(candidate.projectId)) submitted++;
     }
+    return submitted;
+  }
 
-    // Step 2: fetch all projects from Joe in a single API call
-    const joeProjects = await this.listAllProjects();
-    if (!joeProjects) {
-      this.logger.log(
-        `poll tick end (list fetch failed): submitted=${submitted}, updated=0, durationMs=${Date.now() - tickStartedAt}`,
-      );
-      return { submitted, updated: 0 };
-    }
-
-    // Step 3: re-sync any project that has been submitted to Joe AND either
-    // (a) still has a pending submission — so a Joe flip (e.g. previously-passed
-    //     → rejected by manual outcome) leaves the review queue, OR
-    // (b) still has joeFraudPassed=null — captures late Joe decisions on
-    //     projects whose submission was already finalized (e.g. reviewer
-    //     rejected before Joe weighed in). Without this, those rows stay
-    //     "fraud pending" on dashboards forever.
-    const pendingProjects = await this.prisma.project.findMany({
+  /**
+   * Step 2. Every project sent to Robert whose verdict we don't have yet, or
+   * that still has a pending submission waiting on the gate.
+   */
+  private async syncFraudVerdicts(
+    open: Map<string, RobertProject>,
+  ): Promise<number> {
+    const projects = await this.prisma.project.findMany({
       where: {
         deletedAt: null,
         joeProjectId: { not: null },
@@ -347,83 +390,200 @@ export class FraudReviewService {
         projectId: true,
         joeProjectId: true,
         joeFraudPassed: true,
+        joeTrustScore: true,
+        joeJustification: true,
       },
     });
 
     let updated = 0;
-    for (const project of pendingProjects) {
-      if (!project.joeProjectId) continue;
+    for (const project of projects) {
+      const robertId = project.joeProjectId;
+      if (!robertId) continue;
+      try {
+        let robertProject = open.get(robertId) ?? null;
+        if (!robertProject) {
+          if (project.joeFraudPassed !== null) {
+            // Already resolved and since decided in Robert. Nothing new to
+            // copy; just let any pending submission finalize.
+            await this.submissionApprovalService.onFraudStatusChanged(
+              project.projectId,
+            );
+            continue;
+          }
+          // Not open and never seen resolved: decided in Robert between two
+          // polls, or deleted there. Read it directly.
+          robertProject = await this.getProject(robertId);
+          if (!robertProject) {
+            this.logger.warn(
+              `Robert no longer has ${robertId} (project ${project.projectId}); it will be sent again`,
+            );
+            await this.prisma.project.updateMany({
+              where: { projectId: project.projectId, joeProjectId: robertId },
+              data: { joeProjectId: null },
+            });
+            continue;
+          }
+        }
+        if (await this.applyVerdict(project, robertProject)) updated++;
+      } catch (error) {
+        // One bad project must not stop the rest of the tick.
+        this.logger.error(
+          `poll: syncing project ${project.projectId} failed: ${describeError(error)}`,
+        );
+      }
+    }
+    return updated;
+  }
 
-      // Match by joeProjectId (UUID) or by our organizerPlatformId
-      const joeProject =
-        joeProjects.get(project.joeProjectId) ??
-        joeProjects.get(`project-${project.projectId}`);
+  /** Copy one Robert verdict onto the project. Returns true when anything changed. */
+  private async applyVerdict(
+    project: {
+      projectId: number;
+      joeFraudPassed: boolean | null;
+      joeTrustScore: number | null;
+      joeJustification: string | null;
+    },
+    robertProject: RobertProject,
+  ): Promise<boolean> {
+    const verdict = verdictFrom(robertProject);
+    if (!verdict) return false;
 
-      // Skip if Joe hasn't recorded an outcome yet — leave joeFraudPassed
-      // null rather than overwriting with false for still-pending projects.
-      if (!joeProject || !joeProject.outcome) continue;
+    const changed =
+      project.joeFraudPassed !== verdict.passed ||
+      project.joeTrustScore !== verdict.trustScore ||
+      project.joeJustification !== verdict.justification;
 
-      const passed = this.didPassFraudReview(joeProject);
-
-      const fraudReviewedAt = joeProject.review?.reviewedAt
-        ? new Date(joeProject.review.reviewedAt)
-        : new Date();
-
-      // Detect the terminal transition before mutating so we only audit
-      // null → true/false flips, not idempotent re-syncs.
-      const isTerminalTransition = project.joeFraudPassed === null;
-
-      await this.prisma.project.update({
-        where: { projectId: project.projectId },
+    if (changed) {
+      const outcome = robertProject.outcome;
+      const { count } = await this.prisma.project.updateMany({
+        where: { projectId: project.projectId, joeProjectId: robertProject.id },
         data: {
-          joeFraudPassed: passed,
-          joeFraudReviewedAt: fraudReviewedAt,
-          joeTrustScore: joeProject.review?.trustScore ?? null,
-          joeJustification: joeProject.review?.justification ?? null,
-          joeOutcomeStatus: joeProject.outcome?.status ?? null,
-          joeOutcomeReason: joeProject.outcome?.reason ?? null,
-          joeOutcomeRecordedAt: joeProject.outcome?.recordedAt
-            ? new Date(joeProject.outcome.recordedAt)
-            : null,
+          joeFraudPassed: verdict.passed,
+          joeFraudReviewedAt: robertProject.review?.at
+            ? new Date(robertProject.review.at)
+            : new Date(),
+          joeTrustScore: verdict.trustScore,
+          joeJustification: verdict.justification,
+          ...(outcome
+            ? {
+                joeOutcomeStatus: outcome.status,
+                joeOutcomeReason: outcome.reason,
+                joeOutcomeRecordedAt: new Date(outcome.at),
+              }
+            : {}),
         },
       });
+      // Re-enqueued while we were reading Robert: this verdict is stale.
+      if (count === 0) return false;
 
-      if (isTerminalTransition) {
-        const pendingSubmissions = await this.prisma.submission.findMany({
+      if (project.joeFraudPassed === null) {
+        const pending = await this.prisma.submission.findMany({
           where: { projectId: project.projectId, approvalStatus: 'pending' },
           select: { submissionId: true },
         });
-        for (const sub of pendingSubmissions) {
+        for (const submission of pending) {
           await this.prisma.submissionAuditLog.create({
             data: {
-              submissionId: sub.submissionId,
+              submissionId: submission.submissionId,
               adminId: SYSTEM_ACTOR_ID,
               action: AUDIT_ACTIONS.fraudResolved,
               changes: {
-                joeFraudPassed: passed,
-                joeTrustScore: joeProject.review?.trustScore ?? null,
-                joeOutcomeStatus: joeProject.outcome?.status ?? null,
-                joeOutcomeReason: joeProject.outcome?.reason ?? null,
-                joeJustification: joeProject.review?.justification ?? null,
-                joeProjectId: project.joeProjectId,
+                joeFraudPassed: verdict.passed,
+                joeTrustScore: verdict.trustScore,
+                joeJustification: verdict.justification,
+                robertState: robertProject.state,
+                joeProjectId: robertProject.id,
               },
             },
           });
         }
       }
-
-      // Re-run the approval state machine for every pending submission on this
-      // project — the fraud gate may have just resolved and allowed a transition.
-      await this.submissionApprovalService.onFraudStatusChanged(
-        project.projectId,
-      );
-
-      updated++;
     }
 
-    this.logger.log(
-      `poll tick end: submitted=${submitted}, updated=${updated}, scanned=${pendingProjects.length}, durationMs=${Date.now() - tickStartedAt}`,
+    // The gate may have just resolved: re-run the state machine for every
+    // pending submission (it is idempotent).
+    await this.submissionApprovalService.onFraudStatusChanged(
+      project.projectId,
     );
-    return { submitted, updated };
+    return changed;
+  }
+
+  /**
+   * Step 3. A Robert project in awaiting_outcome is waiting on the organizer,
+   * which is us. Once the ship it was created for is finalized here, record
+   * that decision there.
+   */
+  private async sendOutcomes(
+    open: Map<string, RobertProject>,
+  ): Promise<number> {
+    const awaiting = new Map<number, RobertProject>();
+    for (const robertProject of open.values()) {
+      if (robertProject.state !== 'awaiting_outcome') continue;
+      const submissionId = parseSubmissionId(robertProject.externalId);
+      if (submissionId !== null) awaiting.set(submissionId, robertProject);
+    }
+    if (awaiting.size === 0) return 0;
+
+    const submissions = await this.prisma.submission.findMany({
+      where: { submissionId: { in: [...awaiting.keys()] } },
+      select: {
+        submissionId: true,
+        projectId: true,
+        approvalStatus: true,
+        reviewPassed: true,
+        hoursJustification: true,
+      },
+    });
+
+    let sent = 0;
+    for (const submission of submissions) {
+      const robertProject = awaiting.get(submission.submissionId);
+      const decision = outcomeFor(submission);
+      if (!robertProject || !decision) continue;
+      try {
+        const result = await this.request<{
+          outcome: {
+            status: 'approved' | 'rejected';
+            reason: string | null;
+            at: string;
+          };
+        }>(
+          'POST',
+          `/projects/${encodeURIComponent(robertProject.id)}/outcome`,
+          decision,
+        );
+        await this.prisma.project.updateMany({
+          where: {
+            projectId: submission.projectId,
+            joeProjectId: robertProject.id,
+          },
+          data: {
+            joeOutcomeStatus: result.outcome.status,
+            joeOutcomeReason: result.outcome.reason,
+            joeOutcomeRecordedAt: new Date(result.outcome.at),
+          },
+        });
+        await this.prisma.submissionAuditLog.create({
+          data: {
+            submissionId: submission.submissionId,
+            adminId: SYSTEM_ACTOR_ID,
+            action: AUDIT_ACTIONS.fraudOutcomeSent,
+            changes: {
+              joeProjectId: robertProject.id,
+              status: decision.status,
+              reason: decision.reason ?? null,
+            },
+          },
+        });
+        sent++;
+      } catch (error) {
+        // 409: decided in Robert since we listed it. The next tick reads it.
+        if (error instanceof RobertApiError && error.status === 409) continue;
+        this.logger.error(
+          `poll: recording outcome for submission ${submission.submissionId} failed: ${describeError(error)}`,
+        );
+      }
+    }
+    return sent;
   }
 }

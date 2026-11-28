@@ -286,7 +286,7 @@ Full administrative operations. Accessible to `admin` role only.
 | PATCH | `/submissions/:id` | Superadmin | Edit a submission's snapshot fields (description, playable/repo/screenshot URLs, hackatime hours at submit). Changed fields are recorded in the submission audit log. Verdict fields are excluded — those go through `PUT /api/reviewer/submissions/:id/review` |
 | **Projects** |||
 | GET | `/projects` | Admin | Slim project list: latest submission + submission count and a PII-free owner summary (full detail via `/projects/:id`) |
-| GET | `/projects/:id` | Admin | Full project detail: all project fields incl. Joe fraud state (`joeProjectId`, `joeFraudPassed`, `joeTrustScore`, `joeJustification`), submissions, and full owner info (incl. `slackUserId`, raw birthday/address) — powers the admin project detail page |
+| GET | `/projects/:id` | Admin | Full project detail: all project fields incl. Robert fraud state (`joeProjectId`, `joeFraudPassed`, `joeTrustScore`, `joeJustification`), submissions, and full owner info (incl. `slackUserId`, raw birthday/address) — powers the admin project detail page |
 | GET | `/projects/:id/timeline` | Admin | Full project timeline (creation, submissions, reviews) |
 | POST | `/projects/:id/recalculate` | Admin | Recalculate hours from Hackatime |
 | POST | `/projects/recalculate-all` | Admin | Bulk recalculate all projects |
@@ -296,7 +296,7 @@ Full administrative operations. Accessible to `admin` role only.
 | GET | `/fraud-review/queue` | Admin | Silently-rejected projects awaiting a perm-reject decision (+ already perm-rejected) |
 | GET | `/fraud-review/gallery` | Admin | All submitted projects in review-gallery shape (type/hours + `joeProjectId`, `joeFraudPassed`, latest submission's `reviewerVerdict`/`reviewed` — the reviewer gate's decision, set even while fraud is still pending — plus finalized `approvalStatus`) — powers `/admin/fraud-review` |
 | POST | `/fraud-review/:projectId/perm-reject` | Admin | Permanently reject a silently-rejected project |
-| POST | `/projects/:id/joe-reset` | Admin | Reset Joe state and re-enqueue for fraud review |
+| POST | `/projects/:id/joe-reset` | Admin | Reset fraud state and re-send to Robert under a new externalId, for a fresh fraud review |
 | **Users** |||
 | GET | `/users` | Admin | Paginated users (`page`, `limit` ≤200, `q` search on name/email/Slack ID/Hackatime ID; an `@`-prefixed token matches only the Slack display name, `sort` incl. decay-aware streak sorts); each user's projects carry only the latest submission; each user carries hour balance fields (`totalApprovedHours`, `totalSpent`, `balance`) computed via per-page grouped aggregates matching `BalanceService` |
 | PUT | `/users/:id/fraud-flag` | Admin | Toggle `isFraud` flag |

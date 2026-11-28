@@ -43,7 +43,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 | | `HACKCLUB_AUTH_URL`, `HACKCLUB_OAUTH_SCOPES` | Optional. The Hack Club Auth server (default `https://auth.hackclub.com`) and the space-separated scopes to request. Previews set both for the staging instance. Setting the scopes replaces the default login list; the ship step's re-auth adds `birthdate address phone basic_info` on top either way (see `docs/auth-flow.md`). |
 | Hackatime | `HACKATIME_CLIENT_ID`, `HACKATIME_CLIENT_SECRET`, `HACKATIME_REDIRECT_URI`, `HACKATIME_API_KEY`, `HACKATIME_CUTOFF_DATE` | Linking Hackatime, counting hours, shipping. The cutoff falls back to Taiyaki's start, `2026-10-01T00:00:00Z`, everywhere; the admin review UI hard-codes the same date. |
 | Uploads | `HC_CDN_API_KEY` | Screenshot uploads (400 without it) |
-| Optional | `SLACK_*`, `LOOPS_*`, `YSWS_*` (Airtable), `JOE_*` (fraud), `MANIFEST_*`, `GITHUB_TOKENS`, `LAPSE_API_TOKEN`, `URL_CHECK_WORKER_*`, `HALCEON_*`, `POSTHOG_*`, `DD_*` | Each integration quietly no-ops or warns when unset. Without `JOE_*` the fraud gate counts as passed. |
+| Optional | `SLACK_*`, `LOOPS_*`, `YSWS_*` (Airtable), `ROBERT_API_KEY` (fraud review; `ROBERT_API_BASE_URL` to override the host), `MANIFEST_*`, `GITHUB_TOKENS`, `LAPSE_API_TOKEN`, `URL_CHECK_WORKER_*`, `HALCEON_*`, `POSTHOG_*`, `DD_*` | Each integration quietly no-ops or warns when unset. Without `ROBERT_API_KEY` the fraud gate counts as passed. |
 
 ## Auth
 
@@ -76,7 +76,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 | Projects | `projects/` | Create, edit, delete drafts, link Hackatime projects, ship (submit) |
 | Hours | `hackatime/` | Hackatime OAuth link, live hours, recalculation; hours only count after `HACKATIME_CUTOFF_DATE` |
 | Review | `reviewer/` | Queue, claim with heartbeat, verdicts, notes, checklist, escalate to admin, AI-hour breakdown |
-| Fraud | `fraud-review/`, `admin/` | Sends shipped projects to Joe, polls every 5 min, silent rejects, permanent rejects |
+| Fraud | `fraud-review/`, `admin/` | Sends each ship to Robert (Telescreen), polls every 5 min for verdicts and records our outcomes there, silent rejects, permanent rejects. See `docs/review-gates.md` |
 | Currency | `balance/` | The currency is **hours**: balance = approved hours − spent |
 | Shop | `shop/` | Shops, items, variants, purchases, fulfilment, refunds, shop on/off switch and whitelist |
 | Announcements | `announcements/` | Markdown announcements shown to every user, with read state |
@@ -155,7 +155,7 @@ Project types are `windows_playable`, `mac_playable`, `linux_playable`, `web_pla
 | Loops | Approved and rejected emails |
 | Airtable | Users, approved projects (the YSWS handoff) and transactions mirror |
 | Hack Club CDN | Image uploads |
-| Joe | Fraud review |
+| Robert (Telescreen) | Fraud review |
 | Manifest | Cross-YSWS duplicate check |
 | GitHub, Lapse | Repo info and timelapses for reviewers |
 | PostHog, Datadog | Analytics and tracing |
@@ -164,7 +164,7 @@ Project types are `windows_playable`, `mac_playable`, `linux_playable`, `web_pla
 
 Every replica runs every job, since there is no Redis lock.
 
-- **Joe poll:** every 5 min.
+- **Robert poll:** every 5 min (overlapping runs on one replica share one call).
 - **Airtable sync:** user stats hourly, transactions every 10 min, justifications every 30 min.
 - **Streak sync:** hourly, one Hackatime call per eligible user.
 - **Metrics snapshot:** daily at midnight.
