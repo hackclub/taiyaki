@@ -4,6 +4,7 @@
 	type ScopedUser = components['schemas']['ScopedUserResponse'];
 	import HoursBreakdown from './HoursBreakdown.svelte';
 	import { Skeleton } from '#lib/components/index.ts';
+	import { robertProjectUrl } from '#lib/fraud-links.ts';
 	import { checkUrl } from '../url-check';
 
 	interface Props {
@@ -24,7 +25,7 @@
 		submissionDate?: string | null;
 		/** Linked Hackatime project names — feeds Introspect's hackatime_projects params. */
 		hackatimeProjects?: string[];
-		/** Whether the current viewer is an admin/superadmin (gates the Joe deep link). */
+		/** Whether the current viewer is an admin/superadmin (gates the Robert deep link). */
 		isAdmin?: boolean;
 		loading?: boolean;
 	}
@@ -70,15 +71,11 @@
 		repoUrl ? `https://taiyaki.hackclub.com/projects/${projectId}` : null,
 	);
 
-	// Build Joe fraud-review deep link (null until the project has been pushed to Joe)
-	const joeUrl = $derived(
-		joeProjectId
-			? `https://joe.fraud.hackclub.com/ysws/taiyaki/projects/${joeProjectId}`
-			: null,
-	);
+	// Telescreen (Robert) fraud-review deep link, null until the project has been sent there
+	const robertUrl = $derived(robertProjectUrl(joeProjectId));
 
 	// Build Introspect deep link with everything it can prefill. Available to
-	// all reviewers (unlike Joe). hackatime_projects is repeated per project —
+	// all reviewers (unlike Robert). hackatime_projects is repeated per project —
 	// that's the format Introspect expects for multiple values.
 	const introspectUrl = $derived.by(() => {
 		const params = new URLSearchParams();
@@ -212,7 +209,7 @@
 
 	{#if joeJustification}
 		<div class="mb-3 rounded-md border border-rv-border bg-rv-bg p-2.5">
-			<span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-rv-dim">Joe justification</span>
+			<span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-rv-dim">Fraud justification</span>
 			<p class="m-0 text-[12px] leading-relaxed text-rv-text whitespace-pre-wrap">{joeJustification}</p>
 		</div>
 	{/if}
@@ -316,14 +313,14 @@
 			</svg>
 			Introspect ↗
 		</a>
-		{#if joeUrl && isAdmin}
-			<a href={joeUrl} target="_blank" rel="noopener noreferrer" class="border-ds-accent! text-ds-accent! hover:bg-ds-accent-bg!">
+		{#if robertUrl && isAdmin}
+			<a href={robertUrl} target="_blank" rel="noopener noreferrer" class="border-ds-accent! text-ds-accent! hover:bg-ds-accent-bg!" title="Open in Robert (Telescreen fraud review)">
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z" />
 					<path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
 					<line x1="12" y1="17" x2="12.01" y2="17" />
 				</svg>
-				Joe ↗
+				Robert ↗
 			</a>
 		{/if}
 		{#if projectId != null && isAdmin}

@@ -7,14 +7,11 @@
 	import { getPriorityQueue } from '#lib/reviewCache.ts';
 	import { Skeleton, Highlight } from '#lib/components/index.ts';
 	import { matchesScopedQuery } from '#lib/search.ts';
+	import { robertProjectUrl } from '#lib/fraud-links.ts';
 	import { LayoutGrid, List, ExternalLink } from 'lucide-svelte';
 
 	type FraudGalleryItem = components['schemas']['FraudGalleryItemResponse'];
 	type PriorityQueueEntry = components['schemas']['PriorityQueueEntryResponse'];
-
-	// Human-facing Joe fraud-review platform. Each project deep-links here by its
-	// joeProjectId so admins can jump straight to Joe's review UI.
-	const JOE_BASE_URL = 'https://joe.fraud.hackclub.com/ysws/taiyaki/projects';
 
 	// Filter state is persisted in sessionStorage (distinct keys from the review
 	// gallery) so admins keep their scope across navigation round-trips.
@@ -181,10 +178,6 @@
 		return type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 	}
 
-	function joeUrl(joeProjectId: string): string {
-		return `${JOE_BASE_URL}/${joeProjectId}`;
-	}
-
 	$effect(() => {
 		const q = searchQuery;
 		if (q === appliedSearch) return;
@@ -193,7 +186,7 @@
 	});
 
 	// Scope key → searchable text for one gallery item; 'id' accepts the bare
-	// number, the "#123" form, and the Joe project id.
+	// number, the "#123" form, and the Robert project id.
 	function searchFields(item: FraudGalleryItem): Record<string, string> {
 		return {
 			title: item.projectTitle,
@@ -215,8 +208,8 @@
 	}
 
 	// The reviewer gate's verdict, independent of fraud — a reviewer-approved
-	// project counts as 'approved' even while Joe's fraud verdict is pending,
-	// so "Fraud: Unreviewed + Project: Approved" surfaces the awaiting-Joe set.
+	// project counts as 'approved' even while Robert's fraud verdict is pending,
+	// so "Fraud: Unreviewed + Project: Approved" surfaces the awaiting-Robert set.
 	function reviewStatus(item: FraudGalleryItem): ReviewStatus {
 		return item.reviewerVerdict ?? 'unreviewed';
 	}
@@ -344,7 +337,7 @@
 				<option value="author">Author</option>
 				<option value="slack">Slack ID</option>
 				<option value="type">Type</option>
-				<option value="id">Project / Joe ID</option>
+				<option value="id">Project / Robert ID</option>
 			</select>
 		</div>
 	</div>
@@ -439,14 +432,14 @@
 						{/each}
 					{:else}
 						{#each filteredItems as item (item.projectId)}
-							{@const href = item.joeProjectId ? joeUrl(item.joeProjectId) : null}
+							{@const href = robertProjectUrl(item.joeProjectId)}
 							<svelte:element
 								this={href ? 'a' : 'div'}
 								href={href ?? undefined}
 								target={href ? '_blank' : undefined}
 								rel={href ? 'noopener noreferrer' : undefined}
 								class="flex flex-col gap-1.5 rounded-[10px] border border-rv-border bg-rv-surface p-5 font-inherit no-underline transition-all duration-150 {href ? 'cursor-pointer hover:border-rv-accent hover:bg-rv-surface2' : 'cursor-default opacity-70'}"
-								title={href ? 'Open in Joe fraud review' : 'No Joe record — not yet pushed to fraud review'}
+								title={href ? 'Open in Robert (Telescreen fraud review)' : 'Not in Robert yet — not sent to fraud review'}
 							>
 								<div class="flex items-start justify-between gap-2">
 									<p class="m-0 text-[15px] font-semibold text-rv-text">
@@ -535,14 +528,14 @@
 					{:else}
 						<div class="flex min-w-[800px] flex-col">
 							{#each filteredItems as item (item.projectId)}
-								{@const href = item.joeProjectId ? joeUrl(item.joeProjectId) : null}
+								{@const href = robertProjectUrl(item.joeProjectId)}
 								<svelte:element
 									this={href ? 'a' : 'div'}
 									href={href ?? undefined}
 									target={href ? '_blank' : undefined}
 									rel={href ? 'noopener noreferrer' : undefined}
 									class="grid min-w-[800px] grid-cols-[minmax(150px,2fr)_minmax(100px,1.5fr)_minmax(100px,1.2fr)_80px_minmax(110px,1.2fr)_minmax(110px,1.2fr)] items-center gap-3 border-b border-rv-border p-3 text-inherit no-underline transition-all duration-150 last:border-b-0 {href ? 'cursor-pointer hover:bg-rv-surface2' : 'cursor-default opacity-70'}"
-									title={href ? 'Open in Joe fraud review' : 'No Joe record — not yet pushed to fraud review'}
+									title={href ? 'Open in Robert (Telescreen fraud review)' : 'Not in Robert yet — not sent to fraud review'}
 								>
 									<div class="flex min-w-0 items-center gap-1.5">
 										<span class="truncate text-[14px] font-semibold text-rv-text">

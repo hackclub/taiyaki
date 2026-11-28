@@ -1,0 +1,234 @@
+/**
+ * Pure translation between Taiyaki's records and Robert's API shapes, kept
+ * apart from FraudReviewService so it can be unit tested without Nest or
+ * Prisma. API reference: https://telescreen.hackclub.com (Robert API docs).
+ */
+
+export type RobertState =
+  | 'awaiting_review'
+  | 'awaiting_outcome'
+  | 'rejected_fraud'
+  | 'decided';
+
+/** One project as Robert's list and read endpoints return it (fields Taiyaki uses). */
+export interface RobertProject {
+  id: string;
+  externalId: string | null;
+  name: string;
+  state: RobertState;
+  trustScore: number | null;
+  review: {
+    trustScore: number;
+    note: string | null;
+    fields?: Record<string, unknown> | null;
+    at: string;
+  } | null;
+  outcome: {
+    status: 'approved' | 'rejected';
+    reason: string | null;
+    at: string;
+  } | null;
+}
+
+export interface SubmitProjectPayload {
+  name: string;
+  kind: 'hackatime';
+  codeUrl: string;
+  demoUrl?: string;
+  submitter: { slackId?: string; hackatimeId?: string };
+  hackatimeProjects: string[];
+  window: { start?: string; end: string };
+  externalId: string;
+}
+
+export interface OutcomeDecision {
+  status: 'approved' | 'rejected';
+  reason?: string;
+}
+
+export interface FraudVerdict {
+  passed: boolean;
+  trustScore: number | null;
+  justification: string | null;
+}
+
+/** Robert treats a trust score of 4 or below as a fraud rejection. */
+export const FRAUD_REJECT_MAX_SCORE = 4;
+export const MAX_HACKATIME_PROJECTS = 50;
+export const MAX_OUTCOME_REASON_LENGTH = 2000;
+
+/** `project-<projectId>-submission-<submissionId>[-<suffix>]`: one Robert project per ship. */
+const EXTERNAL_ID_PATTERN = /^project-(\d+)-submission-(\d+)(?:-.+)?$/;
+
+export function externalIdFor(
+  projectId: number,
+  submissionId: number,
+  suffix?: string,
+): string {
+  const base = `project-${projectId}-submission-${submissionId}`;
+  return suffix ? `${base}-${suffix}` : base;
+}
+
+export function parseSubmissionId(externalId: string | null): number | null {
+  const match = externalId ? EXTERNAL_ID_PATTERN.exec(externalId) : null;
+  return match ? Number(match[2]) : null;
+}
+
+export function httpUrlOrNull(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'http:' || url.protocol === 'https:'
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Robert's review note, plus any review fields the event asks for (such as
+ * hours to deflate), as the one text block reviewers see in the dashboard.
+ */
+export function formatJustification(
+  review: RobertProject['review'],
+): string | null {
+  if (!review) return null;
+  const parts: string[] = [];
+  const note = review.note?.trim();
+  if (note) parts.push(note);
+  const fields = Object.entries(review.fields ?? {}).filter(
+    ([, value]) => value !== null && value !== undefined && value !== '',
+  );
+  if (fields.length > 0) {
+    parts.push(
+      fields
+        .map(([key, value]) => {
+          let shown: string;
+          if (typeof value === 'boolean') shown = value ? 'yes' : 'no';
+          else if (typeof value === 'number' || typeof value === 'string') {
+            shown = String(value);
+          } else shown = JSON.stringify(value);
+          return `${key}: ${shown}`;
+        })
+        .join('\n'),
+    );
+  }
+  return parts.length > 0 ? parts.join('\n\n') : null;
+}
+
+/**
+ * The Robert submission for a project's latest ship. Throws with a readable
+ * reason when the project can't be sent (it goes into the audit log).
+ */
+export function buildSubmitPayload(
+  project: {
+    projectId: number;
+    projectTitle: string;
+    repoUrl: string | null;
+    playableUrl: string | null;
+    nowHackatimeProjects: string[];
+    user: { hackatimeAccount: string | null; slackUserId: string | null };
+  },
+  latest: { submissionId: number; createdAt: Date },
+  priorApproval: { createdAt: Date } | undefined,
+  dedupSuffix?: string,
+): SubmitProjectPayload {
+  const codeUrl = httpUrlOrNull(project.repoUrl);
+  if (!codeUrl) {
+    throw new Error('Project has no valid http(s) repo URL for Robert');
+  }
+
+  const hackatimeProjects = [
+    ...new Set(
+      project.nowHackatimeProjects.map((name) => name.trim()).filter(Boolean),
+    ),
+  ].slice(0, MAX_HACKATIME_PROJECTS);
+  if (hackatimeProjects.length === 0) {
+    throw new Error(
+      'Project has no linked Hackatime projects, so Robert cannot credit any time',
+    );
+  }
+
+  // Robert matches on either; an email is not an identifier there.
+  const submitter: SubmitProjectPayload['submitter'] = {};
+  if (project.user.slackUserId) submitter.slackId = project.user.slackUserId;
+  if (
+    project.user.hackatimeAccount &&
+    /^\d+$/.test(project.user.hackatimeAccount)
+  ) {
+    submitter.hackatimeId = project.user.hackatimeAccount;
+  }
+  if (!submitter.slackId && !submitter.hackatimeId) {
+    throw new Error('Submitter has neither a Slack ID nor a Hackatime ID');
+  }
+
+  const demoUrl = httpUrlOrNull(project.playableUrl);
+  return {
+    name: project.projectTitle,
+    kind: 'hackatime',
+    codeUrl,
+    ...(demoUrl ? { demoUrl } : {}),
+    submitter,
+    hackatimeProjects,
+    // Credit only the time since the last approved ship. Without a window,
+    // Robert credits a reship the whole event, repeating earlier ships' hours.
+    window: {
+      ...(priorApproval
+        ? { start: priorApproval.createdAt.toISOString() }
+        : {}),
+      end: latest.createdAt.toISOString(),
+    },
+    externalId: externalIdFor(
+      project.projectId,
+      latest.submissionId,
+      dedupSuffix,
+    ),
+  };
+}
+
+/**
+ * Our fraud gate from a Robert project, or null while no fraud reviewer has
+ * scored it. Scored above 4 (awaiting_outcome, then decided) passes;
+ * rejected_fraud fails.
+ */
+export function verdictFrom(robertProject: RobertProject): FraudVerdict | null {
+  if (robertProject.state === 'awaiting_review') return null;
+  const trustScore =
+    robertProject.review?.trustScore ?? robertProject.trustScore ?? null;
+  const passed =
+    robertProject.state !== 'rejected_fraud' &&
+    !(trustScore !== null && trustScore <= FRAUD_REJECT_MAX_SCORE);
+  return {
+    passed,
+    trustScore,
+    justification: formatJustification(robertProject.review),
+  };
+}
+
+/**
+ * What to record in Robert for a ship our reviewers have finished with, or
+ * null while it's still open. A silent fraud reject never reaches here: Robert
+ * only accepts an outcome on a project that passed fraud review.
+ */
+export function outcomeFor(submission: {
+  approvalStatus: string;
+  reviewPassed: boolean | null;
+  hoursJustification: string | null;
+}): OutcomeDecision | null {
+  if (submission.approvalStatus === 'approved') {
+    return { status: 'approved' };
+  }
+  if (
+    submission.approvalStatus === 'rejected' &&
+    submission.reviewPassed === false
+  ) {
+    const reason =
+      submission.hoursJustification?.trim() || 'Rejected by a Taiyaki reviewer';
+    return {
+      status: 'rejected',
+      reason: reason.slice(0, MAX_OUTCOME_REASON_LENGTH),
+    };
+  }
+  return null;
+}

@@ -7,6 +7,9 @@ export const AUDIT_ACTIONS = {
   fraudReused: 'fraud_reused',
   fraudResolved: 'fraud_resolved',
   fraudRequeued: 'fraud_requeued',
+  // Our final decision on a ship was recorded as the Robert project's outcome
+  // (changes: { joeProjectId, status, reason }). Recorded against SYSTEM_ACTOR_ID.
+  fraudOutcomeSent: 'fraud_outcome_sent',
   noteUpdate: 'note_update',
   // Reviewer escalated the submission to the admin queue (changes.note holds
   // the required explanation) / admin sent it back to the reviewer queue.
