@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '#lib/api/index.ts';
 	import { Skeleton } from '#lib/components/index.ts';
+	import { errorMessage } from '#lib/errors.ts';
 	import { checkUrl } from '../url-check';
 
 	interface Props {
@@ -97,11 +98,11 @@
 			body: { checkedItems },
 		}).then(({ error }) => {
 			if (error) {
-				saveError = 'Failed to save';
+				saveError = errorMessage(error, 'Failed to save');
 				setTimeout(() => (saveError = null), 4000);
 			}
-		}).catch(() => {
-			saveError = 'Failed to save';
+		}).catch((error) => {
+			saveError = errorMessage(error, 'Failed to save');
 			setTimeout(() => (saveError = null), 4000);
 		});
 	}
@@ -112,7 +113,7 @@
 		Review Checklist
 		<span class="flex items-center gap-2">
 			{#if saveError}
-				<span class="text-[11px] text-rv-red">{saveError}</span>
+				<span class="text-[11px] text-rv-red normal-case tracking-normal max-w-[160px] truncate" title={saveError}>{saveError}</span>
 			{/if}
 			<span class="text-[11px] font-normal text-rv-dim font-mono">{checkedCount}/{CHECKLIST_ITEMS.length}</span>
 		</span>

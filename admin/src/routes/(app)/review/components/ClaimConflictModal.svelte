@@ -15,9 +15,12 @@
 		// active claim — the parent should put the page into a read-only mode.
 		onReadOnly: () => void;
 		taking?: boolean;
+		// True when this reviewer was holding the claim and someone took it
+		// over mid-review, rather than it being held when the page opened.
+		lost?: boolean;
 	}
 
-	let { claim, onCancel, onTakeover, onReadOnly, taking = false }: Props = $props();
+	let { claim, onCancel, onTakeover, onReadOnly, taking = false, lost = false }: Props = $props();
 
 	let initials = $derived(
 		`${claim.firstName.charAt(0)}${claim.lastName.charAt(0)}`.toUpperCase(),
@@ -37,17 +40,20 @@
 			</div>
 			<div class="flex-1">
 				<h2 id="claim-conflict-title" class="text-base font-semibold text-rv-text m-0 mb-1">
-					Already being reviewed
+					{lost ? 'Someone took over this submission' : 'Already being reviewed'}
 				</h2>
 				<p class="text-[13px] text-rv-dim m-0 leading-relaxed">
 					<span class="text-rv-text font-medium">{claim.firstName} {claim.lastName}</span>
-					opened this submission {timeAgo(claim.claimedAt)}.
+					{lost ? 'took it over' : 'opened this submission'} {timeAgo(claim.claimedAt)}.
 					Last activity {timeAgo(claim.heartbeatAt)}.
 				</p>
 			</div>
 		</div>
 
 		<p class="text-[13px] text-rv-dim mb-5 leading-relaxed">
+			{#if lost}
+				You no longer hold this submission: to submit a verdict or edit notes here, take it back.
+			{/if}
 			Take Over ends their session for this project — coordinate first to avoid duplicate work.
 			View Read-Only lets you take a pass without disrupting their review.
 		</p>
