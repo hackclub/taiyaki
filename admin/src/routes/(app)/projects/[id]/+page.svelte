@@ -6,6 +6,7 @@
     import * as env from '$app/env/public';
     import { api, type components } from '#lib/api/index.ts';
     import { ensureUser } from '#lib/auth.ts';
+    import { errorMessage } from '#lib/errors.ts';
     import { hasRole } from '#lib/roles.ts';
     import { addToast } from '#lib/toastStore.ts';
     import { Skeleton } from '#lib/components/index.ts';
@@ -242,14 +243,6 @@
         const d = typeof value === 'string' ? new Date(value) : value;
         if (isNaN(d.getTime())) return '';
         return d.toISOString().split('T')[0];
-    }
-
-    function errorMessage(error: unknown, fallback: string): string {
-        if (error && typeof error === 'object' && 'message' in error) {
-            const msg = (error as { message?: unknown }).message;
-            if (typeof msg === 'string') return msg;
-        }
-        return fallback;
     }
 
     function typeLabel(type: string): string {
@@ -716,7 +709,9 @@
             const { error } = await api.PUT('/api/reviewer/submissions/{id}/review', {
                 params: { path: { id: sub.submissionId } },
                 body: {
-                    approvalStatus: verdictStatus,
+                    // 'Pending' means "no verdict": send field edits only —
+                    // any approvalStatus sent is recorded as a decision.
+                    ...(verdictStatus !== 'pending' ? { approvalStatus: verdictStatus } : {}),
                     ...(approvedHours !== undefined ? { approvedHours } : {}),
                     userFeedback: verdictFeedback,
                     sendEmail: verdictSendEmail,
@@ -1670,7 +1665,9 @@
                                             <div>
                                                 <label class={label} for="vd-status">Verdict</label>
                                                 <select id="vd-status" class={input} bind:value={verdictStatus}>
-                                                    <option value="pending">Pending</option>
+                                                    <!-- Pending = no verdict (field edits only); a finalized
+                                                         submission can't go back to pending. -->
+                                                    <option value="pending" disabled={sub.approvalStatus !== 'pending'}>Pending (no verdict)</option>
                                                     <option value="approved">Approved</option>
                                                     <option value="rejected">Rejected</option>
                                                 </select>
