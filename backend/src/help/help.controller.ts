@@ -65,9 +65,10 @@ export class HelpController {
 }
 
 // Admins and event viewers edit these, like announcements. FAQ collaborators
-// (faq_editor) can edit the FAQ only: those routes list the role themselves,
-// which overrides the class-level list.
+// (faq_editor) can edit the FAQ and guides: those routes list the role
+// themselves, which overrides the class-level list.
 const FAQ_EDITORS = [Role.Admin, Role.EventViewer, Role.FaqEditor];
+const GUIDE_EDITORS = [Role.Admin, Role.EventViewer, Role.FaqEditor];
 
 @Controller('api/help/admin')
 @UseGuards(RolesGuard)
@@ -104,7 +105,7 @@ export class HelpAdminController {
     return this.canvasSync.push();
   }
 
-  /** FAQ collaborators: people who can edit only the FAQ. Admins only. */
+  /** FAQ collaborators: people who can edit the FAQ and guides. Admins only. */
   @Get('faq/editors')
   @Roles(Role.Admin)
   @ApiOkResponse({ type: [FaqEditorResponse] })
@@ -168,30 +169,35 @@ export class HelpAdminController {
   }
 
   @Get('guides')
+  @Roles(...GUIDE_EDITORS)
   @ApiOkResponse({ type: [AdminGuideResponse] })
   listGuides() {
     return this.service.adminListGuides();
   }
 
   @Post('guides')
+  @Roles(...GUIDE_EDITORS)
   @ApiCreatedResponse({ type: AdminGuideResponse })
   createGuide(@Body() dto: CreateGuideDto) {
     return this.service.createGuide(dto);
   }
 
   @Put('guides/order')
+  @Roles(...GUIDE_EDITORS)
   @ApiOkResponse({ type: HelpSuccessResponse })
   reorderGuides(@Body() dto: ReorderDto) {
     return this.service.reorderGuides(dto.ids);
   }
 
   @Get('guides/:id')
+  @Roles(...GUIDE_EDITORS)
   @ApiOkResponse({ type: AdminGuideResponse })
   getGuide(@Param('id', ParseIntPipe) id: number) {
     return this.service.adminGetGuide(id);
   }
 
   @Put('guides/:id')
+  @Roles(...GUIDE_EDITORS)
   @ApiOkResponse({ type: AdminGuideResponse })
   updateGuide(
     @Param('id', ParseIntPipe) id: number,
@@ -201,6 +207,7 @@ export class HelpAdminController {
   }
 
   @Delete('guides/:id')
+  @Roles(...GUIDE_EDITORS)
   @ApiOkResponse({ type: HelpSuccessResponse })
   removeGuide(@Param('id', ParseIntPipe) id: number) {
     return this.service.removeGuide(id);

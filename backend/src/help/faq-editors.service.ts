@@ -25,12 +25,13 @@ type Row = {
   roles: string[];
 };
 
-/** Roles that can already edit the FAQ without being a collaborator. */
+/** Roles that can already edit the FAQ and guides without being a collaborator. */
 const CAN_EDIT_ALREADY = [Role.Admin, Role.EventViewer];
 
 /**
- * FAQ collaborators: people given the `faq_editor` role, which opens only the
- * FAQ page of the admin dashboard. Admins add and remove them from that page.
+ * FAQ collaborators: people given the `faq_editor` role, which opens the FAQ
+ * and guides pages of the admin dashboard. Admins add and remove them from the
+ * FAQ page.
  */
 @Injectable()
 export class FaqEditorsService {
