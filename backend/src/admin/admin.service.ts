@@ -3828,9 +3828,11 @@ export class AdminService {
 
     await this.prisma.$transaction(ops);
 
-    // Resubmit to Robert immediately with a fresh dedup suffix. Without it,
-    // Robert's dedup-by-externalId would return the existing project and its
-    // prior decision (which is what we're trying to overturn). Fire-and-forget —
+    // Resubmit to Robert with a fresh dedup suffix. Without it, Robert's
+    // dedup-by-externalId would return the existing project and its prior
+    // decision (which is what we're trying to overturn). It only goes now if
+    // the latest submission is reviewer-approved (e.g. a silent reject);
+    // otherwise the next reviewer approval sends it. Fire-and-forget —
     // submitAndPersist never throws and audits its own outcome.
     void this.fraudReviewService.submitAndPersist(projectId, {
       dedupSuffix: `requeue-${Date.now()}`,

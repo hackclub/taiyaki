@@ -15,7 +15,6 @@ import { RedisService } from '../redis.service';
 import { randomBytes } from 'crypto';
 import { PosthogService } from '../posthog/posthog.service';
 import { AirtableService } from '../airtable/airtable.service';
-import { FraudReviewService } from '../fraud-review/fraud-review.service';
 import { ManifestService } from '../manifest/manifest.service';
 import { StreakService } from '../streaks/streak.service';
 import { HackatimeService } from '../hackatime/hackatime.service';
@@ -60,7 +59,6 @@ export class ProjectsService {
     private redis: RedisService,
     private posthog: PosthogService,
     private airtableService: AirtableService,
-    private fraudReviewService: FraudReviewService,
     private manifestService: ManifestService,
     private streakService: StreakService,
     private hackatimeService: HackatimeService,
@@ -577,14 +575,16 @@ export class ProjectsService {
         );
     }
 
-    // Submit to fraud review only when starting fresh. Skip for reuseFraud
-    // (outcome reused) and for preDeterminedFraud (outcome already terminal —
-    // submission was silent-rejected at creation, finalize log recorded above).
-    if (preDeterminedFraud) {
-      // no-op: already finalized as silent-reject
-    } else if (!reuseFraud) {
-      this.fraudReviewService.submitAndPersist(projectId).catch(() => {});
-    } else if (priorSubmission) {
+    // Shipping doesn't send anything to fraud review: a ship goes to Robert
+    // once a reviewer approves it (ReviewerService → FraudReviewService).
+    // When the prior fraud outcome is reused, record that here; the approval
+    // then finalizes straight away without a new Robert review.
+    if (
+      !preDeterminedFraud &&
+      reuseFraud &&
+      priorSubmission &&
+      project.joeProjectId
+    ) {
       await this.prisma.submissionAuditLog.create({
         data: {
           submissionId: submission.submissionId,
@@ -852,12 +852,12 @@ export class ProjectsService {
     // Inspect the most recent prior submission to gate eligibility and decide
     // whether this resubmission needs fresh fraud review.
     //
-    // Resubmit rules:
+    // Resubmit rules (a ship goes to fraud review once a reviewer approves it):
     //   - none                            → allow (first submission)
-    //   - approved                        → allow, clear joe* + re-submit to fraud
+    //   - approved                        → allow, clear joe* so the approval gets a fresh fraud review
     //   - rejected + silentReject=true    → fraud-indicted, user sees it as pending → block
     //   - rejected (normal), no new hours → reviewer-rejected, allow, reuse joe*
-    //   - rejected (normal), new hours    → allow, clear joe* + re-submit to fraud
+    //   - rejected (normal), new hours    → allow, clear joe* so the approval gets a fresh fraud review
     //   - pending                         → block (still in flight)
     const priorSubmission = await this.prisma.submission.findFirst({
       where: { projectId: project.projectId },

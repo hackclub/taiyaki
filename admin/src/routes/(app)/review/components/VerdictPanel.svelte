@@ -569,8 +569,8 @@
 				</div>
 			{/if}
 			{#if joeFraudPassed === null}
-				<div class="mb-3 rounded-md border border-yellow-500 bg-yellow-500/10 px-3 py-2 text-xs text-yellow-800">
-					Fraud review still pending — this will finalize once fraud passes.
+				<div class="mb-3 rounded-md border border-rv-blue/60 bg-rv-blue/15 px-3 py-2 text-xs leading-relaxed text-rv-text">
+					<strong class="text-rv-blue">Next: fraud review.</strong> Approving sends this to Robert (Telescreen). The user is notified and gets their beans once it passes there; a rejection goes to them right away.
 				</div>
 			{:else if joeFraudPassed === false}
 				<div class="mb-3 rounded-md border border-red-500 bg-red-500/10 px-3 py-2 text-xs text-red-700">

@@ -299,7 +299,7 @@ Full administrative operations. Accessible to `admin` role only.
 | GET | `/fraud-review/queue` | Admin | Silently-rejected projects awaiting a perm-reject decision (+ already perm-rejected) |
 | GET | `/fraud-review/gallery` | Admin | All submitted projects in review-gallery shape (type/hours + `joeProjectId`, `joeFraudPassed`, latest submission's `reviewerVerdict`/`reviewed` — the reviewer gate's decision, set even while fraud is still pending — plus finalized `approvalStatus`) — powers `/admin/fraud-review` |
 | POST | `/fraud-review/:projectId/perm-reject` | Admin | Permanently reject a silently-rejected project |
-| POST | `/projects/:id/joe-reset` | Admin | Reset fraud state and re-send to Robert under a new externalId, for a fresh fraud review |
+| POST | `/projects/:id/joe-reset` | Admin | Reset fraud state and re-send to Robert under a new externalId, for a fresh fraud review (sent now if the latest submission is reviewer-approved, otherwise when a reviewer approves it) |
 | **Users** |||
 | GET | `/users` | Admin | Paginated users (`page`, `limit` ≤200, `q` search on name/email/Slack ID/Hackatime ID; an `@`-prefixed token matches only the Slack display name, `sort` incl. decay-aware streak sorts); each user's projects carry only the latest submission; each user carries hour balance fields (`totalApprovedHours`, `totalSpent`, `balance`) computed via per-page grouped aggregates matching `BalanceService` |
 | PUT | `/users/:id/fraud-flag` | Admin | Toggle `isFraud` flag |
