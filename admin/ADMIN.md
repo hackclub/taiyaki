@@ -170,7 +170,7 @@ pnpm --filter admin generate:api
 
 The review page at `/admin/review` is a specialized interface for processing submissions:
 
-- **Gallery view**: Grid of pending submissions, click to select. Debounced field-scoped search (all/title/author/Slack ID/type/project ID) with match highlighting across the pending queue, past reviews, and fraud-rejected sections. Resubmissions of projects the current reviewer previously rejected carry a "Your re-review" badge and a "My re-reviews" filter chip (same condition as the Slack re-review ping)
+- **Gallery view**: Grid of pending submissions, click to select. Debounced field-scoped search (all/title/author/Slack ID/type/project ID) with match highlighting across the pending queue, past reviews, and fraud-rejected sections. Resubmissions of projects the current reviewer previously rejected carry a "Your re-review" badge and a "My re-reviews" filter chip (same condition as the Slack re-review ping). An empty queue still shows the gallery (past reviews, search, Stats/Settings, Refresh) with a "No pending submissions to review" message
 - **Second review queue** (a.k.a. "send to admin"): Reviewers can escalate a submission via the "Second Review" verdict option (required note). Escalated submissions leave the pending queue and appear in an amber admin-only gallery section; only admins can approve/reject them or return them to the reviewer queue (the escalation shows in the review timeline)
 - **Detail view**: Multi-panel layout showing:
   - User info and profile data, with external tool links: Airlock (sandboxed repo VM, all reviewers), Introspect (`introspect.sahil.ink` prefilled with repo/demo/Slack ID/hours/submission date/Hackatime projects, all reviewers), and Robert (Telescreen fraud review, admin-only)
@@ -181,8 +181,9 @@ The review page at `/admin/review` is a specialized interface for processing sub
   - Review history timeline
   - Notes (project and user-level)
   - 7-item review checklist
-  - Action bar (approve / request changes / second review)
-- **Navigation**: Previous/Next buttons to move through queue
+  - Action bar (approve / request changes / second review). Approving is blocked while the Approved Hours box is empty or negative; the ship justification is capped at 2000 characters (counter under the box). Once a pending submission has a reviewer verdict (waiting on fraud), only admins can change it — reviewers get the submit buttons grayed out and the backend answers 409. The perm-reject internal note is appended, dated, to the shared project notes (`project.adminComment`) rather than replacing them. API errors are shown with the backend's own message (`errorMessage()` from `#lib/errors.ts` reads the `{ error }` body the exception filter returns)
+- **Navigation**: Previous/Skip/Next move through the queue. `review/[projectId]/+layout.svelte` keys the page on the project id, so each move remounts it: the old project's claim is released and its heartbeat stopped, and the new project loads from scratch
+- **Claims**: Opening a project claims it (30s heartbeat, stale after 90s); an active claim held by someone else opens the conflict modal (Back to Queue / View Read-Only / Take Over). If someone takes the claim over mid-review, the next heartbeat reports the new holder and the same modal opens ("Someone took over this submission"). If the claim was simply released (e.g. the same reviewer closed a second tab on the project), the page quietly re-claims it without force
 - **Access**: Requires `admin` or `reviewer` role
 
 ## Configuration

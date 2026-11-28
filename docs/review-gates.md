@@ -23,6 +23,19 @@ The helper CAS's on `approvalStatus='pending'` inside a transaction, so concurre
 
 **Silent reject** is identified downstream by `approvalStatus='rejected' AND reviewPassed=true` — no dedicated column.
 
+## Recording the reviewer verdict
+
+`ReviewerService.reviewSubmission` (`PUT /api/reviewer/submissions/{id}/review`) and `quickApproveSubmission` feed the reviewer gate through `SubmissionApprovalService.recordReviewerDecision()`.
+
+- **`approvalStatus: 'pending'` is not a verdict.** The DTO accepts it so editors can restate a pending row's status, but the service drops it and handles the request as a field-only edit (audit action `update`). Without that, `passed = approvalStatus === 'approved'` recorded it as a rejection.
+- **One reviewer verdict per pending submission.** While a submission waits on fraud it is still `approvalStatus='pending'` with `reviewPassed` set. A second verdict on such a row gets `409 Conflict` ("This submission already has a reviewer verdict and is waiting on fraud review"). The review service checks before writing any fields; `recordReviewerDecision` repeats it atomically (`updateMany` where `approvalStatus='pending' AND reviewPassed IS NULL`) so two simultaneous verdicts can't both land. **Admins** pass `allowOverride` and may replace a recorded verdict until fraud resolves; finalized rows still go through the edit / superadmin-override paths. The reviewer UI grays out the submit buttons for non-admins in this state.
+- **AI-hours backstop** (server measures `aiHours` when an approval arrives without one) runs only for a verdict on a pending row, never for admin edits of finalized submissions, so their snapshot and `aiReductionApplied` aren't overwritten.
+- **Internal notes** (`adminComment`, sent by the perm-reject flow) are appended to `Project.adminComment` — the shared project note behind `/api/reviewer/projects/{id}/notes` — as a dated `[Perm reject, <ISO date>] <note>` entry, with a `note_update` audit entry holding the previous and new text.
+
+## Review claims
+
+A reviewer opening a submission claims it (`POST .../claim`); the page heartbeats every 30s and a claim with no heartbeat for 90s is stale. `POST .../heartbeat` from someone who no longer holds the claim returns `claimed: false` and, when another reviewer holds an active claim, their `claim` info — the review page then shows the takeover modal. With no active holder (released, e.g. the same reviewer closed a second tab, or stale) `claim` is null and the page re-claims without force. Each project page remounts on navigation (`review/[projectId]/+layout.svelte`), releasing the previous project's claim.
+
 ## On submission / resubmission
 
 Resubmit eligibility (checked in `projects.service.ts` `createSubmission`):
