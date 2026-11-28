@@ -9,6 +9,7 @@
     import { errorMessage } from '#lib/errors.ts';
     import { hasRole } from '#lib/roles.ts';
     import { addToast } from '#lib/toastStore.ts';
+    import { robertProjectUrl } from '#lib/fraud-links.ts';
     import { Skeleton } from '#lib/components/index.ts';
     import { Pencil, Timer, Send, CircleCheck, CircleX, Hourglass, ExternalLink, History, ChevronsRight } from 'lucide-svelte';
     import NoteCard from './NoteCard.svelte';
@@ -106,11 +107,7 @@
     let dangerOpen = $state(false);
 
     // --- Derived link targets ---
-    let joeUrl = $derived(
-        project?.joeProjectId
-            ? `https://joe.fraud.hackclub.com/ysws/taiyaki/projects/${project.joeProjectId}`
-            : null,
-    );
+    let robertUrl = $derived(robertProjectUrl(project?.joeProjectId));
     let slackDmUrl = $derived(
         project?.user.slackUserId
             ? `https://hackclub.slack.com/team/${project.user.slackUserId}`
@@ -515,7 +512,7 @@
         if (
             typeof window !== 'undefined' &&
             !window.confirm(
-                'Reset Joe state, clear perm-reject and silent-reject flags, and resubmit to the fraud queue?',
+                'Reset fraud review state, clear perm-reject and silent-reject flags, and resubmit to Robert for a fresh fraud review?',
             )
         ) {
             return;
@@ -526,14 +523,14 @@
                 params: { path: { id: projectId } },
             });
             if (error) {
-                addToast(errorMessage(error, 'Failed to reset Joe state'), 'error');
+                addToast(errorMessage(error, 'Failed to reset fraud review'), 'error');
                 return;
             }
-            addToast('Joe state reset — project re-enqueued for fraud review', 'success');
+            addToast('Fraud review reset — project re-sent to Robert', 'success');
             await Promise.all([loadProject(), loadSubmissions()]);
             invalidateTimeline();
         } catch {
-            addToast('Failed to reset Joe state', 'error');
+            addToast('Failed to reset fraud review', 'error');
         } finally {
             projectBusy = false;
         }
@@ -1032,7 +1029,7 @@
                             <span class="py-0.5 px-2 rounded-xl text-[10px] font-semibold bg-rv-red-bg text-rv-red">Perm-rejected</span>
                         {/if}
                         {#if project.joeFraudPassed === false}
-                            <span class="py-0.5 px-2 rounded-xl text-[10px] font-semibold bg-rv-red-bg text-rv-red">Fraud (Joe)</span>
+                            <span class="py-0.5 px-2 rounded-xl text-[10px] font-semibold bg-rv-red-bg text-rv-red">Fraud (Robert)</span>
                         {/if}
                         {#if project.user.isSus}
                             <span class="py-0.5 px-2 rounded-xl text-[10px] font-semibold bg-yellow-500/15 text-yellow-600 dark:text-yellow-400">Sus</span>
@@ -1102,8 +1099,8 @@
                         {#if normalizeUrl(project.journalUrl)}
                             <a href={normalizeUrl(project.journalUrl)} target="_blank" rel="noreferrer">Journal ↗</a>
                         {/if}
-                        {#if joeUrl}
-                            <a href={joeUrl} target="_blank" rel="noreferrer" class="border-ds-accent! text-ds-accent! hover:bg-ds-accent-bg!">Joe ↗</a>
+                        {#if robertUrl}
+                            <a href={robertUrl} target="_blank" rel="noreferrer" class="border-ds-accent! text-ds-accent! hover:bg-ds-accent-bg!" title="Open in Robert (Telescreen fraud review)">Robert ↗</a>
                         {/if}
                         {#if introspectUrl}
                             <a href={introspectUrl} target="_blank" rel="noreferrer" class="border-rv-accent! text-rv-accent! hover:bg-rv-tag-bg!" title="Open in Introspect with this submission prefilled">Introspect ↗</a>
@@ -1225,9 +1222,9 @@
                                         {copiedKey === 'hackatime' ? 'Copied' : 'Copy'}
                                     </span>
                                 </button>
-                                {#if joeUrl}
-                                    <a href={joeUrl} target="_blank" rel="noreferrer" class="inline-flex items-center gap-0.5 text-[10px] text-fuchsia-500 underline shrink-0">
-                                        open in joe <ExternalLink size={9} />
+                                {#if robertUrl}
+                                    <a href={robertUrl} target="_blank" rel="noreferrer" class="inline-flex items-center gap-0.5 text-[10px] text-fuchsia-500 underline shrink-0">
+                                        open in robert <ExternalLink size={9} />
                                     </a>
                                 {/if}
                             </div>
@@ -1475,7 +1472,7 @@
                         {/if}
                         {#if project.joeFraudPassed === false || project.permReject}
                             <button class="{btn} self-start border-rv-red/60 text-rv-red hover:border-rv-red" onclick={resetJoeAndRequeue} disabled={projectBusy}>
-                                Reset Joe & requeue
+                                Reset fraud review & requeue
                             </button>
                         {/if}
                         <button class="{btn} self-start border-rv-red/60 text-rv-red hover:border-rv-red" onclick={deleteProject} disabled={projectBusy}>
@@ -1771,10 +1768,10 @@
                                 {/if}
                             </div>
 
-                            <!-- Joe fraud review (runs per submission) -->
+                            <!-- Robert fraud review (runs per submission) -->
                             <div class="bg-rv-surface border border-rv-border rounded-lg p-4 flex flex-col gap-2">
                                 <div class="flex items-center justify-between gap-2 flex-wrap">
-                                    <h3 class="{sectionTitle} m-0">Fraud review (Joe)</h3>
+                                    <h3 class="{sectionTitle} m-0">Fraud review (Robert)</h3>
                                     <div class="flex items-center gap-2">
                                         {#if project.joeTrustScore != null}
                                             <span class="text-[11px] text-rv-dim">Trust score <span class="font-semibold text-rv-text">{project.joeTrustScore}</span></span>
@@ -1782,15 +1779,15 @@
                                         <span class="py-0.5 px-2 rounded-xl text-[10px] font-semibold {project.joeFraudPassed === true ? 'bg-rv-green-bg text-rv-green' : project.joeFraudPassed === false ? 'bg-rv-red-bg text-rv-red' : 'bg-rv-surface2 text-rv-dim'}">
                                             {project.joeFraudPassed === true ? 'Passed' : project.joeFraudPassed === false ? 'Failed' : 'Pending'}
                                         </span>
-                                        {#if joeUrl}
-                                            <a href={joeUrl} target="_blank" rel="noreferrer" class="text-[11px] text-rv-blue no-underline hover:underline">Open in Joe ↗</a>
+                                        {#if robertUrl}
+                                            <a href={robertUrl} target="_blank" rel="noreferrer" class="text-[11px] text-rv-blue no-underline hover:underline">Open in Robert ↗</a>
                                         {/if}
                                     </div>
                                 </div>
                                 {#if project.joeJustification}
-                                    <p class="m-0 text-[12px] text-rv-dim leading-relaxed break-words">{project.joeJustification}</p>
+                                    <p class="m-0 text-[12px] text-rv-dim leading-relaxed break-words whitespace-pre-wrap">{project.joeJustification}</p>
                                 {:else}
-                                    <p class="m-0 text-[12px] text-rv-dim italic">No justification from Joe{project.joeProjectId ? '' : ' — not yet submitted to the fraud queue'}.</p>
+                                    <p class="m-0 text-[12px] text-rv-dim italic">No justification from Robert{project.joeProjectId ? '' : ' — not yet submitted to the fraud queue'}.</p>
                                 {/if}
                             </div>
                         {/if}

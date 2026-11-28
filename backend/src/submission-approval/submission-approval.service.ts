@@ -10,6 +10,7 @@ import { SlackService } from '../slack/slack.service';
 import { LoopsService } from '../loops/loops.service';
 import { ReviewSubmissionDto } from '../reviewer/dto/review-submission.dto';
 import { AUDIT_ACTIONS } from './audit-actions';
+import { isFraudReviewConfigured } from '../fraud-review/robert-config';
 
 function describeDetermination(
   newStatus: 'approved' | 'rejected',
@@ -627,11 +628,7 @@ export class SubmissionApprovalService {
   }
 
   private isFraudEnabled(): boolean {
-    return !!(
-      process.env.JOE_API_BASE_URL &&
-      process.env.JOE_API_KEY &&
-      process.env.JOE_EVENT_ID
-    );
+    return isFraudReviewConfigured();
   }
 
   /**
