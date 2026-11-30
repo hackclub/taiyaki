@@ -27,73 +27,85 @@ export interface GitHubRepoInfo {
   commits: GitHubCommit[];
 }
 
+type CommitStats = { additions?: number; deletions?: number } | null;
+
+const GH_PROXY_BASE_URL = 'https://gh-proxy.hackclub.com/gh';
+const GITHUB_API_BASE_URL = 'https://api.github.com';
+
+/**
+ * Talks to GitHub through Hack Club's gh-proxy (https://gh-proxy.hackclub.com),
+ * which forwards to api.github.com with a pool of donated tokens and caches
+ * GETs for 5 minutes. It limits each key to 10 requests a second, so every call
+ * here is spaced to stay under that, and a 429 is retried after its
+ * Retry-After.
+ */
 @Injectable()
 export class GitHubService implements OnModuleInit {
   private readonly logger = new Logger(GitHubService.name);
-  private tokens: string[] = [];
-  // Tracks how many requests each token has made in the current window
-  private tokenUsage: number[] = [];
-  private readonly COMMIT_STATS_BATCH_SIZE = 15;
+  private apiKey: string | null = null;
+
+  /** Only the newest commits get +/- stats: each one is its own request. */
+  private readonly COMMIT_STATS_LIMIT = 100;
+  private readonly COMMIT_STATS_BATCH_SIZE = 8;
+  /** gh-proxy allows 10 req/s per key; leave a little headroom. */
+  private readonly MIN_REQUEST_INTERVAL_MS = 110;
+  private readonly MAX_RETRIES = 3;
+  private nextSlot = 0;
 
   constructor(private configService: ConfigService) {}
 
   onModuleInit() {
-    const tokenString = this.configService.get<string>('GITHUB_TOKENS') ?? '';
-    this.tokens = tokenString
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
-
-    this.tokenUsage = new Array(this.tokens.length).fill(0);
-
-    if (this.tokens.length === 0) {
+    this.apiKey = this.configService.get<string>('GH_PROXY_API_KEY') || null;
+    if (!this.apiKey) {
       this.logger.warn(
-        'No GITHUB_TOKENS configured — GitHub API calls will be unauthenticated (60 req/hr)',
-      );
-    } else {
-      this.logger.log(
-        `Loaded ${this.tokens.length} GitHub token(s) (${this.tokens.length * 5000} req/hr combined)`,
+        'No GH_PROXY_API_KEY configured — GitHub API calls go straight to api.github.com unauthenticated (60 req/hr)',
       );
     }
   }
 
-  /** Pick the token with the lowest usage count to spread load evenly */
-  private getNextToken(): string | null {
-    if (this.tokens.length === 0) return null;
-
-    let minIndex = 0;
-    for (let i = 1; i < this.tokenUsage.length; i++) {
-      if (this.tokenUsage[i] < this.tokenUsage[minIndex]) {
-        minIndex = i;
-      }
-    }
-
-    this.tokenUsage[minIndex]++;
-    return this.tokens[minIndex];
+  /** Wait for the next free request slot, to stay under the proxy's per-key limit */
+  private async waitForSlot(): Promise<void> {
+    const now = Date.now();
+    const slot = Math.max(now, this.nextSlot);
+    this.nextSlot = slot + this.MIN_REQUEST_INTERVAL_MS;
+    if (slot > now) await new Promise((r) => setTimeout(r, slot - now));
   }
 
-  /** Build headers with auth token if available */
-  private buildHeaders(): Record<string, string> {
+  /**
+   * GET a GitHub REST path (e.g. `/repos/o/r`) through gh-proxy, or straight
+   * from api.github.com when no proxy key is set. The path is always appended
+   * to a fixed host, so nothing here can be pointed elsewhere.
+   */
+  private async githubFetch(path: string): Promise<Response> {
+    if (!path.startsWith('/')) throw new Error(`Bad GitHub path: ${path}`);
+    const base = this.apiKey ? GH_PROXY_BASE_URL : GITHUB_API_BASE_URL;
+    const target = new URL(base + path);
+    if (target.protocol !== 'https:' || target.host !== new URL(base).host) {
+      throw new Error(`Refusing to fetch non-GitHub URL: ${target.host}`);
+    }
+
     const headers: Record<string, string> = {
-      Accept: 'application/vnd.github.v3+json',
+      Accept: 'application/vnd.github+json',
       'User-Agent': 'Taiyaki-Review-Bot',
     };
+    if (this.apiKey) headers['X-API-Key'] = this.apiKey;
 
-    const token = this.getNextToken();
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
+    for (let attempt = 0; ; attempt++) {
+      await this.waitForSlot();
+      const res = await fetch(target, { headers });
+      if (res.status !== 429 || attempt >= this.MAX_RETRIES) return res;
+
+      const retryAfter = Number(res.headers.get('retry-after'));
+      const delayMs =
+        Number.isFinite(retryAfter) && retryAfter > 0
+          ? retryAfter * 1000
+          : 500 * 2 ** attempt;
+      this.logger.warn(
+        `GitHub request rate limited (429), retrying in ${delayMs}ms: ${path}`,
+      );
+      await res.body?.cancel();
+      await new Promise((r) => setTimeout(r, delayMs));
     }
-
-    return headers;
-  }
-
-  /** Make an authenticated GitHub API request. Only ever talks to api.github.com. */
-  private async githubFetch(url: string): Promise<Response> {
-    const target = new URL(url);
-    if (target.protocol !== 'https:' || target.host !== 'api.github.com') {
-      throw new Error(`Refusing to fetch non-GitHub API URL: ${target.host}`);
-    }
-    return fetch(target, { headers: this.buildHeaders() });
   }
 
   /**
@@ -118,10 +130,7 @@ export class GitHubService implements OnModuleInit {
     };
   }
 
-  /**
-   * Fetch full repo info including stats, commits, and line diffs.
-   * All GitHub API calls go through the token pool.
-   */
+  /** Fetch full repo info including stats, commits, and line diffs. */
   async getRepoInfo(
     repoUrl: string,
   ): Promise<{ data: GitHubRepoInfo | null; error?: string }> {
@@ -130,13 +139,13 @@ export class GitHubService implements OnModuleInit {
     const { owner, repo } = parsed;
 
     try {
-      const repoApiUrl = `https://api.github.com/repos/${owner}/${repo}`;
+      const repoPath = `/repos/${owner}/${repo}`;
       const [repoRes, pullsRes] = await Promise.all([
-        this.githubFetch(repoApiUrl),
-        this.githubFetch(`${repoApiUrl}/pulls?state=open&per_page=1`),
+        this.githubFetch(repoPath),
+        this.githubFetch(`${repoPath}/pulls?state=open&per_page=1`),
       ]);
 
-      const repoData = await repoRes.json();
+      const repoData = await repoRes.json().catch(() => ({}));
       if (!repoRes.ok) {
         const errorMsg = this.describeApiError(repoRes, repoData);
         this.logger.error(
@@ -145,7 +154,7 @@ export class GitHubService implements OnModuleInit {
         return { data: null, error: errorMsg };
       }
 
-      const pullsData = await pullsRes.json();
+      const pullsData = await pullsRes.json().catch(() => null);
       if (!pullsRes.ok) {
         this.logger.warn(
           `GitHub pulls API error (${pullsRes.status}): ${JSON.stringify(pullsData)}`,
@@ -177,12 +186,22 @@ export class GitHubService implements OnModuleInit {
     }
   }
 
-  /** Turn a GitHub API error response into a human-readable message */
+  /**
+   * Turn an error response into a human-readable message. gh-proxy's own
+   * errors look like `{ error: { code, message } }`; anything else is GitHub's.
+   */
   private describeApiError(
     response: Response,
-    body: { message?: string },
+    body: { message?: string; error?: { code?: string; message?: string } },
   ): string {
-    if (response.status === 403) {
+    const proxyError = body?.error;
+    if (proxyError?.code) {
+      if (proxyError.code === 'RATE_LIMIT_EXCEEDED') {
+        return 'GitHub proxy is busy — try again in a moment';
+      }
+      return `GitHub proxy error (${proxyError.code}): ${proxyError.message ?? 'unknown'}`;
+    }
+    if (response.status === 403 || response.status === 429) {
       const resetHeader = response.headers.get('x-ratelimit-reset');
       if (resetHeader) {
         const resetDate = new Date(Number(resetHeader) * 1000);
@@ -193,11 +212,11 @@ export class GitHubService implements OnModuleInit {
     if (response.status === 404) {
       return 'Repository not found (404)';
     }
-    const msg = typeof body.message === 'string' ? body.message : 'unknown';
+    const msg = typeof body?.message === 'string' ? body.message : 'unknown';
     return `GitHub API error ${response.status}: ${msg}`;
   }
 
-  /** Paginate through all commits on the default branch */
+  /** Paginate through all commits on the default branch (newest first) */
   private async fetchAllCommits(owner: string, repo: string): Promise<any[]> {
     const allCommits: any[] = [];
     let page = 1;
@@ -205,7 +224,7 @@ export class GitHubService implements OnModuleInit {
 
     while (true) {
       const response = await this.githubFetch(
-        `https://api.github.com/repos/${owner}/${repo}/commits?per_page=${perPage}&page=${page}`,
+        `/repos/${owner}/${repo}/commits?per_page=${perPage}&page=${page}`,
       );
       if (!response.ok) {
         const errorBody: unknown = await response.json().catch(() => null);
@@ -226,77 +245,92 @@ export class GitHubService implements OnModuleInit {
     return allCommits;
   }
 
-  /** Fetch per-commit additions/deletions in parallel batches */
+  /** Fetch one commit's additions/deletions, or null if it can't be had */
+  private async fetchOneCommitStats(
+    owner: string,
+    repo: string,
+    sha: string,
+  ): Promise<CommitStats> {
+    if (!/^[0-9a-f]{7,64}$/i.test(sha)) return null;
+    try {
+      const r = await this.githubFetch(
+        `/repos/${owner}/${repo}/commits/${sha}`,
+      );
+      if (!r.ok) {
+        this.logger.warn(`GitHub commit stats error (${r.status}) for ${sha}`);
+        await r.body?.cancel();
+        return null;
+      }
+      const detail = await r.json();
+      return detail?.stats ?? null;
+    } catch (err) {
+      this.logger.warn(`GitHub commit stats fetch failed: ${err}`);
+      return null;
+    }
+  }
+
+  /**
+   * Attach +/- line stats to the newest COMMIT_STATS_LIMIT commits. Each one
+   * is a separate request, so older commits are listed without stats rather
+   * than spending minutes of the proxy's rate limit on a long history.
+   */
   private async fetchCommitStats(
     owner: string,
     repo: string,
     commits: any[],
   ): Promise<GitHubCommit[]> {
-    const results: GitHubCommit[] = [];
+    const stats = new Array<CommitStats>(commits.length).fill(null);
+    const withStats = Math.min(commits.length, this.COMMIT_STATS_LIMIT);
 
     for (
-      let batchStart = 0;
-      batchStart < commits.length;
-      batchStart += this.COMMIT_STATS_BATCH_SIZE
+      let start = 0;
+      start < withStats;
+      start += this.COMMIT_STATS_BATCH_SIZE
     ) {
-      const batch = commits.slice(
-        batchStart,
-        batchStart + this.COMMIT_STATS_BATCH_SIZE,
+      const end = Math.min(start + this.COMMIT_STATS_BATCH_SIZE, withStats);
+      const batch = await Promise.all(
+        commits
+          .slice(start, end)
+          .map((c) => this.fetchOneCommitStats(owner, repo, String(c.sha))),
       );
-      const details = await Promise.all(
-        batch.map((c: any) =>
-          (/^[0-9a-f]{7,64}$/i.test(String(c.sha))
-            ? this.githubFetch(
-                `https://api.github.com/repos/${owner}/${repo}/commits/${c.sha}`,
-              )
-            : Promise.reject(new Error(`unexpected commit sha ${c.sha}`))
-          )
-            .then((r) => {
-              if (!r.ok) {
-                this.logger.warn(
-                  `GitHub commit stats error (${r.status}) for ${c.sha}`,
-                );
-                return null;
-              }
-              return r.json();
-            })
-            .catch((err: Error) => {
-              this.logger.warn(
-                `GitHub commit stats fetch failed: ${err.message}`,
-              );
-              return null;
-            }),
-        ),
-      );
-
-      for (let i = 0; i < batch.length; i++) {
-        const c = batch[i];
-        const detail = details[i];
-        results.push({
-          sha: c.sha,
-          message: c.commit?.message?.split('\n')[0] ?? '',
-          authorName: c.commit?.author?.name ?? 'Unknown',
-          authorLogin: c.author?.login ?? c.commit?.author?.name ?? 'unknown',
-          date: c.commit?.author?.date ?? '',
-          url: c.html_url ?? '',
-          additions: detail?.stats?.additions ?? 0,
-          deletions: detail?.stats?.deletions ?? 0,
-        });
-      }
+      batch.forEach((s, i) => (stats[start + i] = s));
     }
 
-    return results;
+    return commits.map((c, i) => ({
+      sha: c.sha,
+      message: c.commit?.message?.split('\n')[0] ?? '',
+      authorName: c.commit?.author?.name ?? 'Unknown',
+      authorLogin: c.author?.login ?? c.commit?.author?.name ?? 'unknown',
+      date: c.commit?.author?.date ?? '',
+      url: c.html_url ?? '',
+      additions: stats[i]?.additions ?? 0,
+      deletions: stats[i]?.deletions ?? 0,
+    }));
   }
 
   /**
-   * Fetch raw README content from a repo.
-   * Uses raw.githubusercontent.com (no API rate limit), falling back through
-   * common branch names and filename casings.
+   * Fetch raw README content from a repo. Asks GitHub's README endpoint first
+   * (it knows the default branch and any filename), then falls back to
+   * raw.githubusercontent.com across common branch names and casings.
    */
   async getReadmeContent(repoUrl: string): Promise<string | null> {
     const parsed = this.parseRepoUrl(repoUrl);
     if (!parsed) return null;
     const { owner, repo } = parsed;
+
+    try {
+      const res = await this.githubFetch(`/repos/${owner}/${repo}/readme`);
+      if (res.ok) {
+        const body = await res.json();
+        if (typeof body?.content === 'string' && body.encoding === 'base64') {
+          return Buffer.from(body.content, 'base64').toString('utf8');
+        }
+      } else {
+        await res.body?.cancel();
+      }
+    } catch (err) {
+      this.logger.warn(`GitHub README API fetch failed for ${repoUrl}: ${err}`);
+    }
 
     const branches = ['main', 'master'];
     const filenames = ['README.md', 'readme.md', 'Readme.md'];
