@@ -4,11 +4,10 @@
 	// from (platform) pages bubble up here too. Only the bare root layout
 	// wraps it, so it draws the themed shell ((platform)/+layout) itself.
 	import '#lib/theme/theme.css';
-	import PlayingPossum from '#lib/components/PlayingPossum.svelte';
 	import { page } from '$app/state';
 
 	const notFound = $derived(page.status === 404);
-	const heading = $derived(notFound ? 'Playing possum' : 'Something broke');
+	const code = $derived(String(page.status));
 </script>
 
 <svelte:head>
@@ -25,17 +24,19 @@
 		>
 	</header>
 
-	<main class="tk-main">
-		<div class="tk-paper lost">
-			<PlayingPossum />
+	<main class="tk-main lost">
+		<!-- data-text draws the white outline (theme.css); (platform)/+layout
+		     fills it in for other pages, but this page sits outside it -->
+		<h1 class="code" data-text={code}>{code}</h1>
 
-			<span class="tk-tag">error {page.status}</span>
-			<h1>{heading}</h1>
-
+		<div class="tk-paper">
 			{#if notFound}
-				<p>This page isn't really here. The link might have a typo, or the page moved.</p>
+				<h2>page not found</h2>
+				<p>We looked everywhere, but there's nothing here. The link might have a typo, or the page moved.</p>
+				<p class="path"><span class="tk-tag">{page.url.pathname}</span></p>
 			{:else}
-				<p>The possum fainted from the shock. Give it a moment and try again.</p>
+				<h2>something went wrong</h2>
+				<p>That's on us, not you. Give it a moment and try again.</p>
 				{#if page.error?.message}
 					<p class="tk-muted">{page.error.message}</p>
 				{/if}
@@ -52,19 +53,59 @@
 </div>
 
 <style>
-	/* .tk-paper.lost outranks theme.css's `.tk-main > .tk-paper` margin */
-	.tk-paper.lost {
-		max-width: 680px;
-		margin: 0 auto;
+	.lost {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
 		text-align: center;
 	}
 
-	.lost h1 {
-		margin-top: 12px;
+	/* the big number floats on the sky like the landing headline */
+	.tk h1.code {
+		margin: 8px 0 28px;
+		font-size: clamp(120px, 26vw, 220px);
+		line-height: 0.9;
+		animation: float 5s ease-in-out infinite;
+	}
+
+	.tk h1.code::before {
+		-webkit-text-stroke-width: 18px;
+	}
+
+	.lost .tk-paper {
+		width: 100%;
+		max-width: 640px;
+	}
+
+	.path {
+		max-width: 100%;
+	}
+
+	/* a long URL wraps instead of running out of the card */
+	.path .tk-tag {
+		max-width: 100%;
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 
 	.lost .tk-actions {
 		justify-content: center;
 		margin-top: 18px;
+	}
+
+	@keyframes float {
+		0%,
+		100% {
+			transform: translateY(0) rotate(-2deg);
+		}
+		50% {
+			transform: translateY(-10px) rotate(1deg);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.tk h1.code {
+			animation: none;
+		}
 	}
 </style>

@@ -13,7 +13,7 @@ frontend/src/
 ├── modules.d.ts                    # Types for `?…&enhanced` and `.yaml` imports
 ├── routes/
 │   ├── +layout.svelte              # Bare root layout
-│   ├── +error.svelte               # 404 and error page ("playing possum"), with its own themed shell
+│   ├── +error.svelte               # 404 and error page, with its own themed shell
 │   └── (platform)/                 # Every page
 │       ├── +layout.svelte          # Title, favicons; wraps every page but the landing in the themed shell (.tk)
 │       ├── +page.svelte            # Landing at / (sign-up form, or "welcome back" when signed in)
@@ -64,7 +64,6 @@ frontend/src/
 │   │   ├── SceneBackdrop.svelte    # Sky + grass behind loading and onboarding
 │   │   ├── ShipGoal.svelte         # Dashboard's bottom-right ship goal tracker (card, or a pill when minimized)
 │   │   ├── LoadingScene.svelte     # Loading screen with the bouncing "loading..."
-│   │   ├── PlayingPossum.svelte    # Error page's possum: plays dead, hops up and talks when poked
 │   │   ├── ProjectsList.svelte, ProjectDetail.svelte, NewProjectForm.svelte, ShopList.svelte,
 │   │   │   ReferPanel.svelte, CommunityEvents.svelte  # Window contents
 │   │   ├── project/                # Edit, Hackatime and ship-step window contents
