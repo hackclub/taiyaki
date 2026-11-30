@@ -2,7 +2,7 @@
 
 The user-facing SvelteKit 5 application, inherited from Horizons. Students use it to create projects, link Hackatime time tracking, submit projects for review, and browse the reward shop. The logged-in platform is a hand-drawn scene where everything opens in framed windows (see [Dashboard](#dashboard)).
 
-Every page lives in the `src/routes/(platform)/` route group, which keeps the old Horizons URLs and shares one layout.
+Every page lives in the `src/routes/(platform)/` route group, which keeps the old Horizons URLs and shares one layout. The one exception is the error page, `src/routes/+error.svelte`: SvelteKit renders the root error page for URLs that match no route, so it has to sit at the root and draws the themed shell itself.
 
 ## Directory Structure
 
@@ -13,6 +13,7 @@ frontend/src/
 ├── modules.d.ts                    # Types for `?…&enhanced` and `.yaml` imports
 ├── routes/
 │   ├── +layout.svelte              # Bare root layout
+│   ├── +error.svelte               # 404 and error page ("playing possum"), with its own themed shell
 │   └── (platform)/                 # Every page
 │       ├── +layout.svelte          # Title, favicons; wraps every page but the landing in the themed shell (.tk)
 │       ├── +page.svelte            # Landing at / (sign-up form, or "welcome back" when signed in)
@@ -63,6 +64,7 @@ frontend/src/
 │   │   ├── SceneBackdrop.svelte    # Sky + grass behind loading and onboarding
 │   │   ├── ShipGoal.svelte         # Dashboard's bottom-right ship goal tracker (card, or a pill when minimized)
 │   │   ├── LoadingScene.svelte     # Loading screen with the bouncing "loading..."
+│   │   ├── PlayingPossum.svelte    # Error page's possum: plays dead, hops up and talks when poked
 │   │   ├── ProjectsList.svelte, ProjectDetail.svelte, NewProjectForm.svelte, ShopList.svelte,
 │   │   │   ReferPanel.svelte, CommunityEvents.svelte  # Window contents
 │   │   ├── project/                # Edit, Hackatime and ship-step window contents
