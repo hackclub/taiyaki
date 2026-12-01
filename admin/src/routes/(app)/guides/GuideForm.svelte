@@ -3,6 +3,7 @@
 	import { TextField, Checkbox } from '#lib/components/index.ts';
 	import { marked } from 'marked';
 	import DOMPurify from 'dompurify';
+	import { embedLinks } from '#lib/embeds.ts';
 
 	export type GuideFormState = {
 		title: string;
@@ -14,7 +15,9 @@
 	let { form = $bindable() }: { form: GuideFormState } = $props();
 
 	const previewHtml = $derived(
-		browser && form.body ? DOMPurify.sanitize(marked.parse(form.body, { breaks: true }) as string) : '',
+		browser && form.body
+			? embedLinks(DOMPurify.sanitize(marked.parse(form.body, { breaks: true }) as string))
+			: '',
 	);
 </script>
 
@@ -48,6 +51,10 @@
 				{/if}
 			</div>
 		</div>
+		<p class="text-[11px] text-ds-text-secondary">
+			To embed Google Slides or a Figma file, paste its link on a line of its own. The slides need to be
+			shared as "anyone with the link" (or published to the web), and the Figma file shared publicly.
+		</p>
 	</div>
 
 	<label class="flex items-center gap-2 border-t border-ds-border pt-3 text-sm text-ds-text-secondary">
@@ -98,5 +105,22 @@
 	}
 	.guide-preview :global(strong) {
 		font-weight: 700;
+	}
+	.guide-preview :global(.embed) {
+		margin: 0 0 0.6em;
+	}
+	.guide-preview :global(.embed iframe) {
+		display: block;
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		border: 1px solid rgba(127, 127, 127, 0.3);
+		border-radius: 6px;
+	}
+	.guide-preview :global(.embed-figma iframe) {
+		aspect-ratio: 4 / 3;
+	}
+	.guide-preview :global(.embed-open) {
+		font-size: 0.85em;
+		text-decoration: underline;
 	}
 </style>

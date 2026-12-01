@@ -79,7 +79,7 @@ frontend/src/
 │   │   │   └── Markdown.svelte     # Markdown body (marked + DOMPurify, loaded on first use)
 │   │   ├── FAQ.svelte              # FAQ list (GET /api/help/faq; also on the landing page)
 │   │   ├── Guides.svelte           # Guides list (GET /api/help/guides); each opens a guide window
-│   │   ├── GuideView.svelte        # One guide's markdown (GET /api/help/guides/:id)
+│   │   ├── GuideView.svelte        # One guide's markdown (GET /api/help/guides/:id); Slides/Figma links on their own line embed (lib/embeds.ts)
 │   │   ├── HackatimeLinkButton.svelte  # Links the Hackatime account (OAuth popup)
 │   │   └── LinkHackatimeStep.svelte    # Onboarding's last step: link the new project to Hackatime, skippable
 │   ├── store/
