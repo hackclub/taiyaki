@@ -5,12 +5,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import type { Prisma } from '../../generated/prisma/client';
 import { AirtableService } from '../airtable/airtable.service';
 import { SlackService } from '../slack/slack.service';
 import { LoopsService } from '../loops/loops.service';
 import { ReviewSubmissionDto } from '../reviewer/dto/review-submission.dto';
 import { AUDIT_ACTIONS } from './audit-actions';
 import { isFraudReviewConfigured } from '../fraud-review/robert-config';
+import { type ApprovedProjectData } from '../airtable/approved-project-fields';
+import { type PayoutBreakdown } from './payout';
 
 function describeDetermination(
   newStatus: 'approved' | 'rejected',
@@ -19,8 +22,10 @@ function describeDetermination(
   isSilent: boolean,
 ): string {
   if (newStatus === 'approved') {
-    if (fraudRaw === null) return 'approved: fraud gate disabled, passed review';
-    return 'approved: passed fraud and passed review';
+    if (fraudRaw === null) {
+      return 'approved: fraud gate disabled, passed review and tier 2';
+    }
+    return 'approved: passed review, fraud and tier 2';
   }
   if (isSilent) {
     if (reviewPassed === true) return 'rejected (silent): failed fraud, passed review';
@@ -121,13 +126,16 @@ function adminBaseUrl(): string {
 
 /**
  * The hours story: what Hackatime tracked, what the automatic AI reduction did
- * to it, and what the reviewer changed by hand on top of that.
+ * to it, and what the reviewer changed by hand on top of that. `reviewerHours`
+ * is the tier 1 reviewer's figure when tier 2 paid less (buildPayoutLines
+ * explains that step), so the reviewer isn't credited with the fraud cap.
  */
 function buildHoursNarrative(
   hackatimeHours: number | null,
   approvedHours: number,
   ai?: AiAdjustmentInfo | null,
   priorApproved?: PriorApprovedInfo | null,
+  reviewerHours: number = approvedHours,
 ): string[] {
   const lines: string[] = [];
   const approved = formatHoursMin(approvedHours);
@@ -222,14 +230,61 @@ function buildHoursNarrative(
     baseline = priorApprovedHours;
   }
 
-  if (Math.abs(baseline - approvedHours) >= 0.05) {
+  if (Math.abs(baseline - reviewerHours) >= 0.05) {
     lines.push(
-      `The reviewer then manually adjusted the hours from ${formatHoursMin(baseline)} to ${approved}.`,
+      `The reviewer then manually adjusted the hours from ${formatHoursMin(baseline)} to ${formatHoursMin(reviewerHours)}.`,
     );
   } else {
     lines.push('No further adjustment was made by the reviewer.');
   }
   return lines;
+}
+
+/** Tier 2's part of the hours story: Robert's verified hours and the final figure. */
+interface PayoutStory {
+  payout: PayoutBreakdown;
+  finalHours: number;
+  note: string | null;
+}
+
+function buildPayoutLines(story: PayoutStory): string[] {
+  const { payout, finalHours, note } = story;
+  const lines: string[] = [];
+  if (payout.creditedHours == null) {
+    lines.push(
+      `Fraud review didn't report the hours it verified for this ship, so the reviewer's hours weren't capped by it.`,
+    );
+  } else if ((payout.deflateHours ?? 0) > 0) {
+    lines.push(
+      `Fraud review credited ${formatHoursMin(payout.creditedHours)} of tracked time for this ship, and the fraud reviewer deducted ${formatHoursMin(payout.deflateHours)}, leaving ${formatHoursMin(payout.verifiedThisShip ?? 0)} verified.`,
+    );
+  } else {
+    lines.push(
+      `Fraud review credited ${formatHoursMin(payout.creditedHours)} of tracked time for this ship.`,
+    );
+  }
+  if (payout.heldBackHours >= 0.05) {
+    lines.push(
+      `${formatHoursMin(payout.heldBackHours)} of the reviewer-approved time is more than fraud review verified, so it isn't paid now. It can be paid on a later ship once fraud review verifies it.`,
+    );
+  }
+  if (finalHours < payout.payableHours - 0.05) {
+    lines.push(
+      `The tier 2 reviewer lowered the hours from ${formatHoursMin(payout.payableHours)} to ${formatHoursMin(finalHours)}.`,
+    );
+  } else if (finalHours > payout.payableHours + 0.05) {
+    lines.push(
+      `A superadmin approved ${formatHoursMin(finalHours)}, above the ${formatHoursMin(payout.payableHours)} fraud review verified.`,
+    );
+  }
+  if (note?.trim()) lines.push(`Tier 2 note: ${note.trim()}`);
+  return lines;
+}
+
+/** Who did the tier 2 check, for the footer. */
+interface Tier2Signoff {
+  slackId: string | null;
+  at: Date;
 }
 
 /**
@@ -246,6 +301,8 @@ function buildFullJustification(
   priorApproved?: PriorApprovedInfo | null,
   aiAdjustment?: AiAdjustmentInfo | null,
   projectId?: number | null,
+  payoutStory?: PayoutStory | null,
+  tier2?: Tier2Signoff | null,
 ): string {
   const parts: string[] = [];
 
@@ -255,8 +312,10 @@ function buildFullJustification(
       approvedHours,
       aiAdjustment,
       priorApproved,
+      payoutStory?.payout.reviewerApprovedHours ?? approvedHours,
     ),
   );
+  if (payoutStory) parts.push(...buildPayoutLines(payoutStory));
 
   if (reviewerAnalysis.trim()) {
     parts.push('', reviewerAnalysis.trim());
@@ -285,6 +344,12 @@ function buildFullJustification(
   }
 
   parts.push(`Project was reviewed by @/${reviewerRef} on ${today}.`);
+  if (tier2) {
+    const tier2Date = tier2.at.toISOString().split('T')[0];
+    parts.push(
+      `Final check (tier 2) by @/${tier2.slackId || 'unknown'} on ${tier2Date}.`,
+    );
+  }
 
   // Links back into the admin panel so anyone auditing this record in Airtable
   // can jump straight to the project and to the review that produced it.
@@ -297,12 +362,17 @@ function buildFullJustification(
   return parts.join('\n');
 }
 
+/** A submission with its project and owner, as the approval paths load it. */
+export type SubmissionWithProject = Prisma.SubmissionGetPayload<{
+  include: { project: { include: { user: true } } };
+}>;
+
 /**
- * Owns the reconciliation between the reviewer gate (Submission.reviewPassed) and
- * the fraud gate (Project.joeFraudPassed). Submission.approvalStatus stays `pending`
- * until both gates resolve, at which point this service transitions it to the final
- * outcome and fires all downstream side effects (Airtable sync, Slack, email via
- * Loops, project data copy).
+ * Owns the reconciliation between the reviewer gate (Submission.reviewPassed),
+ * the fraud gate (Project.joeFraudPassed) and tier 2 (Submission.tier2ReviewedAt).
+ * Submission.approvalStatus stays `pending` until they resolve, at which point
+ * this service transitions it to the final outcome and fires all downstream
+ * side effects (Airtable sync, Slack, email via Loops, project data copy).
  */
 @Injectable()
 export class SubmissionApprovalService {
@@ -359,7 +429,7 @@ export class SubmissionApprovalService {
       }
       throw new ConflictException(
         current.approvalStatus === 'pending'
-          ? 'This submission already has a reviewer verdict and is waiting on fraud review'
+          ? 'This submission already has a reviewer verdict and is waiting on fraud review or tier 2'
           : 'This submission was finalized while you were reviewing it — reload to see the outcome',
       );
     }
@@ -411,21 +481,11 @@ export class SubmissionApprovalService {
         where: { userId: reviewerId },
         select: { slackUserId: true },
       });
-      fullJustification = buildFullJustification(
-        dto.hoursJustification ?? submission.reviewerAnalysis ?? '',
-        submission.hackatimeHours,
-        submission.approvedHours ?? 0,
-        submission.project.user.slackUserId,
-        submission.createdAt,
-        reviewer?.slackUserId ?? null,
-        this.buildFraudReviewInfo(submission.project),
-        await this.getPriorApprovedInfo(submission),
-        {
-          aiHours: submission.aiHours,
-          reductionApplied: submission.aiReductionApplied,
-        },
-        submission.projectId,
-      );
+      fullJustification = await this.buildJustificationFor(submission, {
+        reviewerAnalysis:
+          dto.hoursJustification ?? submission.reviewerAnalysis ?? '',
+        reviewerSlackId: reviewer?.slackUserId ?? null,
+      });
     }
 
     const effective = {
@@ -523,28 +583,7 @@ export class SubmissionApprovalService {
 
     let airtableDeleted = false;
     if (newStatus === 'approved') {
-      const reviewerId = Number(submission.reviewedBy);
-      const reviewer = Number.isFinite(reviewerId)
-        ? await this.prisma.user.findUnique({
-            where: { userId: reviewerId },
-            select: { slackUserId: true },
-          })
-        : null;
-      const fullJustification = buildFullJustification(
-        submission.reviewerAnalysis ?? '',
-        submission.hackatimeHours,
-        submission.approvedHours ?? 0,
-        submission.project.user.slackUserId,
-        submission.createdAt,
-        reviewer?.slackUserId ?? null,
-        this.buildFraudReviewInfo(submission.project),
-        await this.getPriorApprovedInfo(submission),
-        {
-          aiHours: submission.aiHours,
-          reductionApplied: submission.aiReductionApplied,
-        },
-        submission.projectId,
-      );
+      const fullJustification = await this.buildJustificationFor(submission);
       if (submission.airtableRecId) {
         await this.updateAirtableRecord(submission, {
           approvedHours: submission.approvedHours ?? undefined,
@@ -690,6 +729,16 @@ export class SubmissionApprovalService {
     // Reviewer approved but fraud hasn't returned; wait.
     if (reviewPassed === true && fraudEffective === null) return;
 
+    // Reviewer and fraud both passed; nothing pays out until tier 2 approves
+    // (Tier2Service.approve stamps tier2ReviewedAt, then re-runs this).
+    if (
+      reviewPassed === true &&
+      fraudEffective === true &&
+      !submission.tier2ReviewedAt
+    ) {
+      return;
+    }
+
     if (reviewPassed === true && fraudEffective === true) {
       await this.commitTransition(
         submission,
@@ -712,41 +761,7 @@ export class SubmissionApprovalService {
   }
 
   private async commitTransition(
-    submission: {
-      submissionId: number;
-      projectId: number;
-      hackatimeHours: number | null;
-      aiHours: number | null;
-      aiReductionApplied: boolean | null;
-      createdAt: Date;
-      playableUrl: string | null;
-      repoUrl: string | null;
-      screenshotUrl: string | null;
-      description: string | null;
-      approvedHours: number | null;
-      hoursJustification: string | null;
-      reviewerAnalysis: string | null;
-      reviewPassed: boolean | null;
-      reviewedBy: string | null;
-      pendingSendEmail: boolean;
-      project: {
-        projectTitle: string;
-        projectId: number;
-        playableUrl: string | null;
-        repoUrl: string | null;
-        screenshotUrl: string | null;
-        description: string | null;
-        joeProjectId: string | null;
-        joeFraudPassed: boolean | null;
-        joeFraudReviewedAt: Date | null;
-        nowHackatimeProjects: string[];
-        user: {
-          email: string;
-          slackUserId: string | null;
-          hackatimeAccount: string | null;
-        };
-      };
-    },
+    submission: SubmissionWithProject,
     newStatus: 'approved' | 'rejected',
     isSilent: boolean,
     actorUserId: number,
@@ -793,67 +808,13 @@ export class SubmissionApprovalService {
   }
 
   private async fireApprovalSideEffects(
-    submission: {
-      submissionId: number;
-      projectId: number;
-      hackatimeHours: number | null;
-      aiHours: number | null;
-      aiReductionApplied: boolean | null;
-      createdAt: Date;
-      playableUrl: string | null;
-      repoUrl: string | null;
-      screenshotUrl: string | null;
-      description: string | null;
-      approvedHours: number | null;
-      hoursJustification: string | null;
-      reviewerAnalysis: string | null;
-      reviewedBy: string | null;
-      pendingSendEmail: boolean;
-      project: {
-        projectTitle: string;
-        projectId: number;
-        playableUrl: string | null;
-        repoUrl: string | null;
-        screenshotUrl: string | null;
-        description: string | null;
-        joeProjectId: string | null;
-        joeFraudPassed: boolean | null;
-        joeFraudReviewedAt: Date | null;
-        nowHackatimeProjects: string[];
-        user: {
-          email: string;
-          slackUserId: string | null;
-          hackatimeAccount: string | null;
-        };
-      };
-    },
+    submission: SubmissionWithProject,
     finalizedAt: Date,
   ): Promise<void> {
     // Rebuild the full justification from the persisted reviewer analysis +
     // current project / reviewer state. This defers to finalization time so
-    // that fraud review info (populated after reviewer acted) is included.
-    const reviewerId = Number(submission.reviewedBy);
-    const reviewer = Number.isFinite(reviewerId)
-      ? await this.prisma.user.findUnique({
-          where: { userId: reviewerId },
-          select: { slackUserId: true },
-        })
-      : null;
-    const fullJustification = buildFullJustification(
-      submission.reviewerAnalysis ?? '',
-      submission.hackatimeHours,
-      submission.approvedHours ?? 0,
-      submission.project.user.slackUserId,
-      submission.createdAt,
-      reviewer?.slackUserId ?? null,
-      this.buildFraudReviewInfo(submission.project),
-      await this.getPriorApprovedInfo(submission),
-      {
-        aiHours: submission.aiHours,
-        reductionApplied: submission.aiReductionApplied,
-      },
-      submission.projectId,
-    );
+    // that fraud review and tier 2 info (both after the reviewer) is included.
+    const fullJustification = await this.buildJustificationFor(submission);
 
     await this.syncProjectData(submission, {
       approvalStatus: 'approved',
@@ -948,6 +909,178 @@ export class SubmissionApprovalService {
     };
   }
 
+  /**
+   * The full justification for a ship, as Airtable and the project get it.
+   * One builder for finalization, admin edits, the superadmin override and
+   * the tier 2 preview, so they can't drift.
+   *
+   * The tier 2 part (Robert's verified hours, the final figure, who signed it
+   * off) comes from the ship's tier2_approve audit entry, which snapshots the
+   * payout breakdown: the project's joe* fields move on when it reships.
+   * `opts.tier2Preview` supplies it before tier 2 has approved.
+   */
+  async buildJustificationFor(
+    submission: SubmissionWithProject,
+    opts: {
+      approvedHours?: number;
+      reviewerAnalysis?: string;
+      /** The reviewer in the footer; defaults to submission.reviewedBy. */
+      reviewerSlackId?: string | null;
+      tier2Preview?: {
+        payout: PayoutBreakdown;
+        note: string | null;
+        reviewerId: number;
+      };
+    } = {},
+  ): Promise<string> {
+    const approvedHours = opts.approvedHours ?? submission.approvedHours ?? 0;
+    const reviewerSlackId =
+      opts.reviewerSlackId !== undefined
+        ? opts.reviewerSlackId
+        : await this.slackIdFor(Number(submission.reviewedBy));
+
+    let payoutStory: PayoutStory | null = null;
+    let tier2: Tier2Signoff | null = null;
+    if (opts.tier2Preview) {
+      payoutStory = {
+        payout: opts.tier2Preview.payout,
+        finalHours: approvedHours,
+        note: opts.tier2Preview.note,
+      };
+      tier2 = {
+        slackId: await this.slackIdFor(opts.tier2Preview.reviewerId),
+        at: new Date(),
+      };
+    } else if (submission.tier2ReviewedAt) {
+      const payout = await this.tier2PayoutSnapshot(submission.submissionId);
+      if (payout) {
+        payoutStory = {
+          payout,
+          finalHours: approvedHours,
+          note: submission.tier2Note,
+        };
+      }
+      tier2 = {
+        slackId: await this.slackIdFor(submission.tier2ReviewedById),
+        at: submission.tier2ReviewedAt,
+      };
+    }
+
+    return buildFullJustification(
+      opts.reviewerAnalysis ?? submission.reviewerAnalysis ?? '',
+      submission.hackatimeHours,
+      approvedHours,
+      submission.project.user.slackUserId,
+      submission.createdAt,
+      reviewerSlackId,
+      this.buildFraudReviewInfo(submission.project),
+      await this.getPriorApprovedInfo(submission),
+      {
+        aiHours: submission.aiHours,
+        reductionApplied: submission.aiReductionApplied,
+      },
+      submission.projectId,
+      payoutStory,
+      tier2,
+    );
+  }
+
+  /** The payout breakdown recorded when tier 2 approved this ship, if any. */
+  private async tier2PayoutSnapshot(
+    submissionId: number,
+  ): Promise<PayoutBreakdown | null> {
+    const entry = await this.prisma.submissionAuditLog.findFirst({
+      where: { submissionId, action: AUDIT_ACTIONS.tier2Approve },
+      orderBy: { createdAt: 'desc' },
+      select: { changes: true },
+    });
+    const payout = (entry?.changes as { payout?: PayoutBreakdown } | null)
+      ?.payout;
+    return payout && typeof payout.payableHours === 'number' ? payout : null;
+  }
+
+  private async slackIdFor(
+    userId: number | null | undefined,
+  ): Promise<string | null> {
+    if (userId == null || !Number.isFinite(userId)) return null;
+    const user = await this.prisma.user.findUnique({
+      where: { userId },
+      select: { slackUserId: true },
+    });
+    return user?.slackUserId ?? null;
+  }
+
+  /**
+   * Cumulative hours paid at the project's last approved ship before this one
+   * (0 on a first ship): the base Robert's verified hours are added to.
+   */
+  async priorPaidHours(submission: {
+    submissionId: number;
+    projectId: number;
+    createdAt: Date;
+  }): Promise<number> {
+    const prior = await this.getPriorApprovedInfo(submission);
+    return prior?.approvedHours ?? 0;
+  }
+
+  /**
+   * Re-run the gates for one ship (after tier 2 stamps its decision). Exactly
+   * one caller wins the pending → final transition, as everywhere else.
+   */
+  async finalizeIfReady(
+    submissionId: number,
+    actorUserId: number,
+  ): Promise<void> {
+    await this.evaluateAndFinalize(submissionId, actorUserId);
+  }
+
+  /**
+   * The Airtable Approved Projects record a ship would get, without writing
+   * it. Used by syncAirtable and by the tier 2 preview.
+   */
+  async buildApprovedProjectData(
+    submission: SubmissionWithProject,
+    totalApprovedHours: number,
+    hoursJustification: string,
+  ): Promise<ApprovedProjectData> {
+    const user = submission.project.user;
+    const previouslyApprovedHours = await this.priorPaidHours(submission);
+    return {
+      user: {
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        birthday: user.birthday,
+        addressLine1: user.addressLine1,
+        addressLine2: user.addressLine2,
+        city: user.city,
+        state: user.state,
+        country: user.country,
+        zipCode: user.zipCode,
+      },
+      project: {
+        playableUrl:
+          submission.playableUrl || submission.project.playableUrl || '',
+        repoUrl: submission.repoUrl || submission.project.repoUrl || '',
+        screenshotUrl:
+          submission.screenshotUrl || submission.project.screenshotUrl || '',
+        // Only the NEW credit this ship adds over earlier approved ships.
+        approvedHours: Math.max(
+          0,
+          totalApprovedHours - previouslyApprovedHours,
+        ),
+        hoursJustification,
+        description:
+          submission.description ||
+          submission.project.description ||
+          undefined,
+        projectType: submission.project.projectType,
+        reviewedByName: await this.resolveReviewerName(submission.reviewedBy),
+        adminProjectLink: `${adminBaseUrl()}/admin/projects/${submission.projectId}`,
+      },
+    };
+  }
+
   private buildFraudReviewInfo(project: {
     joeProjectId: string | null;
     joeFraudPassed: boolean | null;
@@ -1015,87 +1148,26 @@ export class SubmissionApprovalService {
 
   /** Create the Airtable record on first approval. Delta hours vs the prior approved submission. */
   private async syncAirtable(
-    submission: {
-      submissionId: number;
-      projectId: number;
-      createdAt: Date;
-      playableUrl: string | null;
-      repoUrl: string | null;
-      screenshotUrl: string | null;
-      description: string | null;
-      reviewedBy: string | null;
-      project: {
-        playableUrl: string | null;
-        repoUrl: string | null;
-        screenshotUrl: string | null;
-        description: string | null;
-      };
-    },
+    submission: SubmissionWithProject,
     dto: {
       approvedHours?: number;
       hoursJustification?: string;
     },
   ): Promise<void> {
     try {
+      // The justification passed in is the one just built (and just written
+      // to the project by syncProjectData); fall back to the project's copy.
       const project = await this.prisma.project.findUnique({
         where: { projectId: submission.projectId },
-        include: { user: true },
+        select: { hoursJustification: true },
       });
       if (!project) return;
 
-      // The only subtraction here is prior Horizons credit on the same
-      // project — the Airtable record for this submission should carry only
-      // the NEW credit added by this submission.
-      const totalApprovedHours = dto.approvedHours || 0;
-
-      const lastApprovedSubmission = await this.prisma.submission.findFirst({
-        where: {
-          projectId: submission.projectId,
-          approvalStatus: 'approved',
-          createdAt: { lt: submission.createdAt },
-        },
-        orderBy: { createdAt: 'desc' },
-        select: { approvedHours: true },
-      });
-      const previouslyApprovedHours =
-        lastApprovedSubmission?.approvedHours || 0;
-
-      const deltaHours = Math.max(
-        0,
-        totalApprovedHours - previouslyApprovedHours,
+      const approvedProjectData = await this.buildApprovedProjectData(
+        submission,
+        dto.approvedHours || 0,
+        dto.hoursJustification || project.hoursJustification || '',
       );
-
-      const approvedProjectData = {
-        user: {
-          firstName: project.user.firstName,
-          lastName: project.user.lastName,
-          email: project.user.email,
-          birthday: project.user.birthday,
-          addressLine1: project.user.addressLine1,
-          addressLine2: project.user.addressLine2,
-          city: project.user.city,
-          state: project.user.state,
-          country: project.user.country,
-          zipCode: project.user.zipCode,
-        },
-        project: {
-          playableUrl:
-            submission.playableUrl || submission.project.playableUrl || '',
-          repoUrl: submission.repoUrl || submission.project.repoUrl || '',
-          screenshotUrl:
-            submission.screenshotUrl || submission.project.screenshotUrl || '',
-          approvedHours: deltaHours,
-          hoursJustification:
-            project.hoursJustification || dto.hoursJustification || '',
-          description:
-            submission.description ||
-            submission.project.description ||
-            undefined,
-          projectType: project.projectType,
-          reviewedByName: await this.resolveReviewerName(submission.reviewedBy),
-          adminProjectLink: `${adminBaseUrl()}/admin/projects/${submission.projectId}`,
-        },
-      };
 
       const airtableResult =
         await this.airtableService.createApprovedProject(approvedProjectData);

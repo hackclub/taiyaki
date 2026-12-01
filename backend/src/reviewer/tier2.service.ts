@@ -1,0 +1,518 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma.service';
+import type { Prisma } from '../../generated/prisma/client';
+import {
+  SubmissionApprovalService,
+  type SubmissionWithProject,
+} from '../submission-approval/submission-approval.service';
+import { AUDIT_ACTIONS } from '../submission-approval/audit-actions';
+import {
+  HOURS_EPSILON,
+  computePayout,
+  roundHours,
+  tier2HoursProblem,
+  type PayoutBreakdown,
+} from '../submission-approval/payout';
+import { buildApprovedProjectFields } from '../airtable/approved-project-fields';
+import { isFraudReviewConfigured } from '../fraud-review/robert-config';
+import { Role } from '../auth/enums/role.enum';
+import { hasRole } from '../auth/roles.util';
+import { Tier2ApproveDto, Tier2RejectDto } from './dto/review-submission.dto';
+import type {
+  Tier2AirtableFieldResponse,
+  Tier2DetailResponse,
+  Tier2QueueItemResponse,
+  Tier2ResultResponse,
+} from './dto/reviewer-response.dto';
+
+export interface Tier2Viewer {
+  userId: number;
+  roles: string[];
+}
+
+/** Airtable fields only admins see in the preview (data scoping: no email, birthday or address). */
+const PRIVATE_AIRTABLE_FIELDS = new Set([
+  'Email',
+  'Birthday',
+  'Address (Line 1)',
+  'Address (Line 2)',
+  'City',
+  'State / Province',
+  'ZIP / Postal Code',
+]);
+
+/** Words a fraud reviewer uses when asking for hours off in free text. */
+const DEDUCTION_WORDS =
+  /\b(deduct|deflat|reduc|remov|subtract|minus|take\s+off|cut)\w*/i;
+
+/** The prior approved ship's figures a payout builds on. */
+interface PriorShip {
+  approvedHours: number | null;
+  hackatimeHours: number | null;
+}
+
+/**
+ * Tier 2: the last check before a ship pays out. A ship lands here once its
+ * reviewer approved it and Robert passed it; it stays `pending` (so the user
+ * sees "verifying hours" and nothing is paid) until a tier 2 reviewer approves
+ * or rejects it. See docs/review-gates.md.
+ */
+@Injectable()
+export class Tier2Service {
+  constructor(
+    private prisma: PrismaService,
+    private approval: SubmissionApprovalService,
+  ) {}
+
+  private fraudEnabled(): boolean {
+    return isFraudReviewConfigured();
+  }
+
+  /** Where clause for ships waiting on tier 2. */
+  private awaitingWhere() {
+    return {
+      approvalStatus: 'pending' as const,
+      reviewPassed: true,
+      tier2ReviewedAt: null,
+      project: {
+        deletedAt: null,
+        ...(this.fraudEnabled() ? { joeFraudPassed: true } : {}),
+      },
+    };
+  }
+
+  private isAwaiting(submission: SubmissionWithProject): boolean {
+    return (
+      submission.approvalStatus === 'pending' &&
+      submission.reviewPassed === true &&
+      !submission.tier2ReviewedAt &&
+      !submission.project.deletedAt &&
+      (!this.fraudEnabled() || submission.project.joeFraudPassed === true)
+    );
+  }
+
+  private async load(submissionId: number): Promise<SubmissionWithProject> {
+    const submission = await this.prisma.submission.findUnique({
+      where: { submissionId },
+      include: { project: { include: { user: true } } },
+    });
+    if (!submission) {
+      throw new NotFoundException(`Submission ${submissionId} not found`);
+    }
+    return submission;
+  }
+
+  private async loadAwaiting(
+    submissionId: number,
+  ): Promise<SubmissionWithProject> {
+    const submission = await this.load(submissionId);
+    if (!this.isAwaiting(submission)) {
+      throw new ConflictException(
+        "This ship isn't waiting on tier 2. Reload to see where it is.",
+      );
+    }
+    return submission;
+  }
+
+  private async priorShip(submission: {
+    submissionId: number;
+    projectId: number;
+    createdAt: Date;
+  }): Promise<PriorShip | null> {
+    return this.prisma.submission.findFirst({
+      where: {
+        projectId: submission.projectId,
+        submissionId: { not: submission.submissionId },
+        approvalStatus: 'approved',
+        createdAt: { lt: submission.createdAt },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { approvedHours: true, hackatimeHours: true },
+    });
+  }
+
+  private payoutOf(
+    submission: {
+      approvedHours: number | null;
+      reviewerApprovedHours: number | null;
+      project: {
+        joeCreditedHours: number | null;
+        joeDeflateHours: number | null;
+      };
+    },
+    prior: PriorShip | null,
+  ): PayoutBreakdown {
+    return computePayout({
+      reviewerApprovedHours:
+        submission.reviewerApprovedHours ?? submission.approvedHours ?? 0,
+      priorPaidHours: prior?.approvedHours ?? 0,
+      creditedHours: submission.project.joeCreditedHours,
+      deflateHours: submission.project.joeDeflateHours,
+    });
+  }
+
+  private warningsFor(
+    project: {
+      joeCreditedHours: number | null;
+      joeDeflateHours: number | null;
+      joeJustification: string | null;
+      joeOutcomeReason: string | null;
+    },
+    payout: PayoutBreakdown,
+  ): string[] {
+    const warnings: string[] = [];
+    if (!this.fraudEnabled()) {
+      warnings.push(
+        "Fraud review isn't switched on, so Robert didn't check this ship.",
+      );
+    } else if (project.joeCreditedHours == null) {
+      warnings.push(
+        "Robert didn't report the hours it verified, so nothing caps the reviewer's hours. Check the hour breakdown before paying.",
+      );
+    }
+    const robertText = [project.joeJustification, project.joeOutcomeReason]
+      .filter(Boolean)
+      .join('\n');
+    if (!project.joeDeflateHours && DEDUCTION_WORDS.test(robertText)) {
+      warnings.push(
+        "Robert's note mentions a deduction, but deflateHours is empty. Read the note and lower the hours if it asks for that.",
+      );
+    }
+    if (payout.heldBackHours > HOURS_EPSILON) {
+      warnings.push(
+        `${payout.heldBackHours}h of the reviewer's hours is more than Robert verified and won't be paid on this ship.`,
+      );
+    }
+    return warnings;
+  }
+
+  private reviewedBy(
+    submission: { reviewedBy: string | null },
+    viewer: Tier2Viewer,
+  ): boolean {
+    return submission.reviewedBy === String(viewer.userId);
+  }
+
+  private isSuperadmin(viewer: Tier2Viewer): boolean {
+    return viewer.roles.includes(Role.Superadmin);
+  }
+
+  private async namesFor(
+    ids: Array<string | number | null>,
+  ): Promise<Map<number, string>> {
+    const unique = [
+      ...new Set(
+        ids
+          .map((id) => (id == null ? NaN : Number(id)))
+          .filter((id) => Number.isFinite(id)),
+      ),
+    ];
+    if (unique.length === 0) return new Map();
+    const users = await this.prisma.user.findMany({
+      where: { userId: { in: unique } },
+      select: { userId: true, firstName: true, lastName: true },
+    });
+    return new Map(
+      users.map((u) => [u.userId, `${u.firstName} ${u.lastName}`]),
+    );
+  }
+
+  /** Ships waiting on tier 2, longest-waiting first. */
+  async getQueue(viewer: Tier2Viewer): Promise<Tier2QueueItemResponse[]> {
+    const submissions = await this.prisma.submission.findMany({
+      where: this.awaitingWhere(),
+      select: {
+        submissionId: true,
+        projectId: true,
+        createdAt: true,
+        approvedHours: true,
+        reviewerApprovedHours: true,
+        hackatimeHours: true,
+        reviewedBy: true,
+        reviewedAt: true,
+        project: {
+          select: {
+            projectTitle: true,
+            projectType: true,
+            joeTrustScore: true,
+            joeFraudReviewedAt: true,
+            joeCreditedHours: true,
+            joeDeflateHours: true,
+            joeJustification: true,
+            joeOutcomeReason: true,
+            user: { select: { firstName: true, lastName: true } },
+          },
+        },
+      },
+    });
+    const names = await this.namesFor(submissions.map((s) => s.reviewedBy));
+
+    const items = await Promise.all(
+      submissions.map(async (s) => {
+        const payout = this.payoutOf(s, await this.priorShip(s));
+        const waitingSince = new Date(
+          Math.max(
+            s.createdAt.getTime(),
+            s.reviewedAt?.getTime() ?? 0,
+            s.project.joeFraudReviewedAt?.getTime() ?? 0,
+          ),
+        );
+        const reviewerId = Number(s.reviewedBy);
+        return {
+          submissionId: s.submissionId,
+          projectId: s.projectId,
+          projectTitle: s.project.projectTitle,
+          projectType: s.project.projectType,
+          userName: `${s.project.user.firstName} ${s.project.user.lastName}`,
+          reviewerName: Number.isFinite(reviewerId)
+            ? (names.get(reviewerId) ?? `User ${reviewerId}`)
+            : null,
+          reviewedAt: s.reviewedAt,
+          fraudReviewedAt: s.project.joeFraudReviewedAt,
+          trustScore: s.project.joeTrustScore,
+          hackatimeHours: s.hackatimeHours,
+          payout,
+          reviewedByYou: this.reviewedBy(s, viewer),
+          waitingSince,
+          warnings: this.warningsFor(s.project, payout),
+        };
+      }),
+    );
+    return items.sort(
+      (a, b) => a.waitingSince.getTime() - b.waitingSince.getTime(),
+    );
+  }
+
+  /**
+   * Everything tier 2 checks before paying: the hours (shipped, reviewer,
+   * Robert, payable), Robert's verdict, and the justification and Airtable
+   * record exactly as they'd be written if approved as is.
+   */
+  async getDetail(
+    submissionId: number,
+    viewer: Tier2Viewer,
+  ): Promise<Tier2DetailResponse> {
+    const submission = await this.loadAwaiting(submissionId);
+    const { project } = submission;
+    const prior = await this.priorShip(submission);
+    const payout = this.payoutOf(submission, prior);
+
+    const justificationPreview = await this.approval.buildJustificationFor(
+      submission,
+      {
+        approvedHours: payout.payableHours,
+        tier2Preview: { payout, note: null, reviewerId: viewer.userId },
+      },
+    );
+    const airtableData = await this.approval.buildApprovedProjectData(
+      submission,
+      payout.payableHours,
+      justificationPreview,
+    );
+    const fields = buildApprovedProjectFields(airtableData, {
+      screenshotUrl: airtableData.project.screenshotUrl,
+      approvedAt: new Date(),
+      screenshotFilename: 'screenshot.png',
+    });
+    const isAdmin = hasRole(viewer.roles, Role.Admin);
+    const airtablePreview: Tier2AirtableFieldResponse[] = Object.entries(
+      fields,
+    ).map(([field, raw]) => {
+      // Values are strings and numbers, plus the Screenshot attachment list.
+      const value = Array.isArray(raw)
+        ? raw.map((a: { url?: string }) => a.url ?? '').join(', ')
+        : typeof raw === 'string' || typeof raw === 'number'
+          ? String(raw)
+          : '';
+      const masked = !isAdmin && PRIVATE_AIRTABLE_FIELDS.has(field);
+      return {
+        field,
+        value: masked ? (value.trim() ? 'On file' : 'Missing') : value,
+        masked,
+      };
+    });
+
+    const names = await this.namesFor([submission.reviewedBy]);
+    const reviewerId = Number(submission.reviewedBy);
+    const reviewedByYou = this.reviewedBy(submission, viewer);
+    const trackedHours = submission.hackatimeHours;
+    const priorTrackedHours = prior?.hackatimeHours ?? null;
+
+    return {
+      submissionId: submission.submissionId,
+      projectId: submission.projectId,
+      projectTitle: project.projectTitle,
+      payout,
+      shipped: {
+        trackedHours,
+        priorTrackedHours,
+        newTrackedHours:
+          trackedHours == null
+            ? null
+            : roundHours(Math.max(0, trackedHours - (priorTrackedHours ?? 0))),
+      },
+      robert: {
+        projectId: project.joeProjectId,
+        trustScore: project.joeTrustScore,
+        justification: project.joeJustification,
+        creditedHours: project.joeCreditedHours,
+        deflateHours: project.joeDeflateHours,
+        reviewedAt: project.joeFraudReviewedAt,
+        outcomeStatus: project.joeOutcomeStatus,
+        outcomeReason: project.joeOutcomeReason,
+      },
+      reviewer: {
+        name: Number.isFinite(reviewerId)
+          ? (names.get(reviewerId) ?? `User ${reviewerId}`)
+          : null,
+        reviewedAt: submission.reviewedAt,
+        userFeedback: submission.hoursJustification,
+      },
+      justificationPreview,
+      airtablePreview,
+      warnings: this.warningsFor(project, payout),
+      reviewedByYou,
+      canApprove: !reviewedByYou || this.isSuperadmin(viewer),
+      canExceedCap: this.isSuperadmin(viewer),
+    };
+  }
+
+  /**
+   * Approve and pay. The hours default to the payable figure; anyone may pay
+   * less, only a superadmin more (with a note). Stamps tier 2 on the row, then
+   * re-runs the gates, which finalize the ship and fire the usual approval
+   * side effects (balance, Airtable, notifications, Robert outcome).
+   */
+  async approve(
+    submissionId: number,
+    viewer: Tier2Viewer,
+    dto: Tier2ApproveDto,
+  ): Promise<Tier2ResultResponse> {
+    const submission = await this.loadAwaiting(submissionId);
+    const isSuperadmin = this.isSuperadmin(viewer);
+    if (this.reviewedBy(submission, viewer) && !isSuperadmin) {
+      throw new ForbiddenException(
+        'You approved this ship at tier 1, so someone else has to do its tier 2.',
+      );
+    }
+
+    const payout = this.payoutOf(submission, await this.priorShip(submission));
+    const hours = roundHours(dto.approvedHours ?? payout.payableHours);
+    const note = dto.note?.trim() || null;
+    const problem = tier2HoursProblem(hours, payout, { isSuperadmin, note });
+    if (problem) throw new BadRequestException(problem);
+
+    const { count } = await this.prisma.submission.updateMany({
+      where: {
+        submissionId,
+        approvalStatus: 'pending',
+        reviewPassed: true,
+        tier2ReviewedAt: null,
+        // A reviewer edit since the page loaded changes the payout.
+        approvedHours: submission.approvedHours,
+      },
+      data: {
+        reviewerApprovedHours: payout.reviewerApprovedHours,
+        approvedHours: hours,
+        tier2ReviewedAt: new Date(),
+        tier2ReviewedById: viewer.userId,
+        tier2Note: note,
+      },
+    });
+    if (count === 0) {
+      throw new ConflictException(
+        'This ship changed while you were looking at it. Reload and check it again.',
+      );
+    }
+
+    // Written before finalizing: the justification reads the payout from it.
+    await this.prisma.submissionAuditLog.create({
+      data: {
+        submissionId,
+        adminId: viewer.userId,
+        action: AUDIT_ACTIONS.tier2Approve,
+        approvedHours: hours,
+        changes: {
+          payout,
+          approvedHours: hours,
+          aboveCap: hours > payout.payableHours + HOURS_EPSILON,
+          note,
+        } as unknown as Prisma.InputJsonValue,
+      },
+    });
+
+    await this.approval.finalizeIfReady(submissionId, viewer.userId);
+    return this.result(submissionId);
+  }
+
+  /**
+   * Reject at tier 2: a normal rejection the user hears about (and can reship
+   * after), with Robert told `rejected`. The tier 1 reviewer stays on record.
+   */
+  async reject(
+    submissionId: number,
+    viewer: Tier2Viewer,
+    dto: Tier2RejectDto,
+  ): Promise<Tier2ResultResponse> {
+    await this.loadAwaiting(submissionId);
+    const userFeedback = dto.userFeedback.trim();
+    if (!userFeedback) {
+      throw new BadRequestException('Tell the user why it was rejected');
+    }
+    const note = dto.note?.trim() || null;
+
+    const { count } = await this.prisma.submission.updateMany({
+      where: {
+        submissionId,
+        approvalStatus: 'pending',
+        reviewPassed: true,
+        tier2ReviewedAt: null,
+      },
+      data: {
+        reviewPassed: false,
+        hoursJustification: userFeedback,
+        pendingSendEmail: dto.sendEmail !== false,
+        tier2ReviewedAt: new Date(),
+        tier2ReviewedById: viewer.userId,
+        tier2Note: note,
+      },
+    });
+    if (count === 0) {
+      throw new ConflictException(
+        'This ship changed while you were looking at it. Reload and check it again.',
+      );
+    }
+
+    await this.prisma.submissionAuditLog.create({
+      data: {
+        submissionId,
+        adminId: viewer.userId,
+        action: AUDIT_ACTIONS.tier2Reject,
+        newStatus: 'rejected',
+        changes: { userFeedback, note },
+      },
+    });
+
+    await this.approval.finalizeIfReady(submissionId, viewer.userId);
+    return this.result(submissionId);
+  }
+
+  private async result(submissionId: number): Promise<Tier2ResultResponse> {
+    const after = await this.prisma.submission.findUniqueOrThrow({
+      where: { submissionId },
+      select: { approvalStatus: true, approvedHours: true },
+    });
+    return {
+      success: true,
+      submissionId,
+      approvalStatus: after.approvalStatus,
+      approvedHours: after.approvedHours,
+    };
+  }
+}

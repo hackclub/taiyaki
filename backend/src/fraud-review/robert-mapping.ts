@@ -17,6 +17,8 @@ export interface RobertProject {
   name: string;
   state: RobertState;
   trustScore: number | null;
+  /** Seconds Robert credited inside the project's window (its own Hackatime count). */
+  creditedSeconds?: number | null;
   review: {
     trustScore: number;
     note: string | null;
@@ -50,10 +52,19 @@ export interface FraudVerdict {
   passed: boolean;
   trustScore: number | null;
   justification: string | null;
+  /** Hours Robert credited for the ship's window, or null when it didn't say. */
+  creditedHours: number | null;
+  /** Hours the fraud reviewer asked to remove (`deflateHours`), or null. */
+  deflateHours: number | null;
 }
 
 /** Robert treats a trust score of 4 or below as a fraud rejection. */
 export const FRAUD_REJECT_MAX_SCORE = 4;
+/**
+ * The review field fraud reviewers fill in with hours to remove from Robert's
+ * credited time. Set up as a number field in the Robert event's settings.
+ */
+export const DEFLATE_HOURS_FIELD = 'deflateHours';
 export const MAX_HACKATIME_PROJECTS = 50;
 export const MAX_OUTCOME_REASON_LENGTH = 2000;
 
@@ -201,6 +212,36 @@ export function buildSubmitPayload(
   };
 }
 
+/** Hours from Robert's credited seconds, to 2 decimals; null when absent. */
+export function creditedHoursFrom(
+  creditedSeconds: number | null | undefined,
+): number | null {
+  if (
+    typeof creditedSeconds !== 'number' ||
+    !Number.isFinite(creditedSeconds)
+  ) {
+    return null;
+  }
+  return Math.round((Math.max(0, creditedSeconds) / 3600) * 100) / 100;
+}
+
+/**
+ * The fraud reviewer's `deflateHours` review field: a number, or a numeric
+ * string, of hours to remove. Anything else (missing, blank, negative, text)
+ * counts as no deduction.
+ */
+export function deflateHoursFrom(
+  fields: Record<string, unknown> | null | undefined,
+): number | null {
+  const raw = fields?.[DEFLATE_HOURS_FIELD];
+  let value: number;
+  if (typeof raw === 'number') value = raw;
+  else if (typeof raw === 'string' && raw.trim() !== '') value = Number(raw);
+  else return null;
+  if (!Number.isFinite(value) || value < 0) return null;
+  return Math.round(value * 100) / 100;
+}
+
 /**
  * Our fraud gate from a Robert project, or null while no fraud reviewer has
  * scored it. Scored above 4 (awaiting_outcome, then decided) passes;
@@ -217,6 +258,8 @@ export function verdictFrom(robertProject: RobertProject): FraudVerdict | null {
     passed,
     trustScore,
     justification: formatJustification(robertProject.review),
+    creditedHours: creditedHoursFrom(robertProject.creditedSeconds),
+    deflateHours: deflateHoursFrom(robertProject.review?.fields),
   };
 }
 

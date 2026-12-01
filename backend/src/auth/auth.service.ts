@@ -372,6 +372,7 @@ export class AuthService {
 
     const yswsExemptRoles: string[] = [
       Role.Reviewer,
+      Role.Tier2Reviewer,
       Role.Admin,
       Role.EventViewer,
       Role.Superadmin,
@@ -847,6 +848,8 @@ export class AuthService {
           joeFraudReviewedAt: _joeFraudReviewedAt,
           joeTrustScore: _joeTrustScore,
           joeJustification: _joeJustification,
+          joeCreditedHours: _joeCreditedHours,
+          joeDeflateHours: _joeDeflateHours,
           joeOutcomeStatus: _joeOutcomeStatus,
           joeOutcomeReason: _joeOutcomeReason,
           joeOutcomeRecordedAt: _joeOutcomeRecordedAt,
@@ -875,6 +878,10 @@ export class AuthService {
               claimHeartbeatAt: _ch,
               reviewedAt: _rat,
               reviewerPayoutId: _rpi,
+              reviewerApprovedHours: _rah,
+              tier2ReviewedAt: _t2a,
+              tier2ReviewedById: _t2b,
+              tier2Note: _t2n,
               ...safe
             } = s;
             const approvalStatus = s.silentReject

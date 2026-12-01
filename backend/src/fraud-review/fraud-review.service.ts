@@ -66,8 +66,9 @@ function describeError(error: unknown): string {
  * A Telescreen fraud reviewer scores it from 1 to 10: 4 or below is a final
  * fraud rejection (`rejected_fraud`), anything higher moves it to
  * `awaiting_outcome`. That score is our fraud gate (`Project.joeFraudPassed`;
- * the columns keep their Joe-era names), and the approval finalizes once it
- * passes. The poll then records the decision back in Robert as the outcome.
+ * the columns keep their Joe-era names). Once it passes, the ship waits on
+ * tier 2, which pays at most the hours Robert credited minus `deflateHours`.
+ * The poll then records the final decision back in Robert as the outcome.
  */
 @Injectable()
 export class FraudReviewService {
@@ -401,6 +402,8 @@ export class FraudReviewService {
         joeFraudPassed: true,
         joeTrustScore: true,
         joeJustification: true,
+        joeCreditedHours: true,
+        joeDeflateHours: true,
       },
     });
 
@@ -451,16 +454,22 @@ export class FraudReviewService {
       joeFraudPassed: boolean | null;
       joeTrustScore: number | null;
       joeJustification: string | null;
+      joeCreditedHours: number | null;
+      joeDeflateHours: number | null;
     },
     robertProject: RobertProject,
   ): Promise<boolean> {
     const verdict = verdictFrom(robertProject);
     if (!verdict) return false;
 
+    // Credited and deflate hours are compared too, so a fraud reviewer editing
+    // `deflateHours` while the ship waits on tier 2 reaches us on the next poll.
     const changed =
       project.joeFraudPassed !== verdict.passed ||
       project.joeTrustScore !== verdict.trustScore ||
-      project.joeJustification !== verdict.justification;
+      project.joeJustification !== verdict.justification ||
+      project.joeCreditedHours !== verdict.creditedHours ||
+      project.joeDeflateHours !== verdict.deflateHours;
 
     if (changed) {
       const outcome = robertProject.outcome;
@@ -473,6 +482,8 @@ export class FraudReviewService {
             : new Date(),
           joeTrustScore: verdict.trustScore,
           joeJustification: verdict.justification,
+          joeCreditedHours: verdict.creditedHours,
+          joeDeflateHours: verdict.deflateHours,
           ...(outcome
             ? {
                 joeOutcomeStatus: outcome.status,
@@ -500,6 +511,8 @@ export class FraudReviewService {
                 joeFraudPassed: verdict.passed,
                 joeTrustScore: verdict.trustScore,
                 joeJustification: verdict.justification,
+                joeCreditedHours: verdict.creditedHours,
+                joeDeflateHours: verdict.deflateHours,
                 robertState: robertProject.state,
                 joeProjectId: robertProject.id,
               },

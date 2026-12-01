@@ -1,21 +1,25 @@
-# Review gates — two gates, one reconciled outcome
+# Review gates — three gates, one reconciled outcome
 
-Project approval has two gates, run one after the other:
+Project approval has three gates, run one after the other:
 
 1. **Reviewer gate** (`Submission.reviewPassed`) — a human reviewer's decision, set by the reviewer dashboard. Comes first.
 2. **Fraud gate** (`Project.joeFraudPassed`) — the fraud reviewer's score in Robert (Telescreen's YSWS review desk, which replaced Joe; the `joe*` columns keep their old names), copied in by the fraud polling service. A ship is sent to Robert only once a reviewer approves it, so the fraud team never reviews projects that are rejected for quality anyway. See [Robert integration](#robert-integration) below.
+3. **Tier 2** (`Submission.tier2ReviewedAt`) — the last check before payout. A tier 2 reviewer looks over everything about to be paid and synced, and approves (paying at most what Robert verified) or rejects. Nothing pays out automatically. See [Tier 2](#tier-2--the-last-check-before-payout) below.
 
-A submission's final outcome (`Submission.approvalStatus`) stays `pending` until both gates have resolved. A reviewer rejection finalizes immediately (nothing goes to Robert); an approval waits for the fraud gate unless the project already has a fraud verdict to reuse. The reconciliation is owned by `SubmissionApprovalService.evaluateAndFinalize()`.
+A submission's final outcome (`Submission.approvalStatus`) stays `pending` until the gates have resolved. A reviewer rejection finalizes immediately (nothing goes to Robert); an approval waits for the fraud gate (unless the project already has a fraud verdict to reuse) and then for tier 2. The reconciliation is owned by `SubmissionApprovalService.evaluateAndFinalize()`.
 
 ## Truth table
 
-| `reviewPassed` | `joeFraudPassed` | `approvalStatus` | Side effects |
-|----------------|------------------|------------------|--------------|
-| null | any | pending | none |
-| any | null (fraud enabled) | pending | none |
-| true | true (or fraud disabled) | approved | Airtable sync, project data copy, Slack, conditional email |
-| true | false | rejected (**silent reject**) | none |
-| false | any | rejected | rejection Slack + conditional email |
+| `reviewPassed` | `joeFraudPassed` | `tier2ReviewedAt` | `approvalStatus` | Side effects |
+|----------------|------------------|-------------------|------------------|--------------|
+| null | any | — | pending | none |
+| any | null (fraud enabled) | — | pending | none |
+| true | true (or fraud disabled) | null | pending (**waits on tier 2**) | none |
+| true | true (or fraud disabled) | set | approved | Airtable sync, project data copy (balance), Slack, conditional email, Robert outcome |
+| true | false | any | rejected (**silent reject**) | none |
+| false | any | any | rejected | rejection Slack + conditional email |
+
+A tier 2 rejection sets `reviewPassed=false` (and `tier2ReviewedAt`), so it lands on the last row.
 
 `reviewPassed=null` with `joeFraudPassed=false` only happens when a project's earlier fraud failure carries over (see `preDeterminedFraud` below) or for ships sent to fraud review before it moved behind the reviewer.
 
@@ -24,6 +28,38 @@ The helper CAS's on `approvalStatus='pending'` inside a transaction, so concurre
 **Fraud-disabled fallback:** when `FraudReviewService.isEnabled()===false` (no `ROBERT_API_KEY`), the helper treats `joeFraudPassed===null` as `true`. Reviewer approvals finalize immediately.
 
 **Silent reject** is identified downstream by `approvalStatus='rejected' AND reviewPassed=true` — no dedicated column.
+
+## Tier 2 — the last check before payout
+
+Once the reviewer approved a ship and Robert passed it, the ship waits on tier 2. It stays `approvalStatus='pending'`, so users still see "verifying hours", reshipping stays blocked, the balance isn't credited and the Robert outcome isn't recorded yet.
+
+**Who:** the `tier2_reviewer` role (assigned on Manage Admins; it also counts as a reviewer, so it opens the review pages), admins and superadmins. Nobody can do tier 2 on a ship they approved at tier 1, except superadmins.
+
+**Where:** a teal "Tier 2" section in the review gallery (`GET /api/reviewer/tier2-queue`), and a "Tier 2" tab on the review page (`GET /api/reviewer/submissions/:id/tier2`) that opens first for those ships. The rest of the review page (readme, demo, lapses, hour breakdown, notes) stays there for spot checks. The tab shows:
+
+- the hours: tracked at ship (and since the last approved ship), reviewer-approved, Robert-credited, the fraud reviewer's `deflateHours`, already paid, the cap, what it pays, and what's held back;
+- Robert's score, note and any outcome someone recorded in Robert directly;
+- warnings, e.g. Robert's note mentions a deduction but `deflateHours` is empty, or Robert didn't report its hours;
+- the full justification and the Airtable Approved Projects record exactly as they'd be written. Tier 2 reviewers who aren't admins see email, birthday and address as "On file" / "Missing".
+
+**Approve** (`POST .../tier2/approve`): the hours default to the payable figure (below). Anyone may pay less; only a superadmin may pay more than Robert verified, and then only with a note. The note goes into the justification as "Tier 2 note". The service saves the tier 1 figure in `reviewerApprovedHours`, writes the final one to `approvedHours`, stamps `tier2ReviewedAt`/`tier2ReviewedById`/`tier2Note`, writes a `tier2_approve` audit entry with the payout breakdown, then re-runs `evaluateAndFinalize`, which finalizes and fires the usual approval side effects.
+
+**Reject** (`POST .../tier2/reject`): needs feedback for the user. It's a normal rejection: the user is told (email optional) and can reship, and Robert gets a `rejected` outcome. The tier 1 reviewer stays in `reviewedBy`; the audit log has a `tier2_reject` entry.
+
+### What a ship pays: only what Robert verified
+
+`backend/src/submission-approval/payout.ts`. Hours are cumulative per project, like `approvedHours`:
+
+```
+verifiedThisShip = max(0, robertCredited − deflateHours)
+cap              = priorPaid + verifiedThisShip      // priorPaid = last approved ship's approvedHours
+payable          = min(reviewerApproved, cap)
+heldBack         = reviewerApproved − payable        // not paid on this ship
+```
+
+Robert credits each ship only the time inside its window (last approved ship → this ship) and counts it with its own Hackatime query, which often comes out lower than ours. Held-back hours aren't lost: the next ship's cap starts from the lower figure actually paid, so they fit under it once Robert verifies enough new time. When Robert didn't report its hours (`creditedSeconds` missing, or fraud review off), there's no cap and tier 2 sees a warning.
+
+The justification explains each step (Robert's credit and deduction, held-back hours, a tier 2 change, the note) and adds "Final check (tier 2) by @/… on …". Later rebuilds read the payout from the ship's `tier2_approve` audit entry, because the project's `joe*` fields move on when it reships.
 
 ## Recording the reviewer verdict
 
@@ -64,17 +100,18 @@ Shipping itself never contacts Robert (`createSubmission` doesn't), and a review
 
 ## User-visible status mapping
 
-Silent rejects (`approvalStatus='rejected' AND reviewPassed=true`) are remapped to `approvalStatus='pending'` for end users via `ProjectsService.scopeSubmissionForUser()` and the `/me` endpoint in `auth.service.ts`. Users never see that their submission was fraud-failed after reviewer approval — the fraud team handles those off-service.
+Silent rejects (`approvalStatus='rejected' AND reviewPassed=true`) are remapped to `approvalStatus='pending'` for end users via `ProjectsService.scopeSubmissionForUser()` and the `/me` endpoint in `auth.service.ts`. Users never see that their submission was fraud-failed after reviewer approval — the fraud team handles those off-service. Ships waiting on tier 2 are plain `pending` with `verifyingHours=true`; the tier 2 columns (`reviewerApprovedHours`, `tier2*`) and Robert's hours (`joeCreditedHours`, `joeDeflateHours`) are stripped like the other internal fields.
 
 ## Reviewer UI
 
-`admin/src/routes/(app)/review/[projectId]/+page.svelte` exposes the fraud status (pending / passed / failed) + `joeTrustScore` to reviewers. Since reviewers go first, a fresh ship is always fraud-pending when they review it. `VerdictPanel` shows a blue note that approving sends the ship to Robert and the user hears back once it passes, and a red warning when approving with fraud already failed (will silent-reject).
+`admin/src/routes/(app)/review/[projectId]/+page.svelte` exposes the fraud status (pending / passed / failed) + `joeTrustScore` to reviewers. Since reviewers go first, a fresh ship is always fraud-pending when they review it. `VerdictPanel` shows a blue note that approving sends the ship to Robert and then to tier 2 before payout, and a red warning when approving with fraud already failed (will silent-reject). Ships waiting on tier 2 get the `Tier2Panel` tab (see above).
 
 ## Admin metrics
 
-Counts produced by `computeReviewProjects` in `admin.service.ts`:
+Counts produced by `computeReviewProjects` in `metrics.service.ts`:
 - `reviewQueue` — pending submissions the reviewer hasn't decided yet (`approvalStatus='pending' AND reviewPassed IS NULL`).
-- `awaitingFraud` — reviewer decided, state machine waiting on fraud (`approvalStatus='pending' AND reviewPassed IS NOT NULL`).
+- `awaitingFraud` — reviewer decided, fraud not passed yet (`approvalStatus='pending' AND reviewPassed IS NOT NULL AND joeFraudPassed IS NOT TRUE`).
+- `awaitingTier2` — reviewer and fraud passed, waiting on tier 2 (`approvalStatus='pending' AND reviewPassed AND joeFraudPassed AND tier2ReviewedAt IS NULL`).
 - `fraudTeamDeliberation` — silent rejects (`approvalStatus='rejected' AND reviewPassed=true`).
 - `fraudQueue`, `fraudChecked` — unchanged (project-level counts).
 
@@ -97,7 +134,18 @@ A refusal is written as `fraud_enqueue_failed` with Robert's message and retried
 
 **The verdict.** A fraud reviewer scores the project 1–10 in Telescreen. 4 or below is `rejected_fraud` (final) and sets `joeFraudPassed=false`; above 4 moves it to `awaiting_outcome` and sets `joeFraudPassed=true`. `joeTrustScore` is the score; `joeJustification` is the reviewer's note plus any review fields the event asks for (e.g. `deflateHours: 1.5`), which Taiyaki reviewers see. Robert's note can hold fraud intel, so turn on **Shared justification** in the event settings if Taiyaki reviewers aren't trusted with it.
 
-**The outcome.** `awaiting_outcome` waits on the organizer, which is us. Once the ship a Robert project was created for is finalized here, the poll records it there: approved → `approved` (the usual case, since only approved ships are sent); rejected by a reviewer (an admin changed the verdict while it waited on fraud) → `rejected` with the user feedback as the reason. This is written as `fraud_outcome_sent` and copied to `joeOutcomeStatus/Reason/RecordedAt`. Record decisions in Taiyaki, not in Robert's UI: Robert's outcome is final and Taiyaki doesn't read an outcome made there as a reviewer verdict.
+**The hours.** The poll also copies Robert's `creditedSeconds` (hours it credited for the ship's window) to `joeCreditedHours`, and the `deflateHours` review field (a number or numeric string ≥ 0; anything else counts as none) to `joeDeflateHours`. Both are re-checked on every poll while the ship is pending, so a fraud reviewer can correct `deflateHours` before tier 2. They're cleared with the other `joe*` fields on a fresh reship and on an admin fraud reset. Tier 2 pays at most `credited − deflate` on top of what was already paid.
+
+**The outcome.** `awaiting_outcome` waits on the organizer, which is us. Once the ship a Robert project was created for is finalized here (after tier 2), the poll records it there: approved → `approved`; rejected by a reviewer or at tier 2 → `rejected` with the user feedback as the reason. This is written as `fraud_outcome_sent` and copied to `joeOutcomeStatus/Reason/RecordedAt`. Record decisions in Taiyaki, not in Robert's UI: Robert's outcome is final and Taiyaki doesn't read an outcome made there as a reviewer verdict.
+
+### Instructions for Robert reviewers
+
+The Taiyaki event in Telescreen needs a **number** review field with the key `deflateHours`. Paste this to the fraud reviewers:
+
+> - Score the project as usual. 4 or below rejects it as fraud.
+> - If some of the time shouldn't count (idle time, AI typing, time outside the project), put the number of hours to remove in **deflateHours**. It's taken off the hours Robert credited for this ship. Leave it at 0 (or empty) if nothing should come off.
+> - Write the reason in the note, but put the number in deflateHours: Taiyaki only reads the number.
+> - Don't record an outcome in Robert. Taiyaki records it after its final check.
 
 **The poll** (every 5 minutes, and from the review gallery's Refresh Queue; overlapping calls share one run):
 

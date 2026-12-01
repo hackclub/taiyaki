@@ -1,5 +1,7 @@
 import {
   buildSubmitPayload,
+  creditedHoursFrom,
+  deflateHoursFrom,
   externalIdFor,
   formatJustification,
   outcomeFor,
@@ -143,15 +145,31 @@ describe('verdictFrom', () => {
     'passes a project scored above 4 (%s)',
     (state) => {
       expect(
-        verdictFrom(robertProject({ state, trustScore: 8, review })),
+        verdictFrom(
+          robertProject({
+            state,
+            trustScore: 8,
+            review,
+            creditedSeconds: 24226,
+          }),
+        ),
       ).toEqual({
         passed: true,
         trustScore: 8,
         justification:
           'Steady heartbeats, commits match.\n\ndeflateHours: 1.5\naiHeavy: no',
+        creditedHours: 6.73,
+        deflateHours: 1.5,
       });
     },
   );
+
+  it("has no credited hours when Robert doesn't send them", () => {
+    const verdict = verdictFrom(
+      robertProject({ state: 'decided', trustScore: 8, review }),
+    );
+    expect(verdict?.creditedHours).toBeNull();
+  });
 
   it('fails a fraud rejection', () => {
     const verdict = verdictFrom(
@@ -173,6 +191,39 @@ describe('verdictFrom', () => {
       }),
     );
     expect(verdict?.passed).toBe(false);
+  });
+});
+
+describe('creditedHoursFrom', () => {
+  it('turns seconds into hours to 2 decimals', () => {
+    expect(creditedHoursFrom(24226)).toBe(6.73);
+    expect(creditedHoursFrom(0)).toBe(0);
+  });
+
+  it.each([null, undefined, NaN])('is null for %s', (value) => {
+    expect(creditedHoursFrom(value)).toBeNull();
+  });
+});
+
+describe('deflateHoursFrom', () => {
+  it.each([
+    [{ deflateHours: 1.3 }, 1.3],
+    [{ deflateHours: '1.25' }, 1.25],
+    [{ deflateHours: ' 2 ' }, 2],
+    [{ deflateHours: 0 }, 0],
+  ])('reads %j as %s', (fields, hours) => {
+    expect(deflateHoursFrom(fields)).toBe(hours);
+  });
+
+  it.each([
+    ['no fields', null],
+    ['no deflateHours', { aiHeavy: true }],
+    ['a blank value', { deflateHours: '  ' }],
+    ['text', { deflateHours: 'about an hour' }],
+    ['a negative number', { deflateHours: -1 }],
+    ['a boolean', { deflateHours: true }],
+  ])('treats %s as no deduction', (_label, fields) => {
+    expect(deflateHoursFrom(fields)).toBeNull();
   });
 });
 

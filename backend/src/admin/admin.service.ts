@@ -2120,7 +2120,15 @@ export class AdminService {
     return this.prisma.user.findMany({
       where: {
         NOT: {
-          roles: { hasSome: ['admin', 'reviewer', 'event_viewer', 'superadmin'] },
+          roles: {
+            hasSome: [
+              'admin',
+              'reviewer',
+              'tier2_reviewer',
+              'event_viewer',
+              'superadmin',
+            ],
+          },
         },
         OR: [
           { email: { contains: searchTerm, mode: 'insensitive' } },
@@ -2144,7 +2152,15 @@ export class AdminService {
   async getElevatedUsers() {
     return this.prisma.user.findMany({
       where: {
-        roles: { hasSome: ['admin', 'reviewer', 'event_viewer', 'superadmin'] },
+        roles: {
+            hasSome: [
+              'admin',
+              'reviewer',
+              'tier2_reviewer',
+              'event_viewer',
+              'superadmin',
+            ],
+          },
       },
       select: {
         userId: true,
@@ -2173,6 +2189,7 @@ export class AdminService {
       'user',
       'admin',
       'reviewer',
+      'tier2_reviewer',
       'event_viewer',
       'faq_editor',
     ];
@@ -3743,6 +3760,8 @@ export class AdminService {
         joeFraudReviewedAt: true,
         joeTrustScore: true,
         joeJustification: true,
+        joeCreditedHours: true,
+        joeDeflateHours: true,
         joeOutcomeStatus: true,
         joeOutcomeReason: true,
         joeOutcomeRecordedAt: true,
@@ -3775,6 +3794,8 @@ export class AdminService {
       joeFraudReviewedAt: project.joeFraudReviewedAt,
       joeTrustScore: project.joeTrustScore,
       joeJustification: project.joeJustification,
+      joeCreditedHours: project.joeCreditedHours,
+      joeDeflateHours: project.joeDeflateHours,
       joeOutcomeStatus: project.joeOutcomeStatus,
       joeOutcomeReason: project.joeOutcomeReason,
       joeOutcomeRecordedAt: project.joeOutcomeRecordedAt,
@@ -3796,6 +3817,8 @@ export class AdminService {
           joeFraudReviewedAt: null,
           joeTrustScore: null,
           joeJustification: null,
+          joeCreditedHours: null,
+          joeDeflateHours: null,
           joeOutcomeStatus: null,
           joeOutcomeReason: null,
           joeOutcomeRecordedAt: null,

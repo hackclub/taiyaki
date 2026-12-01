@@ -22,6 +22,8 @@ import {
   ClaimSubmissionDto,
   PreviewSlackMessageDto,
   SendToAdminDto,
+  Tier2ApproveDto,
+  Tier2RejectDto,
 } from './dto/review-submission.dto';
 import {
   QueueItemResponse,
@@ -37,16 +39,23 @@ import {
   HackatimeProjectHours,
   ProjectHourBreakdownResponse,
   SendToAdminResultResponse,
+  Tier2DetailResponse,
+  Tier2QueueItemResponse,
+  Tier2ResultResponse,
 } from './dto/reviewer-response.dto';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../auth/enums/role.enum';
+import { Tier2Service } from './tier2.service';
 
 @Controller('api/reviewer')
 @UseGuards(RolesGuard)
 @Roles(Role.Reviewer, Role.Admin)
 export class ReviewerController {
-  constructor(private reviewerService: ReviewerService) {}
+  constructor(
+    private reviewerService: ReviewerService,
+    private tier2Service: Tier2Service,
+  ) {}
 
   /** Poll the fraud review platform and update pass/fail status for all pending projects */
   @Post('fraud-review/refresh')
@@ -204,6 +213,52 @@ export class ReviewerController {
     @Req() req: Request,
   ) {
     return this.reviewerService.returnToReviewerQueue(id, req.user.userId);
+  }
+
+  /**
+   * Tier 2 queue: ships a reviewer approved and Robert passed, waiting on the
+   * last check before they pay out. Tier 2 reviewers and admins only.
+   */
+  @Get('tier2-queue')
+  @Roles(Role.Tier2Reviewer, Role.Admin)
+  @ApiOkResponse({ type: [Tier2QueueItemResponse] })
+  async getTier2Queue(@Req() req: Request) {
+    return this.tier2Service.getQueue(req.user);
+  }
+
+  /** Everything tier 2 checks: hours, Robert's verdict, justification and Airtable previews. */
+  @Get('submissions/:id/tier2')
+  @Roles(Role.Tier2Reviewer, Role.Admin)
+  @ApiOkResponse({ type: Tier2DetailResponse })
+  async getTier2Detail(
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
+  ) {
+    return this.tier2Service.getDetail(id, req.user);
+  }
+
+  /** Approve at tier 2 and pay out (hours default to the Robert-verified figure). */
+  @Post('submissions/:id/tier2/approve')
+  @Roles(Role.Tier2Reviewer, Role.Admin)
+  @ApiOkResponse({ type: Tier2ResultResponse })
+  async approveTier2(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: Tier2ApproveDto,
+    @Req() req: Request,
+  ) {
+    return this.tier2Service.approve(id, req.user, dto);
+  }
+
+  /** Reject at tier 2: a normal rejection the user hears about. */
+  @Post('submissions/:id/tier2/reject')
+  @Roles(Role.Tier2Reviewer, Role.Admin)
+  @ApiOkResponse({ type: Tier2ResultResponse })
+  async rejectTier2(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: Tier2RejectDto,
+    @Req() req: Request,
+  ) {
+    return this.tier2Service.reject(id, req.user, dto);
   }
 
   /** Look up this project's codeUrl in the Manifest registry to see other YSWS submissions */
