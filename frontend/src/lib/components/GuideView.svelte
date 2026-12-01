@@ -29,7 +29,7 @@
 {:else}
 	<h1 data-text={guide.title}>{guide.title}</h1>
 	<div class="guide-body">
-		<Markdown source={guide.body} />
+		<Markdown source={guide.body} embeds />
 	</div>
 {/if}
 
@@ -44,5 +44,31 @@
 		max-width: 100%;
 		height: auto;
 		border-radius: 12px;
+	}
+
+	/* Google Slides and Figma links on their own line (see #lib/embeds.ts) */
+	.guide-body :global(.embed) {
+		margin: 0 0 1em;
+	}
+
+	.guide-body :global(.embed iframe) {
+		display: block;
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		border: 3px solid #ecd2a6;
+		border-radius: 12px;
+		background: #fff8ec;
+	}
+
+	/* designs are usually taller than a slide */
+	.guide-body :global(.embed-figma iframe) {
+		aspect-ratio: 4 / 3;
+	}
+
+	.guide-body :global(.embed-open) {
+		display: inline-block;
+		margin-top: 4px;
+		font-size: 0.8em;
+		color: #b06f2a;
 	}
 </style>
