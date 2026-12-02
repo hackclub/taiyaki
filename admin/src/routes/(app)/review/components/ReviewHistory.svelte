@@ -112,6 +112,24 @@
 						<span class="border-b border-dotted border-rv-dim cursor-default" title={formatDate(event.timestamp)}>{timeAgo(event.timestamp)}</span>
 					</span>
 				</div>
+			{:else if event.type === 'tier2_approved' || event.type === 'tier2_rejected'}
+				<div class="pb-2.5 last:pb-0">
+					<span
+						class="inline-block text-[10px] font-bold px-1.75 py-0.5 rounded mb-1 {event.type === 'tier2_approved' ? 'bg-teal-500/15 text-teal-600' : 'bg-rv-red-bg text-rv-red'}"
+					>
+						{event.type === 'tier2_approved' ? `✓ Tier 2 approved${event.approvedHours != null ? ` · ${event.approvedHours}h paid` : ''}` : '↻ Rejected at tier 2'}
+					</span>
+					{#if event.userFeedback}
+						<div class="text-[13px] leading-normal mt-1">{event.userFeedback}</div>
+					{/if}
+					{#if event.note}
+						<div class="text-[12px] leading-normal mt-1 whitespace-pre-line text-rv-dim">Note: {event.note}</div>
+					{/if}
+					<div class="text-[11px] text-rv-dim mt-1">
+						by @{event.reviewerName} &middot;
+						<span class="border-b border-dotted border-rv-dim cursor-default" title={formatDate(event.timestamp)}>{timeAgo(event.timestamp)}</span>
+					</div>
+				</div>
 			{/if}
 		{/each}
 	{/if}

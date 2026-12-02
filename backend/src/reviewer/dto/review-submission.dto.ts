@@ -133,3 +133,67 @@ export class ClaimSubmissionDto {
   @IsOptional()
   force?: boolean;
 }
+
+export class Tier2ApproveDto {
+  // Cumulative hours to pay. Omit to pay the computed payable figure (the
+  // reviewer's hours capped at what Robert verified). Only superadmins may go
+  // above it, with a note.
+  @ApiPropertyOptional({ minimum: 0 })
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  approvedHours?: number;
+
+  // Added to the justification (Airtable) as "Tier 2 note".
+  @ApiPropertyOptional({ maxLength: 2000 })
+  @IsString()
+  @MaxLength(2000)
+  @IsOptional()
+  note?: string;
+
+  // The justification as the tier 2 reviewer edited it; sent to Airtable
+  // instead of the generated one. Must keep the lines Hack Club requires
+  // (reviewer, Hackatime user ID, Hackatime projects). Omit to use the
+  // generated text.
+  @ApiPropertyOptional({ maxLength: 20000 })
+  @IsString()
+  @MaxLength(20000)
+  @IsOptional()
+  justification?: string;
+}
+
+export class Tier2PreviewDto {
+  // The hours and note the tier 2 reviewer has typed; the preview is built
+  // as if they approved with them.
+  @ApiPropertyOptional({ minimum: 0 })
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  approvedHours?: number;
+
+  @ApiPropertyOptional({ maxLength: 2000 })
+  @IsString()
+  @MaxLength(2000)
+  @IsOptional()
+  note?: string;
+}
+
+export class Tier2RejectDto {
+  // What the user is told (email / Slack DM), like a reviewer rejection.
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  userFeedback: string;
+
+  // Internal: kept on the submission and in the audit log.
+  @ApiPropertyOptional({ maxLength: 2000 })
+  @IsString()
+  @MaxLength(2000)
+  @IsOptional()
+  note?: string;
+
+  @ApiPropertyOptional({ description: 'Email the user (default true)' })
+  @IsBoolean()
+  @IsOptional()
+  sendEmail?: boolean;
+}

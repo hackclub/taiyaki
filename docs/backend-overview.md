@@ -43,7 +43,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 | | `HACKCLUB_AUTH_URL`, `HACKCLUB_OAUTH_SCOPES` | Optional. The Hack Club Auth server (default `https://auth.hackclub.com`) and the space-separated scopes to request. Previews set both for the staging instance. Setting the scopes replaces the default login list; the ship step's re-auth adds `birthdate address phone basic_info` on top either way (see `docs/auth-flow.md`). |
 | Hackatime | `HACKATIME_CLIENT_ID`, `HACKATIME_CLIENT_SECRET`, `HACKATIME_REDIRECT_URI`, `HACKATIME_API_KEY`, `HACKATIME_CUTOFF_DATE` | Linking Hackatime, counting hours, shipping. The cutoff falls back to Taiyaki's start, `2026-10-01T00:00:00Z`, everywhere; the admin review UI hard-codes the same date. |
 | Uploads | `HC_CDN_API_KEY` | Screenshot uploads (400 without it) |
-| Optional | `SLACK_*`, `LOOPS_*`, `YSWS_*` (Airtable), `JOE_*` (fraud), `MANIFEST_*`, `GITHUB_TOKENS`, `URL_CHECK_WORKER_*` (the `url-check/` service), `HALCEON_*`, `POSTHOG_*`, `DD_*` | Each integration quietly no-ops or warns when unset. Without `JOE_*` the fraud gate counts as passed. |
+| Optional | `SLACK_*`, `LOOPS_*`, `YSWS_*` (Airtable), `JOE_*` (fraud), `MANIFEST_*`, `GH_PROXY_API_KEY`, `LAPSE_API_TOKEN`, `URL_CHECK_WORKER_*` (the `url-check/` service), `HALCEON_*`, `POSTHOG_*`, `DD_*` | Each integration quietly no-ops or warns when unset. Without `JOE_*` the fraud gate counts as passed. |
 
 ## Auth
 
