@@ -20,13 +20,22 @@ import {
   type PayoutBreakdown,
 } from '../submission-approval/payout';
 import { buildApprovedProjectFields } from '../airtable/approved-project-fields';
+import {
+  REQUIRED_JUSTIFICATION_LINES,
+  missingJustificationLines,
+} from '../submission-approval/justification-format';
 import { isFraudReviewConfigured } from '../fraud-review/robert-config';
 import { Role } from '../auth/enums/role.enum';
 import { hasRole } from '../auth/roles.util';
-import { Tier2ApproveDto, Tier2RejectDto } from './dto/review-submission.dto';
+import {
+  Tier2ApproveDto,
+  Tier2PreviewDto,
+  Tier2RejectDto,
+} from './dto/review-submission.dto';
 import type {
   Tier2AirtableFieldResponse,
   Tier2DetailResponse,
+  Tier2PreviewResponse,
   Tier2QueueItemResponse,
   Tier2ResultResponse,
 } from './dto/reviewer-response.dto';
@@ -375,6 +384,7 @@ export class Tier2Service {
         userFeedback: submission.hoursJustification,
       },
       justificationPreview,
+      requiredJustificationLines: [...REQUIRED_JUSTIFICATION_LINES],
       airtablePreview,
       warnings: this.warningsFor(project, payout),
       reviewedByYou,
@@ -407,6 +417,7 @@ export class Tier2Service {
     const note = dto.note?.trim() || null;
     const problem = tier2HoursProblem(hours, payout, { isSuperadmin, note });
     if (problem) throw new BadRequestException(problem);
+    const justification = this.editedJustification(dto.justification);
 
     const { count } = await this.prisma.submission.updateMany({
       where: {
@@ -423,6 +434,7 @@ export class Tier2Service {
         tier2ReviewedAt: new Date(),
         tier2ReviewedById: viewer.userId,
         tier2Note: note,
+        tier2Justification: justification,
       },
     });
     if (count === 0) {
@@ -445,12 +457,59 @@ export class Tier2Service {
           note,
           // Snapshotted for the justification: joe* fields move on at reship.
           hackatime: await this.approval.hackatimeFor(submission),
+          // The text Airtable gets when the reviewer edited it (else generated).
+          justificationEdited: justification !== null,
+          ...(justification !== null ? { justification } : {}),
         } as unknown as Prisma.InputJsonValue,
       },
     });
 
     await this.approval.finalizeIfReady(submissionId, viewer.userId);
     return this.result(submissionId);
+  }
+
+  /**
+   * The justification as it would be generated for the hours and note the
+   * tier 2 reviewer has typed, so the editable text can follow them until the
+   * reviewer edits it by hand.
+   */
+  async preview(
+    submissionId: number,
+    viewer: Tier2Viewer,
+    dto: Tier2PreviewDto,
+  ): Promise<Tier2PreviewResponse> {
+    const submission = await this.loadAwaiting(submissionId);
+    const payout = this.payoutOf(submission, await this.priorShip(submission));
+    const justification = await this.approval.buildJustificationFor(
+      submission,
+      {
+        approvedHours: roundHours(dto.approvedHours ?? payout.payableHours),
+        tier2Preview: {
+          payout,
+          note: dto.note?.trim() || null,
+          reviewerId: viewer.userId,
+        },
+      },
+    );
+    return { justification };
+  }
+
+  /**
+   * A tier 2 reviewer's edited justification, trimmed, or null when they
+   * didn't send one. Refused when it drops a line Hack Club requires.
+   */
+  private editedJustification(text: string | undefined): string | null {
+    const trimmed = text?.trim();
+    if (!trimmed) return null;
+    const missing = missingJustificationLines(trimmed);
+    if (missing.length > 0) {
+      throw new BadRequestException(
+        `The justification needs these lines for Hack Club to pay out: ${missing
+          .map((line) => `"${line} …"`)
+          .join(', ')}`,
+      );
+    }
+    return trimmed;
   }
 
   /**

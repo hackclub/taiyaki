@@ -507,6 +507,14 @@ export class SubmissionApprovalService {
           dto.hoursJustification ?? submission.reviewerAnalysis ?? '',
         reviewerId,
       });
+      // The rebuilt text replaces a tier 2 edit, which no longer matches the
+      // changed hours or analysis.
+      if (submission.tier2Justification !== null) {
+        await this.prisma.submission.update({
+          where: { submissionId },
+          data: { tier2Justification: null },
+        });
+      }
     }
 
     const effective = {
@@ -604,7 +612,9 @@ export class SubmissionApprovalService {
 
     let airtableDeleted = false;
     if (newStatus === 'approved') {
-      const fullJustification = await this.buildJustificationFor(submission);
+      const fullJustification =
+        submission.tier2Justification ??
+        (await this.buildJustificationFor(submission));
       if (submission.airtableRecId) {
         await this.updateAirtableRecord(submission, {
           approvedHours: submission.approvedHours ?? undefined,
@@ -835,7 +845,10 @@ export class SubmissionApprovalService {
     // Rebuild the full justification from the persisted reviewer analysis +
     // current project / reviewer state. This defers to finalization time so
     // that fraud review and tier 2 info (both after the reviewer) is included.
-    const fullJustification = await this.buildJustificationFor(submission);
+    // A justification the tier 2 reviewer edited is sent as they wrote it.
+    const fullJustification =
+      submission.tier2Justification ??
+      (await this.buildJustificationFor(submission));
 
     await this.syncProjectData(submission, {
       approvalStatus: 'approved',

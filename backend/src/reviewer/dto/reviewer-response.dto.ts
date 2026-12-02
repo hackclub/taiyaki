@@ -1010,6 +1010,10 @@ export class Tier2DetailResponse {
   @ApiProperty()
   justificationPreview: string;
 
+  /** Lines an edited justification must keep (each with text after it). */
+  @ApiProperty({ type: [String] })
+  requiredJustificationLines: string[];
+
   /** The Airtable Approved Projects record, field by field. */
   @ApiProperty({ type: [Tier2AirtableFieldResponse] })
   airtablePreview: Tier2AirtableFieldResponse[];
@@ -1027,6 +1031,12 @@ export class Tier2DetailResponse {
   /** Superadmins may pay more than Robert verified, with a note. */
   @ApiProperty()
   canExceedCap: boolean;
+}
+
+export class Tier2PreviewResponse {
+  /** The justification generated for the given hours and note. */
+  @ApiProperty()
+  justification: string;
 }
 
 export class Tier2ResultResponse {
