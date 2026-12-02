@@ -249,6 +249,10 @@ Submission review queue and actions. Accessible to `reviewer` and `admin` roles.
 | DELETE | `/submissions/:id/claim` | Reviewer | Release the caller's claim |
 | POST | `/submissions/:id/send-to-admin` | Reviewer | Escalate to second review (the secondary admin-only queue) with a required note (`sentToAdmin*` fields on Submission). Escalated submissions leave the reviewer queue; plain reviewers can no longer submit a verdict on them |
 | DELETE | `/submissions/:id/send-to-admin` | Admin | Return a second-review submission to the regular reviewer queue |
+| GET | `/tier2-queue` | Tier 2 reviewer, Admin | Ships a reviewer approved and Robert passed, waiting on tier 2 (the last check before payout), longest-waiting first, each with its payout breakdown and warnings |
+| GET | `/submissions/:id/tier2` | Tier 2 reviewer, Admin | Tier 2 detail: hours (shipped, reviewer, Robert-credited, `deflateHours`, cap, payable, held back), Robert's verdict, and previews of the justification and Airtable record (email/birthday/address masked for non-admins) |
+| POST | `/submissions/:id/tier2/approve` | Tier 2 reviewer, Admin | Approve and pay. `approvedHours` defaults to the payable figure; lower is fine, higher only for superadmins with a `note`. Refused for the ship's own tier 1 reviewer (superadmins excepted) |
+| POST | `/submissions/:id/tier2/reject` | Tier 2 reviewer, Admin | Reject with `userFeedback` (sent to the user, `sendEmail` default true): a normal rejection, Robert told `rejected` |
 | GET | `/projects/:id/notes` | Reviewer | Get shared reviewer note on project |
 | PUT | `/projects/:id/notes` | Reviewer | Save reviewer note on project |
 | GET | `/users/:id/notes` | Reviewer | Get shared reviewer note on user |
@@ -672,9 +676,9 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | Model | Key Fields | Purpose |
 |-------|------------|---------|
 | **User** | hcaId, email, firstName, lastName, birthday, address fields, role, onboardComplete, hackatimeAccount, hackatimeAccessToken, rafflePos, airtableRecId, isFraud, isSus, banned, bannedReason, bannedAt, reviewerPayoutsEnabled, reviewerBoostedRateEnabled | Student profiles |
-| **Project** | userId, projectTitle, projectType, description, approvedHours, nowHackatimeHours, nowHackatimeProjects[], URLs, isLocked, joeFraudPassed, joeTrustScore (+ other joe\*) | Student projects |
+| **Project** | userId, projectTitle, projectType, description, approvedHours, nowHackatimeHours, nowHackatimeProjects[], URLs, isLocked, joeFraudPassed, joeTrustScore, joeCreditedHours / joeDeflateHours (Robert's verified hours and the fraud reviewer's `deflateHours`, which cap tier 2's payout), joeHackatimeRanges (per Hackatime project, the dates Robert credited time, for the Airtable justification) (+ other joe\*) | Student projects |
 | **Devlog** | projectId, userId, content (markdown), imageUrls[], videoUrl, mediaUrl (legacy, read-only), hackatimeHours (snapshot at posting), deletedAt | Owner's progress posts on a project |
-| **Submission** | projectId, approvalStatus (reconciled final outcome), reviewPassed (reviewer gate), approvedHours, hackatimeHours, hoursJustification, reviewerAnalysis, pendingSendEmail, reviewedBy, reviewedAt, finalizedAt, airtableRecId, reviewerPayoutId (null = review not yet paid), sentToAdminAt/ById/Note (reviewer escalation to the admin queue — never exposed to users) | Per-project submissions |
+| **Submission** | projectId, approvalStatus (reconciled final outcome), reviewPassed (reviewer gate), approvedHours, hackatimeHours, hoursJustification, reviewerAnalysis, pendingSendEmail, reviewedBy, reviewedAt, finalizedAt, airtableRecId, reviewerPayoutId (null = review not yet paid), sentToAdminAt/ById/Note (reviewer escalation to the admin queue — never exposed to users), reviewerApprovedHours + tier2ReviewedAt/ById/Note (tier 2, the last check before payout — see `docs/review-gates.md`; never exposed to users) | Per-project submissions |
 | **SubmissionAuditLog** | submissionId, adminId, action, newStatus, approvedHours, changes (JSON) | Review audit trail |
 | **ReviewerPayout** | reviewerUserId, hours, reviewsCountedBefore/After (split at the July 13 2026 rate cutoff), boostedRateApplied, transactionId (unique, the AdminAdjustment credit), createdByUserId | Audit trail linking a reviewer payout transaction to the exact reviews it paid (via Submission.reviewerPayoutId) |
 | **ReviewerNote** | projectId or userId, content | Shared reviewer notes |
@@ -709,7 +713,7 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 
 ### Enums
 
-- **Role**: `user`, `admin`, `reviewer`
+- **Role** (strings on `User.roles`): `user`, `admin`, `reviewer`, `tier2_reviewer` (tier 2 before payout; also counts as a reviewer), `event_viewer`, `faq_editor`, `superadmin`
 - **ProjectType**: `windows_playable`, `mac_playable`, `linux_playable`, `web_playable`, `cross_platform_playable`, `hardware`
 - **ApprovalStatus**: `pending`, `approved`, `rejected`
 

@@ -45,11 +45,12 @@ Users can only see **their own data**. All project/submission endpoints check `u
 | Devlogs (incl. `hackatimeHours` snapshot) | Yes | Owner-only list/post/delete; soft-deleted rows are hidden |
 | Project `hoursJustification` | **No** | Stripped via `excludeAdminFields()` |
 | Submission `hoursJustification` (reviewer feedback) | Only once finalized | Reviewers save feedback drafts here before issuing a verdict. `scopeSubmissionForUser()` nulls it while the user-visible `approvalStatus` is `pending` (which includes silent-rejects), so users only see feedback on approved or rejected submissions. |
-| Fraud review fields (`joeFraudPassed`, `joeTrustScore`, `joeJustification`, etc.) | **No** | Stripped via `excludeAdminFields()` |
+| Fraud review fields (`joeFraudPassed`, `joeTrustScore`, `joeJustification`, `joeCreditedHours`, `joeDeflateHours`, `joeHackatimeRanges`, etc.) | **No** | Stripped via `excludeAdminFields()` |
 | `adminComment` on project | **No** | Never included |
 | Submission `reviewPassed` | **No** | Reviewer gate — stripped via `scopeSubmissionForUser()` |
 | Submission `finalizedAt`, `pendingSendEmail`, `reviewedBy`, `airtableRecId`, `reviewerAnalysis` | **No** | Stripped via `scopeSubmissionForUser()` |
 | Submission `sentToAdminAt`, `sentToAdminById`, `sentToAdminNote` | **No** | Admin-queue escalation is internal — users must not learn their submission was flagged for an admin look. Stripped via `scopeSubmissionForUser()` |
+| Submission `reviewerApprovedHours`, `tier2ReviewedAt`, `tier2ReviewedById`, `tier2Note` | **No** | Tier 2 (the last check before payout) is internal. A ship waiting on it is plain `pending` with `verifyingHours`. Stripped via `scopeSubmissionForUser()` and `/me` |
 | Submission `claimedById`, `claimedAt`, `claimHeartbeatAt`, `reviewedAt`, `reviewerPayoutId` | **No** | Which reviewer has it open (live) and payout bookkeeping — same reason as `reviewedBy`. Stripped via `scopeSubmissionForUser()` |
 | Admin adjustment descriptions | **No** | Stored as `Admin adjustment by user #<id>: <reason>`; `GET /api/shop/auth/transactions` swaps it for a neutral label. Reviewer payout rows keep theirs |
 | Silent-reject state (reviewer approved + fraud failed) | **No** | Remapped to `approvalStatus='pending'` for users via `scopeSubmissionForUser()`. `GET /api/projects/auth/:id/ship-check` and submit both report it as the plain `pending` issue ("You have a pending submission."), and a project with `joeFraudPassed === false` gets no issue at all, so neither can be used to probe fraud state |
@@ -64,6 +65,8 @@ The legacy `Project.isFraud` admin flag has been removed. Fraud state is driven 
 ## Reviewers
 
 Reviewers see submission and project data for the review queue, but **user PII is stripped**. They cannot see other users' email, address, or raw birthday.
+
+Tier 2 reviewers (`tier2_reviewer`) are reviewers too. The tier 2 page previews the Airtable record a ship would get; for anyone who isn't an admin its email, birthday and address fields show only "On file" or "Missing" (`Tier2Service.getDetail`).
 
 ### What reviewers see about submission authors
 

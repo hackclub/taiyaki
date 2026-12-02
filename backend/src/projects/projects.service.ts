@@ -77,6 +77,9 @@ export class ProjectsService {
     | 'joeFraudReviewedAt'
     | 'joeTrustScore'
     | 'joeJustification'
+    | 'joeCreditedHours'
+    | 'joeDeflateHours'
+    | 'joeHackatimeRanges'
     | 'joeOutcomeStatus'
     | 'joeOutcomeReason'
     | 'joeOutcomeRecordedAt'
@@ -89,6 +92,9 @@ export class ProjectsService {
       joeFraudReviewedAt,
       joeTrustScore,
       joeJustification,
+      joeCreditedHours,
+      joeDeflateHours,
+      joeHackatimeRanges,
       joeOutcomeStatus,
       joeOutcomeReason,
       joeOutcomeRecordedAt,
@@ -129,6 +135,10 @@ export class ProjectsService {
     | 'claimHeartbeatAt'
     | 'reviewedAt'
     | 'reviewerPayoutId'
+    | 'reviewerApprovedHours'
+    | 'tier2ReviewedAt'
+    | 'tier2ReviewedById'
+    | 'tier2Note'
   > & { verifyingHours: boolean } {
     const {
       reviewPassed: _rp,
@@ -152,6 +162,11 @@ export class ProjectsService {
       claimHeartbeatAt: _ch,
       reviewedAt: _rat,
       reviewerPayoutId: _rpi,
+      // Tier 2 (the check before payout) is internal too.
+      reviewerApprovedHours: _rah,
+      tier2ReviewedAt: _t2a,
+      tier2ReviewedById: _t2b,
+      tier2Note: _t2n,
       ...rest
     } = submission as any;
     const approvalStatus = submission.silentReject
@@ -535,6 +550,9 @@ export class ProjectsService {
         joeFraudReviewedAt: null,
         joeTrustScore: null,
         joeJustification: null,
+        joeCreditedHours: null,
+        joeDeflateHours: null,
+        joeHackatimeRanges: Prisma.DbNull,
         joeOutcomeStatus: null,
         joeOutcomeReason: null,
         joeOutcomeRecordedAt: null,

@@ -17,6 +17,11 @@ export const AUDIT_ACTIONS = {
   returnToQueue: 'return_to_queue',
   permReject: 'perm_reject',
   permRejectCleared: 'perm_reject_cleared',
+  // Tier 2, the last check before payout, approved the ship (changes: the
+  // payout breakdown, the approved hours and the note) or rejected it
+  // (changes: { userFeedback, note }).
+  tier2Approve: 'tier2_approve',
+  tier2Reject: 'tier2_reject',
   // Superadmin-only out-of-band status flip on an already-finalized submission
   // (approved↔rejected). Bypasses the two-gate state machine entirely.
   superadminOverride: 'superadmin_override',

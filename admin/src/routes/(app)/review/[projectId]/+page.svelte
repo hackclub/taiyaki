@@ -16,6 +16,7 @@
 	import ProjectHourBreakdown from '../components/ProjectHourBreakdown.svelte';
 	import LapsePanel from '../components/LapsePanel.svelte';
 	import VerdictPanel from '../components/VerdictPanel.svelte';
+	import Tier2Panel from '../components/Tier2Panel.svelte';
 	import GitHubPanel from '../components/GitHubPanel.svelte';
 	import ReviewChecklist from '../components/ReviewChecklist.svelte';
 	import ManifestLookup from '../components/ManifestLookup.svelte';
@@ -23,7 +24,7 @@
 	import { createClaimManager } from '../claimManager';
 	import { api, type components } from '#lib/api/index.ts';
 	import { ensureUser } from '#lib/auth.ts';
-	import { hasRole } from '#lib/roles.ts';
+	import { canTier2, hasRole } from '#lib/roles.ts';
 	import { getQueue, getPastReviews, getFraudRejected, invalidateReviewData } from '#lib/reviewCache.ts';
 	import { get } from 'svelte/store';
 	import { afterVerdict } from '#lib/reviewSettingsStore.ts';
@@ -215,15 +216,45 @@
 	let readOnlyMode = $state(false);
 	let readOnlyClaim = $state<ClaimInfo | null>(null);
 
+	// Tier 2 (the last check before payout): shown to tier 2 reviewers and
+	// admins while the ship waits on it, and opened first.
+	let showTier2 = $derived(canTier2(me?.roles) && !!currentSubmission?.tier2?.awaiting);
+
 	// Center tabs
-	const centerTabs: Tab[] = [
+	let centerTabs = $derived<Tab[]>([
 		{ id: 'readme', label: 'Readme' },
 		{ id: 'demo', label: 'Demo' },
 		{ id: 'card', label: 'Project Card' },
 		{ id: 'lapses', label: 'Timelapses' },
 		{ id: 'verdict', label: 'Verdict' },
-	];
+		...(showTier2 ? [{ id: 'tier2', label: 'Tier 2' }] : []),
+	]);
 	let activeTab = $state('readme');
+	let tier2OpenedFor = $state<number | null>(null);
+	$effect(() => {
+		const id = currentSubmission?.submissionId ?? null;
+		if (showTier2 && id !== null && tier2OpenedFor !== id) {
+			tier2OpenedFor = id;
+			activeTab = 'tier2';
+		}
+	});
+
+	function handleTier2Decided(approvalStatus: 'pending' | 'approved' | 'rejected') {
+		invalidateReviewData();
+		skipLeavePrompt = true;
+		if (currentSubmission?.tier2) {
+			currentSubmission = {
+				...currentSubmission,
+				approvalStatus,
+				tier2: { ...currentSubmission.tier2, awaiting: false },
+			};
+		}
+		if (get(afterVerdict) === 'gallery') {
+			goBack();
+			return;
+		}
+		activeTab = 'card';
+	}
 
 	// Fraud projects (silentReject=true OR Joe-flagged with joeFraudPassed=false)
 	// render a dedicated full-page state instead of the review UI — no point
@@ -959,6 +990,14 @@
 								onReviewComplete={handleReviewComplete}
 							/>
 						</div>
+						{#if showTier2}
+							<div class="absolute inset-0" class:hidden={activeTab !== 'tier2'}>
+								<Tier2Panel
+									submissionId={currentSubmission.submissionId}
+									onDecided={handleTier2Decided}
+								/>
+							</div>
+						{/if}
 					{/if}
 				</div>
 			</div>

@@ -26,8 +26,8 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `projects/` — Project CRUD, submission creation, Hackatime project linking
 - `devlogs/` — Owner-posted progress updates on a project (timeline), plus a public read-only list
 - `explore/` — Paginated feeds of everyone's shipped projects and their devlogs for the dashboard's explore window (public fields only), plus reactions and comments on devlogs
-- `reviewer/` — Review queue, approve/reject flow, notes, checklist (PII-scoped)
-- `fraud-review/` — The fraud gate: sends each ship to Robert (Telescreen's YSWS review desk, Joe's successor; on when `ROBERT_API_KEY` is set) once a reviewer approves it, polls every 5 min for fraud verdicts, and records our final decisions there as outcomes (see `docs/review-gates.md`)
+- `reviewer/` — Review queue, approve/reject flow, notes, checklist (PII-scoped), and tier 2 (`tier2.service.ts`): the last check before payout, where a `tier2_reviewer` or admin approves a ship that Robert passed, paying at most what Robert verified
+- `fraud-review/` — The fraud gate: sends each ship to Robert (Telescreen's YSWS review desk, Joe's successor; on when `ROBERT_API_KEY` is set) once a reviewer approves it, polls every 5 min for fraud verdicts and the hours Robert credited (minus the fraud reviewer's `deflateHours`), and records our final decisions there as outcomes (see `docs/review-gates.md`)
 - `admin/` — Metrics, user/project management, fraud flags, settings, Slack lookup
 - `shop/` — Shops, items, variants, purchases, transaction fulfillment
 - `gift-codes/` — Gift code generation, email distribution, claiming

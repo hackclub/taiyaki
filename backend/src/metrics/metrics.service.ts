@@ -562,6 +562,7 @@ export class MetricsService {
       fraudQueue,
       reviewQueue,
       awaitingFraud,
+      awaitingTier2,
       fraudTeamDeliberation,
       reviewed,
       approved,
@@ -589,11 +590,26 @@ export class MetricsService {
       this.prisma.submission.count({
         where: { ...subCreated, approvalStatus: 'pending', reviewPassed: null },
       }),
+      // Reviewer decided, fraud hasn't passed yet (null; a fail finalizes).
       this.prisma.submission.count({
         where: {
           ...subCreated,
           approvalStatus: 'pending',
           reviewPassed: { not: null },
+          OR: [
+            { project: { joeFraudPassed: null } },
+            { project: { joeFraudPassed: false } },
+          ],
+        },
+      }),
+      // Reviewer and fraud passed, waiting on the tier 2 check before payout.
+      this.prisma.submission.count({
+        where: {
+          ...subCreated,
+          approvalStatus: 'pending',
+          reviewPassed: true,
+          tier2ReviewedAt: null,
+          project: { joeFraudPassed: true },
         },
       }),
       this.prisma.submission.count({
@@ -646,6 +662,7 @@ export class MetricsService {
       fraudQueue,
       reviewQueue,
       awaitingFraud,
+      awaitingTier2,
       fraudTeamDeliberation,
       reviewed,
       approved,
