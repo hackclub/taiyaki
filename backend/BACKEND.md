@@ -38,7 +38,6 @@ backend/src/
 ├── slack/                       # Slack bot integration
 ├── airtable/                    # Airtable record sync
 ├── github/                      # GitHub repo info & README fetching
-├── lapse/                       # Lapse timelapse lookups for reviewers
 ├── uploads/                     # Image + video upload to CDN
 ├── ship-goal/                   # The dashboard's community ship challenge tracker
 └── health/                      # Health check endpoint
@@ -453,24 +452,6 @@ GitHub repository information and README fetching. Accessible to `reviewer` and 
 - **Commit fetching:** Lists every commit on the default branch; the newest 100 get additions/deletions stats (one request each, in batches of 8). Older commits show without stats.
 - **README resolution:** Asks GitHub's `/repos/{owner}/{repo}/readme` endpoint (default branch, any filename), then falls back to `raw.githubusercontent.com` across `main`/`master` and `README.md`/`readme.md`/`Readme.md`.
 - Without `GH_PROXY_API_KEY`, calls go straight to api.github.com unauthenticated (60 req/hr) — fine for local dev only.
-
----
-
-### Lapse (`/api/lapse`)
-
-Timelapse recordings from [Lapse](https://api.lapse.hackclub.com) for the review dashboard. Accessible to `reviewer` and `admin` roles.
-
-**Endpoints:**
-
-| Method | Route | Auth | Description |
-|--------|-------|------|-------------|
-| GET | `/projects/:id` | Reviewer | Timelapses the submitter published against the project's linked Hackatime projects |
-
-**Key implementation details:**
-- Resolves the submitter's Lapse account via `GET /user/query?hackatimeId=` using `User.hackatimeAccount`, then fetches `GET /timelapse/findByUser` and keeps timelapses whose `private.hackatimeProject` matches one of `Project.nowHackatimeProjects`. Unmatched timelapses are returned only as a count (`otherTimelapseCount`).
-- Lapse API v2 serves all routes under `https://api.lapse.hackclub.com/api` (per the `servers` entry in its `/openapi.json`) — calls against the bare host 404.
-- Authenticates with `LAPSE_API_TOKEN` (bearer). The token needs Lapse admin permissions — the `private.hackatimeProject` field used for matching is only visible to admins (or the timelapse owner).
-- Returns `{ lapseUser: null, timelapses: [] }` when the user has no Hackatime account or no Lapse account; returns an `error` string (never throws) on Lapse API failures so the review page degrades gracefully.
 
 ---
 
