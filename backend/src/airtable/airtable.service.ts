@@ -2,6 +2,12 @@ import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { resolveAttachmentUrl } from './resolve-cdn-url';
 import {
+  ADMIN_LINK_FIELD,
+  JUSTIFICATION_FIELD,
+  buildApprovedProjectFields,
+  type ApprovedProjectData,
+} from './approved-project-fields';
+import {
   AUDIT_ACTIONS,
   SYSTEM_ACTOR_ID,
 } from '../submission-approval/audit-actions';
@@ -698,31 +704,9 @@ export class AirtableService {
     return { updated, skipped, failed };
   }
 
-  async createApprovedProject(data: {
-    user: {
-      firstName: string;
-      lastName: string;
-      email: string;
-      birthday: Date;
-      addressLine1: string;
-      addressLine2?: string;
-      city: string;
-      state: string;
-      country: string;
-      zipCode: string;
-    };
-    project: {
-      playableUrl: string;
-      repoUrl: string;
-      screenshotUrl: string;
-      approvedHours: number;
-      hoursJustification: string;
-      description?: string;
-      projectType?: string;
-      reviewedByName?: string;
-      adminProjectLink?: string;
-    };
-  }): Promise<{ recordId: string }> {
+  async createApprovedProject(
+    data: ApprovedProjectData,
+  ): Promise<{ recordId: string }> {
     if (!this.AIRTABLE_API_KEY) {
       throw new HttpException(
         'Airtable API key not configured',
@@ -731,81 +715,6 @@ export class AirtableService {
     }
 
     try {
-      const extractGithubUsername = (repoUrl: string): string => {
-        if (!repoUrl) {
-          console.log('GitHub username extraction: repoUrl is empty or null');
-          return '';
-        }
-
-        const trimmedUrl = repoUrl.trim();
-        if (!trimmedUrl) {
-          console.log(
-            'GitHub username extraction: repoUrl is empty after trim',
-          );
-          return '';
-        }
-
-        try {
-          const url = new URL(trimmedUrl);
-          console.log('GitHub username extraction: parsed URL', {
-            hostname: url.hostname,
-            pathname: url.pathname,
-          });
-
-          if (
-            url.hostname !== 'github.com' &&
-            !url.hostname.endsWith('.github.com')
-          ) {
-            console.log(
-              'GitHub username extraction: not a GitHub URL',
-              url.hostname,
-            );
-            return '';
-          }
-
-          const pathParts = url.pathname.split('/').filter(Boolean);
-          console.log('GitHub username extraction: pathParts', pathParts);
-
-          if (pathParts.length === 0) {
-            console.log('GitHub username extraction: no path parts');
-            return '';
-          }
-
-          const username = pathParts[0];
-          console.log(
-            'GitHub username extraction: extracted username',
-            username,
-          );
-          return username;
-        } catch (error) {
-          console.error(
-            'GitHub username extraction error:',
-            error,
-            'for URL:',
-            trimmedUrl,
-          );
-          return '';
-        }
-      };
-
-      console.log(
-        'Extracting GitHub username from repoUrl:',
-        data.project.repoUrl,
-      );
-      console.log(
-        'Available URLs - playableUrl:',
-        data.project.playableUrl,
-        'repoUrl:',
-        data.project.repoUrl,
-      );
-      const githubUsername = extractGithubUsername(data.project.repoUrl);
-      console.log(
-        'Final GitHub username:',
-        githubUsername,
-        'from repoUrl:',
-        data.project.repoUrl,
-      );
-
       // Airtable's attachment downloader can't follow cdn.hackclub.com's 302
       // when the Location contains unencoded chars; pre-resolve so we hand it
       // the final user-cdn URL.
@@ -813,49 +722,11 @@ export class AirtableService {
         data.project.screenshotUrl,
       );
 
-      const fields: any = {
-        'First Name': data.user.firstName,
-        'Last Name': data.user.lastName,
-        Email: data.user.email,
-        Birthday: data.user.birthday.toISOString().split('T')[0],
-        'Address (Line 1)': data.user.addressLine1,
-        'Address (Line 2)': data.user.addressLine2 || '',
-        City: data.user.city,
-        'State / Province': data.user.state,
-        Country: data.user.country,
-        'ZIP / Postal Code': data.user.zipCode,
-        'Playable URL': data.project.playableUrl,
-        'Code URL': data.project.repoUrl,
-        Screenshot: [
-          {
-            url: screenshotUrl,
-            filename: `screenshot-${Date.now()}.png`,
-          },
-        ],
-        'Optional - Override Hours Spent': data.project.approvedHours,
-        [AirtableService.JUSTIFICATION_FIELD]: data.project.hoursJustification,
-        'Approved At': new Date().toISOString().split('T')[0],
-      };
-
-      if (githubUsername) {
-        fields['GitHub Username'] = githubUsername;
-      }
-
-      if (data.project.description) {
-        fields['Description'] = data.project.description;
-      }
-
-      if (data.project.projectType) {
-        fields['Project Type'] = data.project.projectType;
-      }
-
-      if (data.project.reviewedByName) {
-        fields['Reviewed By'] = data.project.reviewedByName;
-      }
-
-      if (data.project.adminProjectLink) {
-        fields[AirtableService.ADMIN_LINK_FIELD] = data.project.adminProjectLink;
-      }
+      const fields = buildApprovedProjectFields(data, {
+        screenshotUrl,
+        approvedAt: new Date(),
+        screenshotFilename: `screenshot-${Date.now()}.png`,
+      });
 
       if (!this.AIRTABLE_API_KEY) {
         throw new HttpException(
@@ -1047,12 +918,11 @@ export class AirtableService {
 
   // Field name for the justification cell, shared by the write and reverse-read
   // paths so they can't drift.
-  static readonly JUSTIFICATION_FIELD =
-    'Optional - Override Hours Spent Justification';
+  static readonly JUSTIFICATION_FIELD = JUSTIFICATION_FIELD;
 
   // URL field linking the Airtable row back to the project in the admin app
   // (same URL as the "Project:" line in the justification footer).
-  static readonly ADMIN_LINK_FIELD = 'Admin Project Link';
+  static readonly ADMIN_LINK_FIELD = ADMIN_LINK_FIELD;
 
   /**
    * Read every Approved Projects record's justification cell, keyed by record

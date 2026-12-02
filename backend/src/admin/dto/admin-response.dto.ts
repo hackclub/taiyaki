@@ -1286,6 +1286,10 @@ class StatsReviewProjects {
   @ApiProperty()
   awaitingFraud: number;
 
+  /** Reviewer and fraud passed; waiting on the tier 2 check before payout. */
+  @ApiProperty()
+  awaitingTier2: number;
+
   @ApiProperty()
   fraudTeamDeliberation: number;
 

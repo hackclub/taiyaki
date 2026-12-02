@@ -144,6 +144,14 @@ model Project {
   joeFraudReviewedAt   DateTime?    @map("joe_fraud_reviewed_at")
   joeTrustScore        Float?       @map("joe_trust_score")
   joeJustification     String?      @map("joe_justification") @db.Text
+  // Hours Robert credited for the ship it reviewed (its window: last approved
+  // ship → this ship) and the hours its fraud reviewer asked to remove
+  // (the `deflateHours` review field). Together they cap what tier 2 can pay.
+  joeCreditedHours     Float?       @map("joe_credited_hours")
+  joeDeflateHours      Float?       @map("joe_deflate_hours")
+  // Per Hackatime project, the first and last credited heartbeat Robert saw
+  // in that window: [{ name, start, end }] (ISO). Goes into the justification.
+  joeHackatimeRanges   Json?        @map("joe_hackatime_ranges")
   joeOutcomeStatus     String?      @map("joe_outcome_status")
   joeOutcomeReason     String?      @map("joe_outcome_reason") @db.Text
   joeOutcomeRecordedAt DateTime?    @map("joe_outcome_recorded_at")
@@ -267,6 +275,14 @@ model Submission {
   sentToAdminAt      DateTime?            @map("sent_to_admin_at")
   sentToAdminById    Int?                 @map("sent_to_admin_by_id")
   sentToAdminNote    String?              @map("sent_to_admin_note") @db.Text
+  // Tier 2 review: the last check before payout, after the reviewer approved
+  // and Robert passed the ship. reviewerApprovedHours keeps the tier 1 figure;
+  // approvedHours becomes what tier 2 approved (never more than Robert
+  // verified, except by a superadmin with a note).
+  reviewerApprovedHours Float?          @map("reviewer_approved_hours")
+  tier2ReviewedAt    DateTime?            @map("tier2_reviewed_at")
+  tier2ReviewedById  Int?                 @map("tier2_reviewed_by_id")
+  tier2Note          String?              @map("tier2_note") @db.Text
   // When approvalStatus transitioned from pending to approved/rejected.
   finalizedAt        DateTime?            @map("finalized_at")
   airtableRecId      String?              @map("airtable_rec_id")
