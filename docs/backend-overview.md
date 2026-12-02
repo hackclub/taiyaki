@@ -87,7 +87,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 | Reviewer payouts | `admin/` | Reviewers earn hours: 1h per 15 reviews (per 5 when boosted) |
 | Gift codes | `gift-codes/` | Creates codes. **Sends no email**, and claiming credits nothing. |
 | Admin | `admin/` | Stats dashboards, user and project management, flags and bans, freezes, whitelists, CSV import/export, ledger |
-| Integrations | `airtable/`, `slack/`, `slack-channels/`, `loops/`, `github/`, `lapse/`, `uploads/`, `huddles/`, `integrations/`, `utils/` | See [Integrations](#integrations) |
+| Integrations | `airtable/`, `slack/`, `slack-channels/`, `loops/`, `github/`, `uploads/`, `huddles/`, `integrations/`, `utils/` | See [Integrations](#integrations) |
 
 ### Shipping a project
 
@@ -155,9 +155,9 @@ Project types are `windows_playable`, `mac_playable`, `linux_playable`, `web_pla
 | Loops | Approved and rejected emails |
 | Airtable | Users, approved projects (the YSWS handoff) and transactions mirror |
 | Hack Club CDN | Image uploads |
-| Robert (Telescreen) | Fraud review |
+| Robert (Telescreen) | Fraud review, including Lapse timelapses |
 | Manifest | Cross-YSWS duplicate check |
-| GitHub, Lapse | Repo info and timelapses for reviewers |
+| GitHub | Repo info for reviewers |
 | PostHog, Datadog | Analytics and tracing |
 
 ### Background jobs
