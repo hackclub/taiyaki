@@ -3,6 +3,8 @@ import {
   creditedHoursFrom,
   deflateHoursFrom,
   externalIdFor,
+  hackatimeRangesFrom,
+  sameHackatimeRanges,
   formatJustification,
   outcomeFor,
   parseSubmissionId,
@@ -160,6 +162,7 @@ describe('verdictFrom', () => {
           'Steady heartbeats, commits match.\n\ndeflateHours: 1.5\naiHeavy: no',
         creditedHours: 6.73,
         deflateHours: 1.5,
+        hackatimeRanges: null,
       });
     },
   );
@@ -224,6 +227,102 @@ describe('deflateHoursFrom', () => {
     ['a boolean', { deflateHours: true }],
   ])('treats %s as no deduction', (_label, fields) => {
     expect(deflateHoursFrom(fields)).toBeNull();
+  });
+});
+
+describe('hackatimeRangesFrom', () => {
+  it('is null when Robert sent no spans', () => {
+    expect(hackatimeRangesFrom(undefined)).toBeNull();
+    expect(hackatimeRangesFrom(null)).toBeNull();
+  });
+
+  it('gives one range per project, earliest start to latest end', () => {
+    expect(
+      hackatimeRangesFrom([
+        {
+          name: 'blocky',
+          startedAt: '2026-11-25T10:00:00.000Z',
+          endedAt: '2026-11-27T02:31:24.656Z',
+        },
+        {
+          name: 'blocky-api',
+          startedAt: '2026-11-20T10:00:00.000Z',
+          endedAt: '2026-11-21T10:00:00.000Z',
+        },
+        {
+          name: 'blocky',
+          startedAt: '2026-11-24T23:02:20.225Z',
+          endedAt: '2026-11-25T01:00:00.000Z',
+        },
+        { name: 'broken', startedAt: 'not a date', endedAt: '' },
+      ]),
+    ).toEqual([
+      {
+        name: 'blocky-api',
+        start: '2026-11-20T10:00:00.000Z',
+        end: '2026-11-21T10:00:00.000Z',
+      },
+      {
+        name: 'blocky',
+        start: '2026-11-24T23:02:20.225Z',
+        end: '2026-11-27T02:31:24.656Z',
+      },
+    ]);
+  });
+
+  it('is carried on the verdict', () => {
+    const verdict = verdictFrom(
+      robertProject({
+        state: 'awaiting_outcome',
+        trustScore: 7,
+        spans: [
+          {
+            name: 'ducky',
+            startedAt: '2026-11-24T23:02:20.225Z',
+            endedAt: '2026-11-27T02:31:24.656Z',
+          },
+        ],
+      }),
+    );
+    expect(verdict?.hackatimeRanges).toEqual([
+      {
+        name: 'ducky',
+        start: '2026-11-24T23:02:20.225Z',
+        end: '2026-11-27T02:31:24.656Z',
+      },
+    ]);
+  });
+});
+
+describe('sameHackatimeRanges', () => {
+  const fresh = [
+    {
+      name: 'ducky',
+      start: '2026-11-24T00:00:00.000Z',
+      end: '2026-11-27T00:00:00.000Z',
+    },
+  ];
+
+  it('ignores the key order Postgres JSONB hands back', () => {
+    const stored = [
+      {
+        end: '2026-11-27T00:00:00.000Z',
+        name: 'ducky',
+        start: '2026-11-24T00:00:00.000Z',
+      },
+    ];
+    expect(sameHackatimeRanges(stored, fresh)).toBe(true);
+  });
+
+  it('spots a changed range or a missing list', () => {
+    expect(
+      sameHackatimeRanges(
+        [{ ...fresh[0], end: '2026-11-28T00:00:00.000Z' }],
+        fresh,
+      ),
+    ).toBe(false);
+    expect(sameHackatimeRanges(null, fresh)).toBe(false);
+    expect(sameHackatimeRanges(null, null)).toBe(true);
   });
 });
 

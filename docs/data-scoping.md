@@ -45,7 +45,7 @@ Users can only see **their own data**. All project/submission endpoints check `u
 | Devlogs (incl. `hackatimeHours` snapshot) | Yes | Owner-only list/post/delete; soft-deleted rows are hidden |
 | Project `hoursJustification` | **No** | Stripped via `excludeAdminFields()` |
 | Submission `hoursJustification` (reviewer feedback) | Only once finalized | Reviewers save feedback drafts here before issuing a verdict. `scopeSubmissionForUser()` nulls it while the user-visible `approvalStatus` is `pending` (which includes silent-rejects), so users only see feedback on approved or rejected submissions. |
-| Fraud review fields (`joeFraudPassed`, `joeTrustScore`, `joeJustification`, `joeCreditedHours`, `joeDeflateHours`, etc.) | **No** | Stripped via `excludeAdminFields()` |
+| Fraud review fields (`joeFraudPassed`, `joeTrustScore`, `joeJustification`, `joeCreditedHours`, `joeDeflateHours`, `joeHackatimeRanges`, etc.) | **No** | Stripped via `excludeAdminFields()` |
 | `adminComment` on project | **No** | Never included |
 | Submission `reviewPassed` | **No** | Reviewer gate — stripped via `scopeSubmissionForUser()` |
 | Submission `finalizedAt`, `pendingSendEmail`, `reviewedBy`, `airtableRecId`, `reviewerAnalysis` | **No** | Stripped via `scopeSubmissionForUser()` |

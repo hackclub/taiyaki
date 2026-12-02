@@ -850,6 +850,7 @@ export class AuthService {
           joeJustification: _joeJustification,
           joeCreditedHours: _joeCreditedHours,
           joeDeflateHours: _joeDeflateHours,
+          joeHackatimeRanges: _joeHackatimeRanges,
           joeOutcomeStatus: _joeOutcomeStatus,
           joeOutcomeReason: _joeOutcomeReason,
           joeOutcomeRecordedAt: _joeOutcomeRecordedAt,

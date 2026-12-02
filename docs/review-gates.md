@@ -59,7 +59,34 @@ heldBack         = reviewerApproved − payable        // not paid on this ship
 
 Robert credits each ship only the time inside its window (last approved ship → this ship) and counts it with its own Hackatime query, which often comes out lower than ours. Held-back hours aren't lost: the next ship's cap starts from the lower figure actually paid, so they fit under it once Robert verifies enough new time. When Robert didn't report its hours (`creditedSeconds` missing, or fraud review off), there's no cap and tier 2 sees a warning.
 
-The justification explains each step (Robert's credit and deduction, held-back hours, a tier 2 change, the note) and adds "Final check (tier 2) by @/… on …". Later rebuilds read the payout from the ship's `tier2_approve` audit entry, because the project's `joe*` fields move on when it reships.
+## The Airtable justification
+
+Every approved ship's Airtable record (Unified YSWS "Optional - Override Hours Spent Justification") gets a justification built by `buildFullJustification` in `submission-approval.service.ts`, with the required pieces formatted in `submission-approval/justification-format.ts`. Hack Club's payout rules require it to name the Taiyaki reviewer and include their comments, the user's Hackatime ID, and every Hackatime project with the dates its time was tracked; a record without these can be fined. The format:
+
+```
+This project was approved for 5h 12min.
+<how the hours were reached: tracked, AI reduction, reviewer change,
+ Robert's credit and deduction, held-back hours, tier 2 change and note>
+
+Taiyaki review by Tia Reviewer (@/U0TIA0001) on 2026-12-01:
+<the reviewer's comments (reviewerAnalysis)>
+
+Hackatime user ID: 4242
+Hackatime projects: pinball (2026-11-24 to 2026-11-27), pinball-api (no time between 2026-10-01 and 2026-11-29)
+
+Project was submitted by @/U0ORPH010 on 2026-11-29.
+Project passed fraud review (case <Robert id>) from the Fraud Squad on 2026-12-02.
+Final check (tier 2) by Toby Tiertwo (@/U0TOBY002) on 2026-12-02.
+
+Project: https://taiyaki.hackclub.com/admin/projects/<id>
+Review: https://taiyaki.hackclub.com/admin/review/<id>
+```
+
+- **Reviewer:** name and Slack ID of `Submission.reviewedBy`, dated `reviewedAt`. An admin editing an approved ship is named instead, dated the day of the edit. With no comments the line ends "(no comments)".
+- **Hackatime user ID:** `User.hackatimeAccount` ("not linked" when empty).
+- **Hackatime projects:** every project in `Project.nowHackatimeProjects`. The dates are the first and last heartbeat Robert credited to that project in the ship's window (from Robert's `spans`, stored in `Project.joeHackatimeRanges`). A project Robert saw no time on reads "(no time between <window>)". With no Robert data at all (fraud review off), each project shows the ship's window: the last approved ship (or the user's Hackatime start, `HACKATIME_CUTOFF_DATE` by default) to this ship.
+
+Tier 2's `tier2_approve` audit entry snapshots the payout breakdown and the Hackatime list, and later rebuilds (admin edits, the superadmin override) read them from there, because the project's `joe*` fields move on when it reships. The tier 2 page previews the justification exactly as it will be written.
 
 ## Recording the reviewer verdict
 
@@ -134,7 +161,7 @@ A refusal is written as `fraud_enqueue_failed` with Robert's message and retried
 
 **The verdict.** A fraud reviewer scores the project 1–10 in Telescreen. 4 or below is `rejected_fraud` (final) and sets `joeFraudPassed=false`; above 4 moves it to `awaiting_outcome` and sets `joeFraudPassed=true`. `joeTrustScore` is the score; `joeJustification` is the reviewer's note plus any review fields the event asks for (e.g. `deflateHours: 1.5`), which Taiyaki reviewers see. Robert's note can hold fraud intel, so turn on **Shared justification** in the event settings if Taiyaki reviewers aren't trusted with it.
 
-**The hours.** The poll also copies Robert's `creditedSeconds` (hours it credited for the ship's window) to `joeCreditedHours`, and the `deflateHours` review field (a number or numeric string ≥ 0; anything else counts as none) to `joeDeflateHours`. Both are re-checked on every poll while the ship is pending, so a fraud reviewer can correct `deflateHours` before tier 2. They're cleared with the other `joe*` fields on a fresh reship and on an admin fraud reset. Tier 2 pays at most `credited − deflate` on top of what was already paid.
+**The hours.** The poll also copies Robert's `creditedSeconds` (hours it credited for the ship's window) to `joeCreditedHours`, the `deflateHours` review field (a number or numeric string ≥ 0; anything else counts as none) to `joeDeflateHours`, and each Hackatime project's first and last credited heartbeat (from `spans`) to `joeHackatimeRanges` for the justification. They're re-checked on every poll while the ship is pending, so a fraud reviewer can correct `deflateHours` before tier 2. They're cleared with the other `joe*` fields on a fresh reship and on an admin fraud reset. Tier 2 pays at most `credited − deflate` on top of what was already paid.
 
 **The outcome.** `awaiting_outcome` waits on the organizer, which is us. Once the ship a Robert project was created for is finalized here (after tier 2), the poll records it there: approved → `approved`; rejected by a reviewer or at tier 2 → `rejected` with the user feedback as the reason. This is written as `fraud_outcome_sent` and copied to `joeOutcomeStatus/Reason/RecordedAt`. Record decisions in Taiyaki, not in Robert's UI: Robert's outcome is final and Taiyaki doesn't read an outcome made there as a reviewer verdict.
 

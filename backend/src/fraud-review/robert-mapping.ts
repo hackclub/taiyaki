@@ -19,6 +19,12 @@ export interface RobertProject {
   trustScore: number | null;
   /** Seconds Robert credited inside the project's window (its own Hackatime count). */
   creditedSeconds?: number | null;
+  /** Coding spans per Hackatime project inside the window (fields Taiyaki uses). */
+  spans?: Array<{
+    name: string;
+    startedAt: string;
+    endedAt: string;
+  }> | null;
   review: {
     trustScore: number;
     note: string | null;
@@ -56,7 +62,19 @@ export interface FraudVerdict {
   creditedHours: number | null;
   /** Hours the fraud reviewer asked to remove (`deflateHours`), or null. */
   deflateHours: number | null;
+  /** Per Hackatime project, the dates Robert saw time on; null when it sent no spans. */
+  hackatimeRanges: HackatimeRange[] | null;
 }
+
+/**
+ * When a Hackatime project had credited time in a ship's window (ISO
+ * timestamps). A type, not an interface, so it can be stored as Prisma JSON.
+ */
+export type HackatimeRange = {
+  name: string;
+  start: string;
+  end: string;
+};
 
 /** Robert treats a trust score of 4 or below as a fraud rejection. */
 export const FRAUD_REJECT_MAX_SCORE = 4;
@@ -260,7 +278,77 @@ export function verdictFrom(robertProject: RobertProject): FraudVerdict | null {
     justification: formatJustification(robertProject.review),
     creditedHours: creditedHoursFrom(robertProject.creditedSeconds),
     deflateHours: deflateHoursFrom(robertProject.review?.fields),
+    hackatimeRanges: hackatimeRangesFrom(robertProject.spans),
   };
+}
+
+/**
+ * Stored Hackatime ranges (JSON from the database) as a list, or null when
+ * absent or not in the expected shape. Postgres JSONB may reorder keys, so
+ * compare and read ranges through this rather than the raw JSON.
+ */
+export function readHackatimeRanges(value: unknown): HackatimeRange[] | null {
+  if (!Array.isArray(value)) return null;
+  const ranges: HackatimeRange[] = [];
+  for (const item of value) {
+    const { name, start, end } = (item ?? {}) as Record<string, unknown>;
+    if (
+      typeof name === 'string' &&
+      typeof start === 'string' &&
+      typeof end === 'string'
+    ) {
+      ranges.push({ name, start, end });
+    }
+  }
+  return ranges;
+}
+
+/** Whether stored ranges match a fresh set from Robert. */
+export function sameHackatimeRanges(
+  stored: unknown,
+  fresh: HackatimeRange[] | null,
+): boolean {
+  const a = readHackatimeRanges(stored);
+  if (a === null || fresh === null) return a === fresh;
+  return (
+    a.length === fresh.length &&
+    a.every(
+      (r, i) =>
+        r.name === fresh[i].name &&
+        r.start === fresh[i].start &&
+        r.end === fresh[i].end,
+    )
+  );
+}
+
+/**
+ * One date range per Hackatime project from Robert's spans: the earliest
+ * start and latest end it saw for that project. Spans with unreadable dates
+ * are skipped. Null when Robert sent no spans list at all.
+ */
+export function hackatimeRangesFrom(
+  spans: RobertProject['spans'],
+): HackatimeRange[] | null {
+  if (!Array.isArray(spans)) return null;
+  const byName = new Map<string, { start: number; end: number }>();
+  for (const span of spans) {
+    const name = typeof span?.name === 'string' ? span.name.trim() : '';
+    const start = Date.parse(span?.startedAt);
+    const end = Date.parse(span?.endedAt);
+    if (!name || Number.isNaN(start) || Number.isNaN(end)) continue;
+    const seen = byName.get(name);
+    byName.set(name, {
+      start: Math.min(start, end, seen?.start ?? Infinity),
+      end: Math.max(start, end, seen?.end ?? -Infinity),
+    });
+  }
+  return [...byName.entries()]
+    .map(([name, { start, end }]) => ({
+      name,
+      start: new Date(start).toISOString(),
+      end: new Date(end).toISOString(),
+    }))
+    .sort((a, b) => a.start.localeCompare(b.start));
 }
 
 /**

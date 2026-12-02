@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { PrismaService } from '../prisma.service';
+import { Prisma } from '../../generated/prisma/client';
 import { SubmissionApprovalService } from '../submission-approval/submission-approval.service';
 import {
   AUDIT_ACTIONS,
@@ -16,6 +17,7 @@ import {
   outcomeFor,
   parseSubmissionId,
   readyForFraudReview,
+  sameHackatimeRanges,
   verdictFrom,
   type RobertProject,
   type RobertState,
@@ -404,6 +406,7 @@ export class FraudReviewService {
         joeJustification: true,
         joeCreditedHours: true,
         joeDeflateHours: true,
+        joeHackatimeRanges: true,
       },
     });
 
@@ -456,6 +459,7 @@ export class FraudReviewService {
       joeJustification: string | null;
       joeCreditedHours: number | null;
       joeDeflateHours: number | null;
+      joeHackatimeRanges: unknown;
     },
     robertProject: RobertProject,
   ): Promise<boolean> {
@@ -469,7 +473,8 @@ export class FraudReviewService {
       project.joeTrustScore !== verdict.trustScore ||
       project.joeJustification !== verdict.justification ||
       project.joeCreditedHours !== verdict.creditedHours ||
-      project.joeDeflateHours !== verdict.deflateHours;
+      project.joeDeflateHours !== verdict.deflateHours ||
+      !sameHackatimeRanges(project.joeHackatimeRanges, verdict.hackatimeRanges);
 
     if (changed) {
       const outcome = robertProject.outcome;
@@ -484,6 +489,7 @@ export class FraudReviewService {
           joeJustification: verdict.justification,
           joeCreditedHours: verdict.creditedHours,
           joeDeflateHours: verdict.deflateHours,
+          joeHackatimeRanges: verdict.hackatimeRanges ?? Prisma.DbNull,
           ...(outcome
             ? {
                 joeOutcomeStatus: outcome.status,
@@ -513,6 +519,7 @@ export class FraudReviewService {
                 joeJustification: verdict.justification,
                 joeCreditedHours: verdict.creditedHours,
                 joeDeflateHours: verdict.deflateHours,
+                joeHackatimeRanges: verdict.hackatimeRanges,
                 robertState: robertProject.state,
                 joeProjectId: robertProject.id,
               },

@@ -14,6 +14,16 @@ import { AUDIT_ACTIONS } from './audit-actions';
 import { isFraudReviewConfigured } from '../fraud-review/robert-config';
 import { type ApprovedProjectData } from '../airtable/approved-project-fields';
 import { type PayoutBreakdown } from './payout';
+import { readHackatimeRanges } from '../fraud-review/robert-mapping';
+import {
+  hackatimeLines,
+  hackatimeProjectDates,
+  isoDay,
+  personRef,
+  reviewerLines,
+  type HackatimeProjectDates,
+  type JustificationPerson,
+} from './justification-format';
 
 function describeDetermination(
   newStatus: 'approved' | 'rejected',
@@ -48,14 +58,20 @@ function formatHoursMin(hours: number): string {
 interface FraudReviewInfo {
   joeProjectId: string;
   reviewedAt: Date;
-  hackatimeProjects: string[];
-  hackatimeUserId: string | null;
+}
+
+/** The user's Hackatime ID and projects with their dates, as the justification lists them. */
+export interface HackatimeSnapshot {
+  userId: string | null;
+  projects: HackatimeProjectDates[];
 }
 
 // Most recent prior APPROVED submission of the same project — presence means
 // this record is an update to credit Airtable already carries.
 interface PriorApprovedInfo {
   approvedHours: number | null;
+  /** When that ship was submitted: where this ship's Hackatime window starts. */
+  createdAt: Date;
   // Hours the previous reviewer took off by hand, on top of whatever the AI
   // reduction did. Carried forward so a reship doesn't silently re-credit time
   // an earlier reviewer already rejected — see priorManualReduction().
@@ -283,80 +299,89 @@ function buildPayoutLines(story: PayoutStory): string[] {
 
 /** Who did the tier 2 check, for the footer. */
 interface Tier2Signoff {
-  slackId: string | null;
+  person: JustificationPerson | null;
   at: Date;
 }
 
+/** Everything the Airtable justification is built from. */
+interface JustificationInput {
+  reviewerAnalysis: string;
+  hackatimeHours: number | null;
+  approvedHours: number;
+  submitterSlackId: string | null;
+  submissionDate: Date;
+  reviewer: JustificationPerson | null;
+  reviewedAt: Date | null;
+  hackatime: HackatimeSnapshot;
+  fraudReview?: FraudReviewInfo | null;
+  priorApproved?: PriorApprovedInfo | null;
+  aiAdjustment?: AiAdjustmentInfo | null;
+  projectId?: number | null;
+  payoutStory?: PayoutStory | null;
+  tier2?: Tier2Signoff | null;
+}
+
 /**
- * Wrap the reviewer's analysis with boilerplate hours summary + fraud line + footer.
+ * The ship justification Airtable gets. Hack Club's payout rules require the
+ * Taiyaki reviewer's name and comments, the user's Hackatime ID, and every
+ * Hackatime project with the dates its time was tracked, so those always
+ * appear (format: justification-format.ts):
+ *
+ *   <hours story: tracked, AI, reviewer and tier 2 adjustments>
+ *
+ *   Taiyaki review by <name> (@/<slack>) on <date>:
+ *   <reviewer comments>
+ *
+ *   Hackatime user ID: <id>
+ *   Hackatime projects: <name> (<start> to <end>), ...
+ *
+ *   Project was submitted by @/<slack> on <date>.
+ *   Project passed fraud review (case <id>) from the Fraud Squad on <date>.
+ *   Final check (tier 2) by <name> (@/<slack>) on <date>.
+ *
+ *   Project: <admin link>
+ *   Review: <admin link>
  */
-function buildFullJustification(
-  reviewerAnalysis: string,
-  hackatimeHours: number | null,
-  approvedHours: number,
-  submitterSlackId: string | null,
-  submissionDate: Date,
-  reviewerSlackId: string | null,
-  fraudReview?: FraudReviewInfo | null,
-  priorApproved?: PriorApprovedInfo | null,
-  aiAdjustment?: AiAdjustmentInfo | null,
-  projectId?: number | null,
-  payoutStory?: PayoutStory | null,
-  tier2?: Tier2Signoff | null,
-): string {
-  const parts: string[] = [];
+function buildFullJustification(input: JustificationInput): string {
+  const parts: string[] = buildHoursNarrative(
+    input.hackatimeHours,
+    input.approvedHours,
+    input.aiAdjustment,
+    input.priorApproved,
+    input.payoutStory?.payout.reviewerApprovedHours ?? input.approvedHours,
+  );
+  if (input.payoutStory) parts.push(...buildPayoutLines(input.payoutStory));
 
   parts.push(
-    ...buildHoursNarrative(
-      hackatimeHours,
-      approvedHours,
-      aiAdjustment,
-      priorApproved,
-      payoutStory?.payout.reviewerApprovedHours ?? approvedHours,
-    ),
+    '',
+    ...reviewerLines(input.reviewer, input.reviewedAt, input.reviewerAnalysis),
   );
-  if (payoutStory) parts.push(...buildPayoutLines(payoutStory));
-
-  if (reviewerAnalysis.trim()) {
-    parts.push('', reviewerAnalysis.trim());
-  }
-
-  const submitterRef = submitterSlackId || 'unknown';
-  const submitDate = submissionDate.toISOString().split('T')[0];
-  const reviewerRef = reviewerSlackId || 'unknown';
-  const today = new Date().toISOString().split('T')[0];
+  parts.push(
+    '',
+    ...hackatimeLines(input.hackatime.userId, input.hackatime.projects),
+  );
 
   parts.push('');
-  parts.push(`Project was submitted by @/${submitterRef} on ${submitDate}.`);
-
-  if (fraudReview) {
-    const fraudDate = fraudReview.reviewedAt.toISOString().split('T')[0];
-    const userSuffix = fraudReview.hackatimeUserId
-      ? ` on Hackatime user #${fraudReview.hackatimeUserId}`
-      : '';
-    const projectsSuffix =
-      fraudReview.hackatimeProjects.length > 0
-        ? `, who reviewed the time tracked on ${fraudReview.hackatimeProjects.join(', ')}${userSuffix}`
-        : '';
+  parts.push(
+    `Project was submitted by @/${input.submitterSlackId || 'unknown'} on ${isoDay(input.submissionDate)}.`,
+  );
+  if (input.fraudReview) {
     parts.push(
-      `Project passed fraud review (case ${fraudReview.joeProjectId}) from the Fraud Squad on ${fraudDate}${projectsSuffix}.`,
+      `Project passed fraud review (case ${input.fraudReview.joeProjectId}) from the Fraud Squad on ${isoDay(input.fraudReview.reviewedAt)}.`,
     );
   }
-
-  parts.push(`Project was reviewed by @/${reviewerRef} on ${today}.`);
-  if (tier2) {
-    const tier2Date = tier2.at.toISOString().split('T')[0];
+  if (input.tier2) {
     parts.push(
-      `Final check (tier 2) by @/${tier2.slackId || 'unknown'} on ${tier2Date}.`,
+      `Final check (tier 2) by ${personRef(input.tier2.person)} on ${isoDay(input.tier2.at)}.`,
     );
   }
 
   // Links back into the admin panel so anyone auditing this record in Airtable
   // can jump straight to the project and to the review that produced it.
-  if (projectId) {
+  if (input.projectId) {
     parts.push('');
-    parts.push(`Project: ${adminBaseUrl()}/admin/projects/${projectId}`);
-    parts.push(`Review: ${adminBaseUrl()}/admin/review/${projectId}`);
+    parts.push(`Project: ${adminBaseUrl()}/admin/projects/${input.projectId}`);
+    parts.push(`Review: ${adminBaseUrl()}/admin/review/${input.projectId}`);
   }
 
   return parts.join('\n');
@@ -477,14 +502,10 @@ export class SubmissionApprovalService {
       dto.aiReductionApplied !== undefined;
     let fullJustification: string | undefined;
     if (dto.hoursJustification !== undefined || hoursNarrativeChanged) {
-      const reviewer = await this.prisma.user.findUnique({
-        where: { userId: reviewerId },
-        select: { slackUserId: true },
-      });
       fullJustification = await this.buildJustificationFor(submission, {
         reviewerAnalysis:
           dto.hoursJustification ?? submission.reviewerAnalysis ?? '',
-        reviewerSlackId: reviewer?.slackUserId ?? null,
+        reviewerId,
       });
     }
 
@@ -900,11 +921,13 @@ export class SubmissionApprovalService {
         hackatimeHours: true,
         aiHours: true,
         aiReductionApplied: true,
+        createdAt: true,
       },
     });
     if (!lastApproved) return null;
     return {
       approvedHours: lastApproved.approvedHours,
+      createdAt: lastApproved.createdAt,
       manualReduction: priorManualReduction(lastApproved),
     };
   }
@@ -915,17 +938,20 @@ export class SubmissionApprovalService {
    * the tier 2 preview, so they can't drift.
    *
    * The tier 2 part (Robert's verified hours, the final figure, who signed it
-   * off) comes from the ship's tier2_approve audit entry, which snapshots the
-   * payout breakdown: the project's joe* fields move on when it reships.
-   * `opts.tier2Preview` supplies it before tier 2 has approved.
+   * off) and the Hackatime projects come from the ship's tier2_approve audit
+   * entry, which snapshots them: the project's joe* fields move on when it
+   * reships. `opts.tier2Preview` supplies the tier 2 part before approval.
    */
   async buildJustificationFor(
     submission: SubmissionWithProject,
     opts: {
       approvedHours?: number;
       reviewerAnalysis?: string;
-      /** The reviewer in the footer; defaults to submission.reviewedBy. */
-      reviewerSlackId?: string | null;
+      /**
+       * Names this user as the reviewer, dated today (an admin editing a
+       * finalized ship). Defaults to submission.reviewedBy / reviewedAt.
+       */
+      reviewerId?: number;
       tier2Preview?: {
         payout: PayoutBreakdown;
         note: string | null;
@@ -934,13 +960,15 @@ export class SubmissionApprovalService {
     } = {},
   ): Promise<string> {
     const approvedHours = opts.approvedHours ?? submission.approvedHours ?? 0;
-    const reviewerSlackId =
-      opts.reviewerSlackId !== undefined
-        ? opts.reviewerSlackId
-        : await this.slackIdFor(Number(submission.reviewedBy));
+    const editing = opts.reviewerId !== undefined;
+    const reviewer = await this.personFor(
+      editing ? opts.reviewerId : Number(submission.reviewedBy),
+    );
+    const priorApproved = await this.getPriorApprovedInfo(submission);
 
     let payoutStory: PayoutStory | null = null;
     let tier2: Tier2Signoff | null = null;
+    let hackatime: HackatimeSnapshot | null = null;
     if (opts.tier2Preview) {
       payoutStory = {
         payout: opts.tier2Preview.payout,
@@ -948,66 +976,113 @@ export class SubmissionApprovalService {
         note: opts.tier2Preview.note,
       };
       tier2 = {
-        slackId: await this.slackIdFor(opts.tier2Preview.reviewerId),
+        person: await this.personFor(opts.tier2Preview.reviewerId),
         at: new Date(),
       };
     } else if (submission.tier2ReviewedAt) {
-      const payout = await this.tier2PayoutSnapshot(submission.submissionId);
-      if (payout) {
+      const snapshot = await this.tier2Snapshot(submission.submissionId);
+      if (snapshot?.payout) {
         payoutStory = {
-          payout,
+          payout: snapshot.payout,
           finalHours: approvedHours,
           note: submission.tier2Note,
         };
       }
+      hackatime = snapshot?.hackatime ?? null;
       tier2 = {
-        slackId: await this.slackIdFor(submission.tier2ReviewedById),
+        person: await this.personFor(submission.tier2ReviewedById),
         at: submission.tier2ReviewedAt,
       };
     }
 
-    return buildFullJustification(
-      opts.reviewerAnalysis ?? submission.reviewerAnalysis ?? '',
-      submission.hackatimeHours,
+    return buildFullJustification({
+      reviewerAnalysis: opts.reviewerAnalysis ?? submission.reviewerAnalysis ?? '',
+      hackatimeHours: submission.hackatimeHours,
       approvedHours,
-      submission.project.user.slackUserId,
-      submission.createdAt,
-      reviewerSlackId,
-      this.buildFraudReviewInfo(submission.project),
-      await this.getPriorApprovedInfo(submission),
-      {
+      submitterSlackId: submission.project.user.slackUserId,
+      submissionDate: submission.createdAt,
+      reviewer,
+      reviewedAt: editing ? new Date() : (submission.reviewedAt ?? new Date()),
+      hackatime: hackatime ?? (await this.hackatimeFor(submission, priorApproved)),
+      fraudReview: this.buildFraudReviewInfo(submission.project),
+      priorApproved,
+      aiAdjustment: {
         aiHours: submission.aiHours,
         reductionApplied: submission.aiReductionApplied,
       },
-      submission.projectId,
+      projectId: submission.projectId,
       payoutStory,
       tier2,
-    );
+    });
   }
 
-  /** The payout breakdown recorded when tier 2 approved this ship, if any. */
-  private async tier2PayoutSnapshot(
-    submissionId: number,
-  ): Promise<PayoutBreakdown | null> {
+  /**
+   * The user's Hackatime ID and each linked Hackatime project with the dates
+   * its time was tracked for this ship: the first and last heartbeat Robert
+   * credited, or the ship's window (last approved ship, or the user's
+   * Hackatime start, to this ship) for a project Robert has nothing on.
+   */
+  async hackatimeFor(
+    submission: SubmissionWithProject,
+    priorApproved?: PriorApprovedInfo | null,
+  ): Promise<HackatimeSnapshot> {
+    const prior =
+      priorApproved !== undefined
+        ? priorApproved
+        : await this.getPriorApprovedInfo(submission);
+    const user = submission.project.user;
+    const windowStart =
+      prior?.createdAt ??
+      user.hackatimeStartDate ??
+      new Date(process.env.HACKATIME_CUTOFF_DATE || '2026-10-01T00:00:00Z');
+    return {
+      userId: user.hackatimeAccount,
+      projects: hackatimeProjectDates(
+        submission.project.nowHackatimeProjects,
+        readHackatimeRanges(submission.project.joeHackatimeRanges),
+        { start: windowStart, end: submission.createdAt },
+      ),
+    };
+  }
+
+  /** What tier 2 recorded when it approved this ship (payout, Hackatime), if anything. */
+  private async tier2Snapshot(submissionId: number): Promise<{
+    payout: PayoutBreakdown | null;
+    hackatime: HackatimeSnapshot | null;
+  } | null> {
     const entry = await this.prisma.submissionAuditLog.findFirst({
       where: { submissionId, action: AUDIT_ACTIONS.tier2Approve },
       orderBy: { createdAt: 'desc' },
       select: { changes: true },
     });
-    const payout = (entry?.changes as { payout?: PayoutBreakdown } | null)
-      ?.payout;
-    return payout && typeof payout.payableHours === 'number' ? payout : null;
+    const changes = entry?.changes as {
+      payout?: PayoutBreakdown;
+      hackatime?: HackatimeSnapshot;
+    } | null;
+    if (!changes) return null;
+    const payout =
+      changes.payout && typeof changes.payout.payableHours === 'number'
+        ? changes.payout
+        : null;
+    const hackatime =
+      changes.hackatime && Array.isArray(changes.hackatime.projects)
+        ? changes.hackatime
+        : null;
+    return { payout, hackatime };
   }
 
-  private async slackIdFor(
+  /** A user's name and Slack ID for the justification, or null when unknown. */
+  private async personFor(
     userId: number | null | undefined,
-  ): Promise<string | null> {
+  ): Promise<JustificationPerson | null> {
     if (userId == null || !Number.isFinite(userId)) return null;
     const user = await this.prisma.user.findUnique({
       where: { userId },
-      select: { slackUserId: true },
+      select: { firstName: true, lastName: true, slackUserId: true },
     });
-    return user?.slackUserId ?? null;
+    if (!user) return { name: `User ${userId}`, slackId: null };
+    const name = `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim();
+    return { name: name || null, slackId: user.slackUserId };
   }
 
   /**
@@ -1085,15 +1160,11 @@ export class SubmissionApprovalService {
     joeProjectId: string | null;
     joeFraudPassed: boolean | null;
     joeFraudReviewedAt: Date | null;
-    nowHackatimeProjects: string[];
-    user: { hackatimeAccount: string | null };
   }): FraudReviewInfo | null {
     if (!project.joeFraudPassed || !project.joeProjectId) return null;
     return {
       joeProjectId: project.joeProjectId,
       reviewedAt: project.joeFraudReviewedAt ?? new Date(),
-      hackatimeProjects: project.nowHackatimeProjects,
-      hackatimeUserId: project.user.hackatimeAccount,
     };
   }
 

@@ -149,6 +149,9 @@ model Project {
   // (the `deflateHours` review field). Together they cap what tier 2 can pay.
   joeCreditedHours     Float?       @map("joe_credited_hours")
   joeDeflateHours      Float?       @map("joe_deflate_hours")
+  // Per Hackatime project, the first and last credited heartbeat Robert saw
+  // in that window: [{ name, start, end }] (ISO). Goes into the justification.
+  joeHackatimeRanges   Json?        @map("joe_hackatime_ranges")
   joeOutcomeStatus     String?      @map("joe_outcome_status")
   joeOutcomeReason     String?      @map("joe_outcome_reason") @db.Text
   joeOutcomeRecordedAt DateTime?    @map("joe_outcome_recorded_at")

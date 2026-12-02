@@ -443,6 +443,8 @@ export class Tier2Service {
           approvedHours: hours,
           aboveCap: hours > payout.payableHours + HOURS_EPSILON,
           note,
+          // Snapshotted for the justification: joe* fields move on at reship.
+          hackatime: await this.approval.hackatimeFor(submission),
         } as unknown as Prisma.InputJsonValue,
       },
     });

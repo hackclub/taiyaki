@@ -79,6 +79,7 @@ export class ProjectsService {
     | 'joeJustification'
     | 'joeCreditedHours'
     | 'joeDeflateHours'
+    | 'joeHackatimeRanges'
     | 'joeOutcomeStatus'
     | 'joeOutcomeReason'
     | 'joeOutcomeRecordedAt'
@@ -93,6 +94,7 @@ export class ProjectsService {
       joeJustification,
       joeCreditedHours,
       joeDeflateHours,
+      joeHackatimeRanges,
       joeOutcomeStatus,
       joeOutcomeReason,
       joeOutcomeRecordedAt,
@@ -550,6 +552,7 @@ export class ProjectsService {
         joeJustification: null,
         joeCreditedHours: null,
         joeDeflateHours: null,
+        joeHackatimeRanges: Prisma.DbNull,
         joeOutcomeStatus: null,
         joeOutcomeReason: null,
         joeOutcomeRecordedAt: null,
