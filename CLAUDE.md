@@ -35,7 +35,6 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `github/` — Repo info and README fetching with token pooling (reviewer/admin only)
 - `huddles/` — Live huddle status plus per-minute huddle time tracking for `SLACK_HUDDLE_CHANNEL`: the `/taiyaki` slash command (huddle time and message counts) and admin leaderboard/heatmaps (see `docs/huddle-tracking.md`)
 - `yap/` — Counts messages in the Taiyaki channel from Slack `message` events (plus a one-time history backfill) for `/taiyaki yap` and the daily post (internal service, no controller)
-- `lapse/` — Lapse timelapse lookups for the review dash, matched to linked Hackatime projects (reviewer/admin only)
 - `announcements/` — Admin-authored announcements (markdown body); global, so every user sees all active ones; per-user read state
 - `help/` — FAQ and guides; public read endpoints (the FAQ shows on the landing page too). The FAQ is edited in the admin dashboard and, when `SLACK_FAQ_CANVAS_ID` is set, copied to that Slack canvas after every change (website → canvas only)
 - `uploads/` — Image and video upload to Hack Club CDN

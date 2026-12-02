@@ -38,7 +38,6 @@ backend/src/
 ├── slack/                       # Slack bot integration
 ├── airtable/                    # Airtable record sync
 ├── github/                      # GitHub repo info & README fetching
-├── lapse/                       # Lapse timelapse lookups for reviewers
 ├── uploads/                     # Image + video upload to CDN
 ├── ship-goal/                   # The dashboard's community ship challenge tracker
 └── health/                      # Health check endpoint
@@ -451,24 +450,6 @@ GitHub repository information and README fetching. Accessible to `reviewer` and 
 
 ---
 
-### Lapse (`/api/lapse`)
-
-Timelapse recordings from [Lapse](https://api.lapse.hackclub.com) for the review dashboard. Accessible to `reviewer` and `admin` roles.
-
-**Endpoints:**
-
-| Method | Route | Auth | Description |
-|--------|-------|------|-------------|
-| GET | `/projects/:id` | Reviewer | Timelapses the submitter published against the project's linked Hackatime projects |
-
-**Key implementation details:**
-- Resolves the submitter's Lapse account via `GET /user/query?hackatimeId=` using `User.hackatimeAccount`, then fetches `GET /timelapse/findByUser` and keeps timelapses whose `private.hackatimeProject` matches one of `Project.nowHackatimeProjects`. Unmatched timelapses are returned only as a count (`otherTimelapseCount`).
-- Lapse API v2 serves all routes under `https://api.lapse.hackclub.com/api` (per the `servers` entry in its `/openapi.json`) — calls against the bare host 404.
-- Authenticates with `LAPSE_API_TOKEN` (bearer). The token needs Lapse admin permissions — the `private.hackatimeProject` field used for matching is only visible to admins (or the timelapse owner).
-- Returns `{ lapseUser: null, timelapses: [] }` when the user has no Hackatime account or no Lapse account; returns an `error` string (never throws) on Lapse API failures so the review page degrades gracefully.
-
----
-
 ### Announcements (`/api/announcements`)
 
 Admin-authored announcements with a markdown body. Announcements are global: every user sees all active ones, each with a per-user `isRead`. Managed by Admin + Event Viewer (Superadmin inherits Admin).
@@ -748,7 +729,6 @@ The backend never makes outbound HTTP requests against user-supplied URLs. The o
 | **Slack** | DM notifications to students; daily reviewer leaderboard (UTC midnight); shoku!'s daily post (11:00 New York time, all lowercase: the top 3 huddlers and top 3 message senders of the last 7 days, which @mentions them, today's song of the day (sent without link previews), and the question dated today in the Airtable QOTD table, see `airtable/SCHEMA.md`; any part may be missing, and with none nothing posts; needs `chat:write` and the bot in the channel) | `SLACK_BOT_TOKEN`, `SLACK_REVIEWER_LEADERBOARD_CHANNEL` (optional — channel ID; leaderboard cron no-ops if unset), `SLACK_QOTD_CHANNEL` (optional — channel ID; daily post no-ops if unset) |
 | **Loops** | Transactional emails (submission reviewed) | `LOOPS_API_KEY`, `LOOPS_TID_SUBMISSION_APPROVED`, `LOOPS_TID_SUBMISSION_DENIED` |
 | **GitHub** | Repo info and README for reviewers | `GITHUB_TOKENS` (comma-separated pool) |
-| **Lapse** | Timelapse recordings for reviewers | `LAPSE_API_TOKEN` (needs Lapse admin permissions) |
 | **Hack Club CDN** | Image and video uploads | `HC_CDN_API_KEY` |
 | **PostHog** | Analytics | `POSTHOG_API_KEY` |
 | **Datadog** | APM tracing | `DD_TRACE_ENABLED` |
