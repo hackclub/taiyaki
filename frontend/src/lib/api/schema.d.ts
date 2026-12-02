@@ -1942,6 +1942,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reviewer/submissions/{id}/tier2/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewerController_previewTier2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reviewer/submissions/{id}/tier2/approve": {
         parameters: {
             query?: never;
@@ -5018,15 +5034,24 @@ export interface components {
             robert: components["schemas"]["Tier2RobertResponse"];
             reviewer: components["schemas"]["Tier2ReviewerResponse"];
             justificationPreview: string;
+            requiredJustificationLines: string[];
             airtablePreview: components["schemas"]["Tier2AirtableFieldResponse"][];
             warnings: string[];
             reviewedByYou: boolean;
             canApprove: boolean;
             canExceedCap: boolean;
         };
+        Tier2PreviewDto: {
+            approvedHours?: number;
+            note?: string;
+        };
+        Tier2PreviewResponse: {
+            justification: string;
+        };
         Tier2ApproveDto: {
             approvedHours?: number;
             note?: string;
+            justification?: string;
         };
         Tier2ResultResponse: {
             success: boolean;
@@ -8512,6 +8537,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Tier2DetailResponse"];
+                };
+            };
+        };
+    };
+    ReviewerController_previewTier2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Tier2PreviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tier2PreviewResponse"];
                 };
             };
         };

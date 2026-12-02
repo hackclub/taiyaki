@@ -23,6 +23,7 @@ import {
   PreviewSlackMessageDto,
   SendToAdminDto,
   Tier2ApproveDto,
+  Tier2PreviewDto,
   Tier2RejectDto,
 } from './dto/review-submission.dto';
 import {
@@ -40,6 +41,7 @@ import {
   ProjectHourBreakdownResponse,
   SendToAdminResultResponse,
   Tier2DetailResponse,
+  Tier2PreviewResponse,
   Tier2QueueItemResponse,
   Tier2ResultResponse,
 } from './dto/reviewer-response.dto';
@@ -235,6 +237,18 @@ export class ReviewerController {
     @Req() req: Request,
   ) {
     return this.tier2Service.getDetail(id, req.user);
+  }
+
+  /** The justification generated for the hours and note typed on the tier 2 page. */
+  @Post('submissions/:id/tier2/preview')
+  @Roles(Role.Tier2Reviewer, Role.Admin)
+  @ApiOkResponse({ type: Tier2PreviewResponse })
+  async previewTier2(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: Tier2PreviewDto,
+    @Req() req: Request,
+  ) {
+    return this.tier2Service.preview(id, req.user, dto);
   }
 
   /** Approve at tier 2 and pay out (hours default to the Robert-verified figure). */

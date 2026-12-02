@@ -114,3 +114,26 @@ export function hackatimeLines(
     `Hackatime projects: ${list || 'none linked'}`,
   ];
 }
+
+/**
+ * Lines Hack Club's payout rules need in every justification. A tier 2
+ * reviewer may edit the text, but each of these must stay, with something
+ * after it.
+ */
+export const REQUIRED_JUSTIFICATION_LINES = [
+  'Taiyaki review by',
+  'Hackatime user ID:',
+  'Hackatime projects:',
+] as const;
+
+/** The required lines an edited justification is missing (empty when it's fine). */
+export function missingJustificationLines(text: string): string[] {
+  const lines = text.split('\n').map((line) => line.trim());
+  return REQUIRED_JUSTIFICATION_LINES.filter(
+    (prefix) =>
+      !lines.some(
+        (line) =>
+          line.startsWith(prefix) && line.slice(prefix.length).trim() !== '',
+      ),
+  );
+}

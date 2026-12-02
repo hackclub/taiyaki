@@ -42,7 +42,7 @@ Once the reviewer approved a ship and Robert passed it, the ship waits on tier 2
 - warnings, e.g. Robert's note mentions a deduction but `deflateHours` is empty, or Robert didn't report its hours;
 - the full justification and the Airtable Approved Projects record exactly as they'd be written. Tier 2 reviewers who aren't admins see email, birthday and address as "On file" / "Missing".
 
-**Approve** (`POST .../tier2/approve`): the hours default to the payable figure (below). Anyone may pay less; only a superadmin may pay more than Robert verified, and then only with a note. The note goes into the justification as "Tier 2 note". The service saves the tier 1 figure in `reviewerApprovedHours`, writes the final one to `approvedHours`, stamps `tier2ReviewedAt`/`tier2ReviewedById`/`tier2Note`, writes a `tier2_approve` audit entry with the payout breakdown, then re-runs `evaluateAndFinalize`, which finalizes and fires the usual approval side effects.
+**Approve** (`POST .../tier2/approve`): the hours default to the payable figure (below). Anyone may pay less; only a superadmin may pay more than Robert verified, and then only with a note. The note goes into the justification as "Tier 2 note". The justification can be edited before approving (see [Editing the justification](#editing-the-justification)). The service saves the tier 1 figure in `reviewerApprovedHours`, writes the final one to `approvedHours`, stamps `tier2ReviewedAt`/`tier2ReviewedById`/`tier2Note`, writes a `tier2_approve` audit entry with the payout breakdown, then re-runs `evaluateAndFinalize`, which finalizes and fires the usual approval side effects.
 
 **Reject** (`POST .../tier2/reject`): needs feedback for the user. It's a normal rejection: the user is told (email optional) and can reship, and Robert gets a `rejected` outcome. The tier 1 reviewer stays in `reviewedBy`; the audit log has a `tier2_reject` entry.
 
@@ -87,6 +87,15 @@ Review: https://taiyaki.hackclub.com/admin/review/<id>
 - **Hackatime projects:** every project in `Project.nowHackatimeProjects`. The dates are the first and last heartbeat Robert credited to that project in the ship's window (from Robert's `spans`, stored in `Project.joeHackatimeRanges`). A project Robert saw no time on reads "(no time between <window>)". With no Robert data at all (fraud review off), each project shows the ship's window: the last approved ship (or the user's Hackatime start, `HACKATIME_CUTOFF_DATE` by default) to this ship.
 
 Tier 2's `tier2_approve` audit entry snapshots the payout breakdown and the Hackatime list, and later rebuilds (admin edits, the superadmin override) read them from there, because the project's `joe*` fields move on when it reships. The tier 2 page previews the justification exactly as it will be written.
+
+### Editing the justification
+
+On the Tier 2 tab the justification is an editable text box:
+
+- It starts as the generated text and regenerates as the reviewer changes the hours or note (`POST /api/reviewer/submissions/:id/tier2/preview`), until they edit it by hand. After that it stays as written; "Reset to generated" brings back the current generated text.
+- An edited text must keep a line starting with each of `Taiyaki review by`, `Hackatime user ID:` and `Hackatime projects:`, each with something after it (`REQUIRED_JUSTIFICATION_LINES` in `justification-format.ts`). The panel blocks Approve and names what's missing, and the approve endpoint refuses it too.
+- On approve, an edited text is saved in `Submission.tier2Justification` and sent to Airtable and the project instead of the generated one; the `tier2_approve` audit entry records `justificationEdited` and the text. The superadmin override reuses it when it re-approves a ship.
+- An admin edit to an approved ship that changes its hours or analysis rebuilds the justification from scratch and clears `tier2Justification`, since the edited text no longer matches.
 
 ## Recording the reviewer verdict
 

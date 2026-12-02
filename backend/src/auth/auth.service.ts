@@ -883,6 +883,7 @@ export class AuthService {
               tier2ReviewedAt: _t2a,
               tier2ReviewedById: _t2b,
               tier2Note: _t2n,
+              tier2Justification: _t2j,
               ...safe
             } = s;
             const approvalStatus = s.silentReject

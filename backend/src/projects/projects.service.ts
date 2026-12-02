@@ -139,6 +139,7 @@ export class ProjectsService {
     | 'tier2ReviewedAt'
     | 'tier2ReviewedById'
     | 'tier2Note'
+    | 'tier2Justification'
   > & { verifyingHours: boolean } {
     const {
       reviewPassed: _rp,
@@ -167,6 +168,7 @@ export class ProjectsService {
       tier2ReviewedAt: _t2a,
       tier2ReviewedById: _t2b,
       tier2Note: _t2n,
+      tier2Justification: _t2j,
       ...rest
     } = submission as any;
     const approvalStatus = submission.silentReject
