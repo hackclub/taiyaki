@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { api, type components } from '#lib/api/index.ts';
 	import { errorMessage } from '#lib/errors.ts';
 	import { toast } from '#lib/toastStore.ts';
@@ -27,6 +28,21 @@
 	let submitting = $state(false);
 	let decided = $state(false);
 
+	// Justification: generated from the hours and note, and follows them until
+	// the reviewer edits it. An edited text is sent to Airtable as written.
+	let justification = $state('');
+	let generated = $state('');
+	let previewing = $state(false);
+	let edited = $derived(justification.trim() !== generated.trim());
+	// Lines Hack Club needs for payout (from the backend), each with text after.
+	let missingLines = $derived.by(() => {
+		if (!detail) return [];
+		const lines = justification.split('\n').map((line) => line.trim());
+		return detail.requiredJustificationLines.filter(
+			(prefix) => !lines.some((line) => line.startsWith(prefix) && line.slice(prefix.length).trim() !== ''),
+		);
+	});
+
 	async function load(id: number) {
 		loading = true;
 		loadError = null;
@@ -44,11 +60,41 @@
 		hours = data.payout.payableHours;
 		note = '';
 		rejectFeedback = '';
+		generated = data.justificationPreview;
+		justification = data.justificationPreview;
 	}
 
 	$effect(() => {
 		load(submissionId);
 	});
+
+	// Regenerate the justification when the hours or note change. The text
+	// box follows only while it hasn't been edited; "Reset" brings it back.
+	let previewSeq = 0;
+	$effect(() => {
+		const typedHours = hours;
+		const typedNote = note.trim();
+		if (!untrack(() => detail) || typedHours == null || !Number.isFinite(typedHours) || typedHours < 0) return;
+		const seq = ++previewSeq;
+		const timer = setTimeout(async () => {
+			previewing = true;
+			const { data } = await api.POST('/api/reviewer/submissions/{id}/tier2/preview', {
+				params: { path: { id: submissionId } },
+				body: { approvedHours: typedHours, ...(typedNote ? { note: typedNote } : {}) },
+			});
+			if (seq !== previewSeq) return;
+			previewing = false;
+			if (!data) return;
+			const followed = untrack(() => justification.trim() === generated.trim());
+			generated = data.justification;
+			if (followed) justification = data.justification;
+		}, 400);
+		return () => clearTimeout(timer);
+	});
+
+	function resetJustification() {
+		justification = generated;
+	}
 
 	const fmt = (h: number | null | undefined) => (h == null ? '—' : `${Math.round(h * 100) / 100}h`);
 
@@ -67,12 +113,16 @@
 	);
 
 	async function approve() {
-		if (!detail || hoursProblem) return;
+		if (!detail || hoursProblem || missingLines.length > 0) return;
 		submitting = true;
 		try {
 			const { data, error } = await api.POST('/api/reviewer/submissions/{id}/tier2/approve', {
 				params: { path: { id: submissionId } },
-				body: { approvedHours: hours as number, ...(note.trim() ? { note: note.trim() } : {}) },
+				body: {
+					approvedHours: hours as number,
+					...(note.trim() ? { note: note.trim() } : {}),
+					...(edited ? { justification: justification.trim() } : {}),
+				},
 			});
 			if (error || !data) throw new Error(errorMessage(error, 'Tier 2 approval failed'));
 			decided = true;
@@ -231,8 +281,39 @@
 		</section>
 
 		<section>
-			<h3 class={sectionTitle}>Justification Airtable will get</h3>
-			<pre class="m-0 max-h-72 overflow-y-auto rounded-md border border-rv-border bg-rv-surface p-3 text-[12px] leading-relaxed whitespace-pre-wrap wrap-break-word font-inherit">{detail.justificationPreview}</pre>
+			<div class="flex items-center justify-between gap-2 mb-2">
+				<h3 class="{sectionTitle} mb-0!">Justification Airtable will get</h3>
+				{#if edited}
+					<button
+						type="button"
+						class="px-2.5 py-1 rounded-md text-[11px] font-semibold font-inherit cursor-pointer border border-rv-border bg-transparent text-rv-dim hover:text-rv-text hover:border-rv-accent transition-colors"
+						onclick={resetJustification}
+					>
+						Reset to generated
+					</button>
+				{/if}
+			</div>
+			<label for="tier2-justification" class="sr-only">Justification Airtable will get</label>
+			<textarea
+				id="tier2-justification"
+				bind:value={justification}
+				rows="16"
+				maxlength="20000"
+				class="w-full rounded-md border bg-rv-surface p-3 text-[12px] leading-relaxed text-rv-text font-mono resize-y focus:outline-none {missingLines.length > 0 ? 'border-rv-red' : 'border-rv-border focus:border-rv-accent'}"
+			></textarea>
+			<p class="mt-1 mb-0 text-[11px] text-rv-dim">
+				{#if edited}
+					Edited: Airtable gets this text as you wrote it. Changing the hours or note won't update it; use Reset to regenerate.
+				{:else}
+					Generated from the hours and note below, and updates with them. Edit it if anything needs saying differently.
+				{/if}
+				{#if previewing}<span class="italic"> Updating…</span>{/if}
+			</p>
+			{#if missingLines.length > 0}
+				<p class="mt-1 mb-0 text-xs text-rv-red">
+					Keep these lines, Hack Club needs them to pay out: {missingLines.map((line) => `"${line} …"`).join(', ')}
+				</p>
+			{/if}
 		</section>
 
 		<section>
@@ -318,7 +399,7 @@
 				{#if mode === 'approve'}
 					<button
 						class="px-[18px] py-[7px] rounded-md text-[13px] font-semibold font-inherit cursor-pointer border transition-all duration-150 bg-rv-green text-white border-rv-green disabled:opacity-50 disabled:cursor-not-allowed"
-						disabled={submitting || decided || !!hoursProblem || !detail.canApprove}
+						disabled={submitting || decided || !!hoursProblem || missingLines.length > 0 || !detail.canApprove}
 						onclick={approve}
 					>
 						{submitting ? 'Paying…' : `Approve & pay ${fmt(hours)}`}

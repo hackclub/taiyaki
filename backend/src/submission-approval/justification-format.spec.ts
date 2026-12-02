@@ -2,6 +2,7 @@ import {
   hackatimeLines,
   hackatimeProjectDates,
   isoDay,
+  missingJustificationLines,
   personRef,
   reviewerLines,
 } from './justification-format';
@@ -141,5 +142,48 @@ describe('isoDay', () => {
   it('formats in UTC', () => {
     expect(isoDay('2026-11-27T23:59:59.000Z')).toBe('2026-11-27');
     expect(isoDay(new Date('2026-11-28T00:00:00.000Z'))).toBe('2026-11-28');
+  });
+});
+
+describe('missingJustificationLines', () => {
+  const full = [
+    'This project was approved for 7h.',
+    '',
+    'Taiyaki review by Tia Reviewer (@/U0TIA0001) on 2026-12-01:',
+    'Physics took most of the time.',
+    '',
+    'Hackatime user ID: 4242',
+    'Hackatime projects: pinball (2026-11-24 to 2026-11-27)',
+  ].join('\n');
+
+  it('passes a justification with every required line', () => {
+    expect(missingJustificationLines(full)).toEqual([]);
+  });
+
+  it('lists what was removed', () => {
+    const edited = full
+      .split('\n')
+      .filter((line) => !line.startsWith('Hackatime'))
+      .join('\n');
+    expect(missingJustificationLines(edited)).toEqual([
+      'Hackatime user ID:',
+      'Hackatime projects:',
+    ]);
+  });
+
+  it('counts a required line left empty as missing', () => {
+    expect(
+      missingJustificationLines(
+        full.replace(/Hackatime projects: .*/, 'Hackatime projects:   '),
+      ),
+    ).toEqual(['Hackatime projects:']);
+  });
+
+  it('accepts required lines with extra indentation', () => {
+    expect(
+      missingJustificationLines(
+        full.replace('Hackatime user ID', '  Hackatime user ID'),
+      ),
+    ).toEqual([]);
   });
 });

@@ -150,6 +150,32 @@ export class Tier2ApproveDto {
   @MaxLength(2000)
   @IsOptional()
   note?: string;
+
+  // The justification as the tier 2 reviewer edited it; sent to Airtable
+  // instead of the generated one. Must keep the lines Hack Club requires
+  // (reviewer, Hackatime user ID, Hackatime projects). Omit to use the
+  // generated text.
+  @ApiPropertyOptional({ maxLength: 20000 })
+  @IsString()
+  @MaxLength(20000)
+  @IsOptional()
+  justification?: string;
+}
+
+export class Tier2PreviewDto {
+  // The hours and note the tier 2 reviewer has typed; the preview is built
+  // as if they approved with them.
+  @ApiPropertyOptional({ minimum: 0 })
+  @IsNumber()
+  @Min(0)
+  @IsOptional()
+  approvedHours?: number;
+
+  @ApiPropertyOptional({ maxLength: 2000 })
+  @IsString()
+  @MaxLength(2000)
+  @IsOptional()
+  note?: string;
 }
 
 export class Tier2RejectDto {

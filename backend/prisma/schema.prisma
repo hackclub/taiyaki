@@ -283,6 +283,9 @@ model Submission {
   tier2ReviewedAt    DateTime?            @map("tier2_reviewed_at")
   tier2ReviewedById  Int?                 @map("tier2_reviewed_by_id")
   tier2Note          String?              @map("tier2_note") @db.Text
+  // The justification as a tier 2 reviewer edited it before approving; sent
+  // to Airtable instead of the generated one. Null when they didn't edit it.
+  tier2Justification String?              @map("tier2_justification") @db.Text
   // When approvalStatus transitioned from pending to approved/rejected.
   finalizedAt        DateTime?            @map("finalized_at")
   airtableRecId      String?              @map("airtable_rec_id")
