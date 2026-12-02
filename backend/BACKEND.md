@@ -616,7 +616,8 @@ Lets admins send Slack messages as the bot from `/admin/shoku`, with `SLACK_BOT_
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| GET | `/api/admin/shoku/channels` | Admin | Channels shoku! is a member of (`id`, `name`, `isPrivate`), sorted by name |
+| GET | `/api/admin/shoku/channels` | Admin | Channels shoku! is a member of (`id`, `name`, `isPrivate`, `isDefault`), sorted by name. `isDefault` marks `SLACK_QOTD_CHANNEL`, the Taiyaki channel |
+| GET | `/api/admin/shoku/people?q=` | Admin | Up to 8 Taiyaki users with a Slack ID whose first name, last name or Slack username contains `q` (`slackUserId`, `name`, `slackUsername`), name-starts-with matches first. Feeds the @mention picker |
 | POST | `/api/admin/shoku/messages` | Admin | `{ text, channel?, threadUrl?, broadcast?, unfurl? }`: posts `text` (mrkdwn) in `channel`, or in the thread of the message `threadUrl` links to (its channel wins). `broadcast` also shows a thread reply in the channel; link previews are off unless `unfurl`. Returns `{ channel, ts, permalink }` |
 
 ---

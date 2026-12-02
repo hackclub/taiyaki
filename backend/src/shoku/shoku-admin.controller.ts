@@ -6,12 +6,14 @@ import {
   HttpCode,
   Logger,
   Post,
+  Query,
   Req,
   ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOkResponse } from '@nestjs/swagger';
+import { ApiOkResponse, ApiQuery } from '@nestjs/swagger';
 import { Request } from 'express';
+import { PrismaService } from '../prisma.service';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../auth/enums/role.enum';
@@ -19,6 +21,7 @@ import {
   SendShokuMessageDto,
   ShokuChannelResponse,
   ShokuMessageResponse,
+  ShokuPersonResponse,
 } from './dto/shoku-message.dto';
 import { parseSlackMessageLink } from './slack-link';
 
@@ -45,6 +48,8 @@ const SLACK_ERRORS: Record<string, string> = {
 export class ShokuAdminController {
   private readonly logger = new Logger(ShokuAdminController.name);
 
+  constructor(private prisma: PrismaService) {}
+
   /** Channels shoku! is a member of, so it can post there. */
   @Get('channels')
   @ApiOkResponse({ type: [ShokuChannelResponse] })
@@ -63,11 +68,65 @@ export class ShokuAdminController {
         response_metadata?: { next_cursor?: string };
       }>('GET', `users.conversations?${params.toString()}`);
       for (const c of data.channels ?? []) {
-        channels.push({ id: c.id, name: c.name, isPrivate: !!c.is_private });
+        channels.push({
+          id: c.id,
+          name: c.name,
+          isPrivate: !!c.is_private,
+          isDefault: c.id === process.env.SLACK_QOTD_CHANNEL,
+        });
       }
       cursor = data.response_metadata?.next_cursor ?? '';
     } while (cursor);
     return channels.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /**
+   * Taiyaki users with a Slack account whose name or Slack username matches
+   * `q`, for the @mention picker. Up to 8, closest first.
+   */
+  @Get('people')
+  @ApiQuery({ name: 'q', required: true })
+  @ApiOkResponse({ type: [ShokuPersonResponse] })
+  async people(@Query('q') q: string): Promise<ShokuPersonResponse[]> {
+    const term = (q ?? '').trim().replace(/^@/, '').slice(0, 50);
+    if (!term) return [];
+
+    const users = await this.prisma.user.findMany({
+      where: {
+        slackUserId: { not: null },
+        OR: [
+          { firstName: { contains: term, mode: 'insensitive' } },
+          { lastName: { contains: term, mode: 'insensitive' } },
+          { slackUsername: { contains: term, mode: 'insensitive' } },
+        ],
+      },
+      select: {
+        slackUserId: true,
+        firstName: true,
+        lastName: true,
+        slackUsername: true,
+      },
+      take: 25,
+    });
+
+    // Names that start with what was typed go first.
+    const lower = term.toLowerCase();
+    const starts = (s: string | null) => !!s?.toLowerCase().startsWith(lower);
+    return users
+      .map((u) => ({
+        slackUserId: u.slackUserId,
+        name: `${u.firstName} ${u.lastName ?? ''}`.trim(),
+        slackUsername: u.slackUsername ?? null,
+        rank:
+          starts(u.slackUsername) || starts(u.firstName)
+            ? 0
+            : starts(u.lastName)
+              ? 1
+              : 2,
+      }))
+      .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))
+      .slice(0, 8)
+      .map(({ rank: _rank, ...person }) => person);
   }
 
   /** Posts `text` as shoku!, in a channel or in a message's thread. */

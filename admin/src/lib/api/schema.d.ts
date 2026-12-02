@@ -290,6 +290,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/shoku/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Taiyaki users with a Slack account whose name or Slack username matches
+         *     `q`, for the @mention picker. Up to 8, closest first.
+         */
+        get: operations["ShokuAdminController_people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/shoku/messages": {
         parameters: {
             query?: never;
@@ -3006,6 +3026,14 @@ export interface components {
             /** @description Name without the # */
             name: string;
             isPrivate: boolean;
+            /** @description The Taiyaki channel (SLACK_QOTD_CHANNEL), picked by default */
+            isDefault: boolean;
+        };
+        ShokuPersonResponse: {
+            slackUserId: string;
+            /** @description First and last name */
+            name: string;
+            slackUsername: string | null;
         };
         SendShokuMessageDto: {
             /** @description Channel ID to post in. Not needed when `threadUrl` is given. */
@@ -3066,7 +3094,10 @@ export interface components {
             /** @description First and last name from the Taiyaki account */
             fullName: string | null;
             days: number | null;
+            /** @description Locked-in seconds in the window */
             totalSeconds: number;
+            /** @description Every second in the huddle in the window, locked in or not (plain huddle time is only recorded from when this was added) */
+            inHuddleSeconds: number;
             sessionCount: number;
             /** @description Rank in the same window; null if no time */
             rank: number | null;
@@ -5971,6 +6002,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShokuChannelResponse"][];
+                };
+            };
+        };
+    };
+    ShokuAdminController_people: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShokuPersonResponse"][];
                 };
             };
         };
