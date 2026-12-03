@@ -7,6 +7,8 @@
 		onNext: () => void;
 		onPrev: () => void;
 		onBackToGallery?: () => void;
+		/** Where the back button goes, e.g. "Gallery" or "Tier 2". */
+		backLabel?: string;
 		/** Reviewer's own decision — null when the reviewer hasn't voted yet. */
 		reviewPassed?: boolean | null;
 		/** Whether there is an unseen project ahead/behind to navigate to. */
@@ -20,6 +22,7 @@
 		onNext,
 		onPrev,
 		onBackToGallery,
+		backLabel = 'Gallery',
 		reviewPassed = null,
 		nextDisabled,
 		prevDisabled,
@@ -33,7 +36,7 @@
 <div class="flex items-center justify-between px-5 py-2.5 bg-rv-surface border-b border-rv-border shrink-0">
 	<div class="flex items-center gap-1.5">
 		{#if onBackToGallery}
-			<button class={btnClass} onclick={onBackToGallery}>← Gallery</button>
+			<button class={btnClass} onclick={onBackToGallery}>← {backLabel}</button>
 		{/if}
 		<a href="/admin/review/stats" class="{btnClass} no-underline inline-block">Stats</a>
 		{#if alreadyReviewed}

@@ -35,7 +35,7 @@ Once the reviewer approved a ship and Robert passed it, the ship waits on tier 2
 
 **Who:** the `tier2_reviewer` role (assigned on Manage Admins; it also counts as a reviewer, so it opens the review pages), admins and superadmins. Nobody can do tier 2 on a ship they approved at tier 1, except superadmins.
 
-**Where:** a teal "Tier 2" section in the review gallery (`GET /api/reviewer/tier2-queue`), and a "Tier 2" tab on the review page (`GET /api/reviewer/submissions/:id/tier2`) that opens first for those ships. The rest of the review page (readme, demo, lapses, hour breakdown, notes) stays there for spot checks. The tab shows:
+**Where:** the tier 2 page at `/admin/review/tier2` lists the ships waiting (`GET /api/reviewer/tier2-queue`), with each one's payout breakdown and warnings; the review gallery links to it while any are waiting. Clicking a ship opens its review page on the "Tier 2" tab (`GET /api/reviewer/submissions/:id/tier2`), and the back button returns to the tier 2 page. The rest of the review page (readme, demo, lapses, hour breakdown, notes) stays there for spot checks. The tab shows:
 
 - the hours: tracked at ship (and since the last approved ship), reviewer-approved, Robert-credited, the fraud reviewer's `deflateHours`, already paid, the cap, what it pays, and what's held back;
 - Robert's score, note and any outcome someone recorded in Robert directly;
