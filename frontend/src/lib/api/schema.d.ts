@@ -2889,6 +2889,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/crew/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CrewController_me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew/invite/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CrewController_invite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CrewController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CrewController_join"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CrewController_leave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["CrewController_rename"];
+        trace?: never;
+    };
+    "/api/crew/members/{memberId}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CrewController_removeMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CrewController_joinQueue"];
+        delete: operations["CrewController_leaveQueue"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/crews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CrewAdminController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/crews/members/{memberId}/discount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CrewAdminController_markDiscountGiven"];
+        delete: operations["CrewAdminController_unmarkDiscountGiven"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/crews/members/{memberId}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CrewAdminController_removeMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/crews/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CrewAdminController_match"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5653,6 +5845,223 @@ export interface components {
             /** @description Permalink to the Slack message that set the goal */
             messageUrl: string;
             members: components["schemas"]["ShipGoalMemberResponse"][];
+        };
+        CrewTierResponse: {
+            /** @enum {string} */
+            key: "sprint" | "steady" | "anchor";
+            name: string;
+            /** @description Hours off the ticket for every member */
+            discountHours: number;
+            /** @description ISO time ships must be submitted by */
+            deadline: string;
+            /** @description ISO time signup closes for this tier */
+            signupClosesAt: string;
+            signupOpen: boolean;
+        };
+        CrewYouResponse: {
+            trackedHours: number;
+            shippedHours: number;
+            approvedHours: number;
+            /** @description Why you can't start or join a crew right now (no Hackatime, no Slack, already shipped 75h); null if you can */
+            blockedReason: string | null;
+        };
+        CrewQueueResponse: {
+            tier: components["schemas"]["CrewTierResponse"];
+            since: string;
+        };
+        CrewMemberResponse: {
+            /** @description The membership, for removing an idle crewmate */
+            memberId: number;
+            displayName: string | null;
+            avatarUrl: string | null;
+            isYou: boolean;
+            joinedAt: string;
+            /** @description Hackatime hours on linked projects, now */
+            trackedHours: number;
+            /** @description Hours on ships made by the date (or so far) */
+            shippedHours: number;
+            /** @description Approved hours on those ships */
+            approvedHours: number;
+            /** @enum {string} */
+            status: "in_progress" | "awaiting_review" | "approved" | "missed";
+            /** @description Coded 30 minutes or more today, their time */
+            codedToday: boolean;
+            /** @description Days with 30+ minutes in their last 7 */
+            daysCodedThisWeek: number;
+            /** @description No 30-minute day in a week, so the others can remove them from the crew */
+            removable: boolean;
+        };
+        CrewFlameDayResponse: {
+            /** @description YYYY-MM-DD */
+            date: string;
+            lit: boolean;
+        };
+        CrewFlameResponse: {
+            /** @description Days in a row everyone coded 30+ minutes */
+            streak: number;
+            litToday: boolean;
+            /** @description The last 7 days, oldest first */
+            days: components["schemas"]["CrewFlameDayResponse"][];
+        };
+        CrewResponse: {
+            crewId: number;
+            name: string;
+            tier: components["schemas"]["CrewTierResponse"];
+            /** @enum {string} */
+            status: "forming" | "unformed" | "active" | "waiting" | "made_it" | "missed";
+            /** @description Formed by the find-me-a-crew queue */
+            matched: boolean;
+            /** @description For the invite link */
+            inviteCode: string;
+            /** @description Room for more and signup still open */
+            canInvite: boolean;
+            members: components["schemas"]["CrewMemberResponse"][];
+            flame: components["schemas"]["CrewFlameResponse"];
+            /** @description The Fih is set up, so the crew has a Slack group DM */
+            groupDm: boolean;
+        };
+        PastCrewResponse: {
+            crewId: number;
+            name: string;
+            tier: components["schemas"]["CrewTierResponse"];
+            /** @enum {string} */
+            status: "forming" | "unformed" | "active" | "waiting" | "made_it" | "missed";
+            /** @description An organizer has added the discount hours */
+            discountGiven: boolean;
+        };
+        CrewMeResponse: {
+            targetHours: number;
+            minSize: number;
+            maxSize: number;
+            /** @description Minutes each member codes for the flame */
+            flameMinutes: number;
+            tiers: components["schemas"]["CrewTierResponse"][];
+            you: components["schemas"]["CrewYouResponse"];
+            queue: components["schemas"]["CrewQueueResponse"] | null;
+            /** @description The crew you are in now */
+            crew: components["schemas"]["CrewResponse"] | null;
+            /** @description Crews whose date has passed */
+            pastCrews: components["schemas"]["PastCrewResponse"][];
+        };
+        CrewInviteMemberResponse: {
+            displayName: string | null;
+            avatarUrl: string | null;
+        };
+        CrewInviteResponse: {
+            name: string;
+            tier: components["schemas"]["CrewTierResponse"];
+            /** @enum {string} */
+            status: "forming" | "unformed" | "active" | "waiting" | "made_it" | "missed";
+            members: components["schemas"]["CrewInviteMemberResponse"][];
+            full: boolean;
+        };
+        CreateCrewDto: {
+            /** @description Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours */
+            agreeToShare: boolean;
+            /** @enum {string} */
+            tier: "sprint" | "steady" | "anchor";
+            /** @description Blank picks a random fishy name */
+            name?: string;
+        };
+        JoinCrewDto: {
+            /** @description Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours */
+            agreeToShare: boolean;
+            /** @description The invite code from the crew link */
+            code: string;
+        };
+        RenameCrewDto: {
+            name: string;
+        };
+        JoinCrewQueueDto: {
+            /** @description Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours */
+            agreeToShare: boolean;
+            /** @enum {string} */
+            tier: "sprint" | "steady" | "anchor";
+        };
+        AdminCrewTierSummaryResponse: {
+            tier: string;
+            name: string;
+            deadline: string;
+            signupClosesAt: string;
+            discountHours: number;
+            /** @description Formed crews on this tier */
+            crews: number;
+            /** @description People in those crews now */
+            members: number;
+            queued: number;
+        };
+        AdminCrewSummaryResponse: {
+            tiers: components["schemas"]["AdminCrewTierSummaryResponse"][];
+            /** @description Discount hours owed and not yet marked given */
+            discountHoursOwed: number;
+            /** @description Discount hours marked given */
+            discountHoursGiven: number;
+            /** @description The Fih (SLACK_CREW_USER_TOKEN) is set up */
+            fihEnabled: boolean;
+        };
+        AdminCrewMemberResponse: {
+            memberId: number;
+            userId: number;
+            displayName: string | null;
+            firstName: string;
+            lastName: string;
+            email: string;
+            slackUserId: string | null;
+            isFraud: boolean;
+            isSus: boolean;
+            joinedAt: string;
+            leftAt: string | null;
+            /** @enum {string|null} */
+            leftReason: "left" | "removed" | "admin" | null;
+            trackedHours: number;
+            shippedHours: number;
+            approvedHours: number;
+            /** @description Some shipped hours are still in review */
+            pending: boolean;
+            /** @description A counted ship was silently rejected (fraud) */
+            hiddenReject: boolean;
+            /** @enum {string} */
+            status: "in_progress" | "awaiting_review" | "approved" | "missed";
+            /** @description The crew made it and this member is still in it */
+            discountOwed: boolean;
+            discountGivenAt: string | null;
+            /** @description Who marked it given */
+            discountGivenBy: string | null;
+        };
+        AdminCrewResponse: {
+            crewId: number;
+            name: string;
+            tier: string;
+            tierName: string;
+            deadline: string;
+            discountHours: number;
+            /** @enum {string} */
+            status: "forming" | "unformed" | "active" | "waiting" | "made_it" | "missed";
+            matched: boolean;
+            inviteCode: string;
+            formedAt: string | null;
+            createdAt: string;
+            slackChannelId: string | null;
+            flameStreak: number;
+            /** @description Including people who left */
+            members: components["schemas"]["AdminCrewMemberResponse"][];
+        };
+        AdminCrewQueueEntryResponse: {
+            userId: number;
+            displayName: string | null;
+            email: string;
+            tier: string;
+            since: string;
+            trackedHours: number;
+        };
+        AdminCrewsResponse: {
+            summary: components["schemas"]["AdminCrewSummaryResponse"];
+            crews: components["schemas"]["AdminCrewResponse"][];
+            queue: components["schemas"]["AdminCrewQueueEntryResponse"][];
+        };
+        AdminCrewMatchResponse: {
+            /** @description Crews the queue just formed */
+            crewsFormed: number;
         };
     };
     responses: never;
@@ -10227,6 +10636,292 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShipGoalResponse"];
+                };
+            };
+        };
+    };
+    CrewController_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewMeResponse"];
+                };
+            };
+        };
+    };
+    CrewController_invite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewInviteResponse"];
+                };
+            };
+        };
+    };
+    CrewController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCrewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewMeResponse"];
+                };
+            };
+        };
+    };
+    CrewController_join: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinCrewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewMeResponse"];
+                };
+            };
+        };
+    };
+    CrewController_leave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewMeResponse"];
+                };
+            };
+        };
+    };
+    CrewController_rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameCrewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewMeResponse"];
+                };
+            };
+        };
+    };
+    CrewController_removeMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewMeResponse"];
+                };
+            };
+        };
+    };
+    CrewController_joinQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinCrewQueueDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewMeResponse"];
+                };
+            };
+        };
+    };
+    CrewController_leaveQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewMeResponse"];
+                };
+            };
+        };
+    };
+    CrewAdminController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCrewsResponse"];
+                };
+            };
+        };
+    };
+    CrewAdminController_markDiscountGiven: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CrewAdminController_unmarkDiscountGiven: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CrewAdminController_removeMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CrewAdminController_match: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCrewMatchResponse"];
                 };
             };
         };

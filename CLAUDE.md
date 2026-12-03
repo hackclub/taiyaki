@@ -43,6 +43,7 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `shoku/` — Admin-only posting as shoku! (the bot) from `/admin/shoku`: the channels it's in, and sending a message to a channel or thread
 - `question-of-the-day/` — shoku!'s daily 11:00 ET post in the Taiyaki channel: the week's top 3 huddlers and yappers, the song of the day, and the question dated today in Airtable (cron only, no controller)
 - `song-of-the-day/` — Today's song for the dashboard's mini CD player, read from the Airtable Songs of the Day table (`GET /api/song-of-the-day`). `SongPickService` copies a Spotify playlist into that table hourly and picks each day's song
+- `crew/` — Crews: 2–3 people who each try to ship 75 hours by a tier's date (Dec 20 / Dec 30 / Jan 10) for 10 / 5 / 3 hours off their ticket. Starting, invite links, the find-me-a-crew queue, the crew flame (everyone codes 30 minutes a day), group DMs from the Fih (a real Slack user, `SLACK_CREW_USER_TOKEN`), and the admin page where discounts are marked given by hand. Rules are constants in `crew-rules.ts` (see `docs/crew.md`)
 - `ship-goal/` — The dashboard's ship goal tracker (`GET /api/ship-goal`): hours shipped toward a community challenge, set by the `SHIP_GOAL` constant (now: 500 hours shipped in a week or the org team gets water ballooned)
 - `airtable/` — Airtable record sync for users, approved projects, and transactions (internal service; table schemas in root `airtable/SCHEMA.md`)
 - `health/` — Health check endpoint

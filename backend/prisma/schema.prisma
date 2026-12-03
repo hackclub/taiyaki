@@ -98,11 +98,16 @@ model User {
   reviewerPayouts    ReviewerPayout[]
   devlogReactions    DevlogReaction[]
   devlogComments     DevlogComment[]
+  crewMemberships    CrewMember[]
+  crewQueueEntry     CrewQueueEntry?
 
   @@index([currentStreak(sort: Desc), lastActiveDate(sort: Desc), userId], name: "users_streak_leaderboard_idx")
   @@map("users")
 }
 
+// One row per user per local day with 30 minutes or more of coding (the crew
+// flame's bar). `qualified` marks the days with an hour or more, which are the
+// ones that count for streaks.
 model UserDailyActivity {
   id        Int      @id @default(autoincrement())
   userId    Int      @map("user_id")
@@ -116,6 +121,73 @@ model UserDailyActivity {
   @@unique([userId, localDate])
   @@index([userId, localDate(sort: Desc)])
   @@map("user_daily_activity")
+}
+
+// A crew: 2 or 3 people who commit to shipping 75 hours by one tier's date
+// (the tiers are constants in backend/src/crew/crew-rules.ts). If everyone
+// makes it, each member's ticket costs the tier's discount less. Discounts
+// are given out by hand: an admin credits the hours and marks it on the
+// member. See docs/crew.md.
+model Crew {
+  crewId         Int          @id @default(autoincrement()) @map("crew_id")
+  name           String       @db.VarChar(40)
+  // A tier key from CREW_TIERS ('sprint', 'steady', 'anchor'). Fixed once made.
+  tier           String       @db.VarChar(20)
+  inviteCode     String       @unique @map("invite_code") @db.VarChar(16)
+  // Formed by the find-me-a-crew queue rather than by invite.
+  matched        Boolean      @default(false)
+  // When it first had 2 members. Reset if it drops back to 1 before signup
+  // closes; a crew still unformed when signup closes never counts.
+  formedAt       DateTime?    @map("formed_at")
+  // The Slack group DM the Fih last posted in (members + the Fih). A new set
+  // of members is a new group DM, so this changes when members do.
+  slackChannelId String?      @map("slack_channel_id")
+  // So each of the Fih's posts goes out once, even across restarts.
+  lastCheckinAt  DateTime?    @map("last_checkin_at")
+  resultPostedAt DateTime?    @map("result_posted_at")
+  madeItPostedAt DateTime?    @map("made_it_posted_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  members        CrewMember[]
+
+  @@index([tier])
+  @@map("crews")
+}
+
+// A person's place in a crew. Rows stay after someone leaves (leftAt set), so
+// the crew's history and the admin page keep them.
+model CrewMember {
+  id                Int       @id @default(autoincrement())
+  crewId            Int       @map("crew_id")
+  userId            Int       @map("user_id")
+  joinedAt          DateTime  @default(now()) @map("joined_at")
+  leftAt            DateTime? @map("left_at")
+  // 'left' (their choice), 'removed' (idle, by a crewmate) or 'admin'
+  leftReason        String?   @map("left_reason") @db.VarChar(20)
+  // The last private "haven't seen you code" DM from the Fih.
+  lastNudgedAt      DateTime? @map("last_nudged_at")
+  // Set by an admin once they've credited the member's discount hours.
+  discountGivenAt   DateTime? @map("discount_given_at")
+  discountGivenById Int?      @map("discount_given_by_id")
+  crew              Crew      @relation(fields: [crewId], references: [crewId], onDelete: Cascade)
+  user              User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([crewId])
+  @@index([userId])
+  @@map("crew_members")
+}
+
+// Someone waiting in the find-me-a-crew queue for a tier. The matcher turns
+// entries into crews and deletes them.
+model CrewQueueEntry {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique @map("user_id")
+  tier      String   @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([tier])
+  @@map("crew_queue_entries")
 }
 
 model Project {

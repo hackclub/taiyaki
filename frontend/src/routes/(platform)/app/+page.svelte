@@ -5,6 +5,7 @@
 	import { api } from '#lib/api/index.ts';
 	import { userStore } from '#lib/store/userCache.ts';
 	import { projectsStore, fetchProjects } from '#lib/store/projectCache.ts';
+	import { takeCrewInvite } from '#lib/store/crewCache.ts';
 	import Window from '#lib/components/Window.svelte';
 	import FAQ from '#lib/components/FAQ.svelte';
 	import Guides from '#lib/components/Guides.svelte';
@@ -28,6 +29,8 @@
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
 	import SongOfTheDay from '#lib/components/SongOfTheDay.svelte';
 	import ShipGoal from '#lib/components/ShipGoal.svelte';
+	import CrewTile from '#lib/components/crew/CrewTile.svelte';
+	import CrewWindow from '#lib/components/crew/CrewWindow.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
 
@@ -51,6 +54,7 @@
 		'ship',
 		'profile',
 		'community',
+		'crew',
 	];
 	// windows that are about one project and need its id (view-project is
 	// someone else's, read-only, opened from explore)
@@ -120,7 +124,7 @@
 	function openFromAddress() {
 		const params = page.url.searchParams;
 		const name = params.get('window') as WindowName | null;
-		if (!name || !WINDOWS.includes(name)) return;
+		if (!name || !WINDOWS.includes(name)) return openKeptInvite();
 		const id = Number(params.get('project')) || undefined;
 		if (PROJECT_WINDOWS.includes(name) && !id) return;
 		const itemId = Number(params.get('item')) || undefined;
@@ -131,8 +135,20 @@
 		const rawStep = params.get('step');
 		const stepParam = (rawStep === 'integrity' ? 'finish' : rawStep) as ShipStep | null;
 		const step = name === 'ship' ? (stepParam && SHIP_STEPS.includes(stepParam) ? stepParam : 'presubmit') : undefined;
+		// a crew invite link: the crew to show before joining. The layout kept
+		// its code in case of a redirect; it's here, so that copy isn't needed.
+		const crewCode = name === 'crew' ? params.get('code')?.trim() || undefined : undefined;
+		if (name === 'crew') takeCrewInvite();
 		replaceState('/app', {});
-		pushState('', { window: name, projectId: id, itemId, guideId, step });
+		pushState('', { window: name, projectId: id, itemId, guideId, step, crewCode });
+	}
+
+	// A crew invite link opened before signing in or finishing onboarding
+	// lost its address in the redirect; the layout kept the code, so the crew
+	// window opens with it once the dashboard shows.
+	function openKeptInvite() {
+		const crewCode = takeCrewInvite();
+		if (crewCode) pushState('', { window: 'crew', crewCode });
 	}
 
 	function open(e: MouseEvent, name: WindowName) {
@@ -255,6 +271,9 @@
 	<!-- the ship goal tracker, in the bottom-right corner -->
 	<ShipGoal />
 
+	<!-- crews: a tile of its own in the sky, apart from the sidebar -->
+	<CrewTile onopen={(e) => open(e, 'crew')} windowOpen={!!openWindow} />
+
 	{#if unlinked.length > 0}
 		<div class="tk-card link-note" role="status">
 			<p>
@@ -333,6 +352,8 @@
 	<Window label="Refer a friend" narrow onclose={close}><ReferPanel /></Window>
 {:else if openWindow === 'community'}
 	<Window label="Community events" narrow onclose={close}><CommunityEvents /></Window>
+{:else if openWindow === 'crew'}
+	<Window label="Crew" width="min(940px, 92vw)" onclose={close}><CrewWindow code={page.state.crewCode ?? null} /></Window>
 {:else if openWindow === 'profile'}
 	<Window label="Profile" narrow onclose={close}>
 		<!-- the picture comes after the name in the page but shows first, so the

@@ -24,7 +24,8 @@ declare global {
 				| 'hackatime'
 				| 'ship'
 				| 'profile'
-				| 'community';
+				| 'community'
+				| 'crew';
 			// Which project the project, edit, hackatime, ship and view-project
 			// windows show.
 			projectId?: number;
@@ -35,6 +36,9 @@ declare global {
 			fromShop?: boolean;
 			// Which guide the guide window shows.
 			guideId?: number;
+			// The invite code a crew link carried (/app?window=crew&code=…),
+			// so the crew window can show that crew before you join it.
+			crewCode?: string;
 			// Which step the ship window is on.
 			step?: 'presubmit' | 'project' | 'personal' | 'finish';
 			// Which step an onboarding page is on (0 is the first). Set with a

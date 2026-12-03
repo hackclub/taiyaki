@@ -58,6 +58,20 @@ Users can only see **their own data**. All project/submission endpoints check `u
 
 The legacy `Project.isFraud` admin flag has been removed. Fraud state is driven exclusively by Robert, Telescreen's review desk (`joeFraudPassed`).
 
+### What users see about their crewmates
+
+Crews (`docs/crew.md`) are the one place a user sees another user's hours. Everyone in a crew ticks a box agreeing to share them first.
+
+| Data | Visible | Notes |
+|---|---|---|
+| Display name, Slack profile picture | Yes | Same name rule as explore (profile name, else Slack, else first name) |
+| Tracked, shipped and approved hours; status (`in_progress` / `awaiting_review` / `approved` / `missed`) | Yes | Shipped and approved count only ships made by the crew's date |
+| Coded today, days coded this week | Yes | Yes/no and a count, never the minutes |
+| Email, Slack ID, user ID, real name | **No** | `memberId` (the crew membership row) is the only ID, so a crewmate can be removed |
+| Fraud/sus flags | **No** | |
+| Silent-reject state | **No** | A silently rejected ship counts as still in review, as it does for its owner. Only `GET /api/admin/crews` flags it (`hiddenReject`) |
+| An invite link's crew (before joining) | Name, tier, members' display names and pictures | No hours until you join |
+
 ### Enforcement
 
 `projects.service.ts` uses `excludeAdminFields()` for Project-level scoping and `scopeSubmissionForUser()` for Submission-level scoping. Both are applied to all user-facing responses (including the `/me` endpoint in `auth.service.ts`).

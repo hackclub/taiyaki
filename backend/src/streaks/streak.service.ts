@@ -4,6 +4,9 @@ import { fetchSpans, localDateOf, secondsPerLocalDay } from './spans';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const QUALIFY_SECONDS = 3600;
+// Days are saved from 30 minutes, the crew flame's bar (crew/crew-rules.ts);
+// only the hour-plus ones are `qualified` and count for streaks.
+const RECORD_SECONDS = 1800;
 const REFRESH_COOLDOWN_MS = 30 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 15_000;
 
@@ -218,13 +221,13 @@ export class StreakService {
     let daysWritten = 0;
     for (const [day, seconds] of buckets) {
       if (day < fromYmd || day > todayLocal) continue;
-      if (seconds < QUALIFY_SECONDS) continue;
+      if (seconds < RECORD_SECONDS) continue;
       await this.prisma.userDailyActivity.create({
         data: {
           userId,
           localDate: ymdToDate(day),
           seconds: Math.floor(seconds),
-          qualified: true,
+          qualified: seconds >= QUALIFY_SECONDS,
         },
       });
       daysWritten++;
@@ -328,9 +331,9 @@ export class StreakService {
    * stored seconds can only grow. Returns `qualified: true` iff the new
    * watermark crosses 1 hour, so the caller knows whether to extend.
    *
-   * Skips write for sub-1h rows that don't yet have a row — saves churn on
-   * idle days. Once a row exists, every observation flows through max() so
-   * the watermark survives downward Hackatime drift.
+   * Skips the write for days under 30 minutes that don't yet have a row —
+   * saves churn on idle days. Once a row exists, every observation flows
+   * through max() so the watermark survives downward Hackatime drift.
    */
   private async writeDailyActivityHighWatermark(
     userId: number,
@@ -346,16 +349,17 @@ export class StreakService {
     });
 
     if (!existing) {
-      if (incomingInt < QUALIFY_SECONDS) return { qualified: false };
+      if (incomingInt < RECORD_SECONDS) return { qualified: false };
+      const qualified = incomingInt >= QUALIFY_SECONDS;
       await this.prisma.userDailyActivity.create({
         data: {
           userId,
           localDate,
           seconds: incomingInt,
-          qualified: true,
+          qualified,
         },
       });
-      return { qualified: true };
+      return { qualified };
     }
 
     const newSeconds = Math.max(existing.seconds, incomingInt);

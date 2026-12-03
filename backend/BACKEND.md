@@ -40,6 +40,7 @@ backend/src/
 ├── github/                      # GitHub repo info & README fetching
 ├── uploads/                     # Image + video upload to CDN
 ├── ship-goal/                   # The dashboard's community ship challenge tracker
+├── crew/                        # Crews: 2–3 people shipping 75h by a date together
 └── health/                      # Health check endpoint
 ```
 
@@ -626,6 +627,31 @@ Live huddle status and huddle time tracking for one channel (`SLACK_HUDDLE_CHANN
 
 ---
 
+### Crew (`/api/crew`, `/api/admin/crews`)
+
+Crews of 2 or 3 people who each try to ship 75 hours by a tier's date (Sprint Dec 20, Steady Dec 30, Anchor Jan 10). If everyone makes it, each member is owed 10, 5 or 3 hours off their ticket, which an admin credits by hand and marks given. The rules are constants in `crew/crew-rules.ts`. Group DMs come from the Fih, a real Slack user posting with `SLACK_CREW_USER_TOKEN` (`crew-slack.service.ts`). Without the token, nothing posts. Full write-up: [`docs/crew.md`](../docs/crew.md).
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| GET | `/api/crew/me` | Signed in | Tiers, your hours, why you can't join (if you can't), your queue entry, your running crew (members' hours and status, the flame, the invite code) and past crews |
+| GET | `/api/crew/invite/:code` | Signed in | Preview of the crew an invite link is for: name, tier, members, whether it's full |
+| POST | `/api/crew` | Signed in | Start a crew `{ tier, name?, agreeToShare }` |
+| POST | `/api/crew/join` | Signed in | Join by invite code `{ code, agreeToShare }` |
+| POST | `/api/crew/leave` | Signed in | Leave your crew |
+| PATCH | `/api/crew/name` | Signed in | Rename your crew `{ name }` |
+| POST | `/api/crew/members/:memberId/remove` | Signed in | Remove a crewmate with no 30-minute coding day in the last 7 |
+| POST | `/api/crew/queue` | Signed in | Join the find-me-a-crew queue `{ tier, agreeToShare }` |
+| DELETE | `/api/crew/queue` | Signed in | Leave the queue |
+| GET | `/api/admin/crews` | Admin | Every crew and member (with email, Slack ID, fraud/sus flags and silent rejects), the queue, per-tier totals and discount hours owed and given |
+| POST | `/api/admin/crews/members/:memberId/discount` | Admin | Mark a member's discount given (only when their crew made it) |
+| DELETE | `/api/admin/crews/members/:memberId/discount` | Admin | Undo that mark |
+| POST | `/api/admin/crews/members/:memberId/remove` | Admin | Remove someone from a crew, with no Slack messages |
+| POST | `/api/admin/crews/match` | Admin | Run queue matching now. Returns `{ crewsFormed }` |
+
+Hours come from `crew-hours.ts`: shipped and approved hours count only ships made by the tier's date, so approval can come later. `CrewCronService` matches the queue every 15 minutes, posts the Monday check-in (10:00 New York), sends private nudges to anyone with no 30-minute day in 3 days (14:00 New York), and posts results hourly after each date. Each post is claimed with a timestamp first, so it goes out once.
+
+---
+
 ### Airtable (internal service)
 
 Syncs data to Airtable. No controller — used internally by other modules.
@@ -692,6 +718,10 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | **HuddleSession** | slackUserId, channelId, callId, joinedAt, lastSeenAt, leftAt (null = still in) | One stretch of locked-in time someone spent in the tracked huddle. Keyed by Slack ID (no FK) so people without accounts are counted |
 | **HuddleLockIn** | callId + slackUserId (unique), channelId, status (asked / locked / chilling / paused), askedAt, confirmedAt, checkSentAt, lastSeenAt | Someone's opt-in for one huddle: only `locked` time is counted, with a public check-in every 2 hours (`huddles/huddle-lock-in.service.ts`, see `docs/huddle-tracking.md`) |
 | **SlackMessage** | channelId + ts (primary key), slackUserId, postedAt | One message in the yap channel, for `/taiyaki yap` counts. Keyed by Slack's own ids so retried events never double count |
+| **UserDailyActivity** | userId + localDate (unique), seconds, qualified | Coding time per local day. Saved from 30 minutes (the crew flame); `qualified` (an hour or more) marks the days streaks count |
+| **Crew** | name, tier, inviteCode, matched, formedAt (null while under 2 people), slackChannelId, lastCheckinAt / resultPostedAt / madeItPostedAt | A crew (`docs/crew.md`) |
+| **CrewMember** | crewId, userId, joinedAt, leftAt, leftReason (left / removed / admin), lastNudgedAt, discountGivenAt, discountGivenById | Someone's place in a crew. Rows stay after they leave |
+| **CrewQueueEntry** | userId (unique), tier | Someone waiting in the find-me-a-crew queue |
 
 ### Enums
 
@@ -732,6 +762,7 @@ The backend never makes outbound HTTP requests against user-supplied URLs. The o
 | **Hackatime** | Time tracking OAuth + hours API | `HACKATIME_CLIENT_ID`, `HACKATIME_CLIENT_SECRET`, `HACKATIME_API_KEY` |
 | **Airtable** | Record sync for users, approved projects, and transactions; question-of-the-day schedule (read only); song-of-the-day list (read only) | `YSWS_AIRTABLE_API_KEY`, `YSWS_BASE_ID`, `YSWS_USERS_TABLE_ID`, `YSWS_APPROVED_PROJECTS_TABLE_ID`, `YSWS_TRANSACTIONS_TABLE_ID`, `YSWS_QOTD_TABLE_ID`, `YSWS_SOTD_TABLE_ID` |
 | **Slack** | DM notifications to students; daily reviewer leaderboard (UTC midnight); shoku!'s daily post (11:00 New York time, all lowercase: the top 3 huddlers and top 3 message senders of the last 7 days, which @mentions them, today's song of the day (sent without link previews), and the question dated today in the Airtable QOTD table, see `airtable/SCHEMA.md`; any part may be missing, and with none nothing posts; needs `chat:write` and the bot in the channel) | `SLACK_BOT_TOKEN`, `SLACK_REVIEWER_LEADERBOARD_CHANNEL` (optional — channel ID; leaderboard cron no-ops if unset), `SLACK_QOTD_CHANNEL` (optional — channel ID; daily post no-ops if unset) |
+| **Slack (the Fih)** | Crew group DMs, check-ins, nudges and results, posted as a real Slack user rather than the bot (`docs/crew.md`). Needs the user scopes `chat:write`, `im:write` and `mpim:write`. Unset, nothing posts | `SLACK_CREW_USER_TOKEN` (optional) |
 | **Loops** | Transactional emails (submission reviewed) | `LOOPS_API_KEY`, `LOOPS_TID_SUBMISSION_APPROVED`, `LOOPS_TID_SUBMISSION_DENIED` |
 | **GitHub** | Repo info and README for reviewers, via gh-proxy | `GH_PROXY_API_KEY` |
 | **Lapse** | Timelapse recordings for reviewers | `LAPSE_API_TOKEN` (needs Lapse admin permissions) |
