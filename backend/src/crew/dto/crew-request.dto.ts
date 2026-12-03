@@ -48,12 +48,6 @@ export class JoinCrewDto extends AgreesToShare {
   code: string;
 }
 
-export class JoinCrewQueueDto extends AgreesToShare {
-  @ApiProperty({ enum: TIER_KEYS })
-  @IsIn(TIER_KEYS)
-  tier: string;
-}
-
 export class RenameCrewDto {
   @ApiProperty({ maxLength: CREW_NAME_MAX_LENGTH })
   @IsString()

@@ -60,7 +60,7 @@ The legacy `Project.isFraud` admin flag has been removed. Fraud state is driven 
 
 ### What users see about their crewmates
 
-Crews (`docs/crew.md`) are the one place a user sees another user's hours. Everyone in a crew ticks a box agreeing to share them first.
+Crews (`docs/crew.md`) are the one place a user sees another user's hours. Everyone in a crew agrees to share them first: the start and join buttons sit next to a line saying the crew sees your name, avatar and hours, and the request must send `agreeToShare: true`.
 
 | Data | Visible | Notes |
 |---|---|---|

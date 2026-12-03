@@ -102,9 +102,6 @@ export class AdminCrewResponse {
   status: string;
 
   @ApiProperty()
-  matched: boolean;
-
-  @ApiProperty()
   inviteCode: string;
 
   @ApiProperty({ type: String, nullable: true })
@@ -124,26 +121,6 @@ export class AdminCrewResponse {
     description: 'Including people who left',
   })
   members: AdminCrewMemberResponse[];
-}
-
-export class AdminCrewQueueEntryResponse {
-  @ApiProperty()
-  userId: number;
-
-  @ApiProperty({ type: String, nullable: true })
-  displayName: string | null;
-
-  @ApiProperty()
-  email: string;
-
-  @ApiProperty()
-  tier: string;
-
-  @ApiProperty()
-  since: string;
-
-  @ApiProperty()
-  trackedHours: number;
 }
 
 export class AdminCrewTierSummaryResponse {
@@ -167,9 +144,6 @@ export class AdminCrewTierSummaryResponse {
 
   @ApiProperty({ description: 'People in those crews now' })
   members: number;
-
-  @ApiProperty()
-  queued: number;
 }
 
 export class AdminCrewSummaryResponse {
@@ -192,12 +166,4 @@ export class AdminCrewsResponse {
 
   @ApiProperty({ type: [AdminCrewResponse] })
   crews: AdminCrewResponse[];
-
-  @ApiProperty({ type: [AdminCrewQueueEntryResponse] })
-  queue: AdminCrewQueueEntryResponse[];
-}
-
-export class AdminCrewMatchResponse {
-  @ApiProperty({ description: 'Crews the queue just formed' })
-  crewsFormed: number;
 }

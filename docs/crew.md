@@ -24,17 +24,18 @@ There are three tiers. All dates end at 23:59 New York time (EST, since every da
 | Steady | Dec 30, 2026 | Dec 23 | 5 hours |
 | Anchor | Jan 10, 2027 | Jan 3 | 3 hours |
 
-Signup closes a week before each date. After that, nobody can start, join or queue for that tier. A crew that hasn't reached 2 people by then never counts (`unformed`). Its lone member gets a DM saying so.
+Signup closes a week before each date. After that, nobody can start or join a crew on that tier. A crew that hasn't reached 2 people by then never counts (`unformed`). Its lone member gets a DM saying so.
 
 ## Making a crew
 
-There are three ways:
+There are two ways:
 
 - **Start one.** It gets a random name (like "Toasty Guppies"), which anyone in it can change. You get an invite link, `/app?window=crew&code=…`. The link opens the crew window with a preview of the crew (name, tier, who's in it) and a join button. If you aren't signed in, `+layout.svelte` saves the code in `localStorage` (`crew.pendingInvite`), so it survives the sign-in and onboarding redirects.
 - **Join with a code.** Paste an invite code.
-- **Find me a crew.** Join a queue for a tier. Every 15 minutes the matcher (`matchQueue` in `crew-rules.ts`) groups people on the same tier into threes. Everyone in a group must be within 10 tracked hours and 3 hours of time zone of each other. Someone who has waited a day, or everyone once signup is 2 days from closing, gets matched with whoever is closest, in pairs if needed. Admins can also run matching from the admin page.
 
-The start, find-me-a-crew and join buttons sit right next to a line saying your crew sees your name, avatar and hours, so pressing one is the agreement. Every one of those requests sends `agreeToShare: true`, and the backend refuses any that doesn't.
+There used to be a find-me-a-crew queue that matched strangers. It was taken out, and can come back from git history if people can't find partners.
+
+The start and join buttons sit right next to a line saying your crew sees your name, avatar and hours, so pressing one is the agreement. Every one of those requests sends `agreeToShare: true`, and the backend refuses any that doesn't.
 
 ## Where a crew stands
 
@@ -93,9 +94,9 @@ Nothing pays out on its own, and the shop isn't changed. When a crew reaches `ma
 
 ## The dashboard
 
-- **The crew tile** (`CrewTile.svelte`) is its own square in the sky, not in the sidebar, with a speech bubble over it: "start a crew!", "invite a crewmate!", the flame and its streak, "finding your crew…", "in review…" or "you made it!".
-- **The spotlight.** The first time someone could start a crew (no crew, no queue entry, no past crews, a tier open, under 75 hours shipped), everything else dims and a callout points at the tile. Opening the tile, clicking the dimmed area, "not now" or Escape dismisses it for good (`localStorage` `crew.spotlightSeen`).
-- **The crew window** (`CrewWindow.svelte`, `?window=crew`) holds everything else. Before you're in a crew it opens on a bold blue pitch, the three dates as cards to pick from (each shows its discount, its date, and about how many hours a day you'd need from your tracked hours so far), and a big yellow "start a crew" button next to "find me a crew". An invite code goes in behind "have an invite code?". Once you're in a crew it shows the crew's members and their hours, the flame's last 7 days, the invite link, renaming, removing an idle crewmate, leaving, and past crews.
+- **The crew tile** (`CrewTile.svelte`) sits in the top-right corner under the song CD (the two share a column, `.corner` in `app/+page.svelte`). A speech bubble beside it says "start a crew!", "invite a crewmate!", the flame and its streak, "in review…" or "you made it!".
+- **The spotlight.** The first time someone could start a crew (no crew, no past crews, a tier open, under 75 hours shipped), everything else dims and the tile sits big in the middle of the screen with a "new: crews!" callout under it. Opening the tile, clicking the dimmed area, "not now" or Escape dismisses it for good (`localStorage` `crew.spotlightSeen`). Dismissing it glides the tile back to its corner where the browser supports view transitions.
+- **The crew window** (`CrewWindow.svelte`, `?window=crew`) holds everything else, in a dark grass green with Judson for all but the big headlines. Before you're in a crew it opens on "come to Japan with your crew", the three deadlines as cards to pick from ("10-hour discount, qualify by Dec 20"), and one "start a crew" button. An invite code goes in behind "have an invite code?". Once you're in a crew it shows the crew's name with its discount and deadline beside it, each member's shipped hours as a number (not a bar) with their approved and tracked hours, the flame's last 7 days, the invite link, renaming, removing an idle crewmate, leaving, and past crews.
 
 ## Privacy
 
@@ -107,31 +108,27 @@ Player endpoints (signed in):
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/crew/me` | Tiers, your hours, why you can't join (if you can't), your queue entry, your running crew and past crews |
+| GET | `/api/crew/me` | Tiers, your hours, why you can't join (if you can't), your running crew and past crews |
 | GET | `/api/crew/invite/:code` | Preview of the crew a link invites you to |
 | POST | `/api/crew` | Start a crew `{ tier, name?, agreeToShare }` |
 | POST | `/api/crew/join` | Join by code `{ code, agreeToShare }` |
 | POST | `/api/crew/leave` | Leave your crew |
 | PATCH | `/api/crew/name` | Rename your crew `{ name }` |
 | POST | `/api/crew/members/:memberId/remove` | Remove a crewmate who hasn't coded 30 minutes on any of the last 7 days |
-| POST | `/api/crew/queue` | Join the find-me-a-crew queue `{ tier, agreeToShare }` |
-| DELETE | `/api/crew/queue` | Leave the queue |
 
 Admin endpoints (admins only):
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/admin/crews` | Every crew with every member (including people who left), the queue, and totals per tier |
+| GET | `/api/admin/crews` | Every crew with every member (including people who left), and totals per tier |
 | POST | `/api/admin/crews/members/:memberId/discount` | Mark a member's discount given |
 | DELETE | `/api/admin/crews/members/:memberId/discount` | Undo that |
 | POST | `/api/admin/crews/members/:memberId/remove` | Remove someone from a crew. No Slack messages |
-| POST | `/api/admin/crews/match` | Run queue matching now. Returns `{ crewsFormed }` |
 
 ## Data
 
-- `Crew`: name, tier key, invite code, `matched` (formed by the queue), `formedAt` (when it first had 2 people, cleared if it drops to 1 before signup closes), `slackChannelId`, and the Fih's post timestamps.
+- `Crew`: name, tier key, invite code, `formedAt` (when it first had 2 people, cleared if it drops to 1 before signup closes), `slackChannelId`, and the Fih's post timestamps.
 - `CrewMember`: one row per person per crew. Rows stay after someone leaves (`leftAt`, `leftReason`: `left`, `removed` or `admin`). Also holds `lastNudgedAt` and the discount mark.
-- `CrewQueueEntry`: one per person waiting, with the tier. The matcher deletes entries as it forms crews.
 
 ## Setting it up
 

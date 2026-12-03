@@ -15,10 +15,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../auth/enums/role.enum';
 import { CrewService } from './crew.service';
-import {
-  AdminCrewMatchResponse,
-  AdminCrewsResponse,
-} from './dto/crew-admin-response.dto';
+import { AdminCrewsResponse } from './dto/crew-admin-response.dto';
 
 /**
  * /admin/crews: every crew, its members' hours, and who's owed a discount.
@@ -70,13 +67,5 @@ export class CrewAdminController {
     @Param('memberId', ParseIntPipe) memberId: number,
   ): Promise<void> {
     await this.crewService.adminRemoveMember(memberId);
-  }
-
-  /** Runs the find-me-a-crew matcher now instead of waiting for the next 15 minutes. */
-  @Post('match')
-  @HttpCode(200)
-  @ApiOkResponse({ type: AdminCrewMatchResponse })
-  async match(): Promise<AdminCrewMatchResponse> {
-    return { crewsFormed: await this.crewService.runMatching() };
   }
 }

@@ -101,11 +101,10 @@
 {/if}
 
 <style>
-	/* top-right corner of the dashboard, over the sky and under any window */
+	/* top of the dashboard's top-right column (.corner in app/+page.svelte),
+	   over the sky and under any window */
 	.sotd {
-		position: absolute;
-		top: clamp(12px, 2.2vw, 32px);
-		right: clamp(12px, 2.2vw, 32px);
+		position: relative;
 		z-index: 2;
 		display: flex;
 		flex-direction: column;

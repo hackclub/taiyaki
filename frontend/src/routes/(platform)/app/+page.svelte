@@ -265,14 +265,16 @@
 		{/each}
 	</nav>
 
-	<!-- today's song, a mini CD player in the top-right corner -->
-	<SongOfTheDay />
+	<!-- The top-right corner: today's song (a mini CD player) with the crew
+	     tile under it. A column, so the tile moves down when the song has a
+	     long title or its player is open. -->
+	<div class="corner">
+		<SongOfTheDay />
+		<CrewTile onopen={(e) => open(e, 'crew')} windowOpen={!!openWindow} />
+	</div>
 
 	<!-- the ship goal tracker, in the bottom-right corner -->
 	<ShipGoal />
-
-	<!-- crews: a tile of its own in the sky, apart from the sidebar -->
-	<CrewTile onopen={(e) => open(e, 'crew')} windowOpen={!!openWindow} />
 
 	{#if unlinked.length > 0}
 		<div class="tk-card link-note" role="status">
@@ -607,6 +609,24 @@
 	.icon:focus-visible .label {
 		opacity: 1;
 		transform: translate(0, -50%);
+	}
+
+	/* The top-right column (song CD, crew tile). It has no z-index of its own,
+	   so the crew tile can still rise above the spotlight's dimming, and it
+	   lets clicks through the gaps between its pieces. */
+	.corner {
+		position: absolute;
+		top: clamp(12px, 2.2vw, 32px);
+		right: clamp(12px, 2.2vw, 32px);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: clamp(16px, 2.2vw, 28px);
+		pointer-events: none;
+	}
+
+	.corner > :global(*) {
+		pointer-events: auto;
 	}
 
 	/* The "link Hackatime" note, top centre over the sky, clear of the CD in

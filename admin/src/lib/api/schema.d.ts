@@ -3085,22 +3085,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/crew/queue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["CrewController_joinQueue"];
-        delete: operations["CrewController_leaveQueue"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/crews": {
         parameters: {
             query?: never;
@@ -3143,22 +3127,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CrewAdminController_removeMember"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/crews/match": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["CrewAdminController_match"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5986,10 +5954,6 @@ export interface components {
             /** @description Why you can't start or join a crew right now (no Hackatime, no Slack, already shipped 75h); null if you can */
             blockedReason: string | null;
         };
-        CrewQueueResponse: {
-            tier: components["schemas"]["CrewTierResponse"];
-            since: string;
-        };
         CrewMemberResponse: {
             /** @description The membership, for removing an idle crewmate */
             memberId: number;
@@ -6030,8 +5994,6 @@ export interface components {
             tier: components["schemas"]["CrewTierResponse"];
             /** @enum {string} */
             status: "forming" | "unformed" | "active" | "waiting" | "made_it" | "missed";
-            /** @description Formed by the find-me-a-crew queue */
-            matched: boolean;
             /** @description For the invite link */
             inviteCode: string;
             /** @description Room for more and signup still open */
@@ -6058,7 +6020,6 @@ export interface components {
             flameMinutes: number;
             tiers: components["schemas"]["CrewTierResponse"][];
             you: components["schemas"]["CrewYouResponse"];
-            queue: components["schemas"]["CrewQueueResponse"] | null;
             /** @description The crew you are in now */
             crew: components["schemas"]["CrewResponse"] | null;
             /** @description Crews whose date has passed */
@@ -6093,12 +6054,6 @@ export interface components {
         RenameCrewDto: {
             name: string;
         };
-        JoinCrewQueueDto: {
-            /** @description Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours */
-            agreeToShare: boolean;
-            /** @enum {string} */
-            tier: "sprint" | "steady" | "anchor";
-        };
         AdminCrewTierSummaryResponse: {
             tier: string;
             name: string;
@@ -6109,7 +6064,6 @@ export interface components {
             crews: number;
             /** @description People in those crews now */
             members: number;
-            queued: number;
         };
         AdminCrewSummaryResponse: {
             tiers: components["schemas"]["AdminCrewTierSummaryResponse"][];
@@ -6158,7 +6112,6 @@ export interface components {
             discountHours: number;
             /** @enum {string} */
             status: "forming" | "unformed" | "active" | "waiting" | "made_it" | "missed";
-            matched: boolean;
             inviteCode: string;
             formedAt: string | null;
             createdAt: string;
@@ -6167,22 +6120,9 @@ export interface components {
             /** @description Including people who left */
             members: components["schemas"]["AdminCrewMemberResponse"][];
         };
-        AdminCrewQueueEntryResponse: {
-            userId: number;
-            displayName: string | null;
-            email: string;
-            tier: string;
-            since: string;
-            trackedHours: number;
-        };
         AdminCrewsResponse: {
             summary: components["schemas"]["AdminCrewSummaryResponse"];
             crews: components["schemas"]["AdminCrewResponse"][];
-            queue: components["schemas"]["AdminCrewQueueEntryResponse"][];
-        };
-        AdminCrewMatchResponse: {
-            /** @description Crews the queue just formed */
-            crewsFormed: number;
         };
     };
     responses: never;
@@ -11036,48 +10976,6 @@ export interface operations {
             };
         };
     };
-    CrewController_joinQueue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["JoinCrewQueueDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CrewMeResponse"];
-                };
-            };
-        };
-    };
-    CrewController_leaveQueue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CrewMeResponse"];
-                };
-            };
-        };
-    };
     CrewAdminController_list: {
         parameters: {
             query?: never;
@@ -11151,25 +11049,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    CrewAdminController_match: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminCrewMatchResponse"];
-                };
             };
         };
     };

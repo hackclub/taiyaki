@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   HttpCode,
   Param,
@@ -17,7 +16,6 @@ import { CrewService } from './crew.service';
 import {
   CreateCrewDto,
   JoinCrewDto,
-  JoinCrewQueueDto,
   RenameCrewDto,
 } from './dto/crew-request.dto';
 import { CrewInviteResponse, CrewMeResponse } from './dto/crew-response.dto';
@@ -31,7 +29,7 @@ import { CrewInviteResponse, CrewMeResponse } from './dto/crew-response.dto';
 export class CrewController {
   constructor(private crewService: CrewService) {}
 
-  /** Your crew (if any), the tiers, your hours, and your place in the queue. */
+  /** Your crew (if any), the tiers, your hours, and your past crews. */
   @Get('me')
   @ApiOkResponse({ type: CrewMeResponse })
   me(@Req() req: Request): Promise<CrewMeResponse> {
@@ -91,22 +89,5 @@ export class CrewController {
     @Param('memberId', ParseIntPipe) memberId: number,
   ): Promise<CrewMeResponse> {
     return this.crewService.removeMember(req.user.userId, memberId);
-  }
-
-  /** Find me a crew: waits in the queue for a tier until matched. */
-  @Post('queue')
-  @HttpCode(200)
-  @ApiOkResponse({ type: CrewMeResponse })
-  joinQueue(
-    @Req() req: Request,
-    @Body() dto: JoinCrewQueueDto,
-  ): Promise<CrewMeResponse> {
-    return this.crewService.joinQueue(req.user.userId, dto);
-  }
-
-  @Delete('queue')
-  @ApiOkResponse({ type: CrewMeResponse })
-  leaveQueue(@Req() req: Request): Promise<CrewMeResponse> {
-    return this.crewService.leaveQueue(req.user.userId);
   }
 }

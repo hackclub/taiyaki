@@ -151,5 +151,5 @@ export function madeItText(crewName: string, tier: CrewTier): string {
 
 /** A DM to someone whose crew never got a second member before signup closed. */
 export function unformedText(crewName: string, tier: CrewTier): string {
-  return `Signup for the *${tier.name}* tier closed before *${crewName}* got a second member, so it won't count. You can still start or join a crew on a later tier, or hop in the find-me-a-crew queue: ${crewLink()}`;
+  return `Signup for the *${tier.name}* tier closed before *${crewName}* got a second member, so it won't count. You can still start or join a crew on a later tier: ${crewLink()}`;
 }

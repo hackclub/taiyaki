@@ -5,12 +5,10 @@ import {
   flameStreak,
   isSignupOpen,
   litOn,
-  matchQueue,
   memberStatus,
   randomInviteCode,
   tierByKey,
   type FlameMember,
-  type QueueCandidate,
 } from './crew-rules';
 
 const sprint = tierByKey('sprint');
@@ -175,76 +173,6 @@ describe('the crew flame', () => {
   it('adds days across a month end', () => {
     expect(addDaysYmd('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDaysYmd('2027-01-01', -1)).toBe('2026-12-31');
-  });
-});
-
-describe('matchQueue', () => {
-  const now = new Date('2026-12-05T12:00:00Z');
-  const farClose = sprint.signupClosesAt;
-  const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000);
-  const person = (
-    userId: number,
-    trackedHours: number,
-    tzOffsetMinutes: number | null,
-    waitedHours = 1,
-  ): QueueCandidate => ({
-    userId,
-    trackedHours,
-    tzOffsetMinutes,
-    waitingSince: hoursAgo(waitedHours),
-  });
-
-  it('groups three people close in hours and timezone', () => {
-    const groups = matchQueue(
-      [person(1, 10, -300), person(2, 14, -240), person(3, 6, -360)],
-      { now, signupClosesAt: farClose },
-    );
-    expect(groups).toEqual([[1, 2, 3]]);
-  });
-
-  it('waits rather than pairing two people early', () => {
-    const groups = matchQueue([person(1, 10, -300), person(2, 12, -300)], {
-      now,
-      signupClosesAt: farClose,
-    });
-    expect(groups).toEqual([]);
-  });
-
-  it('keeps far-apart people apart until someone has waited a day', () => {
-    const queue = [person(1, 0, -300, 30), person(2, 50, 330)];
-    expect(matchQueue(queue, { now, signupClosesAt: farClose })).toEqual([
-      [1, 2],
-    ]);
-    const fresh = [person(1, 0, -300), person(2, 50, 330)];
-    expect(matchQueue(fresh, { now, signupClosesAt: farClose })).toEqual([]);
-  });
-
-  it('matches everyone once signup is about to close', () => {
-    const groups = matchQueue(
-      [person(1, 0, -300), person(2, 50, 330), person(3, 30, 60)],
-      { now, signupClosesAt: new Date(now.getTime() + 24 * 3_600_000) },
-    );
-    expect(groups).toHaveLength(1);
-    expect(groups[0]).toHaveLength(3);
-  });
-
-  it('needs the third to suit both of the others', () => {
-    // 2 and 3 are each within 10h of 1, but 18h from each other
-    const groups = matchQueue(
-      [person(1, 20, 0), person(2, 11, 0), person(3, 29, 0)],
-      { now, signupClosesAt: farClose },
-    );
-    expect(groups).toEqual([]);
-  });
-
-  it('never puts someone in two crews', () => {
-    const queue = Array.from({ length: 8 }, (_, i) =>
-      person(i + 1, i * 3, -300, 30),
-    );
-    const groups = matchQueue(queue, { now, signupClosesAt: farClose });
-    const ids = groups.flat();
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 });
 

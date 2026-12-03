@@ -111,9 +111,6 @@ export class CrewResponse {
   @ApiProperty({ enum: CREW_STATUSES })
   status: string;
 
-  @ApiProperty({ description: 'Formed by the find-me-a-crew queue' })
-  matched: boolean;
-
   @ApiProperty({ description: 'For the invite link' })
   inviteCode: string;
 
@@ -147,14 +144,6 @@ export class PastCrewResponse {
 
   @ApiProperty({ description: 'An organizer has added the discount hours' })
   discountGiven: boolean;
-}
-
-export class CrewQueueResponse {
-  @ApiProperty({ type: CrewTierResponse })
-  tier: CrewTierResponse;
-
-  @ApiProperty()
-  since: string;
 }
 
 export class CrewYouResponse {
@@ -194,9 +183,6 @@ export class CrewMeResponse {
 
   @ApiProperty({ type: CrewYouResponse })
   you: CrewYouResponse;
-
-  @ApiProperty({ type: CrewQueueResponse, nullable: true })
-  queue: CrewQueueResponse | null;
 
   @ApiProperty({
     type: CrewResponse,

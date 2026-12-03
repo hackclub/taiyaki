@@ -142,7 +142,7 @@ There are 23 Prisma models in `backend/prisma/schema.prisma`. The ones that matt
 | `Announcement`, `AnnouncementRead`, `CommunityEvent`, `GiftCode` | Content |
 | `GlobalSettings` | A single row: submission freezes, shop on/off switch, whitelists |
 | `UserDailyActivity`, `HistoricalMetric` | Streaks, the crew flame and daily stats |
-| `Crew`, `CrewMember`, `CrewQueueEntry` | Crews of 2–3 shipping 75 hours by a date, and the find-me-a-crew queue (`docs/crew.md`) |
+| `Crew`, `CrewMember` | Crews of 2–3 shipping 75 hours by a date (`docs/crew.md`) |
 
 Project types are `windows_playable`, `mac_playable`, `linux_playable`, `web_playable`, `cross_platform_playable`, `hardware` and `mobile_app`.
 

@@ -1,14 +1,15 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { crewStore } from '#lib/store/crewCache.ts';
 	import { pollWhileVisible } from '#lib/perf.ts';
 	import CrewArt from './CrewArt.svelte';
 	import Flame from './Flame.svelte';
 
-	// The dashboard's crew tile: its own square in the sky, apart from the
-	// sidebar, with a speech bubble over it saying where your crew is at. The
-	// first time someone sees it while they could start a crew, everything else
-	// dims and a callout points at it, until they open it or dismiss it.
+	// The dashboard's crew tile: in the top-right corner under the song CD,
+	// with a speech bubble beside it saying where your crew is at. The first
+	// time someone sees it while they could start a crew, everything else dims
+	// and the tile sits big in the middle of the screen with a callout under
+	// it. Dismissing that slides it back to its corner.
 	let { onopen, windowOpen }: { onopen: (e: MouseEvent) => void; windowOpen: boolean } = $props();
 
 	const POLL_MS = 5 * 60_000;
@@ -32,13 +33,12 @@
 		const last = me.pastCrews[0];
 		if (last?.status === 'made_it') return { text: 'you made it!' };
 		if (last?.status === 'waiting') return { text: 'in review…' };
-		if (me.queue) return { text: 'finding your crew…' };
 		if (done || !anyOpen) return null;
 		return { text: 'start a crew!' };
 	});
 
 	const spotlight = $derived(
-		!seen && !windowOpen && !!me && !crew && !me.queue && me.pastCrews.length === 0 && anyOpen && !done,
+		!seen && !windowOpen && !!me && !crew && me.pastCrews.length === 0 && anyOpen && !done,
 	);
 
 	// how many fish to draw filled in: everyone in the crew, or all three
@@ -62,13 +62,28 @@
 		}
 	}
 
+	// "not now", Escape or a click on the dimming: the tile glides from the
+	// middle of the screen back to its corner, where browsers can animate it
+	// (view transitions); elsewhere it just moves.
+	function dismiss() {
+		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		if (!document.startViewTransition || reduced) {
+			markSeen();
+			return;
+		}
+		document.startViewTransition(async () => {
+			markSeen();
+			await tick();
+		});
+	}
+
 	function open(e: MouseEvent) {
 		markSeen();
 		onopen(e);
 	}
 
 	function onKeydown(e: KeyboardEvent) {
-		if (spotlight && e.key === 'Escape') markSeen();
+		if (spotlight && e.key === 'Escape') dismiss();
 	}
 
 	onMount(() => {
@@ -81,7 +96,7 @@
 
 {#if spotlight}
 	<!-- dims everything but the tile; a click anywhere on it dismisses -->
-	<button type="button" class="dim tk-plain" aria-label="Dismiss" tabindex="-1" onclick={markSeen}></button>
+	<button type="button" class="dim tk-plain" aria-label="Dismiss" tabindex="-1" onclick={dismiss}></button>
 {/if}
 
 <div class="crew-tile" class:lit={spotlight}>
@@ -89,11 +104,11 @@
 		<div class="callout" role="status">
 			<p class="callout-head">new: crews!</p>
 			<p>
-				Team up with 1 or 2 friends. If you all ship 75 hours by a date, you each get hours off your ticket.
+				Team up with 1 or 2 friends. If you all qualify by your deadline, you each get hours off your ticket.
 			</p>
 			<div class="callout-actions">
 				<a href="/app?window=crew" class="tk-button tk-button--grass" onclick={open}>show me</a>
-				<button type="button" class="tk-plain" onclick={markSeen}>not now</button>
+				<button type="button" class="tk-plain" onclick={dismiss}>not now</button>
 			</div>
 		</div>
 	{:else if bubble}
@@ -115,26 +130,33 @@
 </div>
 
 <style>
-	/* In the sky, left of centre, clear of the sidebar's pop-out labels and
-	   under the "link Hackatime" note. Over the scene, under any window. */
+	/* In the dashboard's top-right column, under the song CD. Over the scene,
+	   under any window. view-transition-name lets the browser glide it from
+	   the middle back here when the spotlight is dismissed. */
 	.crew-tile {
-		--tile: clamp(88px, 8.5vw, 136px);
-		position: absolute;
-		left: clamp(150px, 36vw, 760px);
-		top: clamp(170px, 24svh, 260px);
+		--tile: clamp(80px, 7.5vw, 120px);
+		position: relative;
 		z-index: 2;
 		width: var(--tile);
+		view-transition-name: crew-tile;
 	}
 
-	/* above the dimming while the spotlight is on */
+	/* The spotlight: big, in the middle of the screen (a little above centre,
+	   to leave room for the callout under it), above the dimming. */
 	.crew-tile.lit {
+		--tile: clamp(130px, 15vw, 190px);
+		position: fixed;
+		top: 40%;
+		left: 50%;
+		translate: -50% -50%;
 		z-index: 21;
 	}
 
 	/* tk-plain keeps the theme from drawing a button box; :global(.tk) beats
-	   its background */
+	   its background. Fixed, since the tile's column is only as big as the
+	   corner. */
 	:global(.tk) .dim {
-		position: absolute;
+		position: fixed;
 		inset: 0;
 		z-index: 20;
 		margin: 0;
@@ -203,14 +225,15 @@
 		animation: wiggle 1.6s ease-in-out infinite;
 	}
 
-	/* The speech bubble over the tile, its tail pointing down at it. Placed
-	   on its own, so the tile stays put whatever the bubble says. */
+	/* The speech bubble left of the tile (the CD is above it), its tail
+	   pointing right at it. Placed on its own, so the tile stays put whatever
+	   the bubble says. */
 	.bubble,
 	.callout {
 		position: absolute;
-		bottom: calc(100% + 16px);
-		left: 50%;
-		translate: -50% 0;
+		right: calc(100% + 16px);
+		top: calc(var(--tile) / 2);
+		translate: 0 -50%;
 		margin: 0;
 		background: #fffaf0;
 		border: 4px solid #cd9856;
@@ -239,26 +262,25 @@
 	.callout::after {
 		content: '';
 		position: absolute;
-		left: 50%;
-		bottom: -12px;
+		right: -12px;
+		top: 50%;
 		width: 16px;
 		height: 16px;
 		background: #fffaf0;
 		border: 4px solid #cd9856;
 		border-top: 0;
 		border-left: 0;
-		transform: translateX(-50%) rotate(45deg);
+		transform: translateY(-50%) rotate(-45deg);
 	}
 
-	/* The spotlight's callout: wider, with a heading and two buttons, beside
-	   the tile (there isn't room above it on a short screen), its tail
-	   pointing left at it. */
+	/* The spotlight's callout: wider, with a heading and two buttons, centred
+	   under the big tile, its tail pointing up at it. */
 	.callout {
-		bottom: auto;
-		top: 50%;
-		left: calc(100% + 22px);
-		translate: 0 -50%;
-		width: min(320px, calc(100vw - 24px));
+		right: auto;
+		top: calc(100% + 22px);
+		left: 50%;
+		translate: -50% 0;
+		width: min(340px, calc(100vw - 24px));
 		padding: 14px 18px 4px;
 		font-size: 17px;
 		line-height: 1.25;
@@ -266,10 +288,10 @@
 	}
 
 	.callout::after {
-		left: -12px;
-		top: 50%;
-		bottom: auto;
-		transform: translateY(-50%) rotate(135deg);
+		right: auto;
+		top: -12px;
+		left: 50%;
+		transform: translateX(-50%) rotate(-135deg);
 	}
 
 	:global(.tk) .callout p {
@@ -352,27 +374,17 @@
 		}
 	}
 
-	/* On a phone the sidebar is small and nothing hovers, so the tile sits in
-	   the open sky right of it, below the song CD. */
+	/* a phone keeps the tile a little smaller in its corner */
 	@media (max-width: 760px) {
-		.crew-tile {
-			--tile: 84px;
-			left: clamp(140px, 42vw, 300px);
-			top: 300px;
+		.crew-tile:not(.lit) {
+			--tile: 72px;
 		}
+	}
 
-		/* no room beside it, so the callout drops under the tile, centred on
-		   the screen, without a tail */
-		.callout {
-			position: fixed;
-			top: 430px;
-			left: 50%;
-			translate: -50% 0;
-		}
-
-		.callout::after {
-			display: none;
-		}
+	/* the glide back to the corner (see dismiss()) */
+	:global(::view-transition-group(crew-tile)) {
+		animation-duration: 520ms;
+		animation-timing-function: cubic-bezier(0.34, 1.3, 0.64, 1);
 	}
 
 	@media (prefers-reduced-motion: reduce) {

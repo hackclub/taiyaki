@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { Flame, RefreshCw, Shuffle, UsersRound } from 'lucide-svelte';
+	import { Flame, RefreshCw, UsersRound } from 'lucide-svelte';
 	import { api, type components } from '#lib/api/index.ts';
 	import { Button, Card, Select, TextField } from '#lib/components/index.ts';
 	import { toast } from '#lib/toastStore.ts';
@@ -40,7 +40,6 @@
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let busy = $state<string | null>(null);
-	let matching = $state(false);
 
 	let tierFilter = $state('all');
 	// "live" is everything but crews that never formed or broke up
@@ -173,22 +172,6 @@
 		await load();
 	}
 
-	async function runMatching() {
-		matching = true;
-		const { data: res, error } = await api.POST('/api/admin/crews/match');
-		matching = false;
-		if (error || !res) {
-			toast.error(errText(error, 'Matching failed'));
-			return;
-		}
-		toast.success(
-			res.crewsFormed === 0
-				? 'No new crews: nobody in the queue could be matched yet'
-				: `Formed ${res.crewsFormed} crew${res.crewsFormed === 1 ? '' : 's'}`,
-		);
-		await load();
-	}
-
 	onMount(load);
 </script>
 
@@ -252,7 +235,7 @@
 	{:else if loading && !data}
 		<Card class="p-8 text-center text-sm text-ds-text-secondary">Loading crews…</Card>
 	{:else if data}
-		<div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+		<div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
 			{#each data.summary.tiers as t (t.tier)}
 				<Card class="p-4">
 					<div class="flex items-baseline justify-between gap-2">
@@ -268,8 +251,7 @@
 					</p>
 					<p class="mt-2 text-sm tabular-nums text-ds-text-secondary">
 						<strong class="text-ds-text">{t.crews}</strong> crews ·
-						<strong class="text-ds-text">{t.members}</strong> people ·
-						<strong class="text-ds-text">{t.queued}</strong> queued
+						<strong class="text-ds-text">{t.members}</strong> people
 					</p>
 				</Card>
 			{/each}
@@ -280,11 +262,6 @@
 				<p class="mt-2 text-sm tabular-nums text-ds-text-secondary">
 					<strong class="text-ds-text">{data.summary.discountHoursGiven}h</strong> given so far
 				</p>
-			</Card>
-			<Card class="p-4">
-				<p class="text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">Looking for a crew</p>
-				<p class="mt-1 text-2xl font-bold tabular-nums text-ds-text">{data.queue.length}</p>
-				<p class="text-xs text-ds-text-tertiary">matched every 15 minutes</p>
 			</Card>
 		</div>
 
@@ -384,11 +361,6 @@
 						<div class="flex flex-wrap items-center gap-2">
 							<h3 class="text-base font-semibold text-ds-text">{crew.name}</h3>
 							{@render crewBadge(crew.status)}
-							{#if crew.matched}
-								<span class="rounded-full bg-ds-surface2 px-2 py-0.5 text-[11px] text-ds-text-secondary">
-									Matched from the queue
-								</span>
-							{/if}
 							{#if crew.status === 'active' && crew.flameStreak > 0}
 								<span class="flex items-center gap-0.5 text-xs font-semibold text-orange-500" title="Crew flame">
 									<Flame size={13} />
@@ -502,56 +474,5 @@
 				</div>
 			</Card>
 		{/each}
-
-		<div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-			<div>
-				<h2 class="text-sm font-semibold text-ds-text">
-					Looking for a crew <span class="font-normal text-ds-text-secondary">({data.queue.length})</span>
-				</h2>
-				<p class="text-xs text-ds-text-secondary">
-					Matching runs every 15 minutes. It puts people on the same date into threes with similar hours
-					and time zones; after a day of waiting, or in the 2 days before signup closes, it takes whoever
-					is closest, in twos if it must.
-				</p>
-			</div>
-			<Button onclick={runMatching} disabled={matching || data.queue.length < 2}>
-				<Shuffle size={14} />
-				{matching ? 'Matching…' : 'Run matching now'}
-			</Button>
-		</div>
-		<div class="overflow-x-auto rounded-lg border border-ds-border bg-ds-surface shadow-[var(--color-ds-shadow)]">
-			<table class="w-full text-sm">
-				<thead>
-					<tr
-						class="border-b border-ds-border bg-ds-surface2/50 text-left text-[11px] uppercase tracking-wide text-ds-text-secondary"
-					>
-						<th class="px-3 py-2 font-semibold">Person</th>
-						<th class="px-3 py-2 font-semibold">Date</th>
-						<th class="px-3 py-2 text-right font-semibold">Tracked</th>
-						<th class="px-3 py-2 font-semibold">Waiting since</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#if data.queue.length === 0}
-						<tr>
-							<td colspan="4" class="px-3 py-6 text-center text-sm text-ds-text-secondary">
-								Nobody is waiting for a crew.
-							</td>
-						</tr>
-					{/if}
-					{#each data.queue as q (q.userId)}
-						<tr class="border-b border-ds-border-divider last:border-b-0">
-							<td class="px-3 py-2">
-								<div class="font-medium text-ds-text">{q.displayName ?? q.email}</div>
-								<div class="text-xs text-ds-text-secondary">{q.email} · user #{q.userId}</div>
-							</td>
-							<td class="px-3 py-2 text-ds-text-secondary">{tierLabels.get(q.tier) ?? q.tier}</td>
-							<td class="px-3 py-2 text-right tabular-nums">{hours(q.trackedHours)}h</td>
-							<td class="px-3 py-2 text-ds-text-secondary">{dateTime(q.since)}</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
 	{/if}
 </div>

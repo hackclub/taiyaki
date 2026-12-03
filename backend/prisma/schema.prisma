@@ -99,7 +99,6 @@ model User {
   devlogReactions    DevlogReaction[]
   devlogComments     DevlogComment[]
   crewMemberships    CrewMember[]
-  crewQueueEntry     CrewQueueEntry?
 
   @@index([currentStreak(sort: Desc), lastActiveDate(sort: Desc), userId], name: "users_streak_leaderboard_idx")
   @@map("users")
@@ -134,8 +133,6 @@ model Crew {
   // A tier key from CREW_TIERS ('sprint', 'steady', 'anchor'). Fixed once made.
   tier           String       @db.VarChar(20)
   inviteCode     String       @unique @map("invite_code") @db.VarChar(16)
-  // Formed by the find-me-a-crew queue rather than by invite.
-  matched        Boolean      @default(false)
   // When it first had 2 members. Reset if it drops back to 1 before signup
   // closes; a crew still unformed when signup closes never counts.
   formedAt       DateTime?    @map("formed_at")
@@ -175,19 +172,6 @@ model CrewMember {
   @@index([crewId])
   @@index([userId])
   @@map("crew_members")
-}
-
-// Someone waiting in the find-me-a-crew queue for a tier. The matcher turns
-// entries into crews and deletes them.
-model CrewQueueEntry {
-  id        Int      @id @default(autoincrement())
-  userId    Int      @unique @map("user_id")
-  tier      String   @db.VarChar(20)
-  createdAt DateTime @default(now()) @map("created_at")
-  user      User     @relation(fields: [userId], references: [userId], onDelete: Cascade)
-
-  @@index([tier])
-  @@map("crew_queue_entries")
 }
 
 model Project {

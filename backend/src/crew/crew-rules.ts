@@ -27,7 +27,7 @@ export interface CrewTier {
   discountHours: number;
   /** Ships must be submitted by this moment (their hours can be approved later). */
   deadline: Date;
-  /** No new crews, joins or queue entries for the tier after this. */
+  /** No new crews or joins for the tier after this. */
   signupClosesAt: Date;
 }
 
@@ -180,98 +180,6 @@ export function addDaysYmd(ymd: string, days: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
-// --- find me a crew -------------------------------------------------------
-
-export interface QueueCandidate {
-  userId: number;
-  trackedHours: number;
-  /** Minutes east of UTC right now, or null when we don't know their timezone. */
-  tzOffsetMinutes: number | null;
-  waitingSince: Date;
-}
-
-/** Hours apart two people can be and still get matched without relaxing. */
-const MATCH_HOURS_APART = 10;
-/** Timezones further apart than this make huddles hard. */
-const MATCH_MINUTES_APART = 3 * 60;
-/** After waiting this long, someone gets matched with whoever is closest. */
-const MATCH_RELAX_AFTER_MS = 24 * 60 * 60 * 1000;
-/** And everyone does once signup is this close to closing. */
-const MATCH_URGENT_BEFORE_CLOSE_MS = 48 * 60 * 60 * 1000;
-
-function tzMinutesApart(a: QueueCandidate, b: QueueCandidate): number {
-  if (a.tzOffsetMinutes === null || b.tzOffsetMinutes === null) return 0;
-  const diff = Math.abs(a.tzOffsetMinutes - b.tzOffsetMinutes) % 1440;
-  return Math.min(diff, 1440 - diff);
-}
-
-function goodPair(a: QueueCandidate, b: QueueCandidate): boolean {
-  return (
-    Math.abs(a.trackedHours - b.trackedHours) <= MATCH_HOURS_APART &&
-    tzMinutesApart(a, b) <= MATCH_MINUTES_APART
-  );
-}
-
-/** Lower is a better match: hours apart, plus an hour for every hour of timezone. */
-function distance(a: QueueCandidate, b: QueueCandidate): number {
-  return Math.abs(a.trackedHours - b.trackedHours) + tzMinutesApart(a, b) / 60;
-}
-
-/**
- * Groups one tier's queue into crews, longest-waiting first. A normal match
- * is 3 people within 10 tracked hours and 3 timezone hours of each other, so
- * one dropout doesn't end the crew. Someone who has waited a day (or
- * everyone, once signup closes within 2 days) gets the closest 2 people
- * available instead, or a crew of 2 if only one is left. Returns user IDs.
- */
-export function matchQueue(
-  candidates: QueueCandidate[],
-  opts: { now: Date; signupClosesAt: Date },
-): number[][] {
-  const urgent =
-    opts.signupClosesAt.getTime() - opts.now.getTime() <=
-    MATCH_URGENT_BEFORE_CLOSE_MS;
-  const pool = [...candidates].sort(
-    (a, b) => a.waitingSince.getTime() - b.waitingSince.getTime(),
-  );
-  const groups: number[][] = [];
-  const skipped = new Set<number>();
-
-  for (;;) {
-    const anchor = pool.find((c) => !skipped.has(c.userId));
-    if (!anchor) break;
-    const others = pool
-      .filter((c) => c.userId !== anchor.userId)
-      .sort((a, b) => distance(anchor, a) - distance(anchor, b));
-    if (others.length === 0) break;
-
-    const relaxed =
-      urgent ||
-      opts.now.getTime() - anchor.waitingSince.getTime() >=
-        MATCH_RELAX_AFTER_MS;
-
-    let picked: QueueCandidate[] | null = null;
-    const close = others.filter((o) => goodPair(anchor, o));
-    // the third has to suit both of the others, not just the anchor
-    const second = close.slice(1).find((o) => goodPair(close[0], o));
-    if (second) {
-      picked = [close[0], second];
-    } else if (relaxed) {
-      picked = others.slice(0, CREW_MAX_SIZE - 1);
-    }
-
-    if (!picked) {
-      skipped.add(anchor.userId);
-      continue;
-    }
-    const group = [anchor, ...picked];
-    groups.push(group.map((c) => c.userId));
-    for (const c of group) pool.splice(pool.indexOf(c), 1);
-  }
-
-  return groups;
-}
-
 // --- names and codes --------------------------------------------------------
 
 const NAME_ADJECTIVES = [
@@ -303,7 +211,7 @@ const NAME_FISH = [
   'Sardines',
 ];
 
-/** A name for a crew that didn't pick one (and for matched crews). */
+/** A name for a crew that didn't pick one. */
 export function randomCrewName(): string {
   const adj = NAME_ADJECTIVES[randomInt(NAME_ADJECTIVES.length)];
   const fish = NAME_FISH[randomInt(NAME_FISH.length)];

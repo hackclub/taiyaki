@@ -9,24 +9,8 @@ import { CrewService } from './crew.service';
 @Injectable()
 export class CrewCronService {
   private readonly logger = new Logger(CrewCronService.name);
-  private matching = false;
 
   constructor(private crew: CrewService) {}
-
-  /** Find me a crew: match the queue every 15 minutes. */
-  @Cron('*/15 * * * *')
-  async match(): Promise<void> {
-    if (this.matching) return;
-    this.matching = true;
-    try {
-      const made = await this.crew.runMatching();
-      if (made) this.logger.log(`Matched ${made} crew(s) from the queue`);
-    } catch (err) {
-      this.logger.error(`Crew matching failed: ${message(err)}`);
-    } finally {
-      this.matching = false;
-    }
-  }
 
   /** The Monday check-in, 10:00 New York time. */
   @Cron('0 10 * * 1', { timeZone: 'America/New_York' })

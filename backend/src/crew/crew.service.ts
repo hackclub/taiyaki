@@ -15,7 +15,7 @@ import {
   resolveDisplayName,
   slackIdsNeedingNames,
 } from '../user/display-name';
-import { localDateOf, tzOffsetMinutesAt } from '../streaks/spans';
+import { localDateOf } from '../streaks/spans';
 import { CrewSlackService } from './crew-slack.service';
 import { CrewHours, crewHoursFor } from './crew-hours';
 import {
@@ -37,7 +37,6 @@ import {
   isPastDeadline,
   isSignupOpen,
   litOn,
-  matchQueue,
   memberStatus,
   randomCrewName,
   randomInviteCode,
@@ -53,11 +52,7 @@ import {
   unformedText,
   welcomeText,
 } from './crew-messages';
-import {
-  CreateCrewDto,
-  JoinCrewDto,
-  JoinCrewQueueDto,
-} from './dto/crew-request.dto';
+import { CreateCrewDto, JoinCrewDto } from './dto/crew-request.dto';
 import {
   CrewInviteResponse,
   CrewMeResponse,
@@ -143,7 +138,7 @@ export class CrewService {
 
   async getMe(userId: number): Promise<CrewMeResponse> {
     const now = new Date();
-    const [user, memberships, queueEntry, youHours] = await Promise.all([
+    const [user, memberships, youHours] = await Promise.all([
       this.prisma.user.findUnique({
         where: { userId },
         select: { hackatimeAccount: true, slackUserId: true },
@@ -155,7 +150,6 @@ export class CrewService {
         },
         orderBy: { joinedAt: 'desc' },
       }),
-      this.prisma.crewQueueEntry.findUnique({ where: { userId } }),
       crewHoursFor(this.prisma, [userId], now).then((m) => m.get(userId)),
     ]);
 
@@ -184,7 +178,6 @@ export class CrewService {
     const currentView = current
       ? views.find((v) => v.crew.crewId === current.crewId)
       : null;
-    const queueTier = queueEntry ? tierByKey(queueEntry.tier) : null;
 
     return {
       targetHours: CREW_TARGET_HOURS,
@@ -198,13 +191,6 @@ export class CrewService {
         approvedHours: youHours.approved,
         blockedReason: this.blockedReason(user, youHours, !!current),
       },
-      queue:
-        queueEntry && queueTier
-          ? {
-              tier: this.tierResponse(queueTier, now),
-              since: queueEntry.createdAt.toISOString(),
-            }
-          : null,
       crew: currentView
         ? this.crewResponse(currentView, userId, names, now)
         : null,
@@ -265,7 +251,6 @@ export class CrewService {
           members: { create: { userId } },
         },
       });
-      await tx.crewQueueEntry.deleteMany({ where: { userId } });
     });
 
     return this.getMe(userId);
@@ -302,7 +287,6 @@ export class CrewService {
           data: { formedAt: now },
         });
       }
-      await tx.crewQueueEntry.deleteMany({ where: { userId } });
     });
 
     await this.announceJoin(found.crewId, userId);
@@ -392,123 +376,6 @@ export class CrewService {
       data: { name },
     });
     return this.getMe(userId);
-  }
-
-  async joinQueue(
-    userId: number,
-    dto: JoinCrewQueueDto,
-  ): Promise<CrewMeResponse> {
-    const now = new Date();
-    const tier = this.requireTier(dto.tier);
-    await this.assertCanJoin(userId, tier, now);
-
-    await this.prisma.$transaction(async (tx) => {
-      await lockUsers(tx, [userId]);
-      await this.assertNotInCrew(tx, userId, now);
-      await tx.crewQueueEntry.upsert({
-        where: { userId },
-        create: { userId, tier: tier.key },
-        update: { tier: tier.key, createdAt: now },
-      });
-    });
-
-    // Match right away when there's already a good crew waiting.
-    try {
-      await this.runMatching(now, tier.key);
-    } catch (err) {
-      this.logger.warn(
-        `Matching after a queue join failed: ${errMessage(err)}`,
-      );
-    }
-    return this.getMe(userId);
-  }
-
-  async leaveQueue(userId: number): Promise<CrewMeResponse> {
-    await this.prisma.crewQueueEntry.deleteMany({ where: { userId } });
-    return this.getMe(userId);
-  }
-
-  // --- find me a crew -----------------------------------------------------
-
-  /**
-   * Turns the queue into crews (crew-rules.ts matchQueue) for every tier with
-   * signup open, or just one. Returns how many crews it made.
-   */
-  async runMatching(now = new Date(), onlyTier?: string): Promise<number> {
-    let made = 0;
-    for (const tier of CREW_TIERS) {
-      if (onlyTier && tier.key !== onlyTier) continue;
-      if (!isSignupOpen(tier, now)) continue;
-
-      const entries = await this.prisma.crewQueueEntry.findMany({
-        where: { tier: tier.key },
-        include: { user: { select: { userId: true, timezone: true } } },
-      });
-      if (entries.length < CREW_MIN_SIZE) continue;
-
-      const hours = await crewHoursFor(
-        this.prisma,
-        entries.map((e) => e.userId),
-        now,
-      );
-      const groups = matchQueue(
-        entries.map((e) => ({
-          userId: e.userId,
-          trackedHours: hours.get(e.userId)?.tracked ?? 0,
-          tzOffsetMinutes: e.user.timezone
-            ? safeOffset(now, e.user.timezone)
-            : null,
-          waitingSince: e.createdAt,
-        })),
-        { now, signupClosesAt: tier.signupClosesAt },
-      );
-
-      for (const group of groups) {
-        const crewId = await this.formMatchedCrew(group, tier, now);
-        if (crewId) {
-          made++;
-          await this.announceJoin(crewId, null);
-        }
-      }
-    }
-    return made;
-  }
-
-  /** Makes one matched crew, unless someone in it got into a crew meanwhile. */
-  private async formMatchedCrew(
-    userIds: number[],
-    tier: CrewTier,
-    now: Date,
-  ): Promise<number | null> {
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        await lockUsers(tx, userIds);
-        const still = await tx.crewQueueEntry.count({
-          where: { userId: { in: userIds }, tier: tier.key },
-        });
-        if (still !== userIds.length) return null;
-        for (const id of userIds) await this.assertNotInCrew(tx, id, now);
-        const crew = await tx.crew.create({
-          data: {
-            name: randomCrewName(),
-            tier: tier.key,
-            matched: true,
-            formedAt: now,
-            inviteCode: await uniqueInviteCode(tx),
-            members: { create: userIds.map((userId) => ({ userId })) },
-          },
-        });
-        await tx.crewQueueEntry.deleteMany({
-          where: { userId: { in: userIds } },
-        });
-        return crew.crewId;
-      });
-    } catch (err) {
-      this.logger.warn(
-        `Couldn't form a matched crew (${userIds.join(', ')}): ${errMessage(err)}`,
-      );
-      return null;
-    }
   }
 
   // --- the Fih's scheduled posts --------------------------------------------
@@ -676,27 +543,15 @@ export class CrewService {
 
   async adminList(): Promise<AdminCrewsResponse> {
     const now = new Date();
-    const [rows, queue] = await Promise.all([
-      this.prisma.crew.findMany({
-        include: CREW_INCLUDE,
-        orderBy: { createdAt: 'desc' },
-      }),
-      this.prisma.crewQueueEntry.findMany({
-        include: { user: { select: MEMBER_USER } },
-        orderBy: { createdAt: 'asc' },
-      }),
-    ]);
+    const rows = await this.prisma.crew.findMany({
+      include: CREW_INCLUDE,
+      orderBy: { createdAt: 'desc' },
+    });
     const views = (await this.buildViews(rows, now)).filter(
       (v) => v.all.length > 0,
     );
-    const names = await this.namesFor([
-      ...views.flatMap((v) => v.all.map((m) => m.member.user)),
-      ...queue.map((q) => q.user),
-    ]);
-    const queueHours = await crewHoursFor(
-      this.prisma,
-      queue.map((q) => q.userId),
-      now,
+    const names = await this.namesFor(
+      views.flatMap((v) => v.all.map((m) => m.member.user)),
     );
 
     const giverIds = [
@@ -761,7 +616,6 @@ export class CrewService {
         deadline: v.tier.deadline.toISOString(),
         discountHours: v.tier.discountHours,
         status: v.status,
-        matched: v.crew.matched,
         inviteCode: v.crew.inviteCode,
         formedAt: v.crew.formedAt?.toISOString() ?? null,
         createdAt: v.crew.createdAt.toISOString(),
@@ -785,7 +639,6 @@ export class CrewService {
             discountHours: t.discountHours,
             crews: formed.length,
             members: formed.reduce((n, v) => n + v.active.length, 0),
-            queued: queue.filter((q) => q.tier === t.key).length,
           };
         }),
         discountHoursOwed: owed,
@@ -793,14 +646,6 @@ export class CrewService {
         fihEnabled: this.fih.enabled,
       },
       crews,
-      queue: queue.map((q) => ({
-        userId: q.userId,
-        displayName: names(q.user),
-        email: q.user.email,
-        tier: q.tier,
-        since: q.createdAt.toISOString(),
-        trackedHours: queueHours.get(q.userId)?.tracked ?? 0,
-      })),
     };
   }
 
@@ -1043,7 +888,6 @@ export class CrewService {
       name: view.crew.name,
       tier: this.tierResponse(view.tier, now),
       status: view.status,
-      matched: view.crew.matched,
       inviteCode: view.crew.inviteCode,
       canInvite:
         isSignupOpen(view.tier, now) && view.active.length < CREW_MAX_SIZE,
@@ -1192,7 +1036,7 @@ export class CrewService {
   /** Welcomes a crew once it has 2+ members: on forming, and to the new group when someone joins. */
   private async announceJoin(
     crewId: number,
-    joinedUserId: number | null,
+    joinedUserId: number,
   ): Promise<void> {
     if (!this.fih.enabled) return;
     try {
@@ -1313,14 +1157,6 @@ export function cleanCrewName(raw: string | null | undefined): string {
 
 function utcMidnight(d: Date): Date {
   return new Date(`${d.toISOString().slice(0, 10)}T00:00:00.000Z`);
-}
-
-function safeOffset(now: Date, tz: string): number | null {
-  try {
-    return tzOffsetMinutesAt(now.getTime(), tz);
-  } catch {
-    return null;
-  }
 }
 
 function errMessage(err: unknown): string {
