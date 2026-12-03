@@ -30,11 +30,11 @@ Signup closes a week before each date. After that, nobody can start, join or que
 
 There are three ways:
 
-- **Start one.** You get an invite link, `/app?window=crew&code=…`. The link opens the crew window with a preview of the crew (name, tier, who's in it) and a join button. If you aren't signed in, `+layout.svelte` saves the code in `localStorage` (`crew.pendingInvite`), so it survives the sign-in and onboarding redirects.
+- **Start one.** It gets a random name (like "Toasty Guppies"), which anyone in it can change. You get an invite link, `/app?window=crew&code=…`. The link opens the crew window with a preview of the crew (name, tier, who's in it) and a join button. If you aren't signed in, `+layout.svelte` saves the code in `localStorage` (`crew.pendingInvite`), so it survives the sign-in and onboarding redirects.
 - **Join with a code.** Paste an invite code.
 - **Find me a crew.** Join a queue for a tier. Every 15 minutes the matcher (`matchQueue` in `crew-rules.ts`) groups people on the same tier into threes. Everyone in a group must be within 10 tracked hours and 3 hours of time zone of each other. Someone who has waited a day, or everyone once signup is 2 days from closing, gets matched with whoever is closest, in pairs if needed. Admins can also run matching from the admin page.
 
-Everyone ticks a box agreeing that their crewmates can see their name, avatar and hours.
+The start, find-me-a-crew and join buttons sit right next to a line saying your crew sees your name, avatar and hours, so pressing one is the agreement. Every one of those requests sends `agreeToShare: true`, and the backend refuses any that doesn't.
 
 ## Where a crew stands
 
@@ -95,7 +95,7 @@ Nothing pays out on its own, and the shop isn't changed. When a crew reaches `ma
 
 - **The crew tile** (`CrewTile.svelte`) is its own square in the sky, not in the sidebar, with a speech bubble over it: "start a crew!", "invite a crewmate!", the flame and its streak, "finding your crew…", "in review…" or "you made it!".
 - **The spotlight.** The first time someone could start a crew (no crew, no queue entry, no past crews, a tier open, under 75 hours shipped), everything else dims and a callout points at the tile. Opening the tile, clicking the dimmed area, "not now" or Escape dismisses it for good (`localStorage` `crew.spotlightSeen`).
-- **The crew window** (`CrewWindow.svelte`, `?window=crew`) holds everything else: starting, joining and queueing, the crew's members and their hours, the flame's last 7 days, the invite link, renaming, removing an idle crewmate, leaving, and past crews.
+- **The crew window** (`CrewWindow.svelte`, `?window=crew`) holds everything else. Before you're in a crew it opens on a bold blue pitch, the three dates as cards to pick from (each shows its discount, its date, and about how many hours a day you'd need from your tracked hours so far), and a big yellow "start a crew" button next to "find me a crew". An invite code goes in behind "have an invite code?". Once you're in a crew it shows the crew's members and their hours, the flame's last 7 days, the invite link, renaming, removing an idle crewmate, leaving, and past crews.
 
 ## Privacy
 

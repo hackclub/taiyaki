@@ -3,6 +3,7 @@
 	import { api, type components } from '#lib/api/index.ts';
 	import { crewStore, errorText, type CrewMe } from '#lib/store/crewCache.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import CrewArt from './CrewArt.svelte';
 	import Flame from './Flame.svelte';
 
 	type Tier = components['schemas']['CrewTierResponse'];
@@ -19,9 +20,9 @@
 	const crew = $derived(me?.crew ?? null);
 
 	let tierKey = $state<TierKey | null>(null);
-	let agree = $state(false);
-	let newName = $state('');
 	let joinCode = $state('');
+	// "have an invite code?" opens the code box
+	let codeOpen = $state(false);
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	let note = $state<string | null>(null);
@@ -39,6 +40,7 @@
 	const openTiers = $derived(me?.tiers.filter((t) => t.signupOpen) ?? []);
 	const chosenTier = $derived(me?.tiers.find((t) => t.key === tierKey && t.signupOpen) ?? openTiers[0] ?? null);
 	const blocked = $derived(me?.you.blockedReason ?? null);
+	const maxOff = $derived(Math.max(0, ...openTiers.map((t) => t.discountHours)));
 	const inviteLink = $derived(
 		crew && typeof location !== 'undefined' ? `${location.origin}/app?window=crew&code=${crew.inviteCode}` : '',
 	);
@@ -84,20 +86,16 @@
 		}
 	}
 
-	function needsConsent(): boolean {
-		if (agree) return false;
-		error = 'Tick the box to share your hours with your crew first.';
-		return true;
-	}
-
+	// Starting, queueing and joining all sit right under the line saying your
+	// crew sees your name, avatar and hours, so pressing one is the agreement.
 	function start() {
-		if (!chosenTier || needsConsent()) return;
-		const body = { tier: chosenTier.key, agreeToShare: true, name: newName.trim() || undefined };
+		if (!chosenTier) return;
+		const body = { tier: chosenTier.key, agreeToShare: true };
 		act(() => api.POST('/api/crew', { body }), 'Crew started! Send your invite link to a friend.');
 	}
 
 	function findMe() {
-		if (!chosenTier || needsConsent()) return;
+		if (!chosenTier) return;
 		const body = { tier: chosenTier.key, agreeToShare: true };
 		act(() => api.POST('/api/crew/queue', { body }));
 	}
@@ -108,8 +106,16 @@
 			error = 'Paste the code from your invite link.';
 			return;
 		}
-		if (needsConsent()) return;
 		act(() => api.POST('/api/crew/join', { body: { code: trimmed, agreeToShare: true } }), "You're in!");
+	}
+
+	// Roughly how much a day you'd code from now to reach the target by a
+	// tier's date, from the hours you've tracked so far.
+	function perDay(t: Tier) {
+		const left = Math.max(0, me ? me.targetHours - me.you.trackedHours : 0);
+		if (left === 0) return "you've got the hours";
+		const days = Math.max(1, daysLeft(t.deadline));
+		return `~${hours(Math.ceil((left / days) * 10) / 10)}h a day`;
 	}
 
 	function leaveQueue() {
@@ -327,119 +333,121 @@
 	</div>
 {:else}
 	<!-- ===== not in a crew ===== -->
-	{#if showInvite}
-		<section class="tk-card invite-preview">
-			{#if invite}
-				<h2>Join {invite.name}?</h2>
-				<p>
-					<span class="tk-tag">{invite.tier.name}</span>
-					{invite.tier.discountHours}h off each if everyone ships {me.targetHours}h by {day(invite.tier.deadline)}
-				</p>
-				<ul class="faces">
-					{#each invite.members as m, i (i)}
-						<li><Avatar src={m.avatarUrl} size="36px" alt="" /> {m.displayName ?? 'someone'}</li>
-					{/each}
-				</ul>
-				{#if invite.full}
-					<p class="tk-error">That crew is full.</p>
-				{:else if !invite.tier.signupOpen}
-					<p class="tk-error">Signup for {invite.tier.name} has closed.</p>
-				{:else if blocked}
-					<p class="tk-error">{blocked}</p>
+	<!-- Bold blue panels, a readable serif for everything but the big
+	     headlines, and one big yellow button to press. -->
+	<div class="start">
+		{#if showInvite}
+			<section class="tk-card panel invite-preview">
+				{#if invite}
+					<p class="kicker">you're invited</p>
+					<h2 class="big">join {invite.name}</h2>
+					<ul class="faces">
+						{#each invite.members as m, i (i)}
+							<li><Avatar src={m.avatarUrl} size="40px" alt="" /> {m.displayName ?? 'someone'}</li>
+						{/each}
+					</ul>
+					<p class="lede">
+						Everyone ships {me.targetHours}h by {day(invite.tier.deadline)}, everyone gets
+						<mark>{invite.tier.discountHours}h off</mark> their ticket.
+					</p>
+					{#if invite.full}
+						<p class="bad">That crew is full.</p>
+					{:else if !invite.tier.signupOpen}
+						<p class="bad">Signup for {invite.tier.name} has closed.</p>
+					{:else if blocked}
+						<p class="bad">{blocked}</p>
+					{:else}
+						<button type="button" class="cta" disabled={busy} onclick={() => code && join(code)}>join crew</button>
+						<p class="fine">Your crew sees your name, avatar and hours.</p>
+					{/if}
+				{:else if inviteError}
+					<p class="bad">{inviteError}</p>
 				{:else}
-					<label class="consent">
-						<input type="checkbox" bind:checked={agree} />
-						I'll share my tracked, shipped and approved hours with this crew.
-					</label>
-					<button type="button" class="tk-button--grass" disabled={busy} onclick={() => code && join(code)}>
-						join crew
-					</button>
+					<p class="lede">loading the crew…</p>
 				{/if}
-			{:else if inviteError}
-				<p class="tk-error">{inviteError}</p>
-			{:else}
-				<p class="tk-muted">loading the crew…</p>
-			{/if}
-			<button type="button" class="tk-plain" onclick={() => (ignoreInvite = true)}>start my own instead</button>
-		</section>
-	{:else}
-		<p class="intro">
-			Team up with 1 or 2 friends. Each of you ships <b>{me.targetHours} hours</b> by your tier's date. If everyone
-			makes it, you each get hours off your ticket once your hours are approved. The earlier the date, the bigger the
-			discount.
-		</p>
-		<p class="small">
-			Your crew gets a Slack group DM and a crew flame that stays lit on days you all code {me.flameMinutes}+
-			minutes.
-		</p>
-
-		<p class="you small">
-			you: <b>{hours(me.you.shippedHours)}</b>/{me.targetHours}h shipped · {hours(me.you.trackedHours)}h tracked
-		</p>
-
-		{#if me.queue}
-			<section class="tk-card queue">
-				<h3>Finding you a crew…</h3>
-				<p>
-					You're in the {me.queue.tier.name} queue. We match people with similar hours and timezones, usually
-					within a day, and the Fih will message your new crew on Slack.
-				</p>
-				<button type="button" class="tk-button--ghost" disabled={busy} onclick={leaveQueue}>stop looking</button>
+				<button type="button" class="tk-plain link" onclick={() => (ignoreInvite = true)}>start my own instead</button>
 			</section>
-		{:else if blocked}
-			<p class="tk-card notice">{blocked}</p>
-		{:else if openTiers.length === 0}
-			<p class="tk-card notice">Signup for every crew date has closed.</p>
+		{:else if me.queue}
+			<section class="tk-card panel queue">
+				<div class="panel-art"><CrewArt filled={1} /></div>
+				<div class="panel-text">
+					<p class="kicker">{me.queue.tier.name} · ship by {day(me.queue.tier.deadline)}</p>
+					<h2 class="big">finding your crew…</h2>
+					<p class="lede">
+						We match people at your pace and timezone, usually within a day. The Fih will message your crew on
+						Slack.
+					</p>
+					<button type="button" class="cta cta--ghost" disabled={busy} onclick={leaveQueue}>stop looking</button>
+				</div>
+			</section>
+		{:else if blocked || openTiers.length === 0}
+			<p class="tk-card notice">{blocked ?? 'Signup for every crew date has closed.'}</p>
 		{:else}
-			<fieldset class="tiers">
-				<legend>Pick a date</legend>
-				{#each me.tiers as t (t.key)}
-					<label class:closed={!t.signupOpen}>
-						<input
-							type="radio"
-							name="tier"
-							value={t.key}
-							checked={chosenTier?.key === t.key}
-							disabled={!t.signupOpen}
-							onchange={() => (tierKey = t.key)}
-						/>
-						<span class="tier-text">
-							<strong>{t.name}: ship by {day(t.deadline)}</strong>
-							<span>
-								{t.discountHours}h off for each of you ·
-								{t.signupOpen ? `signup closes ${day(t.signupClosesAt)}` : 'signup closed'}
+			<section class="tk-card panel pitch">
+				<div class="panel-text">
+					<h2 class="big">ship {me.targetHours} hours with friends</h2>
+					<p class="lede">Everyone makes it, everyone gets up to <mark>{maxOff}h off</mark> their ticket.</p>
+					<ul class="perks">
+						<li>2–3 people</li>
+						<li><Flame lit size="20px" /> a shared flame</li>
+						<li>a Slack group DM</li>
+					</ul>
+				</div>
+				<div class="panel-art"><CrewArt filled={3} /></div>
+			</section>
+
+			<fieldset class="pick">
+				<legend>pick your date</legend>
+				<div class="tier-grid">
+					{#each me.tiers as t (t.key)}
+						<label class="tier" class:on={chosenTier?.key === t.key} class:closed={!t.signupOpen}>
+							<input
+								type="radio"
+								name="crew-tier"
+								value={t.key}
+								checked={chosenTier?.key === t.key}
+								disabled={!t.signupOpen}
+								onchange={() => (tierKey = t.key)}
+							/>
+							<span class="off"><b>{t.discountHours}h</b> off</span>
+							<span class="by">ship by {day(t.deadline)}</span>
+							<span class="meta">
+								{#if t.signupOpen}
+									<span>{perDay(t)} ·</span>
+									<span>join by {day(t.signupClosesAt)}</span>
+								{:else}
+									signup closed
+								{/if}
 							</span>
-						</span>
-					</label>
-				{/each}
+						</label>
+					{/each}
+				</div>
 			</fieldset>
 
-			<label class="consent">
-				<input type="checkbox" bind:checked={agree} />
-				I'll share my tracked, shipped and approved hours with my crew.
-			</label>
-
-			<div class="ways">
-				<section class="tk-card way">
-					<h3>Start a crew</h3>
-					<p class="small">Then send the invite link to 1 or 2 friends.</p>
-					<input bind:value={newName} maxlength={40} placeholder="crew name (optional)" aria-label="Crew name" />
-					<button type="button" class="tk-button--grass" disabled={busy} onclick={start}>start crew</button>
-				</section>
-				<section class="tk-card way">
-					<h3>Find me a crew</h3>
-					<p class="small">We'll match you with people at about your hours, in about your timezone.</p>
-					<button type="button" disabled={busy} onclick={findMe}>match me</button>
-				</section>
-				<section class="tk-card way">
-					<h3>Have a code?</h3>
-					<p class="small">From a friend's invite link.</p>
-					<input bind:value={joinCode} maxlength={16} placeholder="invite code" aria-label="Invite code" />
-					<button type="button" disabled={busy} onclick={() => join(joinCode)}>join</button>
-				</section>
+			<div class="actions">
+				<button type="button" class="cta" disabled={busy} onclick={start}>start a crew</button>
+				<button type="button" class="cta cta--ghost" disabled={busy} onclick={findMe}>find me a crew</button>
 			</div>
+			<p class="fine">
+				Your crew sees your name, avatar and hours.
+				<button type="button" class="tk-plain link" aria-expanded={codeOpen} onclick={() => (codeOpen = !codeOpen)}>
+					have an invite code?
+				</button>
+			</p>
+			{#if codeOpen}
+				<form
+					class="code-row"
+					onsubmit={(e) => {
+						e.preventDefault();
+						join(joinCode);
+					}}
+				>
+					<input bind:value={joinCode} maxlength={16} placeholder="invite code" aria-label="Invite code" />
+					<button type="submit" class="cta cta--small" disabled={busy}>join</button>
+				</form>
+			{/if}
 		{/if}
-	{/if}
+	</div>
 {/if}
 
 {#if error}
@@ -676,97 +684,292 @@
 		margin-top: 12px;
 	}
 
-	/* ---- not in a crew ---- */
-	.intro {
-		font-size: 20px;
+	/* ---- not in a crew ----
+	   The window turns the theme's blues tan, which left this page pale. It
+	   brings its own colours back: a deep blue panel with white text, a
+	   yellow button, and dark brown text on the cream. Everything but the
+	   big headlines is in Judson, which reads far better than the drawn font
+	   at body sizes. */
+	.start {
+		--deep: #0b55c4;
+		--deep-2: #1a78ea;
+		--deep-shadow: #073a8a;
+		--sun: #ffd23f;
+		--sun-shadow: #d99a00;
+		--dark: #3d2a12;
+		font-family: var(--font-judson), Georgia, serif;
+		color: var(--dark);
+	}
+
+	.panel {
+		--box-fill: linear-gradient(135deg, var(--deep-2) 0%, var(--deep) 100%);
+		--box-shadow: -9px 7px 0 var(--deep-shadow);
+		display: flex;
+		align-items: center;
+		gap: 20px 28px;
+		margin: 0 0 30px 10px;
+		padding: 28px clamp(20px, 3.5vw, 36px) 26px;
+		color: #fff;
+	}
+
+	.panel-text {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.panel-art {
+		flex: none;
+		width: clamp(110px, 18vw, 168px);
+		aspect-ratio: 1;
+		overflow: hidden;
+		border: 5px solid #fff;
+		border-radius: 22px 18px 20px 24px / 20px 24px 18px 22px;
+		transform: rotate(3deg);
+		box-shadow: -6px 5px 0 var(--deep-shadow);
+	}
+
+	.big {
+		margin: 0 0 10px;
+		font: 700 clamp(36px, 5vw, 52px) / 1 var(--font-taiyaki), var(--font-judson), Georgia, serif;
+		color: #fff;
+		text-shadow: -3px 3px 0 var(--deep-shadow);
+		overflow-wrap: anywhere;
+	}
+
+	.kicker {
+		margin: 0 0 6px;
+		font-size: 18px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		color: var(--sun);
+	}
+
+	.lede {
+		margin: 0 0 14px;
+		font-size: 22px;
 		line-height: 1.3;
+		color: #fff;
 	}
 
-	.you {
-		margin-bottom: 20px;
+	mark {
+		background: none;
+		color: var(--sun);
+		font-weight: 700;
+		white-space: nowrap;
 	}
 
-	.tiers {
-		margin-bottom: 18px;
+	.perks {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
 	}
 
-	.tiers legend {
-		margin-bottom: 6px;
+	.perks li {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 5px 14px 4px;
+		border-radius: 999px;
+		background: rgb(255 255 255 / 0.18);
+		font-size: 17px;
+		font-weight: 700;
 	}
 
-	.tiers label.closed {
-		opacity: 0.55;
+	/* the three dates, as big cards to pick from */
+	.pick {
+		margin: 0 0 26px;
 	}
 
-	.tier-text {
+	.pick legend {
+		margin: 0 0 12px 4px;
+		font: 700 26px/1.1 var(--font-judson), Georgia, serif;
+		color: var(--dark);
+	}
+
+	.tier-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+		gap: 18px 16px;
+		padding-left: 8px;
+	}
+
+	.tier {
+		--box-fill: #fff;
+		--box-shadow: -6px 5px 0 #d9b57c;
+		position: relative;
+		isolation: isolate;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-	}
-
-	.tier-text strong {
-		font-size: 21px;
-		color: var(--ink);
-	}
-
-	.tier-text span {
-		font-size: 17px;
-		color: var(--ink-soft);
-	}
-
-	.consent {
-		display: flex;
-		align-items: flex-start;
-		gap: 12px;
-		margin: 0 0 22px 4px;
+		padding: 16px 18px 14px;
+		color: var(--dark);
 		font-weight: 400;
+		filter: drop-shadow(var(--box-shadow));
+		transition: transform 120ms ease;
 	}
 
-	.ways {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-		gap: 24px 20px;
-		margin-bottom: 18px;
+	.tier::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background: var(--box-fill);
+		border-radius: 11px 9px 10px 12px / 10px 12px 9px 11px;
+		transform: rotate(-0.3deg);
 	}
 
-	.way {
+	.tier:hover:not(.closed) {
+		transform: translateY(-2px);
+	}
+
+	.tier.on {
+		--box-fill: linear-gradient(135deg, var(--deep-2) 0%, var(--deep) 100%);
+		--box-shadow: -6px 5px 0 var(--deep-shadow);
+		color: #fff;
+	}
+
+	.tier.closed {
+		opacity: 0.5;
+	}
+
+	/* the real radio stays for keyboards and screen readers; the card shows it */
+	.tier input {
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.tier:has(input:focus-visible) {
+		outline: 3px solid var(--dark);
+		outline-offset: 4px;
+	}
+
+	.off {
+		font-size: 20px;
+		font-weight: 700;
+	}
+
+	.off b {
+		font: 700 44px/1 var(--font-judson), Georgia, serif;
+		color: var(--deep);
+	}
+
+	.tier.on .off b {
+		color: var(--sun);
+	}
+
+	.by {
+		font-size: 21px;
+		font-weight: 700;
+	}
+
+	.meta {
+		font-size: 16px;
+		opacity: 0.8;
+	}
+
+	/* a narrow card breaks the line at the dot, not inside a date */
+	.meta span {
+		white-space: nowrap;
+	}
+
+	/* the big yellow button, and its white partner */
+	.cta {
+		--box-fill: var(--sun);
+		--box-shadow: -6px 5px 0 var(--sun-shadow);
+		padding: 15px 34px 12px;
+		font: 700 26px/1.1 var(--font-judson), Georgia, serif;
+		color: var(--dark);
+		margin: 0 14px 12px 8px;
+	}
+
+	.cta--ghost {
+		--box-fill: #fff;
+		--box-shadow: -6px 5px 0 var(--deep-shadow);
+		color: var(--deep);
+	}
+
+	.cta--small {
+		padding: 10px 24px 8px;
+		font-size: 21px;
+	}
+
+	.actions {
 		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		padding: 20px 18px 6px;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px 6px;
 	}
 
-	.way h3 {
-		margin-bottom: 4px;
+	.fine {
+		margin: 4px 0 0 8px;
+		font-size: 17px;
+		color: var(--dark);
 	}
 
-	.way p {
-		margin-bottom: 10px;
+	.panel .fine {
+		color: #fff;
+		opacity: 0.9;
 	}
 
-	.way input {
-		margin: 0 0 12px !important;
-		font-size: 19px !important;
+	/* .start outranks the theme's .tk .tk-plain */
+	.start .link {
+		margin-left: 6px;
+		font: 700 17px var(--font-judson), Georgia, serif;
+		color: var(--deep);
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 
-	.way button {
-		margin: auto 0 14px 6px;
+	.start .panel .link {
+		color: #fff;
 	}
 
-	.queue {
-		margin-bottom: 22px;
+	.code-row {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: 4px;
+		max-width: 420px;
+		margin: 14px 0 0 8px;
 	}
 
-	.queue button {
-		margin: 4px 0 0 6px;
+	.code-row input {
+		margin: 0 !important;
+		font: 700 20px var(--font-judson), Georgia, serif !important;
+		background: #fff !important;
+		color: var(--dark) !important;
+	}
+
+	.code-row .cta {
+		margin: 0 0 0 12px;
+	}
+
+	.bad {
+		margin: 0 0 12px;
+		font-size: 20px;
+		font-weight: 700;
+		color: #ffd0cc;
+	}
+
+	.notice {
+		font-size: 20px;
 	}
 
 	.invite-preview {
-		margin-bottom: 24px;
+		display: block;
 	}
 
-	.invite-preview h2 {
-		margin-bottom: 8px;
+	.invite-preview .cta {
+		margin: 4px 0 8px 6px;
+	}
+
+	.invite-preview .link {
+		display: block;
+		margin: 14px 0 0;
 	}
 
 	.faces {
@@ -776,6 +979,8 @@
 		margin: 6px 0 16px;
 		padding: 0;
 		list-style: none;
+		font-size: 20px;
+		font-weight: 700;
 	}
 
 	.faces li {
@@ -784,14 +989,84 @@
 		gap: 8px;
 	}
 
-	.invite-preview > button {
-		display: block;
-		margin: 6px 0 0 6px;
+	.queue .cta {
+		margin: 4px 0 0 6px;
 	}
 
-	.invite-preview > .tk-plain {
-		margin-top: 12px;
-		font-size: 17px;
+	/* On a phone the page has to get to the buttons fast: no picture in the
+	   pitch, smaller type, and each date as a short row. */
+	@media (max-width: 560px) {
+		.panel {
+			margin-bottom: 24px;
+			padding: 22px 18px 20px;
+		}
+
+		.pitch .panel-art {
+			display: none;
+		}
+
+		.queue {
+			flex-direction: column;
+			align-items: flex-start;
+		}
+
+		.queue .panel-art {
+			width: 88px;
+		}
+
+		.big {
+			font-size: 34px;
+		}
+
+		.lede {
+			font-size: 19px;
+		}
+
+		.perks {
+			gap: 6px;
+		}
+
+		.perks li {
+			padding: 3px 11px 2px;
+			font-size: 15px;
+		}
+
+		.pick legend {
+			font-size: 23px;
+		}
+
+		.tier-grid {
+			gap: 14px;
+		}
+
+		.tier {
+			display: grid;
+			grid-template-columns: auto 1fr;
+			align-items: center;
+			column-gap: 16px;
+			padding: 10px 16px 8px;
+		}
+
+		.off {
+			grid-row: span 2;
+		}
+
+		.off b {
+			font-size: 38px;
+		}
+
+		.by {
+			font-size: 19px;
+		}
+
+		.meta {
+			font-size: 15px;
+		}
+
+		.cta {
+			width: calc(100% - 14px);
+			margin-right: 0;
+		}
 	}
 
 	.status,
