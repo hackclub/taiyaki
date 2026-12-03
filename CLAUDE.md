@@ -43,7 +43,6 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `shoku/` — Admin-only posting as shoku! (the bot) from `/admin/shoku`: the channels it's in, and sending a message to a channel or thread
 - `question-of-the-day/` — shoku!'s daily 11:00 ET post in the Taiyaki channel: the week's top 3 huddlers and yappers, the song of the day, and the question dated today in Airtable (cron only, no controller)
 - `song-of-the-day/` — Today's song for the dashboard's mini CD player, read from the Airtable Songs of the Day table (`GET /api/song-of-the-day`). `SongPickService` copies a Spotify playlist into that table hourly and picks each day's song
-- `ship-goal/` — The dashboard's ship goal tracker (`GET /api/ship-goal`): hours shipped toward a community challenge, set by the `SHIP_GOAL` constant (now: 500 hours shipped in a week or the org team gets water ballooned)
 - `airtable/` — Airtable record sync for users, approved projects, and transactions (internal service; table schemas in root `airtable/SCHEMA.md`)
 - `health/` — Health check endpoint
 - `integrations/` — Public-facing endpoints for external tools (referral lookups)
