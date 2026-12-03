@@ -638,8 +638,11 @@
 	}
 
 	// Navigation
+	// Opened from the tier 2 page (?from=tier2): going back returns there.
+	let fromTier2 = $derived(page.url.searchParams.get('from') === 'tier2');
+
 	function goBack() {
-		goto(resolve('review'));
+		goto(fromTier2 ? resolve('review/tier2') : resolve('review'));
 	}
 
 	async function navigateTo(index: number) {
@@ -738,7 +741,7 @@
 			<p class="text-[12px] text-rv-dim max-w-105 text-center m-0">
 				It has no pending submission, no past review, and you may have followed a stale link or mistyped the URL.
 			</p>
-			<button class="mt-3 bg-rv-surface2 border border-rv-border text-rv-text px-5 py-2 rounded-md cursor-pointer font-inherit hover:border-rv-accent" onclick={goBack}>← Back to Gallery</button>
+			<button class="mt-3 bg-rv-surface2 border border-rv-border text-rv-text px-5 py-2 rounded-md cursor-pointer font-inherit hover:border-rv-accent" onclick={goBack}>← Back to {fromTier2 ? 'Tier 2' : 'Gallery'}</button>
 		</div>
 	{:else if isFraudProject && !fraudOverrideRevealed}
 		<div class="flex flex-col items-center justify-center h-screen gap-4 text-rv-dim bg-rv-bg px-6">
@@ -760,7 +763,7 @@
 				</button>
 			{/if}
 			<div class="flex flex-wrap gap-2 justify-center mt-3">
-				<button class="bg-rv-surface2 border border-rv-border text-rv-text px-5 py-2 rounded-md cursor-pointer font-inherit hover:border-rv-accent" onclick={goBack}>← Back to Gallery</button>
+				<button class="bg-rv-surface2 border border-rv-border text-rv-text px-5 py-2 rounded-md cursor-pointer font-inherit hover:border-rv-accent" onclick={goBack}>← Back to {fromTier2 ? 'Tier 2' : 'Gallery'}</button>
 				<button
 					class="bg-rv-surface2 border border-rv-border text-rv-text px-5 py-2 rounded-md cursor-pointer font-inherit hover:border-rv-accent"
 					onclick={() => { fraudOverrideRevealed = true; }}
@@ -798,6 +801,7 @@
 			onNext={navigateNext}
 			onPrev={navigatePrev}
 			onBackToGallery={goBack}
+			backLabel={fromTier2 ? 'Tier 2' : 'Gallery'}
 			reviewPassed={currentSubmission?.reviewPassed ?? null}
 			nextDisabled={!hasNextProject}
 		/>

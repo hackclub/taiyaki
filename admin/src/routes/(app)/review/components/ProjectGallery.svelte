@@ -1019,62 +1019,18 @@
 			<hr class="border-none border-t border-rv-border mx-6 my-4" />
 
 			<section class="px-6 py-2">
-				<h2 class="text-[13px] uppercase tracking-wider font-semibold mb-1 text-teal-600">
-					Tier 2
-					<span class="text-teal-600/60 font-normal normal-case ml-1">({tier2Items.length})</span>
-				</h2>
-				<p class="text-[12px] text-rv-dim mt-0 mb-3">
-					Approved by a reviewer and passed by Robert. Nothing is paid until tier 2 approves, and it pays at most what Robert verified.
-				</p>
-				<div class="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] content-start gap-4">
-					{#each tier2Items as item (item.submissionId)}
-						<a
-							href={resolve(`review/${item.projectId}?submissionId=${item.submissionId}`)}
-							class="flex flex-col gap-1.5 p-5 bg-rv-surface border border-teal-500/40 rounded-[10px] cursor-pointer transition-all duration-150 text-left no-underline font-inherit hover:border-teal-500 hover:bg-rv-surface2"
-						>
-							<p class="text-[15px] font-semibold text-rv-text m-0">
-								{item.projectTitle}
-								<span class="text-[11px] font-normal text-rv-dim">#{item.projectId}</span>
-							</p>
-							<p class="text-[13px] text-rv-dim m-0">
-								{item.reviewerName ? `${item.userName} · approved by ${item.reviewerName}` : item.userName}
-							</p>
-							<div class="flex items-center gap-1.5 flex-wrap mt-1">
-								<span class="inline-block py-0.75 px-2.5 bg-rv-tag-bg text-rv-accent rounded-xl text-[11px]">{formatTypeName(item.projectType)}</span>
-								<span
-									class="inline-flex items-center gap-1 py-0.5 px-2 rounded-xl text-[11px] border bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/40"
-									title="Hours this ship adds to the balance if approved as is"
-								>
-									+{item.payout.newHoursThisShip}h
-								</span>
-								{#if item.trustScore != null}
-									<span
-										class="inline-flex items-center gap-1 py-0.5 px-2 rounded-xl text-[11px] border bg-rv-tag-bg text-rv-dim border-rv-border"
-										title="Robert trust score"
-									>
-										Robert {item.trustScore}/10
-									</span>
-								{/if}
-								<span
-									class="inline-flex items-center gap-1 py-0.5 px-2 rounded-xl text-[11px] border {waitingPillClass(item.waitingSince)}"
-									title="Waiting on tier 2 since {new Date(item.waitingSince).toLocaleString()}"
-								>
-									Waiting {waitingFor(item.waitingSince)}
-								</span>
-							</div>
-							{#if item.warnings.length > 0}
-								<div class="mt-0.5 rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-[12px] leading-snug text-amber-700 dark:text-amber-300">
-									{#each item.warnings as warning, i (i)}
-										<p class="m-0">{warning}</p>
-									{/each}
-								</div>
-							{/if}
-							{#if item.reviewedByYou}
-								<p class="text-[12px] text-rv-dim m-0">You approved this at tier 1, so someone else does its tier 2.</p>
-							{/if}
-						</a>
-					{/each}
-				</div>
+				<a
+					href={resolve('review/tier2')}
+					class="flex items-center justify-between gap-3 py-3 px-4 rounded-[10px] border border-teal-500/40 bg-teal-500/10 no-underline transition-all duration-150 hover:border-teal-500"
+				>
+					<span class="text-[13px] text-teal-700 dark:text-teal-300">
+						<strong class="font-semibold">{tier2Items.length} {tier2Items.length === 1 ? 'ship is' : 'ships are'} waiting on tier 2</strong>
+						· +{Math.round(tier2Items.reduce((sum, i) => sum + i.payout.newHoursThisShip, 0) * 100) / 100}h to pay
+					</span>
+					<span class="inline-flex items-center gap-1 text-[12px] font-semibold text-teal-700 dark:text-teal-300 shrink-0">
+						Open tier 2 <ChevronRight class="w-3.5 h-3.5" />
+					</span>
+				</a>
 			</section>
 		{/if}
 
