@@ -407,9 +407,34 @@ export class ReviewerService {
       );
 
     const [sentToAdminNames, { balance: userBalance }] = await Promise.all([
-      this.fetchReviewerNamesFor([submission.sentToAdminById]),
+      this.fetchReviewerNamesFor([
+        submission.sentToAdminById,
+        submission.tier2ReviewedById,
+      ]),
       this.balanceService.getUserBalance(submission.project.userId),
     ]);
+
+    // Tier 2: reviewer approved and fraud passed (or is off), not decided yet.
+    const awaitingTier2 =
+      submission.approvalStatus === 'pending' &&
+      submission.reviewPassed === true &&
+      !submission.tier2ReviewedAt &&
+      (!this.fraudReviewService.isEnabled() ||
+        submission.project.joeFraudPassed === true);
+    const tier2 =
+      awaitingTier2 || submission.tier2ReviewedAt
+        ? {
+            awaiting: awaitingTier2,
+            reviewedAt: submission.tier2ReviewedAt,
+            reviewedByName:
+              submission.tier2ReviewedById !== null
+                ? (sentToAdminNames.get(submission.tier2ReviewedById) ??
+                  `User ${submission.tier2ReviewedById}`)
+                : null,
+            note: submission.tier2Note,
+            reviewerApprovedHours: submission.reviewerApprovedHours,
+          }
+        : null;
 
     return {
       submissionId: submission.submissionId,
@@ -455,6 +480,7 @@ export class ReviewerService {
       submissions: submissionsList,
       claim: this.buildClaimInfo(submission, viewerId),
       sentToAdmin: this.buildSentToAdminInfo(submission, sentToAdminNames),
+      tier2,
       userBalance,
     };
   }
@@ -760,7 +786,7 @@ export class ReviewerService {
       !isAdmin
     ) {
       throw new ConflictException(
-        'This submission already has a reviewer verdict and is waiting on fraud review',
+        'This submission already has a reviewer verdict and is waiting on fraud review or tier 2',
       );
     }
 
@@ -1064,7 +1090,7 @@ export class ReviewerService {
     // before recordReviewerDecision gets to refuse.
     if (submission.reviewPassed !== null && !isAdmin) {
       throw new ConflictException(
-        'This submission already has a reviewer verdict and is waiting on fraud review',
+        'This submission already has a reviewer verdict and is waiting on fraud review or tier 2',
       );
     }
 
@@ -1931,6 +1957,14 @@ export class ReviewerService {
           reviewerName: string;
           note: string | null;
           timestamp: Date;
+        }
+      | {
+          type: 'tier2_approved' | 'tier2_rejected';
+          reviewerName: string;
+          note: string | null;
+          approvedHours: number | null;
+          userFeedback: string | null;
+          timestamp: Date;
         };
 
     const events: TimelineEntry[] = [];
@@ -1980,6 +2014,21 @@ export class ReviewerService {
                 : 'returned_to_queue',
             reviewerName,
             note: (changes?.note as string) ?? null,
+            timestamp: log.createdAt,
+          });
+        } else if (
+          log.action === AUDIT_ACTIONS.tier2Approve ||
+          log.action === AUDIT_ACTIONS.tier2Reject
+        ) {
+          events.push({
+            type:
+              log.action === AUDIT_ACTIONS.tier2Approve
+                ? 'tier2_approved'
+                : 'tier2_rejected',
+            reviewerName,
+            note: (changes?.note as string) ?? null,
+            approvedHours: log.approvedHours,
+            userFeedback: (changes?.userFeedback as string) ?? null,
             timestamp: log.createdAt,
           });
         }

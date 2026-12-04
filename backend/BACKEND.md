@@ -38,9 +38,7 @@ backend/src/
 ├── slack/                       # Slack bot integration
 ├── airtable/                    # Airtable record sync
 ├── github/                      # GitHub repo info & README fetching
-├── lapse/                       # Lapse timelapse lookups for reviewers
 ├── uploads/                     # Image + video upload to CDN
-├── ship-goal/                   # The dashboard's community ship challenge tracker
 └── health/                      # Health check endpoint
 ```
 
@@ -215,23 +213,6 @@ The dashboard's mini CD player. Signed-in users only.
 
 ---
 
-### Ship goal (`/api/ship-goal`)
-
-The dashboard's ship goal tracker: progress toward a community challenge. Signed-in users only. Right now it's Daamin's challenge from #taiyaki: ship 500 hours within 7 days of the message (2026-11-24 17:31:17 UTC) and the org team gets water ballooned. The goal lives in the `SHIP_GOAL` constant in `ship-goal/ship-goal.service.ts`; edit it to run another one.
-
-| Method | Route | Auth | Description |
-|--------|-------|------|-------------|
-| GET | `/api/ship-goal` | User | The window, target, hours shipped and ship count, a link to the Slack message, and the four org team members with their Cachet avatars |
-
-**Key logic:**
-- `shippedHours` counts every submission created inside the window on a project that isn't deleted, approved or still waiting on review. An approved ship counts its `approvedHours`, and one waiting on review counts its `hackatimeHours` at ship time.
-- Both are cumulative per project, so each ship counts only what it adds over the project's previous approved submission; "previous" uses the same predicate as the reviewer flow.
-- Rejected ships (a reviewer's reject or a silent fraud reject) drop out. When a waiting ship is approved with different hours, the total moves to the approved figure.
-- The totals are cached in memory for 60 seconds, with one query in flight at a time, since every dashboard polls this.
-- Returns totals only, never per-user data. The team's avatars are Cachet URLs (`user/avatar.ts`), which carry their Slack IDs, so like explore this is for signed-in users only.
-
----
-
 ### Reviewer (`/api/reviewer`)
 
 Submission review queue and actions. Accessible to `reviewer` and `admin` roles.
@@ -249,6 +230,11 @@ Submission review queue and actions. Accessible to `reviewer` and `admin` roles.
 | DELETE | `/submissions/:id/claim` | Reviewer | Release the caller's claim |
 | POST | `/submissions/:id/send-to-admin` | Reviewer | Escalate to second review (the secondary admin-only queue) with a required note (`sentToAdmin*` fields on Submission). Escalated submissions leave the reviewer queue; plain reviewers can no longer submit a verdict on them |
 | DELETE | `/submissions/:id/send-to-admin` | Admin | Return a second-review submission to the regular reviewer queue |
+| GET | `/tier2-queue` | Tier 2 reviewer, Admin | Ships a reviewer approved and Robert passed, waiting on tier 2 (the last check before payout), longest-waiting first, each with its payout breakdown and warnings |
+| GET | `/submissions/:id/tier2` | Tier 2 reviewer, Admin | Tier 2 detail: hours (shipped, reviewer, Robert-credited, `deflateHours`, cap, payable, held back), Robert's verdict, and previews of the justification and Airtable record (email/birthday/address masked for non-admins) |
+| POST | `/submissions/:id/tier2/preview` | Tier 2 reviewer, Admin | The justification generated for the given `approvedHours` and `note`, so the tier 2 page's text follows them |
+| POST | `/submissions/:id/tier2/approve` | Tier 2 reviewer, Admin | Approve and pay. `approvedHours` defaults to the payable figure; lower is fine, higher only for superadmins with a `note`. An edited `justification` replaces the generated one, and must keep the `Taiyaki review by` / `Hackatime user ID:` / `Hackatime projects:` lines. Refused for the ship's own tier 1 reviewer (superadmins excepted) |
+| POST | `/submissions/:id/tier2/reject` | Tier 2 reviewer, Admin | Reject with `userFeedback` (sent to the user, `sendEmail` default true): a normal rejection, Robert told `rejected` |
 | GET | `/projects/:id/notes` | Reviewer | Get shared reviewer note on project |
 | PUT | `/projects/:id/notes` | Reviewer | Save reviewer note on project |
 | GET | `/users/:id/notes` | Reviewer | Get shared reviewer note on user |
@@ -444,28 +430,10 @@ GitHub repository information and README fetching. Accessible to `reviewer` and 
 | GET | `/readme?url=<github-url>` | Reviewer | Get raw README markdown content |
 
 **Key implementation details:**
-- **Token pooling:** Distributes API calls across multiple GitHub tokens (configured via `GITHUB_TOKENS` env var, comma-separated). Tracks per-token usage to stay under 5000 req/hr per token.
-- **Commit fetching:** Retrieves all commits in batches of 15, includes additions/deletions stats per commit.
-- **README resolution:** Tries `raw.githubusercontent.com` across common branches (`main`, `master`) and filenames (`README.md`, `readme.md`, `README`).
-- Falls back to unauthenticated requests (60 req/hr) if no tokens configured.
-
----
-
-### Lapse (`/api/lapse`)
-
-Timelapse recordings from [Lapse](https://api.lapse.hackclub.com) for the review dashboard. Accessible to `reviewer` and `admin` roles.
-
-**Endpoints:**
-
-| Method | Route | Auth | Description |
-|--------|-------|------|-------------|
-| GET | `/projects/:id` | Reviewer | Timelapses the submitter published against the project's linked Hackatime projects |
-
-**Key implementation details:**
-- Resolves the submitter's Lapse account via `GET /user/query?hackatimeId=` using `User.hackatimeAccount`, then fetches `GET /timelapse/findByUser` and keeps timelapses whose `private.hackatimeProject` matches one of `Project.nowHackatimeProjects`. Unmatched timelapses are returned only as a count (`otherTimelapseCount`).
-- Lapse API v2 serves all routes under `https://api.lapse.hackclub.com/api` (per the `servers` entry in its `/openapi.json`) — calls against the bare host 404.
-- Authenticates with `LAPSE_API_TOKEN` (bearer). The token needs Lapse admin permissions — the `private.hackatimeProject` field used for matching is only visible to admins (or the timelapse owner).
-- Returns `{ lapseUser: null, timelapses: [] }` when the user has no Hackatime account or no Lapse account; returns an `error` string (never throws) on Lapse API failures so the review page degrades gracefully.
+- **gh-proxy:** All GitHub API calls go through Hack Club's [gh-proxy](https://gh-proxy.hackclub.com/docs) (`https://gh-proxy.hackclub.com/gh/<github-path>`, `X-API-Key: GH_PROXY_API_KEY`), which serves them from a pool of donated tokens and caches GETs for 5 minutes. The proxy allows 10 req/s per key, so requests are spaced ~110ms apart and a 429 is retried after its `Retry-After`.
+- **Commit fetching:** Lists every commit on the default branch; the newest 100 get additions/deletions stats (one request each, in batches of 8). Older commits show without stats.
+- **README resolution:** Asks GitHub's `/repos/{owner}/{repo}/readme` endpoint (default branch, any filename), then falls back to `raw.githubusercontent.com` across `main`/`master` and `README.md`/`readme.md`/`Readme.md`.
+- Without `GH_PROXY_API_KEY`, calls go straight to api.github.com unauthenticated (60 req/hr) — fine for local dev only.
 
 ---
 
@@ -672,9 +640,9 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | Model | Key Fields | Purpose |
 |-------|------------|---------|
 | **User** | hcaId, email, firstName, lastName, birthday, address fields, role, onboardComplete, hackatimeAccount, hackatimeAccessToken, rafflePos, airtableRecId, isFraud, isSus, banned, bannedReason, bannedAt, reviewerPayoutsEnabled, reviewerBoostedRateEnabled | Student profiles |
-| **Project** | userId, projectTitle, projectType, description, approvedHours, nowHackatimeHours, nowHackatimeProjects[], URLs, isLocked, joeFraudPassed, joeTrustScore (+ other joe\*) | Student projects |
+| **Project** | userId, projectTitle, projectType, description, approvedHours, nowHackatimeHours, nowHackatimeProjects[], URLs, isLocked, joeFraudPassed, joeTrustScore, joeCreditedHours / joeDeflateHours (Robert's verified hours and the fraud reviewer's `deflateHours`, which cap tier 2's payout), joeHackatimeRanges (per Hackatime project, the dates Robert credited time, for the Airtable justification) (+ other joe\*) | Student projects |
 | **Devlog** | projectId, userId, content (markdown), imageUrls[], videoUrl, mediaUrl (legacy, read-only), hackatimeHours (snapshot at posting), deletedAt | Owner's progress posts on a project |
-| **Submission** | projectId, approvalStatus (reconciled final outcome), reviewPassed (reviewer gate), approvedHours, hackatimeHours, hoursJustification, reviewerAnalysis, pendingSendEmail, reviewedBy, reviewedAt, finalizedAt, airtableRecId, reviewerPayoutId (null = review not yet paid), sentToAdminAt/ById/Note (reviewer escalation to the admin queue — never exposed to users) | Per-project submissions |
+| **Submission** | projectId, approvalStatus (reconciled final outcome), reviewPassed (reviewer gate), approvedHours, hackatimeHours, hoursJustification, reviewerAnalysis, pendingSendEmail, reviewedBy, reviewedAt, finalizedAt, airtableRecId, reviewerPayoutId (null = review not yet paid), sentToAdminAt/ById/Note (reviewer escalation to the admin queue — never exposed to users), reviewerApprovedHours + tier2ReviewedAt/ById/Note + tier2Justification (tier 2, the last check before payout, and the justification as tier 2 edited it — see `docs/review-gates.md`; never exposed to users) | Per-project submissions |
 | **SubmissionAuditLog** | submissionId, adminId, action, newStatus, approvedHours, changes (JSON) | Review audit trail |
 | **ReviewerPayout** | reviewerUserId, hours, reviewsCountedBefore/After (split at the July 13 2026 rate cutoff), boostedRateApplied, transactionId (unique, the AdminAdjustment credit), createdByUserId | Audit trail linking a reviewer payout transaction to the exact reviews it paid (via Submission.reviewerPayoutId) |
 | **ReviewerNote** | projectId or userId, content | Shared reviewer notes |
@@ -709,7 +677,7 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 
 ### Enums
 
-- **Role**: `user`, `admin`, `reviewer`
+- **Role** (strings on `User.roles`): `user`, `admin`, `reviewer`, `tier2_reviewer` (tier 2 before payout; also counts as a reviewer), `event_viewer`, `faq_editor`, `superadmin`
 - **ProjectType**: `windows_playable`, `mac_playable`, `linux_playable`, `web_playable`, `cross_platform_playable`, `hardware`
 - **ApprovalStatus**: `pending`, `approved`, `rejected`
 
@@ -747,7 +715,7 @@ The backend never makes outbound HTTP requests against user-supplied URLs. The o
 | **Airtable** | Record sync for users, approved projects, and transactions; question-of-the-day schedule (read only); song-of-the-day list (read only) | `YSWS_AIRTABLE_API_KEY`, `YSWS_BASE_ID`, `YSWS_USERS_TABLE_ID`, `YSWS_APPROVED_PROJECTS_TABLE_ID`, `YSWS_TRANSACTIONS_TABLE_ID`, `YSWS_QOTD_TABLE_ID`, `YSWS_SOTD_TABLE_ID` |
 | **Slack** | DM notifications to students; daily reviewer leaderboard (UTC midnight); shoku!'s daily post (11:00 New York time, all lowercase: the top 3 huddlers and top 3 message senders of the last 7 days, which @mentions them, today's song of the day (sent without link previews), and the question dated today in the Airtable QOTD table, see `airtable/SCHEMA.md`; any part may be missing, and with none nothing posts; needs `chat:write` and the bot in the channel) | `SLACK_BOT_TOKEN`, `SLACK_REVIEWER_LEADERBOARD_CHANNEL` (optional — channel ID; leaderboard cron no-ops if unset), `SLACK_QOTD_CHANNEL` (optional — channel ID; daily post no-ops if unset) |
 | **Loops** | Transactional emails (submission reviewed) | `LOOPS_API_KEY`, `LOOPS_TID_SUBMISSION_APPROVED`, `LOOPS_TID_SUBMISSION_DENIED` |
-| **GitHub** | Repo info and README for reviewers | `GITHUB_TOKENS` (comma-separated pool) |
+| **GitHub** | Repo info and README for reviewers, via gh-proxy | `GH_PROXY_API_KEY` |
 | **Lapse** | Timelapse recordings for reviewers | `LAPSE_API_TOKEN` (needs Lapse admin permissions) |
 | **Hack Club CDN** | Image and video uploads | `HC_CDN_API_KEY` |
 | **PostHog** | Analytics | `POSTHOG_API_KEY` |

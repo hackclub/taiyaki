@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { type components } from '#lib/api/index.ts';
+	import { api, type components } from '#lib/api/index.ts';
 	import { ensureUser } from '#lib/auth.ts';
-	import { hasRole } from '#lib/roles.ts';
+	import { canTier2, hasRole } from '#lib/roles.ts';
 	import { getFraudRejected, getPriorityQueue, getPastReviews } from '#lib/reviewCache.ts';
 	import { timeAgo, waitingFor } from '../utils';
 	import { Skeleton, Highlight } from '#lib/components/index.ts';
@@ -13,6 +13,7 @@
 	type PastReview = components['schemas']['PastReviewEntry'];
 	type FraudRejected = components['schemas']['FraudRejectedEntry'];
 	type PriorityQueueEntry = components['schemas']['PriorityQueueEntryResponse'];
+	type Tier2Item = components['schemas']['Tier2QueueItemResponse'];
 
 	interface Props {
 		items: QueueItem[];
@@ -268,6 +269,22 @@
 			priorityQueue = next;
 		}
 		isAdmin = hasRole(me?.roles, 'admin');
+		isTier2 = canTier2(me?.roles);
+	});
+
+	// Tier 2: ships a reviewer approved and Robert passed, waiting on the last
+	// check before payout. Reloaded whenever the queue is (Refresh Queue).
+	let isTier2 = $state(false);
+	let tier2Items = $state<Tier2Item[]>([]);
+
+	async function loadTier2() {
+		const { data } = await api.GET('/api/reviewer/tier2-queue');
+		if (data) tier2Items = data;
+	}
+
+	$effect(() => {
+		void items;
+		if (isTier2) loadTier2();
 	});
 
 	async function loadPastReviews() {
@@ -997,6 +1014,25 @@
 				</div>
 			{/if}
 		</section>
+
+		{#if isTier2 && tier2Items.length > 0}
+			<hr class="border-none border-t border-rv-border mx-6 my-4" />
+
+			<section class="px-6 py-2">
+				<a
+					href={resolve('review/tier2')}
+					class="flex items-center justify-between gap-3 py-3 px-4 rounded-[10px] border border-teal-500/40 bg-teal-500/10 no-underline transition-all duration-150 hover:border-teal-500"
+				>
+					<span class="text-[13px] text-teal-700 dark:text-teal-300">
+						<strong class="font-semibold">{tier2Items.length} {tier2Items.length === 1 ? 'ship is' : 'ships are'} waiting on tier 2</strong>
+						· +{Math.round(tier2Items.reduce((sum, i) => sum + i.payout.newHoursThisShip, 0) * 100) / 100}h to pay
+					</span>
+					<span class="inline-flex items-center gap-1 text-[12px] font-semibold text-teal-700 dark:text-teal-300 shrink-0">
+						Open tier 2 <ChevronRight class="w-3.5 h-3.5" />
+					</span>
+				</a>
+			</section>
+		{/if}
 
 		{#if isAdmin && adminQueueItems.length > 0}
 			<hr class="border-none border-t border-rv-border mx-6 my-4" />

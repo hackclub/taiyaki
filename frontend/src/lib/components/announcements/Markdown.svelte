@@ -30,11 +30,20 @@
 </script>
 
 <script lang="ts">
+	import { embedLinks } from '#lib/embeds.ts';
+
 	// devlog: styles the markdown for a devlog body, sized for a card instead
 	// of the page (see the styles below). Its headings also come out a level
 	// down (# is an h2), since they sit under the window's own h1 title and
 	// the window and theme style every h1 as a page title.
-	let { source = '', devlog = false }: { source?: string; devlog?: boolean } = $props();
+	// embeds: a Google Slides or Figma link on a line of its own shows as the
+	// slides or design itself (see #lib/embeds.ts). Only for guides, which
+	// admins write; devlogs and announcements leave it off.
+	let {
+		source = '',
+		devlog = false,
+		embeds = false,
+	}: { source?: string; devlog?: boolean; embeds?: boolean } = $props();
 
 	let render = $state<Render | undefined>();
 
@@ -45,7 +54,11 @@
 		if (source && !render) loadRenderer().then((fn) => (render = fn));
 	});
 
-	const html = $derived(render && source ? render(source, { demoteHeadings: devlog }) : '');
+	const html = $derived.by(() => {
+		if (!render || !source) return '';
+		const clean = render(source, { demoteHeadings: devlog });
+		return embeds ? embedLinks(clean) : clean;
+	});
 </script>
 
 <div class:devlog>

@@ -101,10 +101,19 @@ export class AddWhitelistDto {
   slackUserId?: string;
 }
 
+const ASSIGNABLE_ROLES = [
+  'user',
+  'admin',
+  'reviewer',
+  'tier2_reviewer',
+  'event_viewer',
+  'faq_editor',
+] as const;
+
 export class UpdateUserRoleDto {
   @ApiProperty({
     isArray: true,
-    enum: ['user', 'admin', 'reviewer', 'event_viewer', 'faq_editor'],
+    enum: ASSIGNABLE_ROLES,
     description:
       'Full set of roles to assign. Superadmin cannot be assigned here.',
   })
@@ -112,10 +121,8 @@ export class UpdateUserRoleDto {
   @ArrayNotEmpty()
   @ArrayUnique()
   @IsString({ each: true })
-  @IsIn(['user', 'admin', 'reviewer', 'event_viewer', 'faq_editor'], {
-    each: true,
-  })
-  roles: ('user' | 'admin' | 'reviewer' | 'event_viewer' | 'faq_editor')[];
+  @IsIn([...ASSIGNABLE_ROLES], { each: true })
+  roles: (typeof ASSIGNABLE_ROLES)[number][];
 }
 
 export class AdjustUserHoursDto {

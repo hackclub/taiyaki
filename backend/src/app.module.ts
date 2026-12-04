@@ -23,7 +23,6 @@ import { HuddlesModule } from './huddles/huddles.module';
 import { HackatimeModule } from './hackatime/hackatime.module';
 import { UtilsModule } from './utils/utils.module';
 import { GitHubModule } from './github/github.module';
-import { LapseModule } from './lapse/lapse.module';
 import { ManifestModule } from './manifest/manifest.module';
 import { IntegrationsModule } from './integrations/integrations.module';
 import { StreakModule } from './streaks/streak.module';
@@ -31,7 +30,6 @@ import { LoopsModule } from './loops/loops.module';
 import { QuestionOfTheDayModule } from './question-of-the-day/question-of-the-day.module';
 import { SongOfTheDayModule } from './song-of-the-day/song-of-the-day.module';
 import { ShokuModule } from './shoku/shoku.module';
-import { ShipGoalModule } from './ship-goal/ship-goal.module';
 import { AuthGuard } from './auth/auth.guard';
 import { AppThrottlerGuard } from './auth/app-throttler.guard';
 import { PrismaService } from './prisma.service';
@@ -68,7 +66,6 @@ import { PrismaService } from './prisma.service';
     HackatimeModule,
     UtilsModule,
     GitHubModule,
-    LapseModule,
     ManifestModule,
     IntegrationsModule,
     StreakModule,
@@ -76,7 +73,6 @@ import { PrismaService } from './prisma.service';
     QuestionOfTheDayModule,
     SongOfTheDayModule,
     ShokuModule,
-    ShipGoalModule,
   ],
   providers: [
     PrismaService,

@@ -14,8 +14,8 @@
 	import ReadmePanel from '../components/ReadmePanel.svelte';
 	import ProjectCardPanel from '../components/ProjectCardPanel.svelte';
 	import ProjectHourBreakdown from '../components/ProjectHourBreakdown.svelte';
-	import LapsePanel from '../components/LapsePanel.svelte';
 	import VerdictPanel from '../components/VerdictPanel.svelte';
+	import Tier2Panel from '../components/Tier2Panel.svelte';
 	import GitHubPanel from '../components/GitHubPanel.svelte';
 	import ReviewChecklist from '../components/ReviewChecklist.svelte';
 	import ManifestLookup from '../components/ManifestLookup.svelte';
@@ -23,7 +23,7 @@
 	import { createClaimManager } from '../claimManager';
 	import { api, type components } from '#lib/api/index.ts';
 	import { ensureUser } from '#lib/auth.ts';
-	import { hasRole } from '#lib/roles.ts';
+	import { canTier2, hasRole } from '#lib/roles.ts';
 	import { getQueue, getPastReviews, getFraudRejected, invalidateReviewData } from '#lib/reviewCache.ts';
 	import { get } from 'svelte/store';
 	import { afterVerdict } from '#lib/reviewSettingsStore.ts';
@@ -196,10 +196,6 @@
 	const effectiveAiScope = $derived(
 		aiScope === 'ship' && hourBreakdown?.ship ? 'ship' : 'overall',
 	);
-	// Lapse timelapses recorded against this project's linked Hackatime projects.
-	type ProjectLapses = components['schemas']['ProjectLapsesResponse'];
-	let projectLapses = $state<ProjectLapses | null>(null);
-	let lapsesLoading = $state(false);
 
 	// Claim/lock state — keeps two reviewers from working the same submission.
 	const claimManager = createClaimManager();
@@ -215,15 +211,44 @@
 	let readOnlyMode = $state(false);
 	let readOnlyClaim = $state<ClaimInfo | null>(null);
 
+	// Tier 2 (the last check before payout): shown to tier 2 reviewers and
+	// admins while the ship waits on it, and opened first.
+	let showTier2 = $derived(canTier2(me?.roles) && !!currentSubmission?.tier2?.awaiting);
+
 	// Center tabs
-	const centerTabs: Tab[] = [
+	let centerTabs = $derived<Tab[]>([
 		{ id: 'readme', label: 'Readme' },
 		{ id: 'demo', label: 'Demo' },
 		{ id: 'card', label: 'Project Card' },
-		{ id: 'lapses', label: 'Timelapses' },
 		{ id: 'verdict', label: 'Verdict' },
-	];
+		...(showTier2 ? [{ id: 'tier2', label: 'Tier 2' }] : []),
+	]);
 	let activeTab = $state('readme');
+	let tier2OpenedFor = $state<number | null>(null);
+	$effect(() => {
+		const id = currentSubmission?.submissionId ?? null;
+		if (showTier2 && id !== null && tier2OpenedFor !== id) {
+			tier2OpenedFor = id;
+			activeTab = 'tier2';
+		}
+	});
+
+	function handleTier2Decided(approvalStatus: 'pending' | 'approved' | 'rejected') {
+		invalidateReviewData();
+		skipLeavePrompt = true;
+		if (currentSubmission?.tier2) {
+			currentSubmission = {
+				...currentSubmission,
+				approvalStatus,
+				tier2: { ...currentSubmission.tier2, awaiting: false },
+			};
+		}
+		if (get(afterVerdict) === 'gallery') {
+			goBack();
+			return;
+		}
+		activeTab = 'card';
+	}
 
 	// Fraud projects (silentReject=true OR Joe-flagged with joeFraudPassed=false)
 	// render a dedicated full-page state instead of the review UI — no point
@@ -468,7 +493,6 @@
 		readmeMarkdown = '';
 		manifestLookup = null;
 		hourBreakdown = null;
-		projectLapses = null;
 		// Flip per-section loading flags up front so panels show their loading
 		// state immediately when switching submissions, instead of flashing
 		// "no data" between when the previous fetch's finally cleared them and
@@ -479,7 +503,6 @@
 		checklistLoading = true;
 		manifestLoading = true;
 		hourBreakdownLoading = true;
-		lapsesLoading = true;
 		// Read-only mode is per-submission — switching submissions resets it
 		// (attachClaim below decides whether to surface a fresh conflict).
 		readOnlyMode = false;
@@ -512,7 +535,6 @@
 			void loadChecklist(submissionId);
 			void loadManifestLookup(data.project.projectId);
 			void loadHourBreakdown(data.project.projectId, data.submissionId);
-			void loadLapses(data.project.projectId);
 		} catch (error) {
 			console.error('Failed to load submission detail:', error);
 		} finally {
@@ -533,20 +555,6 @@
 			hourBreakdown = null;
 		} finally {
 			hourBreakdownLoading = false;
-		}
-	}
-
-	async function loadLapses(projectId: number) {
-		lapsesLoading = true;
-		try {
-			const { data } = await api.GET('/api/lapse/projects/{id}', {
-				params: { path: { id: projectId } },
-			});
-			projectLapses = data ?? null;
-		} catch {
-			projectLapses = null;
-		} finally {
-			lapsesLoading = false;
 		}
 	}
 
@@ -630,8 +638,11 @@
 	}
 
 	// Navigation
+	// Opened from the tier 2 page (?from=tier2): going back returns there.
+	let fromTier2 = $derived(page.url.searchParams.get('from') === 'tier2');
+
 	function goBack() {
-		goto(resolve('review'));
+		goto(fromTier2 ? resolve('review/tier2') : resolve('review'));
 	}
 
 	async function navigateTo(index: number) {
@@ -730,7 +741,7 @@
 			<p class="text-[12px] text-rv-dim max-w-105 text-center m-0">
 				It has no pending submission, no past review, and you may have followed a stale link or mistyped the URL.
 			</p>
-			<button class="mt-3 bg-rv-surface2 border border-rv-border text-rv-text px-5 py-2 rounded-md cursor-pointer font-inherit hover:border-rv-accent" onclick={goBack}>← Back to Gallery</button>
+			<button class="mt-3 bg-rv-surface2 border border-rv-border text-rv-text px-5 py-2 rounded-md cursor-pointer font-inherit hover:border-rv-accent" onclick={goBack}>← Back to {fromTier2 ? 'Tier 2' : 'Gallery'}</button>
 		</div>
 	{:else if isFraudProject && !fraudOverrideRevealed}
 		<div class="flex flex-col items-center justify-center h-screen gap-4 text-rv-dim bg-rv-bg px-6">
@@ -752,7 +763,7 @@
 				</button>
 			{/if}
 			<div class="flex flex-wrap gap-2 justify-center mt-3">
-				<button class="bg-rv-surface2 border border-rv-border text-rv-text px-5 py-2 rounded-md cursor-pointer font-inherit hover:border-rv-accent" onclick={goBack}>← Back to Gallery</button>
+				<button class="bg-rv-surface2 border border-rv-border text-rv-text px-5 py-2 rounded-md cursor-pointer font-inherit hover:border-rv-accent" onclick={goBack}>← Back to {fromTier2 ? 'Tier 2' : 'Gallery'}</button>
 				<button
 					class="bg-rv-surface2 border border-rv-border text-rv-text px-5 py-2 rounded-md cursor-pointer font-inherit hover:border-rv-accent"
 					onclick={() => { fraudOverrideRevealed = true; }}
@@ -790,6 +801,7 @@
 			onNext={navigateNext}
 			onPrev={navigatePrev}
 			onBackToGallery={goBack}
+			backLabel={fromTier2 ? 'Tier 2' : 'Gallery'}
 			reviewPassed={currentSubmission?.reviewPassed ?? null}
 			nextDisabled={!hasNextProject}
 		/>
@@ -890,9 +902,6 @@
 								readmeUrl={currentSubmission.project.readmeUrl}
 							/>
 						</div>
-						<div class="absolute inset-0" class:hidden={activeTab !== 'lapses'}>
-							<LapsePanel lapses={projectLapses} loading={lapsesLoading} />
-						</div>
 						<div class="absolute inset-0" class:hidden={activeTab !== 'verdict'}>
 							<VerdictPanel
 								submissionId={currentSubmission.submissionId}
@@ -959,6 +968,14 @@
 								onReviewComplete={handleReviewComplete}
 							/>
 						</div>
+						{#if showTier2}
+							<div class="absolute inset-0" class:hidden={activeTab !== 'tier2'}>
+								<Tier2Panel
+									submissionId={currentSubmission.submissionId}
+									onDecided={handleTier2Decided}
+								/>
+							</div>
+						{/if}
 					{/if}
 				</div>
 			</div>

@@ -43,7 +43,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 | | `HACKCLUB_AUTH_URL`, `HACKCLUB_OAUTH_SCOPES` | Optional. The Hack Club Auth server (default `https://auth.hackclub.com`) and the space-separated scopes to request. Previews set both for the staging instance. Setting the scopes replaces the default login list; the ship step's re-auth adds `birthdate address phone basic_info` on top either way (see `docs/auth-flow.md`). |
 | Hackatime | `HACKATIME_CLIENT_ID`, `HACKATIME_CLIENT_SECRET`, `HACKATIME_REDIRECT_URI`, `HACKATIME_API_KEY`, `HACKATIME_CUTOFF_DATE` | Linking Hackatime, counting hours, shipping. The cutoff falls back to Taiyaki's start, `2026-10-01T00:00:00Z`, everywhere; the admin review UI hard-codes the same date. |
 | Uploads | `HC_CDN_API_KEY` | Screenshot uploads (400 without it) |
-| Optional | `SLACK_*`, `LOOPS_*`, `YSWS_*` (Airtable), `JOE_*` (fraud), `MANIFEST_*`, `GITHUB_TOKENS`, `LAPSE_API_TOKEN`, `URL_CHECK_WORKER_*` (the `url-check/` service), `HALCEON_*`, `POSTHOG_*`, `DD_*` | Each integration quietly no-ops or warns when unset. Without `JOE_*` the fraud gate counts as passed. |
+| Optional | `SLACK_*`, `LOOPS_*`, `YSWS_*` (Airtable), `JOE_*` (fraud), `MANIFEST_*`, `GH_PROXY_API_KEY`, `LAPSE_API_TOKEN`, `URL_CHECK_WORKER_*` (the `url-check/` service), `HALCEON_*`, `POSTHOG_*`, `DD_*` | Each integration quietly no-ops or warns when unset. Without `JOE_*` the fraud gate counts as passed. |
 
 ## Auth
 
@@ -87,7 +87,7 @@ Boot fails without a reachable, migrated database: a metrics snapshot runs a que
 | Reviewer payouts | `admin/` | Reviewers earn hours: 1h per 15 reviews (per 5 when boosted) |
 | Gift codes | `gift-codes/` | Creates codes. **Sends no email**, and claiming credits nothing. |
 | Admin | `admin/` | Stats dashboards, user and project management, flags and bans, freezes, whitelists, CSV import/export, ledger |
-| Integrations | `airtable/`, `slack/`, `slack-channels/`, `loops/`, `github/`, `lapse/`, `uploads/`, `huddles/`, `integrations/`, `utils/` | See [Integrations](#integrations) |
+| Integrations | `airtable/`, `slack/`, `slack-channels/`, `loops/`, `github/`, `uploads/`, `huddles/`, `integrations/`, `utils/` | See [Integrations](#integrations) |
 
 ### Shipping a project
 
@@ -155,9 +155,9 @@ Project types are `windows_playable`, `mac_playable`, `linux_playable`, `web_pla
 | Loops | Approved and rejected emails |
 | Airtable | Users, approved projects (the YSWS handoff) and transactions mirror |
 | Hack Club CDN | Image uploads |
-| Robert (Telescreen) | Fraud review |
+| Robert (Telescreen) | Fraud review, including Lapse timelapses |
 | Manifest | Cross-YSWS duplicate check |
-| GitHub, Lapse | Repo info and timelapses for reviewers |
+| GitHub | Repo info for reviewers |
 | PostHog, Datadog | Analytics and tracing |
 
 ### Background jobs

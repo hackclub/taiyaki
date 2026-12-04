@@ -1910,6 +1910,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reviewer/tier2-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReviewerController_getTier2Queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviewer/submissions/{id}/tier2": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReviewerController_getTier2Detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviewer/submissions/{id}/tier2/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewerController_previewTier2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviewer/submissions/{id}/tier2/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewerController_approveTier2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviewer/submissions/{id}/tier2/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewerController_rejectTier2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reviewer/projects/{id}/manifest-lookup": {
         parameters: {
             query?: never;
@@ -2743,22 +2823,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/lapse/projects/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["LapseController_getProjectLapses"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/integrations/referral": {
         parameters: {
             query?: never;
@@ -2801,22 +2865,6 @@ export interface paths {
         };
         /** Today's song, or the most recent one when today has none */
         get: operations["SongOfTheDayController_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/ship-goal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ShipGoalController_getShipGoal"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4104,6 +4152,7 @@ export interface components {
             fraudQueue: number;
             reviewQueue: number;
             awaitingFraud: number;
+            awaitingTier2: number;
             fraudTeamDeliberation: number;
             reviewed: number;
             approved: number;
@@ -4454,7 +4503,7 @@ export interface components {
         };
         UpdateUserRoleDto: {
             /** @description Full set of roles to assign. Superadmin cannot be assigned here. */
-            roles: ("user" | "admin" | "reviewer" | "event_viewer" | "faq_editor")[];
+            roles: ("user" | "admin" | "reviewer" | "tier2_reviewer" | "event_viewer" | "faq_editor")[];
         };
         UpdateUserRoleResponse: {
             userId: number;
@@ -4648,6 +4697,7 @@ export interface components {
             fraudQueue: number;
             reviewQueue: number;
             awaitingFraud: number;
+            awaitingTier2: number;
             fraudTeamDeliberation: number;
             reviewed: number;
             approved: number;
@@ -4784,7 +4834,7 @@ export interface components {
         };
         TimelineEntryResponse: {
             /** @enum {string} */
-            type: "submitted" | "resubmitted" | "approved" | "rejected" | "sent_to_admin" | "returned_to_queue";
+            type: "submitted" | "resubmitted" | "approved" | "rejected" | "sent_to_admin" | "returned_to_queue" | "tier2_approved" | "tier2_rejected";
             hours?: number | null;
             reviewerName?: string;
             userFeedback?: string | null;
@@ -4807,6 +4857,14 @@ export interface components {
             hackatimeHours: number | null;
             approvedHours: number | null;
             manualReduction: number;
+        };
+        Tier2StatusResponse: {
+            awaiting: boolean;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            reviewedByName: string | null;
+            note: string | null;
+            reviewerApprovedHours: number | null;
         };
         SubmissionDetailResponse: {
             submissionId: number;
@@ -4836,6 +4894,7 @@ export interface components {
             submissions: components["schemas"]["ProjectSubmissionSummary"][];
             claim: components["schemas"]["ClaimInfoResponse"] | null;
             sentToAdmin: components["schemas"]["SentToAdminInfoResponse"] | null;
+            tier2: components["schemas"]["Tier2StatusResponse"] | null;
             /** @description The submitter's spendable shop balance in hours (approved hours minus non-refunded purchases), computed at request time. */
             userBalance: number;
         };
@@ -4876,6 +4935,104 @@ export interface components {
         SendToAdminResultResponse: {
             success: boolean;
             submissionId: number;
+        };
+        Tier2PayoutResponse: {
+            reviewerApprovedHours: number;
+            priorPaidHours: number;
+            creditedHours: number | null;
+            deflateHours: number | null;
+            verifiedThisShip: number | null;
+            capHours: number | null;
+            payableHours: number;
+            heldBackHours: number;
+            newHoursThisShip: number;
+        };
+        Tier2QueueItemResponse: {
+            submissionId: number;
+            projectId: number;
+            projectTitle: string;
+            projectType: string;
+            userName: string;
+            reviewerName: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            /** Format: date-time */
+            fraudReviewedAt: string | null;
+            trustScore: number | null;
+            hackatimeHours: number | null;
+            payout: components["schemas"]["Tier2PayoutResponse"];
+            reviewedByYou: boolean;
+            /** Format: date-time */
+            waitingSince: string;
+            warnings: string[];
+        };
+        Tier2ShippedHoursResponse: {
+            trackedHours: number | null;
+            priorTrackedHours: number | null;
+            newTrackedHours: number | null;
+        };
+        Tier2RobertResponse: {
+            projectId: string | null;
+            trustScore: number | null;
+            justification: string | null;
+            creditedHours: number | null;
+            deflateHours: number | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            outcomeStatus: string | null;
+            outcomeReason: string | null;
+        };
+        Tier2ReviewerResponse: {
+            name: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            userFeedback: string | null;
+        };
+        Tier2AirtableFieldResponse: {
+            field: string;
+            value: string;
+            masked: boolean;
+        };
+        Tier2DetailResponse: {
+            submissionId: number;
+            projectId: number;
+            projectTitle: string;
+            payout: components["schemas"]["Tier2PayoutResponse"];
+            shipped: components["schemas"]["Tier2ShippedHoursResponse"];
+            robert: components["schemas"]["Tier2RobertResponse"];
+            reviewer: components["schemas"]["Tier2ReviewerResponse"];
+            justificationPreview: string;
+            requiredJustificationLines: string[];
+            airtablePreview: components["schemas"]["Tier2AirtableFieldResponse"][];
+            warnings: string[];
+            reviewedByYou: boolean;
+            canApprove: boolean;
+            canExceedCap: boolean;
+        };
+        Tier2PreviewDto: {
+            approvedHours?: number;
+            note?: string;
+        };
+        Tier2PreviewResponse: {
+            justification: string;
+        };
+        Tier2ApproveDto: {
+            approvedHours?: number;
+            note?: string;
+            justification?: string;
+        };
+        Tier2ResultResponse: {
+            success: boolean;
+            submissionId: number;
+            /** @enum {string} */
+            approvalStatus: "pending" | "approved" | "rejected";
+            approvedHours: number | null;
+        };
+        Tier2RejectDto: {
+            note?: string;
+            /** @description Email the user (default true) */
+            sendEmail?: boolean;
+            userFeedback: string;
         };
         ManifestSubmissionResponse: {
             submissionId: string;
@@ -5430,27 +5587,6 @@ export interface components {
         ReadmeResponse: {
             content?: string | null;
         };
-        LapseUserResponse: {
-            id: string;
-            handle: string;
-            displayName: string;
-        };
-        LapseTimelapseResponse: {
-            id: string;
-            name: string;
-            hackatimeProject?: string | null;
-            playbackUrl?: string | null;
-            thumbnailUrl?: string | null;
-            duration: number;
-            visibility: string;
-            createdAt: string;
-        };
-        ProjectLapsesResponse: {
-            lapseUser?: components["schemas"]["LapseUserResponse"] | null;
-            timelapses: components["schemas"]["LapseTimelapseResponse"][];
-            otherTimelapseCount: number;
-            error?: string;
-        };
         ReferralResponse: {
             /** @description The user's referral code */
             referralCode: string | null;
@@ -5478,29 +5614,6 @@ export interface components {
         SongOfTheDayResponse: {
             /** @description Today's song, or the most recent one. Null when there are none. */
             song: components["schemas"]["SongOfTheDay"] | null;
-        };
-        ShipGoalMemberResponse: {
-            name: string;
-            slackId: string;
-            /** @description Slack profile picture via Cachet */
-            avatarUrl: string | null;
-        };
-        ShipGoalResponse: {
-            /** @description Short label for the goal */
-            title: string;
-            /** @description ISO time the goal opened (the Slack message) */
-            startsAt: string;
-            /** @description ISO time the goal closes */
-            endsAt: string;
-            /** @description Shipped hours needed to hit the goal */
-            targetHours: number;
-            /** @description Hours shipped inside the window, leaving out rejected ships. A re-ship counts only the hours added since the previous approval. */
-            shippedHours: number;
-            /** @description Ships inside the window that count */
-            ships: number;
-            /** @description Permalink to the Slack message that set the goal */
-            messageUrl: string;
-            members: components["schemas"]["ShipGoalMemberResponse"][];
         };
     };
     responses: never;
@@ -8312,6 +8425,121 @@ export interface operations {
             };
         };
     };
+    ReviewerController_getTier2Queue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tier2QueueItemResponse"][];
+                };
+            };
+        };
+    };
+    ReviewerController_getTier2Detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tier2DetailResponse"];
+                };
+            };
+        };
+    };
+    ReviewerController_previewTier2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Tier2PreviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tier2PreviewResponse"];
+                };
+            };
+        };
+    };
+    ReviewerController_approveTier2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Tier2ApproveDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tier2ResultResponse"];
+                };
+            };
+        };
+    };
+    ReviewerController_rejectTier2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Tier2RejectDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tier2ResultResponse"];
+                };
+            };
+        };
+    };
     ReviewerController_getProjectManifestLookup: {
         parameters: {
             query?: never;
@@ -9885,27 +10113,6 @@ export interface operations {
             };
         };
     };
-    LapseController_getProjectLapses: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectLapsesResponse"];
-                };
-            };
-        };
-    };
     IntegrationsController_getReferral: {
         parameters: {
             query: {
@@ -9962,25 +10169,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SongOfTheDayResponse"];
-                };
-            };
-        };
-    };
-    ShipGoalController_getShipGoal: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShipGoalResponse"];
                 };
             };
         };
