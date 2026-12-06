@@ -107,7 +107,7 @@
 				Team up with 1 or 2 friends. If you all qualify by your deadline, you each get hours off your ticket.
 			</p>
 			<div class="callout-actions">
-				<a href="/app?window=crew" class="tk-button tk-button--grass" onclick={open}>show me</a>
+				<a href="/app?window=crew" class="tk-button show-me" onclick={open}>show me</a>
 				<button type="button" class="tk-plain" onclick={dismiss}>not now</button>
 			</div>
 		</div>
@@ -311,9 +311,14 @@
 		gap: 4px 14px;
 	}
 
-	:global(.tk) .callout-actions .tk-button {
+	/* the crew window's vermilion button */
+	:global(.tk) .callout-actions .show-me {
+		--box-fill: #d63c22;
+		--box-shadow: -5px 4px 0 #9c2a14;
 		margin: 4px 0 14px 6px;
-		font-size: 20px;
+		padding: 10px 22px 7px;
+		font: 700 20px/1.2 var(--font-judson), Georgia, serif;
+		color: #fff;
 	}
 
 	:global(.tk) .callout-actions .tk-plain {

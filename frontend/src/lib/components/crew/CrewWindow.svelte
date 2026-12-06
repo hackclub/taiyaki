@@ -30,6 +30,8 @@
 	let confirming = $state<string | null>(null);
 	let renaming = $state(false);
 	let renameTo = $state('');
+	// the invite button says "copied!" for a moment
+	let copied = $state(false);
 
 	let invite = $state<Invite | null>(null);
 	let inviteError = $state<string | null>(null);
@@ -43,6 +45,40 @@
 	const inviteLink = $derived(
 		crew && typeof location !== 'undefined' ? `${location.origin}/app?window=crew&code=${crew.inviteCode}` : '',
 	);
+
+	// The pass's stub: days left while there's something to count down to,
+	// otherwise how it ended.
+	const stub = $derived.by((): { count?: number; label: string } => {
+		if (!crew) return { label: '' };
+		if (crew.status === 'active') {
+			const n = daysLeft(crew.tier.deadline);
+			return { count: n, label: n === 1 ? 'day left' : 'days left' };
+		}
+		if (crew.status === 'forming') {
+			const n = daysLeft(crew.tier.signupClosesAt);
+			return { count: n, label: n === 1 ? 'day to fill a seat' : 'days to fill a seat' };
+		}
+		return { label: CREW_STATUS_TEXT[crew.status] ?? crew.status };
+	});
+
+	// who the flame is still waiting on today
+	const flameToday = $derived.by(() => {
+		if (!crew) return '';
+		if (crew.flame.litToday) return 'lit today. everyone coded!';
+		const waiting = crew.members
+			.filter((m) => !m.codedToday)
+			.map((m) => (m.isYou ? 'you' : (m.displayName ?? 'someone')));
+		return `today it's waiting on ${list(waiting)}`;
+	});
+
+	// open places, drawn as empty seats while people can still join
+	const emptySeats = $derived(crew?.canInvite && me ? Math.max(0, me.maxSize - crew.members.length) : 0);
+	const seatLine = $derived.by(() => {
+		if (!crew || !me) return '';
+		const closes = day(crew.tier.signupClosesAt);
+		if (crew.status === 'forming') return `your crew needs ${me.minSize - crew.members.length} more by ${closes}`;
+		return `anyone with your link can join until ${closes}`;
+	});
 
 	onMount(() => {
 		crewStore.load(true);
@@ -131,11 +167,13 @@
 	}
 
 	async function copyInvite() {
+		note = null;
 		try {
 			await navigator.clipboard.writeText(inviteLink);
-			note = 'Invite link copied!';
+			copied = true;
+			setTimeout(() => (copied = false), 2000);
 		} catch {
-			note = 'Copy the link above to send it.';
+			note = `Copy this link to send it: ${inviteLink}`;
 		}
 	}
 
@@ -161,13 +199,28 @@
 		return n.toLocaleString(undefined, { maximumFractionDigits: 1 });
 	}
 
+	// "a", "a and b", "a, b and c"
+	function list(xs: string[]) {
+		if (xs.length <= 1) return xs[0] ?? '';
+		return `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
+	}
+
+	const initial = (name: string | null | undefined) => name?.trim()[0] ?? '?';
 	const discount = (t: Tier) => `${t.discountHours}-hour discount`;
 
+	// only the statuses worth a label; "on the way" is everyone, most days
 	const STATUS_TEXT: Record<Member['status'], string> = {
-		in_progress: 'on the way',
+		in_progress: '',
 		awaiting_review: 'in review',
 		approved: 'made it!',
 		missed: "didn't make it",
+	};
+
+	const CREW_STATUS_TEXT: Record<string, string> = {
+		waiting: 'in review',
+		made_it: 'made it!',
+		missed: 'missed it',
+		unformed: "didn't form",
 	};
 
 	const PAST_TEXT: Record<string, string> = {
@@ -179,169 +232,207 @@
 
 <h1>Crew</h1>
 
-<!-- The whole window uses its own colours (a dark grass green, dark brown
-     text on the cream) and Judson for everything but the big headlines,
-     which reads far better than the drawn font at body sizes. -->
+<!-- Its own colours: vermilion (a torii gate's red, for the trip to Japan)
+     with white, dark brown on the cream, and Judson for everything but the
+     big headlines, which reads far better than the drawn font at body sizes.
+     Your crew is a boarding pass to the event. -->
 <div class="crew-ui">
 	{#if !me}
 		<p class="muted">loading…</p>
 	{:else if crew}
 		<!-- ===== in a crew ===== -->
-		<section class="crew-head">
-			{#if renaming}
-				<form class="rename" onsubmit={rename}>
-					<input bind:value={renameTo} maxlength={40} aria-label="Crew name" disabled={busy} />
-					<button type="submit" class="cta cta--small" disabled={busy || !renameTo.trim()}>save</button>
-					<button type="button" class="tk-plain link" onclick={() => (renaming = false)}>cancel</button>
-				</form>
-			{:else}
-				<h2 class="crew-name">
-					{crew.name}
-					<button
-						type="button"
-						class="tk-plain link"
-						onclick={() => {
-							renameTo = crew.name;
-							renaming = true;
-						}}>rename</button
-					>
-				</h2>
-			{/if}
-			<p class="terms">
-				{discount(crew.tier)} · qualify by {day(crew.tier.deadline)}
-				{#if crew.status === 'active'}· <b>{daysLeft(crew.tier.deadline)} days left</b>{/if}
-			</p>
-		</section>
-
 		{#if code && code !== crew.inviteCode}
 			<p class="tk-card notice">You're already in a crew. Leave it first to join a different one.</p>
 		{/if}
 
-		{#if crew.status === 'forming'}
-			<p class="tk-card notice">
-				A crew needs at least {me.minSize} people. Send your invite link to a friend before signup closes on
-				{day(crew.tier.signupClosesAt)}.
-			</p>
-		{/if}
-
-		<section class="flame-box" aria-label="Crew flame">
-			<div class="flame-count">
-				<Flame lit={crew.flame.litToday} size="44px" />
-				<p>
-					<strong>{crew.flame.streak}</strong>
-					day crew flame
-					<small>lit on days everyone codes {me.flameMinutes}+ minutes</small>
-				</p>
+		<section class="pass" aria-label="Your crew">
+			<div class="pass-main">
+				<div class="pass-art"><CrewArt filled={crew.members.length} /></div>
+				<div class="pass-body">
+					{#if renaming}
+						<form class="rename" onsubmit={rename}>
+							<input bind:value={renameTo} maxlength={40} aria-label="Crew name" disabled={busy} />
+							<button type="submit" class="cta cta--small" disabled={busy || !renameTo.trim()}>save</button>
+							<button type="button" class="tk-plain link" onclick={() => (renaming = false)}>cancel</button>
+						</form>
+					{:else}
+						<h2 class="crew-name">
+							{crew.name}
+							<button
+								type="button"
+								class="tk-plain link"
+								onclick={() => {
+									renameTo = crew.name;
+									renaming = true;
+								}}>rename</button
+							>
+						</h2>
+					{/if}
+					<dl class="fields">
+						<div><dt>to</dt><dd>Osaka</dd></div>
+						<div><dt>qualify by</dt><dd>{day(crew.tier.deadline)}</dd></div>
+						<div><dt>discount</dt><dd>{crew.tier.discountHours} hours each</dd></div>
+						<div><dt>crew</dt><dd>{crew.members.length} of {me.maxSize}</dd></div>
+					</dl>
+				</div>
 			</div>
-			<ol class="week">
-				{#each crew.flame.days as d (d.date)}
-					<li class:lit={d.lit} title={d.date}>
-						<span class="dot"></span>
-						<small>{weekday(d.date)}</small>
-					</li>
-				{/each}
-			</ol>
+			<div class="pass-stub" class:word={stub.count === undefined}>
+				{#if stub.count !== undefined}<strong>{stub.count}</strong>{/if}
+				<span>{stub.label}</span>
+			</div>
 		</section>
 
-		<ul class="members">
-			{#each crew.members as m (m.memberId)}
-				<li class="member tk-card">
-					<div class="who">
-						<Avatar src={m.avatarUrl} size="48px" alt="" />
-						<div>
+		{#if crew.status !== 'forming'}
+			<section class="flame" aria-label="Crew flame">
+				<Flame lit={crew.flame.litToday} size="48px" />
+				<div class="flame-text">
+					<p class="flame-title"><strong>{crew.flame.streak}</strong>-day crew flame</p>
+					<p class="small">lit on days you all code {me.flameMinutes}+ minutes</p>
+					<p class="small today-line" class:lit={crew.flame.litToday}>{flameToday}</p>
+				</div>
+				<ol class="week">
+					{#each crew.flame.days as d (d.date)}
+						<li class:lit={d.lit} title={d.date}>
+							<span class="dot"></span>
+							<small>{weekday(d.date)}</small>
+						</li>
+					{/each}
+				</ol>
+			</section>
+		{/if}
+
+		<section class="tk-card manifest" aria-label="Your crew's hours">
+			<div class="manifest-head">
+				<h3>on board</h3>
+				<p class="small">everyone ships {me.targetHours}h by {day(crew.tier.deadline)}</p>
+			</div>
+			<ul>
+				{#each crew.members as m (m.memberId)}
+					<li class="seat">
+						<span class="face" aria-hidden="true">
+							{initial(m.displayName)}
+							<Avatar src={m.avatarUrl} size="48px" alt="" />
+						</span>
+						<div class="seat-who">
 							<p class="name">
 								{m.displayName ?? 'someone'}
 								{#if m.isYou}<small class="you-tag">(you)</small>{/if}
 							</p>
-							<p class="small">
-								{#if m.codedToday}<span class="coded">coded today</span> ·{/if}
+							<p class="small today" class:lit={m.codedToday}>
+								<Flame lit={m.codedToday} size="17px" />
+								{m.codedToday ? 'coded today' : 'not yet today'}
+								<span class="sep">·</span>
 								{m.daysCodedThisWeek}/7 days this week
 							</p>
+							{#if m.removable}
+								<p class="small">
+									No {me.flameMinutes}-minute day in a week.
+									<button type="button" class="tk-plain link" disabled={busy} onclick={() => remove(m)}>
+										{confirming === `remove-${m.memberId}` ? 'yes, remove them' : 'remove from crew'}
+									</button>
+								</p>
+							{/if}
 						</div>
-						<span class="pill pill--{m.status}">{STATUS_TEXT[m.status]}</span>
-					</div>
-					<p class="hours">
-						<strong>{hours(m.shippedHours)}</strong><span class="of">/{me.targetHours}h shipped</span>
-					</p>
-					<p class="small">{hours(m.approvedHours)}h approved · {hours(m.trackedHours)}h tracked</p>
-					{#if m.removable}
-						<p class="small idle">
-							No {me.flameMinutes}-minute day in a week.
-							<button type="button" class="tk-plain link" disabled={busy} onclick={() => remove(m)}>
-								{confirming === `remove-${m.memberId}` ? 'yes, remove them' : 'remove from crew'}
-							</button>
+						{#if STATUS_TEXT[m.status]}
+							<span class="pill pill--{m.status}">{STATUS_TEXT[m.status]}</span>
+						{/if}
+						<p class="seat-hours">
+							<span class="num"><strong>{hours(m.shippedHours)}</strong>/{me.targetHours}h</span>
+							<small>{hours(m.approvedHours)}h approved · {hours(m.trackedHours)}h tracked</small>
 						</p>
-					{/if}
-				</li>
-			{/each}
-		</ul>
+					</li>
+				{/each}
+				{#each { length: emptySeats }, i}
+					<li class="seat seat--empty">
+						<span class="face face--empty" aria-hidden="true">+</span>
+						<div class="seat-who">
+							<p class="name">empty seat</p>
+							{#if i === 0}<p class="small">{seatLine}</p>{/if}
+						</div>
+						{#if i === 0}
+							<button type="button" class="cta cta--small" onclick={copyInvite}>
+								{copied ? 'copied!' : 'copy invite link'}
+							</button>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</section>
 
-		{#if crew.canInvite}
-			<section class="invite">
-				<h3>Invite a crewmate</h3>
-				<p class="small">Anyone with this link can join until the crew has {me.maxSize} people.</p>
-				<div class="invite-row">
-					<input readonly value={inviteLink} aria-label="Invite link" onfocus={(e) => e.currentTarget.select()} />
-					<button type="button" class="cta cta--small" onclick={copyInvite}>copy</button>
-				</div>
-			</section>
-		{/if}
-
-		{#if crew.groupDm}
-			<p class="small">Your crew has a Slack group DM with the Fih, who posts check-ins there every Monday.</p>
-		{/if}
-
-		<div class="leave">
-			<button type="button" class="cta cta--ghost cta--small" disabled={busy} onclick={leave}>
-				{confirming === 'leave' ? 'yes, leave the crew' : 'leave crew'}
-			</button>
-			{#if confirming === 'leave'}
-				<button type="button" class="tk-plain link" onclick={() => (confirming = null)}>stay</button>
+		<div class="foot">
+			{#if crew.groupDm}
+				<p class="small">The Fih posts check-ins in your Slack group DM every Monday.</p>
 			{/if}
+			<p class="small">
+				<button type="button" class="tk-plain link" disabled={busy} onclick={leave}>
+					{confirming === 'leave' ? 'yes, leave the crew' : 'leave crew'}
+				</button>
+				{#if confirming === 'leave'}
+					<button type="button" class="tk-plain link" onclick={() => (confirming = null)}>stay</button>
+				{/if}
+			</p>
 		</div>
 	{:else if showInvite}
 		<!-- ===== an invite link ===== -->
-		<section class="tk-card panel invite-preview">
-			{#if invite}
-				<p class="kicker">you're invited</p>
-				<h2 class="big">join {invite.name}</h2>
-				<ul class="faces">
-					{#each invite.members as m, i (i)}
-						<li><Avatar src={m.avatarUrl} size="40px" alt="" /> {m.displayName ?? 'someone'}</li>
-					{/each}
-				</ul>
-				<p class="lede">
-					Qualify by {day(invite.tier.deadline)} together and everyone gets a {discount(invite.tier)}.
-				</p>
-				{#if invite.full}
-					<p class="bad">That crew is full.</p>
-				{:else if !invite.tier.signupOpen}
-					<p class="bad">Signup for that deadline has closed.</p>
-				{:else if blocked}
-					<p class="bad">{blocked}</p>
-				{:else}
-					<button type="button" class="cta cta--light" disabled={busy} onclick={() => code && join(code)}>
-						join crew
+		<section class="pass" aria-label="Your invite">
+			<div class="pass-main">
+				<div class="pass-body">
+					{#if invite}
+						<p class="kicker">you're invited</p>
+						<h2 class="big">join {invite.name}</h2>
+						<ul class="faces">
+							{#each invite.members as m, i (i)}
+								<li>
+									<span class="face face--small" aria-hidden="true">
+										{initial(m.displayName)}
+										<Avatar src={m.avatarUrl} size="40px" alt="" />
+									</span>
+									{m.displayName ?? 'someone'}
+								</li>
+							{/each}
+						</ul>
+						<p class="lede">Qualify by {day(invite.tier.deadline)} together and everyone gets a {discount(invite.tier)}.</p>
+						{#if invite.full}
+							<p class="bad-text">That crew is full.</p>
+						{:else if !invite.tier.signupOpen}
+							<p class="bad-text">Signup for that deadline has closed.</p>
+						{:else if blocked}
+							<p class="bad-text">{blocked}</p>
+						{:else}
+							<button type="button" class="cta" disabled={busy} onclick={() => code && join(code)}>join crew</button>
+							<p class="fine">Your crew sees your name, avatar and hours.</p>
+						{/if}
+					{:else if inviteError}
+						<p class="bad-text">{inviteError}</p>
+					{:else}
+						<p class="lede">loading the crew…</p>
+					{/if}
+					<button type="button" class="tk-plain link start-own" onclick={() => (ignoreInvite = true)}>
+						start my own instead
 					</button>
-					<p class="fine">Your crew sees your name, avatar and hours.</p>
-				{/if}
-			{:else if inviteError}
-				<p class="bad">{inviteError}</p>
-			{:else}
-				<p class="lede">loading the crew…</p>
+				</div>
+			</div>
+			{#if invite}
+				<div class="pass-stub">
+					<strong>{invite.tier.discountHours}</strong>
+					<span>hour discount</span>
+				</div>
 			{/if}
-			<button type="button" class="tk-plain link" onclick={() => (ignoreInvite = true)}>start my own instead</button>
 		</section>
 	{:else if blocked || openTiers.length === 0}
 		<p class="tk-card notice">{blocked ?? 'Signup for every crew deadline has closed.'}</p>
 	{:else}
 		<!-- ===== start a crew ===== -->
-		<section class="tk-card panel pitch">
-			<div class="panel-text">
-				<h2 class="big">come to Japan with your crew</h2>
-				<p class="lede">Code with friends, get discounts.</p>
+		<section class="pass pitch">
+			<div class="pass-main">
+				<div class="pass-body">
+					<h2 class="big">come to Japan with your crew</h2>
+					<p class="lede">Code with friends, get discounts.</p>
+				</div>
 			</div>
-			<div class="panel-art"><CrewArt filled={3} /></div>
+			<div class="pass-stub">
+				<div class="stub-art"><CrewArt filled={3} /></div>
+			</div>
 		</section>
 
 		<fieldset class="pick">
@@ -417,17 +508,17 @@
 </div>
 
 <style>
-	/* The window turns the theme's blues tan, which left this pale. It brings
-	   its own colours instead: the grass green, darkened, with white text,
-	   and dark brown text on the cream. */
+	/* The window turns the theme's blues tan, which left this pale, so it
+	   brings its own: vermilion with white text, and dark brown on the cream
+	   and on white. */
 	.crew-ui {
-		--leaf: #3f7d1a;
-		--leaf-2: #4f9124;
-		--leaf-dark: #2a5a0f;
-		--leaf-pale: #e4f3d2;
+		--accent: #d63c22;
+		--accent-deep: #9c2a14;
+		--accent-pale: #fde3da;
 		--dark: #3d2a12;
 		--soft: #6b5434;
 		--card-shadow: #d9b57c;
+		--line: #eadbc0;
 		font-family: var(--font-judson), Georgia, serif;
 		font-size: 19px;
 		color: var(--dark);
@@ -446,42 +537,25 @@
 	   The theme draws each button's box from --box-fill and --box-shadow.
 	   .crew-ui outranks the theme's .tk button rules. */
 	.crew-ui .cta {
-		--box-fill: var(--leaf);
-		--box-shadow: -6px 5px 0 var(--leaf-dark);
+		--box-fill: var(--accent);
+		--box-shadow: -6px 5px 0 var(--accent-deep);
 		margin: 0 14px 12px 8px;
 		padding: 15px 34px 12px;
 		font: 700 26px/1.1 var(--font-judson), Georgia, serif;
 		color: #fff;
 	}
 
-	.crew-ui .cta--ghost {
-		--box-fill: #fff;
-		--box-shadow: -6px 5px 0 var(--card-shadow);
-		color: var(--dark);
-	}
-
-	/* on the green panel */
-	.crew-ui .cta--light {
-		--box-fill: #fff;
-		--box-shadow: -6px 5px 0 var(--leaf-dark);
-		color: var(--leaf);
-	}
-
 	.crew-ui .cta--small {
-		padding: 10px 24px 8px;
-		font-size: 20px;
+		padding: 10px 22px 8px;
+		font-size: 19px;
 	}
 
 	.crew-ui .link {
 		margin: 0 0 0 6px;
 		font: 700 17px var(--font-judson), Georgia, serif;
-		color: var(--leaf);
+		color: var(--accent-deep);
 		text-decoration: underline;
 		text-underline-offset: 3px;
-	}
-
-	.crew-ui .panel .link {
-		color: #fff;
 	}
 
 	/* one more :not than the theme's input rule, so this one wins */
@@ -492,52 +566,156 @@
 		color: var(--dark);
 	}
 
-	/* ---- the green panel (the pitch, an invite) ---- */
-	.panel {
-		--box-fill: linear-gradient(135deg, var(--leaf-2) 0%, var(--leaf) 55%, var(--leaf-dark) 100%);
-		--box-shadow: -9px 7px 0 var(--leaf-dark);
-		display: flex;
-		align-items: center;
-		gap: 20px 28px;
-		margin: 0 0 30px 10px;
-		padding: 28px clamp(20px, 3.5vw, 36px) 26px;
-		color: #fff;
+	/* ---- the boarding pass ----
+	   White on the left, a vermilion stub on the right, with a notch cut out
+	   of the top and bottom where they meet and a dashed tear line. On a
+	   phone the stub moves underneath. */
+	.pass {
+		--notch: 12px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		margin: 0 0 28px 10px;
+		filter: drop-shadow(-8px 6px 0 var(--card-shadow));
 	}
 
-	.panel-text {
+	.pass-main {
+		display: flex;
+		align-items: center;
+		gap: 22px;
+		min-width: 0;
+		padding: 24px 28px 22px;
+		background: #fff;
+		border-radius: 18px 0 0 15px / 16px 0 0 18px;
+		mask:
+			radial-gradient(circle var(--notch) at 100% 0, #0000 98%, #000) top / 100% 51% no-repeat,
+			radial-gradient(circle var(--notch) at 100% 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+	}
+
+	.pass-stub {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		min-width: 150px;
+		padding: 20px 26px;
+		background: var(--accent);
+		border-radius: 0 16px 18px 0 / 0 18px 15px 0;
+		color: #fff;
+		text-align: center;
+		mask:
+			radial-gradient(circle var(--notch) at 0 0, #0000 98%, #000) top / 100% 51% no-repeat,
+			radial-gradient(circle var(--notch) at 0 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+	}
+
+	.pass-stub::before {
+		content: '';
+		position: absolute;
+		top: calc(var(--notch) + 6px);
+		bottom: calc(var(--notch) + 6px);
+		left: 0;
+		border-left: 3px dashed rgb(255 255 255 / 0.6);
+	}
+
+	/* Judson: the drawn font's numbers are hard to tell apart this big */
+	.pass-stub strong {
+		font: 700 64px/0.95 var(--font-judson), Georgia, serif;
+		text-shadow: -3px 3px 0 var(--accent-deep);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.pass-stub span {
+		font-size: 17px;
+		font-weight: 700;
+		line-height: 1.15;
+	}
+
+	/* how it ended, in place of a countdown */
+	.pass-stub.word span {
+		font: 700 32px/1 var(--font-taiyaki), var(--font-judson), Georgia, serif;
+		text-shadow: -2px 2px 0 var(--accent-deep);
+	}
+
+	.pass-body {
 		flex: 1;
 		min-width: 0;
 	}
 
-	.panel-art {
+	.pass-art {
 		flex: none;
-		width: clamp(110px, 16vw, 156px);
+		width: 96px;
+		aspect-ratio: 1;
+		overflow: hidden;
+		border: 4px solid #cd9856;
+		border-radius: 16px 13px 15px 17px / 15px 17px 13px 16px;
+	}
+
+	.stub-art {
+		width: clamp(104px, 14vw, 140px);
 		aspect-ratio: 1;
 		overflow: hidden;
 		border: 5px solid #fff;
-		border-radius: 22px 18px 20px 24px / 20px 24px 18px 22px;
+		border-radius: 20px 16px 18px 22px / 18px 22px 16px 20px;
+	}
+
+	.crew-name {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 2px 12px;
+		margin: 0;
+		font: 700 clamp(34px, 4.4vw, 46px) / 1.05 var(--font-taiyaki), var(--font-judson), Georgia, serif;
+		color: var(--dark);
+		overflow-wrap: anywhere;
+	}
+
+	/* the pass's printed fields */
+	.fields {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px 30px;
+		margin: 14px 0 0;
+	}
+
+	.fields div {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.fields dt {
+		font-size: 14px;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		color: var(--soft);
+	}
+
+	.fields dd {
+		margin: 0;
+		font-size: 22px;
+		font-weight: 700;
+		line-height: 1.15;
+		color: var(--dark);
 	}
 
 	.big {
-		margin: 0 0 10px;
-		font: 700 clamp(36px, 5vw, 52px) / 1 var(--font-taiyaki), var(--font-judson), Georgia, serif;
-		color: #fff;
-		text-shadow: -3px 3px 0 var(--leaf-dark);
+		margin: 0 0 8px;
+		font: 700 clamp(36px, 5vw, 54px) / 1 var(--font-taiyaki), var(--font-judson), Georgia, serif;
+		color: var(--accent);
 		overflow-wrap: anywhere;
 	}
 
 	.kicker {
-		margin: 0 0 6px;
-		font-size: 18px;
+		margin: 0 0 4px;
+		font-size: 15px;
 		font-weight: 700;
-		color: var(--leaf-pale);
+		letter-spacing: 0.08em;
+		color: var(--soft);
 	}
 
 	.lede {
 		margin: 0 0 14px;
 		font-size: 23px;
 		line-height: 1.3;
-		color: #fff;
 	}
 
 	.pitch .lede {
@@ -549,15 +727,26 @@
 		font-size: 17px;
 	}
 
-	.panel .fine {
-		color: #fff;
+	.rename {
+		flex-direction: row !important;
+		align-items: center;
+		max-width: none !important;
 	}
 
-	.bad {
-		margin: 0 0 12px;
-		font-size: 20px;
-		font-weight: 700;
-		color: #fff;
+	.rename input {
+		max-width: 360px;
+	}
+
+	.rename .cta {
+		margin: 0 4px 0 14px;
+	}
+
+	/* a plain note: the box, without the drop shadow */
+	.crew-ui .notice {
+		--box-shadow: 0 0 0 transparent;
+		margin: 0 0 22px 10px;
+		padding: 16px 20px 14px;
+		font-size: 19px;
 	}
 
 	/* ---- the deadlines, as cards to pick from ---- */
@@ -606,12 +795,12 @@
 
 	.tier:hover:not(.closed, .on) {
 		transform: translateY(-3px);
-		--box-shadow: -6px 7px 0 var(--leaf);
+		--box-shadow: -6px 7px 0 var(--accent);
 	}
 
 	.tier.on {
-		--box-fill: var(--leaf);
-		--box-shadow: -6px 5px 0 var(--leaf-dark);
+		--box-fill: var(--accent);
+		--box-shadow: -6px 5px 0 var(--accent-deep);
 		color: #fff;
 	}
 
@@ -642,12 +831,12 @@
 	}
 
 	.tier:hover:not(.closed) .radio {
-		border-color: var(--leaf);
+		border-color: var(--accent);
 	}
 
 	.tier.on .radio {
 		border-color: #fff;
-		background: var(--leaf);
+		background: var(--accent);
 		box-shadow: inset 0 0 0 4px #fff;
 	}
 
@@ -678,92 +867,44 @@
 		margin: 0 0 0 14px;
 	}
 
-	/* ---- in a crew ---- */
-	.crew-head {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 4px 24px;
-		margin-bottom: 18px;
-	}
-
-	.crew-name {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 4px 12px;
-		margin: 0;
-		font: 700 clamp(34px, 4.4vw, 44px) / 1.05 var(--font-taiyaki), var(--font-judson), Georgia, serif;
-		color: var(--dark);
-		overflow-wrap: anywhere;
-	}
-
-	/* the crew's deadline, on the right of its name */
-	.terms {
-		margin: 0;
-		font-size: 19px;
-		word-spacing: 2px;
-	}
-
-	.terms b {
-		white-space: nowrap;
-		color: var(--leaf);
-	}
-
-	.rename {
-		flex-direction: row !important;
-		align-items: center;
-		max-width: none !important;
-	}
-
-	.rename input {
-		max-width: 360px;
-	}
-
-	.rename .cta {
-		margin: 0 4px 0 14px;
-	}
-
-	/* a plain note: the box, without the drop shadow */
-	.crew-ui .notice {
-		--box-shadow: 0 0 0 transparent;
-		margin: 0 0 22px 10px;
-		padding: 16px 20px 14px;
-		font-size: 19px;
-	}
-
 	/* ---- the flame ---- */
-	.flame-box {
+	.flame {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		justify-content: space-between;
-		gap: 12px 28px;
-		margin: 0 0 24px;
+		gap: 12px 18px;
+		margin: 0 0 26px 8px;
 	}
 
-	.flame-count {
-		display: flex;
-		align-items: center;
-		gap: 12px;
+	.flame-text {
+		flex: 1 1 160px;
+		min-width: 0;
 	}
 
-	.flame-count p {
+	.flame-title {
 		margin: 0;
-		line-height: 1.15;
+		font-size: 22px;
 		font-weight: 700;
+		line-height: 1.1;
 	}
 
-	.flame-count strong {
-		font-size: 40px;
+	.flame-title strong {
+		font-size: 36px;
 		font-variant-numeric: tabular-nums;
 	}
 
-	.flame-count small {
-		display: block;
-		font-weight: 400;
+	.flame-text .small {
+		margin: 2px 0 0;
 		color: var(--soft);
+	}
+
+	.flame-text .today-line {
+		font-weight: 700;
+		color: var(--dark);
+	}
+
+	.flame-text .today-line.lit {
+		color: #c2410c;
 	}
 
 	.week {
@@ -795,43 +936,99 @@
 		background: #ff8a3d;
 	}
 
-	/* ---- members ---- */
-	.members {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-		gap: 24px 20px;
-		margin: 0 0 28px;
+	/* ---- who's on board: one white card, a row per seat ---- */
+	.crew-ui .manifest {
+		--box-shadow: -8px 6px 0 var(--card-shadow);
+		margin: 0 0 22px 10px;
+		padding: 18px 24px 6px;
+	}
+
+	.manifest-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 2px 16px;
+		margin-bottom: 6px;
+	}
+
+	.manifest-head p {
+		margin: 0;
+		color: var(--soft);
+	}
+
+	.manifest ul {
+		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 
-	.member {
-		--box-shadow: -6px 5px 0 var(--card-shadow);
-		padding: 18px 18px 12px;
-	}
-
-	/* the status pill drops under the name when the card is narrow */
-	.who {
-		display: flex;
-		flex-wrap: wrap;
+	/* picture, name, status, hours; on a phone the status and hours drop
+	   under the name */
+	.seat {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto auto;
 		align-items: center;
-		gap: 8px 12px;
-		margin-bottom: 8px;
+		gap: 6px 16px;
+		padding: 14px 0;
+		border-top: 2px dashed var(--line);
 	}
 
-	.who > div {
-		flex: 1 1 150px;
+	/* the first letter of their name, under their picture (the picture
+	   draws nothing when there isn't one) */
+	.face {
+		position: relative;
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 48px;
+		height: 48px;
+		border-radius: 30% 26% 28% 32% / 28% 32% 26% 30%;
+		background: var(--accent-pale);
+		color: var(--accent-deep);
+		font-size: 24px;
+		font-weight: 700;
+	}
+
+	.face :global(.avatar) {
+		position: absolute;
+		inset: 0;
+	}
+
+	.face--small {
+		width: 40px;
+		height: 40px;
+		font-size: 20px;
+	}
+
+	.face--empty {
+		background: none;
+		border: 3px dashed #d8c2a0;
+		color: #b89a6c;
+	}
+
+	.seat-who {
 		min-width: 0;
 	}
 
-	.who p {
+	.seat-who p {
 		margin: 0;
 	}
 
 	.name {
 		font-size: 21px;
 		font-weight: 700;
+		line-height: 1.2;
 		overflow-wrap: anywhere;
+	}
+
+	.seat--empty .name {
+		color: var(--soft);
+	}
+
+	.seat-who .small {
+		margin-top: 2px;
+		color: var(--soft);
 	}
 
 	.you-tag {
@@ -840,35 +1037,48 @@
 		color: var(--soft);
 	}
 
-	.coded {
+	.seat-who .today.lit {
+		color: #c2410c;
 		font-weight: 700;
-		color: var(--leaf);
+	}
+
+	.sep {
+		margin: 0 2px;
+		font-weight: 400;
+		color: var(--soft);
 	}
 
 	/* shipped hours as a number, not a bar */
-	.hours {
-		margin: 6px 0 0;
-		line-height: 1;
+	.seat .pill {
+		grid-column: 3;
 	}
 
-	.hours strong {
-		font-size: 38px;
-		font-variant-numeric: tabular-nums;
+	.seat-hours {
+		grid-column: 4;
+		margin: 0;
+		text-align: right;
+		line-height: 1.1;
 	}
 
-	.hours .of {
-		margin-left: 2px;
+	.num {
+		display: block;
 		font-size: 18px;
 		font-weight: 700;
 	}
 
-	.member p.small {
-		margin: 6px 0 0;
+	.num strong {
+		font-size: 36px;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.seat-hours small {
 		color: var(--soft);
 	}
 
-	.idle .link {
-		font-size: 16px;
+	.seat .cta {
+		grid-column: 3 / -1;
+		justify-self: end;
+		margin: 0 4px 6px 0;
 	}
 
 	.pill {
@@ -881,76 +1091,36 @@
 		white-space: nowrap;
 	}
 
-	.pill--awaiting_review {
-		background: var(--leaf-pale);
-		color: var(--leaf-dark);
-	}
-
 	.pill--approved {
-		background: var(--leaf);
+		background: var(--accent);
 		color: #fff;
 	}
 
 	.pill--missed {
-		background: #fbe0df;
-		color: #a3302b;
+		background: #ece6dc;
+		color: var(--soft);
 	}
 
-	/* ---- invite ---- */
-	.invite {
-		margin: 0 0 20px;
+	.foot {
+		margin: 0 0 0 10px;
 	}
 
-	.crew-ui h3 {
-		margin: 0 0 2px;
-		font: 700 24px/1.15 var(--font-judson), Georgia, serif;
-		color: var(--dark);
+	.foot p {
+		margin: 0 0 6px;
+		color: var(--soft);
 	}
 
-	.invite-row {
-		display: flex;
-		align-items: center;
-		margin-top: 8px;
-	}
-
-	.invite-row input {
-		font-size: 17px !important;
-	}
-
-	.invite-row .cta {
-		margin: 0 0 0 14px;
-	}
-
-	.leave {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		margin-top: 16px;
-	}
-
-	.leave .cta {
-		margin: 0 0 6px 8px;
+	.foot .link {
+		margin: 0 10px 0 0;
+		font-size: 16px;
 	}
 
 	/* ---- an invite link ---- */
-	.invite-preview {
-		display: block;
-	}
-
-	.invite-preview .cta {
-		margin: 4px 0 8px 6px;
-	}
-
-	.invite-preview > .link {
-		display: block;
-		margin: 14px 0 0;
-	}
-
 	.faces {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 10px 22px;
-		margin: 6px 0 16px;
+		margin: 6px 0 14px;
 		padding: 0;
 		list-style: none;
 		font-size: 20px;
@@ -963,20 +1133,36 @@
 		gap: 8px;
 	}
 
+	.pass .cta {
+		margin: 4px 0 8px 6px;
+	}
+
+	.start-own {
+		display: block;
+		margin: 12px 0 0 !important;
+	}
+
 	/* ---- messages, past crews ---- */
 	.status,
 	.bad-text {
 		margin: 10px 0 0 8px;
 		font-size: 18px;
 		font-weight: 700;
+		overflow-wrap: anywhere;
 	}
 
 	.status {
-		color: var(--leaf);
+		color: var(--dark);
 	}
 
 	.bad-text {
 		color: #a3302b;
+	}
+
+	.crew-ui h3 {
+		margin: 0;
+		font: 700 24px/1.15 var(--font-judson), Georgia, serif;
+		color: var(--dark);
 	}
 
 	.past {
@@ -1003,16 +1189,63 @@
 		color: var(--soft);
 	}
 
-	/* On a phone the page has to get to the button fast: no picture in the
-	   pitch and smaller type. */
+	/* On a phone the stub moves under the pass, the tear line runs across,
+	   and the pass loses its picture. */
 	@media (max-width: 560px) {
-		.panel {
+		.pass {
+			grid-template-columns: minmax(0, 1fr);
 			margin-bottom: 24px;
-			padding: 22px 18px 20px;
 		}
 
-		.pitch .panel-art {
+		.pass-main {
+			padding: 20px 18px 18px;
+			border-radius: 18px 15px 0 0 / 16px 18px 0 0;
+			mask:
+				radial-gradient(circle var(--notch) at 0 100%, #0000 98%, #000) left / 51% 100% no-repeat,
+				radial-gradient(circle var(--notch) at 100% 100%, #0000 98%, #000) right / 51% 100% no-repeat;
+		}
+
+		.pass-stub {
+			flex-direction: row;
+			align-items: baseline;
+			gap: 10px;
+			min-width: 0;
+			padding: 14px 18px 12px;
+			border-radius: 0 0 18px 15px / 0 0 16px 18px;
+			mask:
+				radial-gradient(circle var(--notch) at 0 0, #0000 98%, #000) left / 51% 100% no-repeat,
+				radial-gradient(circle var(--notch) at 100% 0, #0000 98%, #000) right / 51% 100% no-repeat;
+		}
+
+		.pass-stub::before {
+			top: 0;
+			bottom: auto;
+			left: calc(var(--notch) + 6px);
+			right: calc(var(--notch) + 6px);
+			border-left: 0;
+			border-top: 3px dashed rgb(255 255 255 / 0.6);
+		}
+
+		.pass-stub strong {
+			font-size: 46px;
+		}
+
+		.pass-art {
 			display: none;
+		}
+
+		.pitch .pass-stub {
+			padding: 10px 18px;
+		}
+
+		.stub-art {
+			width: 64px;
+			border-width: 3px;
+			border-radius: 14px 11px 13px 15px / 13px 15px 11px 14px;
+		}
+
+		.tier {
+			padding: 12px 16px 10px;
 		}
 
 		.big {
@@ -1029,6 +1262,34 @@
 
 		.tier-grid {
 			gap: 14px;
+		}
+
+		.crew-ui .manifest {
+			padding: 14px 16px 4px;
+		}
+
+		.seat {
+			grid-template-columns: auto minmax(0, 1fr);
+			gap: 6px 12px;
+		}
+
+		.seat .face {
+			align-self: start;
+		}
+
+		.seat .pill,
+		.seat-hours,
+		.seat .cta {
+			grid-column: 2;
+			justify-self: start;
+			text-align: left;
+		}
+
+		.crew-ui .seat .cta {
+			margin: 4px 0 6px 6px;
+			padding: 10px 16px 8px;
+			font-size: 18px;
+			white-space: nowrap;
 		}
 
 		.crew-ui .cta:not(.cta--small) {
