@@ -22,6 +22,8 @@
 	import ShopList from '#lib/components/ShopList.svelte';
 	import ShopItem from '#lib/components/ShopItem.svelte';
 	import ExploreFeed from '#lib/components/ExploreFeed.svelte';
+	import JamTag from '#lib/components/jam/JamTag.svelte';
+	import JamPopup from '#lib/components/jam/JamPopup.svelte';
 	import PublicProjectView from '#lib/components/PublicProjectView.svelte';
 	import DisplayNameSetting from '#lib/components/DisplayNameSetting.svelte';
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
@@ -99,6 +101,9 @@
 	}
 
 	const openWindow = $derived(page.state.window);
+
+	// the Jam to Japan pop-up, opened from the corner tag
+	let jamOpen = $state(false);
 	const projectId = $derived(page.state.projectId ? String(page.state.projectId) : null);
 
 	// Links can't set page state, so anything that wants a window (other pages,
@@ -251,6 +256,9 @@
 	<!-- today's song, a mini CD player in the top-right corner -->
 	<SongOfTheDay />
 
+	<!-- Taiyaki's Jam to Japan, in the bottom-right corner; opens its pop-up -->
+	<JamTag onclick={() => (jamOpen = true)} />
+
 	{#if unlinked.length > 0}
 		<div class="tk-card link-note" role="status">
 			<p>
@@ -263,6 +271,10 @@
 		</div>
 	{/if}
 </div>
+
+{#if jamOpen}
+	<JamPopup onclose={() => (jamOpen = false)} />
+{/if}
 
 {#if openWindow === 'projects'}
 	<Window label="Projects" onclose={close}><ProjectsList /></Window>
