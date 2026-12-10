@@ -7,7 +7,7 @@
 
 	// The dashboard's mini CD player: today's song from the Airtable Songs of
 	// the Day table (or the most recent one). Clicking the CD opens the real
-	// YouTube or Spotify player under it, and the CD spins while it plays.
+	// YouTube or Spotify player beside it, and the CD spins while it plays.
 	// Closing the panel stops the music.
 	let song = $state<Song | null>(null);
 	let open = $state(false);
@@ -106,7 +106,8 @@
 		position: absolute;
 		top: clamp(12px, 2.2vw, 32px);
 		right: clamp(12px, 2.2vw, 32px);
-		z-index: 2;
+		/* above the "link Hackatime" note, which the open player can reach */
+		z-index: 3;
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -242,16 +243,28 @@
 		font: clamp(14px, 1.15vw, 19px) / 1.2 var(--font-taiyaki), var(--font-judson), Georgia, serif;
 	}
 
+	/* The player opens to the left of the CD, level with its top, so it
+	   doesn't push the title and artist down or cover the sky under them. */
 	.panel {
+		position: absolute;
+		top: 0;
+		right: calc(100% + 12px);
 		display: flex;
 		flex-direction: column;
 		align-items: center;
 		gap: 6px;
-		margin-top: 4px;
 		padding: 8px;
 		border-radius: 14px;
 		background: #fffaf0;
 		box-shadow: 0 6px 18px rgb(0 40 70 / 0.3);
+	}
+
+	/* a phone has no room beside the CD for the player, so it opens under it */
+	@media (max-width: 520px) {
+		.panel {
+			position: static;
+			margin-top: 4px;
+		}
 	}
 
 	/* holds the YouTube or Spotify iframe, at its own required size */
