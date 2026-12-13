@@ -1,6 +1,6 @@
 /**
  * Taiyaki's Jam to Japan, in Eastern time (EST, UTC−5 in December). The
- * frontend's pop-up countdown (JamPopup.svelte) uses the same instants; keep
+ * frontend's countdown (TIMELINE in JamInfo.svelte) uses the same instants; keep
  * them in step. See docs/game-jam.md.
  *
  * - Projects created from JAM_START until SUBMISSIONS_CLOSE can be entered.

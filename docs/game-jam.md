@@ -11,7 +11,7 @@ A week-long game jam: people make mini games, enter them, then rate each other's
 | Sun Dec 20 2026, 09:00 | Voting ends |
 | Sun Dec 20 2026, 12:00 | Closing ceremonies |
 
-The instants live in `backend/src/jam/jam-dates.ts` (`jamPhase()` gives `before`, `submissions`, `voting` or `closed`). The jam pop-up's countdown (`frontend/src/lib/components/jam/JamPopup.svelte`) has its own copy; keep both in step.
+The instants live in `backend/src/jam/jam-dates.ts` (`jamPhase()` gives `before`, `submissions`, `voting` or `closed`). The jam window's countdown (`TIMELINE` in `frontend/src/lib/components/jam/JamInfo.svelte`) has its own copy; keep both in step.
 
 ## Rules
 
