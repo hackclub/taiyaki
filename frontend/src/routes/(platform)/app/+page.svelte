@@ -22,6 +22,8 @@
 	import ShopList from '#lib/components/ShopList.svelte';
 	import ShopItem from '#lib/components/ShopItem.svelte';
 	import ExploreFeed from '#lib/components/ExploreFeed.svelte';
+	import JamTag from '#lib/components/jam/JamTag.svelte';
+	import JamPopup from '#lib/components/jam/JamPopup.svelte';
 	import PublicProjectView from '#lib/components/PublicProjectView.svelte';
 	import DisplayNameSetting from '#lib/components/DisplayNameSetting.svelte';
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
@@ -107,6 +109,7 @@
 
 	// the Jam to Japan pop-up, opened from the corner tag. The jam window
 	// (gallery, entering, voting) has no link yet: /app?window=jam opens it.
+	// the Jam to Japan pop-up, opened from the corner tag
 	let jamOpen = $state(false);
 	const projectId = $derived(page.state.projectId ? String(page.state.projectId) : null);
 
@@ -279,7 +282,22 @@
 		{/if}
 		<JamTeamNotes refreshKey={openWindow} />
 	</div>
+	{#if unlinked.length > 0}
+		<div class="tk-card link-note" role="status">
+			<p>
+				<strong>Your time isn't being tracked yet!</strong>
+				{unlinked.length === 1
+					? `Link "${unlinked[0].projectTitle}" to Hackatime so your hours count.`
+					: `${unlinked.length} of your projects aren't linked to Hackatime, so their hours don't count.`}
+			</p>
+			<a href={linkTarget.href} class="tk-button tk-button--grass" onclick={openLink}>link Hackatime</a>
+		</div>
+	{/if}
 </div>
+
+{#if jamOpen}
+	<JamPopup onclose={() => (jamOpen = false)} />
+{/if}
 
 {#if openWindow === 'projects'}
 	<Window label="Projects" onclose={close}><ProjectsList /></Window>
