@@ -179,8 +179,7 @@
 <style>
 	/* Headings normally draw their white outline as one copy of the whole
 	   title behind it (theme.css). Here each letter moves on its own, so each
-	   draws its own outline instead, and the whole-title copy is turned off.
-	   The same as the pop-up's title (JamPopup.svelte). */
+	   draws its own outline instead, and the whole-title copy is turned off. */
 	h1.title::before {
 		content: none;
 	}
