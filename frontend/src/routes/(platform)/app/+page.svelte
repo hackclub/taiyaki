@@ -30,7 +30,6 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import JamWindow from '#lib/components/jam/JamWindow.svelte';
 	import JamTag from '#lib/components/jam/JamTag.svelte';
-	import JamPopup from '#lib/components/jam/JamPopup.svelte';
 	import JamTeamNotes from '#lib/components/jam/JamTeamNotes.svelte';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
 
@@ -105,9 +104,6 @@
 
 	const openWindow = $derived(page.state.window);
 
-	// the Jam to Japan pop-up, opened from the corner tag. The jam window
-	// (gallery, entering, voting) has no link yet: /app?window=jam opens it.
-	let jamOpen = $state(false);
 	const projectId = $derived(page.state.projectId ? String(page.state.projectId) : null);
 
 	// Links can't set page state, so anything that wants a window (other pages,
@@ -260,8 +256,8 @@
 	<!-- today's song, a mini CD player in the top-right corner -->
 	<SongOfTheDay />
 
-	<!-- Taiyaki's Jam to Japan, in the bottom-right corner; opens its pop-up -->
-	<JamTag onclick={() => (jamOpen = true)} />
+	<!-- Taiyaki's Jam to Japan, in the bottom-right corner; opens the jam window -->
+	<JamTag onclick={() => pushState('', { window: 'jam' })} />
 
 	<!-- notes at the top of the scene, stacked: link Hackatime, then any
 	     requests to join your jam team -->
@@ -280,10 +276,6 @@
 		<JamTeamNotes refreshKey={openWindow} />
 	</div>
 </div>
-
-{#if jamOpen}
-	<JamPopup onclose={() => (jamOpen = false)} />
-{/if}
 
 {#if openWindow === 'projects'}
 	<Window label="Projects" onclose={close}><ProjectsList /></Window>
