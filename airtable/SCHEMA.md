@@ -14,6 +14,7 @@ documented in [`docs/airtable-sync.md`](../docs/airtable-sync.md).
 | [Users](#users) | `tbllA6fQqE20YQ2rS` | backend `AirtableService` | `YSWS_USERS_TABLE_ID` |
 | [Approved Projects](#approved-projects) | `tblvhjDHvC2h8GpMa` | backend `AirtableService` | `YSWS_APPROVED_PROJECTS_TABLE_ID` |
 | [Transactions](#transactions) | `tbluR4S2Cdro2AQbc` | backend `AirtableService` | `YSWS_TRANSACTIONS_TABLE_ID` |
+| [Jam Entries](#jam-entries) | not created yet | backend `JamAirtableService` | `YSWS_JAM_ENTRIES_TABLE_ID` |
 | [Questions of the Day](#questions-of-the-day) | `tblWYdcjABKznS1tJ` | people only; backend `QuestionOfTheDayService` reads it | `YSWS_QOTD_TABLE_ID` |
 | [Songs of the Day](#songs-of-the-day) | not created yet | people only; backend `SongOfTheDayService` reads it | `YSWS_SOTD_TABLE_ID` |
 Add extra Airtable-only columns freely. Nothing writes to fields it doesn't
@@ -163,6 +164,34 @@ Notes:
 - Deleting a record in Airtable is self-healing: the next PATCH attempt gets a
   404, the backend nulls its `airtable_rec_id`, and the sweep recreates the
   record.
+
+## Jam Entries
+
+A one-way copy of Taiyaki's Jam to Japan entries and their results
+(`jam_entries` and `jam_votes`, see [`docs/game-jam.md`](../docs/game-jam.md)).
+Every row is rewritten every 10 minutes during the jam, so edits here are
+overwritten. The record id is stored back in `jam_entries.airtable_rec_id`.
+
+| Field name | Airtable type | Config | Source |
+|---|---|---|---|
+| Entry ID | Number (primary) | Integer | `entryId` |
+| Project ID | Number | Integer | `projectId` |
+| Project Title | Single line text | | project title |
+| Taiyaki User ID | Number | Integer | owner's `userId` |
+| Author | Single line text | | owner's display name (set, else Slack) |
+| Slack ID | Single line text | | owner's Slack ID |
+| Playable URL | URL | | project |
+| Code URL | URL | | project |
+| Status | Single select | `entered`, `withdrawn`, `hidden` (typecast creates them) | `hidden` = project deleted, permanently rejected, fraud-failed or owner banned |
+| Entered At | Date | Include time | `createdAt` |
+| Votes | Number | Integer | counted votes |
+| Rank | Number | Integer | by overall Bayesian score; empty unless `entered` |
+| Score | Number | 3 decimals | overall Bayesian average |
+| Average | Number | 3 decimals | plain mean of overall ratings |
+| Fun Average | Number | 3 decimals | |
+| Art Average | Number | 3 decimals | |
+| Theme Average | Number | 3 decimals | |
+| Last Synced At | Date | Include time | |
 
 ## Questions of the Day
 

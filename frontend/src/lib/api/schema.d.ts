@@ -2534,6 +2534,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/help/admin/faq/editors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HelpAdminController_listFaqEditors"];
+        put?: never;
+        post: operations["HelpAdminController_addFaqEditor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/admin/faq/editors/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HelpAdminController_searchFaqEditors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/admin/faq/editors/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["HelpAdminController_removeFaqEditor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/help/admin/faq/order": {
         parameters: {
             query?: never;
@@ -2867,6 +2915,193 @@ export interface paths {
         get: operations["SongOfTheDayController_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/shoku/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ShokuAdminController_channels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/shoku/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ShokuAdminController_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jam/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The jam's phase and dates, and your jam projects and entries */
+        get: operations["JamController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jam/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The gallery: every entry, shuffled for you, with your own vote and no totals */
+        get: operations["JamController_gallery"];
+        put?: never;
+        /** Enter one of your shipped projects made during the jam */
+        post: operations["JamController_enter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jam/entries/{entryId}/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask to join an entry's team with your own copy of the game (same repo and playable link) */
+        post: operations["JamController_requestToJoin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jam/team-members/{memberId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Accept a request to join your team (anyone on the team can) */
+        put: operations["JamController_acceptMember"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jam/team-members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Leave a team or cancel your request (your own), or decline someone's request to join yours */
+        delete: operations["JamController_removeMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jam/entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Withdraw your entry (before submissions close). On a team, the next teammate takes it over */
+        delete: operations["JamController_withdraw"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jam/entries/{entryId}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rate an entry 1–5 in fun, art and theme (or change your rating) */
+        put: operations["JamController_vote"];
+        post?: never;
+        /** Take your vote on an entry back */
+        delete: operations["JamController_unvote"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/jam/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every entry ranked by Bayesian average */
+        get: operations["JamAdminController_leaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/jam/airtable-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy every entry and its results to Airtable now */
+        post: operations["JamAdminController_sync"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5393,6 +5628,22 @@ export interface components {
             /** @description a change is waiting to be written */
             pending: boolean;
         };
+        FaqEditorResponse: {
+            userId: number;
+            name: string;
+            email: string;
+            slackUserId: string | null;
+            /** @description Has the faq_editor role */
+            isEditor: boolean;
+            /** @description Admin or event viewer: can edit the FAQ without being added */
+            canEditAlready: boolean;
+        };
+        AddFaqEditorDto: {
+            userId: number;
+        };
+        HelpSuccessResponse: {
+            success: boolean;
+        };
         CreateFaqItemDto: {
             question: string;
             answer: string;
@@ -5401,9 +5652,6 @@ export interface components {
         };
         ReorderDto: {
             ids: number[];
-        };
-        HelpSuccessResponse: {
-            success: boolean;
         };
         UpdateFaqItemDto: {
             question?: string;
@@ -5614,6 +5862,193 @@ export interface components {
         SongOfTheDayResponse: {
             /** @description Today's song, or the most recent one. Null when there are none. */
             song: components["schemas"]["SongOfTheDay"] | null;
+        };
+        ShokuChannelResponse: {
+            id: string;
+            /** @description Name without the # */
+            name: string;
+            isPrivate: boolean;
+        };
+        SendShokuMessageDto: {
+            channel?: string;
+            threadUrl?: string;
+            text: string;
+            broadcast?: boolean;
+            unfurl?: boolean;
+        };
+        ShokuMessageResponse: {
+            channel: string;
+            /** @description Slack ts of the new message */
+            ts: string;
+            permalink: string | null;
+        };
+        JamDates: {
+            /** Format: date-time */
+            jamStart: string;
+            /** Format: date-time */
+            submissionsClose: string;
+            /** Format: date-time */
+            votingEnd: string;
+            /** Format: date-time */
+            closingCeremonies: string;
+        };
+        JamMembership: {
+            memberId: number;
+            /** @description The team's entry */
+            entryId: number;
+            /** @description False while waiting for someone on the team to accept */
+            accepted: boolean;
+            /** @description The title the team's game goes by in the gallery */
+            teamGameTitle: string;
+        };
+        JamMyProject: {
+            projectId: number;
+            projectTitle: string;
+            screenshotUrl?: string | null;
+            /** @description Shipped: submitted for review at least once */
+            shipped: boolean;
+            /** @description The entry it counts under: its own, or the team it joined (once accepted) */
+            entryId?: number | null;
+            membership?: components["schemas"]["JamMembership"] | null;
+        };
+        JamTeamMemberInfo: {
+            /** @description Null for the person who entered the game first */
+            memberId?: number | null;
+            displayName?: string | null;
+            avatarUrl?: string | null;
+            /** @description Their own copy of the game */
+            projectTitle: string;
+            /** @description False for a request to join nobody has accepted yet */
+            accepted: boolean;
+            you: boolean;
+        };
+        JamTeam: {
+            entryId: number;
+            projectTitle: string;
+            maxSize: number;
+            full: boolean;
+            members: components["schemas"]["JamTeamMemberInfo"][];
+        };
+        JamStatus: {
+            /** @enum {string} */
+            phase: "before" | "submissions" | "voting" | "closed";
+            dates: components["schemas"]["JamDates"];
+            /** @description Your projects created during the jam (not deleted or permanently rejected) */
+            projects: components["schemas"]["JamMyProject"][];
+            /** @description The entry you're on (on your own it's a team of one) */
+            team?: components["schemas"]["JamTeam"] | null;
+            /** @description Whether you can vote now: it is the voting phase and you're on an entry */
+            canVote: boolean;
+            /** @description Whether you're on an entry, alone or as a team */
+            participant: boolean;
+        };
+        EnterJamDto: {
+            /** @description One of your shipped projects made during the jam */
+            projectId: number;
+        };
+        JamEntryResponse: {
+            entryId: number;
+            projectId: number;
+        };
+        JoinJamTeamDto: {
+            /** @description Your own shipped jam project with the same repo and playable link as the team's entry */
+            projectId: number;
+        };
+        JamTeamMemberResponse: {
+            memberId: number;
+            accepted: boolean;
+        };
+        JamTeamRemoveResponse: {
+            memberId: number;
+            removed: boolean;
+        };
+        JamEntryProject: {
+            projectId: number;
+            projectTitle: string;
+            projectType: string;
+            description?: string | null;
+            screenshotUrl?: string | null;
+            playableUrl?: string | null;
+            repoUrl?: string | null;
+        };
+        JamAuthor: {
+            displayName?: string | null;
+            avatarUrl?: string | null;
+        };
+        JamStars: {
+            fun: number;
+            art: number;
+            theme: number;
+        };
+        JamGalleryEntry: {
+            entryId: number;
+            project: components["schemas"]["JamEntryProject"];
+            /** @description Everyone on the team, the person who entered it first leading */
+            authors: components["schemas"]["JamAuthor"][];
+            /** @description Whether you're on this game's team */
+            mine: boolean;
+            /** @description Your own vote on it, if any */
+            myVote?: components["schemas"]["JamStars"] | null;
+        };
+        JamVoteDto: {
+            fun: number;
+            art: number;
+            theme: number;
+        };
+        JamVoteResponse: {
+            entryId: number;
+            myVote?: components["schemas"]["JamStars"] | null;
+        };
+        JamCategoryResult: {
+            /** @description Plain mean; null with no votes */
+            average?: number | null;
+            /** @description Bayesian average */
+            score: number;
+        };
+        JamLeaderboardRow: {
+            rank: number;
+            entryId: number;
+            projectId: number;
+            projectTitle: string;
+            screenshotUrl?: string | null;
+            playableUrl?: string | null;
+            repoUrl?: string | null;
+            /** @description Who entered it (now, if they handed it on) */
+            userId: number;
+            /** @description Everyone on the team */
+            teamUserIds: number[];
+            /** @description The team's display names, comma-separated */
+            displayName?: string | null;
+            /** @description The team's real names, comma-separated */
+            fullName: string;
+            slackUserId?: string | null;
+            votes: number;
+            overall: components["schemas"]["JamCategoryResult"];
+            fun: components["schemas"]["JamCategoryResult"];
+            art: components["schemas"]["JamCategoryResult"];
+            theme: components["schemas"]["JamCategoryResult"];
+            /** Format: date-time */
+            enteredAt: string;
+        };
+        JamLeaderboard: {
+            /** @enum {string} */
+            phase: "before" | "submissions" | "voting" | "closed";
+            dates: components["schemas"]["JamDates"];
+            /** @description m: how many imaginary votes at the overall mean each entry starts with */
+            priorWeight: number;
+            /** @description C: the mean overall rating across every vote */
+            globalMean: number;
+            totalVotes: number;
+            /** @description Distinct people who voted */
+            voters: number;
+            rows: components["schemas"]["JamLeaderboardRow"][];
+            /** @description Whether the Airtable copy is configured */
+            airtableEnabled: boolean;
+        };
+        JamSyncResponse: {
+            created: number;
+            updated: number;
+            failed: number;
         };
     };
     responses: never;
@@ -8139,7 +8574,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": Record<string, never>;
+                };
             };
         };
     };
@@ -9574,6 +10011,90 @@ export interface operations {
             };
         };
     };
+    HelpAdminController_listFaqEditors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaqEditorResponse"][];
+                };
+            };
+        };
+    };
+    HelpAdminController_addFaqEditor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddFaqEditorDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaqEditorResponse"];
+                };
+            };
+        };
+    };
+    HelpAdminController_searchFaqEditors: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaqEditorResponse"][];
+                };
+            };
+        };
+    };
+    HelpAdminController_removeFaqEditor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpSuccessResponse"];
+                };
+            };
+        };
+    };
     HelpAdminController_reorderFaq: {
         parameters: {
             query?: never;
@@ -10169,6 +10690,288 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SongOfTheDayResponse"];
+                };
+            };
+        };
+    };
+    ShokuAdminController_channels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShokuChannelResponse"][];
+                };
+            };
+        };
+    };
+    ShokuAdminController_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendShokuMessageDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShokuMessageResponse"];
+                };
+            };
+        };
+    };
+    JamController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamStatus"];
+                };
+            };
+        };
+    };
+    JamController_gallery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamGalleryEntry"][];
+                };
+            };
+        };
+    };
+    JamController_enter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterJamDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamEntryResponse"];
+                };
+            };
+            /** @description The same game (same repo and playable link) is already entered: body.teamMatch has that entry, to ask to join its team instead */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JamController_requestToJoin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinJamTeamDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamTeamMemberResponse"];
+                };
+            };
+        };
+    };
+    JamController_acceptMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamTeamMemberResponse"];
+                };
+            };
+        };
+    };
+    JamController_removeMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamTeamRemoveResponse"];
+                };
+            };
+        };
+    };
+    JamController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamEntryResponse"];
+                };
+            };
+        };
+    };
+    JamController_vote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JamVoteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamVoteResponse"];
+                };
+            };
+        };
+    };
+    JamController_unvote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamVoteResponse"];
+                };
+            };
+        };
+    };
+    JamAdminController_leaderboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamLeaderboard"];
+                };
+            };
+        };
+    };
+    JamAdminController_sync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamSyncResponse"];
                 };
             };
         };
