@@ -5241,7 +5241,6 @@ export interface components {
             airtablePreview: components["schemas"]["Tier2AirtableFieldResponse"][];
             warnings: string[];
             reviewedByYou: boolean;
-            canApprove: boolean;
             canExceedCap: boolean;
         };
         Tier2PreviewDto: {
