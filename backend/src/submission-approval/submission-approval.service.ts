@@ -290,7 +290,7 @@ function buildPayoutLines(story: PayoutStory): string[] {
     );
   } else if (finalHours > payout.payableHours + 0.05) {
     lines.push(
-      `A superadmin approved ${formatHoursMin(finalHours)}, above the ${formatHoursMin(payout.payableHours)} fraud review verified.`,
+      `An admin approved ${formatHoursMin(finalHours)}, above the ${formatHoursMin(payout.payableHours)} fraud review verified.`,
     );
   }
   if (note?.trim()) lines.push(`Tier 2 note: ${note.trim()}`);

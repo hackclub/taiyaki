@@ -905,7 +905,7 @@ export class Tier2QueueItemResponse {
   @ApiProperty({ type: Tier2PayoutResponse })
   payout: Tier2PayoutResponse;
 
-  /** The viewer approved this ship at tier 1 (so can't do its tier 2). */
+  /** The viewer approved this ship at tier 1 (they may do its tier 2 too). */
   @ApiProperty()
   reviewedByYou: boolean;
 
@@ -1024,11 +1024,7 @@ export class Tier2DetailResponse {
   @ApiProperty()
   reviewedByYou: boolean;
 
-  /** False when the viewer did tier 1 on this ship (superadmins excepted). */
-  @ApiProperty()
-  canApprove: boolean;
-
-  /** Superadmins may pay more than Robert verified, with a note. */
+  /** Admins may pay more than Robert verified, with a note. */
   @ApiProperty()
   canExceedCap: boolean;
 }
