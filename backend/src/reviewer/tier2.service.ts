@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -208,8 +207,9 @@ export class Tier2Service {
     return submission.reviewedBy === String(viewer.userId);
   }
 
-  private isSuperadmin(viewer: Tier2Viewer): boolean {
-    return viewer.roles.includes(Role.Superadmin);
+  /** Admins (and superadmins) may pay more than Robert verified, with a note. */
+  private canExceedCap(viewer: Tier2Viewer): boolean {
+    return hasRole(viewer.roles, Role.Admin);
   }
 
   private async namesFor(
@@ -388,14 +388,14 @@ export class Tier2Service {
       airtablePreview,
       warnings: this.warningsFor(project, payout),
       reviewedByYou,
-      canApprove: !reviewedByYou || this.isSuperadmin(viewer),
-      canExceedCap: this.isSuperadmin(viewer),
+      canExceedCap: this.canExceedCap(viewer),
     };
   }
 
   /**
    * Approve and pay. The hours default to the payable figure; anyone may pay
-   * less, only a superadmin more (with a note). Stamps tier 2 on the row, then
+   * less, only an admin more (with a note). The ship's own tier 1 reviewer may
+   * do its tier 2 too. Stamps tier 2 on the row, then
    * re-runs the gates, which finalize the ship and fire the usual approval
    * side effects (balance, Airtable, notifications, Robert outcome).
    */
@@ -405,17 +405,13 @@ export class Tier2Service {
     dto: Tier2ApproveDto,
   ): Promise<Tier2ResultResponse> {
     const submission = await this.loadAwaiting(submissionId);
-    const isSuperadmin = this.isSuperadmin(viewer);
-    if (this.reviewedBy(submission, viewer) && !isSuperadmin) {
-      throw new ForbiddenException(
-        'You approved this ship at tier 1, so someone else has to do its tier 2.',
-      );
-    }
-
     const payout = this.payoutOf(submission, await this.priorShip(submission));
     const hours = roundHours(dto.approvedHours ?? payout.payableHours);
     const note = dto.note?.trim() || null;
-    const problem = tier2HoursProblem(hours, payout, { isSuperadmin, note });
+    const problem = tier2HoursProblem(hours, payout, {
+      canExceedCap: this.canExceedCap(viewer),
+      note,
+    });
     if (problem) throw new BadRequestException(problem);
     const justification = this.editedJustification(dto.justification);
 
