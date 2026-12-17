@@ -354,7 +354,7 @@
 					<label for="tier2-hours" class="block text-xs font-semibold text-rv-dim mb-1">
 						Hours to pay (total for the project)
 						<span class="font-normal italic">
-							{detail.canExceedCap ? '— superadmins may go higher, with a note' : `— up to ${fmt(detail.payout.payableHours)}`}
+							{detail.canExceedCap ? '— admins may go higher, with a note' : `— up to ${fmt(detail.payout.payableHours)}`}
 						</span>
 					</label>
 					<div class="flex items-center gap-2">
@@ -391,15 +391,11 @@
 				<textarea id="tier2-note" bind:value={note} maxlength="2000" class={inputClass}></textarea>
 			</div>
 
-			{#if !detail.canApprove && mode === 'approve'}
-				<p class="m-0 text-xs text-rv-dim">You approved this ship at tier 1, so someone else has to do its tier 2.</p>
-			{/if}
-
 			<div class="flex justify-end">
 				{#if mode === 'approve'}
 					<button
 						class="px-[18px] py-[7px] rounded-md text-[13px] font-semibold font-inherit cursor-pointer border transition-all duration-150 bg-rv-green text-white border-rv-green disabled:opacity-50 disabled:cursor-not-allowed"
-						disabled={submitting || decided || !!hoursProblem || missingLines.length > 0 || !detail.canApprove}
+						disabled={submitting || decided || !!hoursProblem || missingLines.length > 0}
 						onclick={approve}
 					>
 						{submitting ? 'Paying…' : `Approve & pay ${fmt(hours)}`}

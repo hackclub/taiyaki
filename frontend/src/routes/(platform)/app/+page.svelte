@@ -22,14 +22,15 @@
 	import ShopList from '#lib/components/ShopList.svelte';
 	import ShopItem from '#lib/components/ShopItem.svelte';
 	import ExploreFeed from '#lib/components/ExploreFeed.svelte';
-	import JamTag from '#lib/components/jam/JamTag.svelte';
-	import JamPopup from '#lib/components/jam/JamPopup.svelte';
 	import PublicProjectView from '#lib/components/PublicProjectView.svelte';
 	import DisplayNameSetting from '#lib/components/DisplayNameSetting.svelte';
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
 	import SongOfTheDay from '#lib/components/SongOfTheDay.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import JamWindow from '#lib/components/jam/JamWindow.svelte';
+	import JamTag from '#lib/components/jam/JamTag.svelte';
+	import JamTeamNotes from '#lib/components/jam/JamTeamNotes.svelte';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
 
 	type WindowName = NonNullable<App.PageState['window']>;
@@ -52,6 +53,7 @@
 		'ship',
 		'profile',
 		'community',
+		'jam',
 	];
 	// windows that are about one project and need its id (view-project is
 	// someone else's, read-only, opened from explore)
@@ -102,8 +104,6 @@
 
 	const openWindow = $derived(page.state.window);
 
-	// the Jam to Japan pop-up, opened from the corner tag
-	let jamOpen = $state(false);
 	const projectId = $derived(page.state.projectId ? String(page.state.projectId) : null);
 
 	// Links can't set page state, so anything that wants a window (other pages,
@@ -256,25 +256,26 @@
 	<!-- today's song, a mini CD player in the top-right corner -->
 	<SongOfTheDay />
 
-	<!-- Taiyaki's Jam to Japan, in the bottom-right corner; opens its pop-up -->
-	<JamTag onclick={() => (jamOpen = true)} />
+	<!-- Taiyaki's Jam to Japan, in the bottom-right corner; opens the jam window -->
+	<JamTag onclick={() => pushState('', { window: 'jam' })} />
 
-	{#if unlinked.length > 0}
-		<div class="tk-card link-note" role="status">
-			<p>
-				<strong>Your time isn't being tracked yet!</strong>
-				{unlinked.length === 1
-					? `Link "${unlinked[0].projectTitle}" to Hackatime so your hours count.`
-					: `${unlinked.length} of your projects aren't linked to Hackatime, so their hours don't count.`}
-			</p>
-			<a href={linkTarget.href} class="tk-button tk-button--grass" onclick={openLink}>link Hackatime</a>
-		</div>
-	{/if}
+	<!-- notes at the top of the scene, stacked: link Hackatime, then any
+	     requests to join your jam team -->
+	<div class="notes">
+		{#if unlinked.length > 0}
+			<div class="tk-card link-note" role="status">
+				<p>
+					<strong>Your time isn't being tracked yet!</strong>
+					{unlinked.length === 1
+						? `Link "${unlinked[0].projectTitle}" to Hackatime so your hours count.`
+						: `${unlinked.length} of your projects aren't linked to Hackatime, so their hours don't count.`}
+				</p>
+				<a href={linkTarget.href} class="tk-button tk-button--grass" onclick={openLink}>link Hackatime</a>
+			</div>
+		{/if}
+		<JamTeamNotes refreshKey={openWindow} />
+	</div>
 </div>
-
-{#if jamOpen}
-	<JamPopup onclose={() => (jamOpen = false)} />
-{/if}
 
 {#if openWindow === 'projects'}
 	<Window label="Projects" onclose={close}><ProjectsList /></Window>
@@ -339,6 +340,8 @@
 		{/key}
 {:else if openWindow === 'refer'}
 	<Window label="Refer a friend" narrow onclose={close}><ReferPanel /></Window>
+{:else if openWindow === 'jam'}
+	<Window label="Taiyaki's Jam to Japan" onclose={close}><JamWindow /></Window>
 {:else if openWindow === 'community'}
 	<Window label="Community events" narrow onclose={close}><CommunityEvents /></Window>
 {:else if openWindow === 'profile'}
@@ -596,20 +599,25 @@
 		transform: translate(0, -50%);
 	}
 
-	/* The "link Hackatime" note, top centre over the sky, clear of the CD in
-	   the top-right corner and under any window. */
-	.link-note {
+	/* The notes ("link Hackatime", jam team requests), stacked top centre over
+	   the sky, clear of the CD in the top-right corner and under any window. */
+	.notes {
 		position: absolute;
 		top: clamp(12px, 2.2vw, 32px);
 		left: 50%;
 		z-index: 2;
+		display: grid;
+		gap: 12px;
 		width: min(640px, calc(100vw - 2 * clamp(150px, 16vw, 240px)));
+		transform: translateX(-50%);
+	}
+
+	.link-note {
 		margin: 0;
 		padding: 16px 20px 12px;
 		display: flex;
 		align-items: center;
 		gap: 8px 18px;
-		transform: translateX(-50%);
 		user-select: text;
 	}
 
@@ -634,12 +642,15 @@
 	/* on a phone there's no room beside the CD to centre it, so it sits in the
 	   top-left corner and the button drops under the text */
 	@media (max-width: 760px) {
-		.link-note {
+		.notes {
 			left: 12px;
 			width: calc(100vw - 12px - clamp(126px, 30vw, 150px));
+			transform: none;
+		}
+
+		.link-note {
 			flex-direction: column;
 			align-items: flex-start;
-			transform: none;
 		}
 
 		.link-note p {

@@ -33,7 +33,7 @@ The helper CAS's on `approvalStatus='pending'` inside a transaction, so concurre
 
 Once the reviewer approved a ship and Robert passed it, the ship waits on tier 2. It stays `approvalStatus='pending'`, so users still see "verifying hours", reshipping stays blocked, the balance isn't credited and the Robert outcome isn't recorded yet.
 
-**Who:** the `tier2_reviewer` role (assigned on Manage Admins; it also counts as a reviewer, so it opens the review pages), admins and superadmins. Nobody can do tier 2 on a ship they approved at tier 1, except superadmins.
+**Who:** the `tier2_reviewer` role (assigned on Manage Admins; it also counts as a reviewer, so it opens the review pages), admins and superadmins. The reviewer who approved a ship at tier 1 may do its tier 2 too.
 
 **Where:** the tier 2 page at `/admin/review/tier2` lists the ships waiting (`GET /api/reviewer/tier2-queue`), with each one's payout breakdown and warnings; the review gallery links to it while any are waiting. Clicking a ship opens its review page on the "Tier 2" tab (`GET /api/reviewer/submissions/:id/tier2`), and the back button returns to the tier 2 page. The rest of the review page (readme, demo, lapses, hour breakdown, notes) stays there for spot checks. The tab shows:
 
@@ -42,7 +42,7 @@ Once the reviewer approved a ship and Robert passed it, the ship waits on tier 2
 - warnings, e.g. Robert's note mentions a deduction but `deflateHours` is empty, or Robert didn't report its hours;
 - the full justification and the Airtable Approved Projects record exactly as they'd be written. Tier 2 reviewers who aren't admins see email, birthday and address as "On file" / "Missing".
 
-**Approve** (`POST .../tier2/approve`): the hours default to the payable figure (below). Anyone may pay less; only a superadmin may pay more than Robert verified, and then only with a note. The note goes into the justification as "Tier 2 note". The justification can be edited before approving (see [Editing the justification](#editing-the-justification)). The service saves the tier 1 figure in `reviewerApprovedHours`, writes the final one to `approvedHours`, stamps `tier2ReviewedAt`/`tier2ReviewedById`/`tier2Note`, writes a `tier2_approve` audit entry with the payout breakdown, then re-runs `evaluateAndFinalize`, which finalizes and fires the usual approval side effects.
+**Approve** (`POST .../tier2/approve`): the hours default to the payable figure (below). Anyone may pay less; only an admin (or superadmin) may pay more than Robert verified, and then only with a note. The note goes into the justification as "Tier 2 note". The justification can be edited before approving (see [Editing the justification](#editing-the-justification)). The service saves the tier 1 figure in `reviewerApprovedHours`, writes the final one to `approvedHours`, stamps `tier2ReviewedAt`/`tier2ReviewedById`/`tier2Note`, writes a `tier2_approve` audit entry with the payout breakdown, then re-runs `evaluateAndFinalize`, which finalizes and fires the usual approval side effects.
 
 **Reject** (`POST .../tier2/reject`): needs feedback for the user. It's a normal rejection: the user is told (email optional) and can reship, and Robert gets a `rejected` outcome. The tier 1 reviewer stays in `reviewedBy`; the audit log has a `tier2_reject` entry.
 
