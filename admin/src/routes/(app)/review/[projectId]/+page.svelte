@@ -35,6 +35,12 @@
 	type ManifestLookupResponse = components['schemas']['ManifestLookupResponse'];
 	type ClaimInfo = components['schemas']['ClaimInfoResponse'];
 	type SentToAdminInfo = components['schemas']['SentToAdminInfoResponse'];
+	type ProjectCardContent = {
+		description: string | null;
+		screenshotUrl: string | null;
+		demoUrl: string | null;
+		codeUrl: string | null;
+	};
 
 	let projectId = $derived(Number(page.params.projectId));
 
@@ -724,6 +730,38 @@
 			if (get(afterVerdict) === 'gallery') goBack();
 		}
 	}
+
+	async function saveProjectContent(content: ProjectCardContent) {
+		if (!currentSubmission) throw new Error('No project loaded.');
+		const { data, error } = await api.PATCH('/api/reviewer/projects/{id}/content', {
+			params: { path: { id: currentSubmission.project.projectId } },
+			body: {
+				description: content.description,
+				screenshotUrl: content.screenshotUrl,
+				playableUrl: content.demoUrl,
+				repoUrl: content.codeUrl,
+			},
+		});
+		if (error || !data) throw new Error('Could not save project card.');
+		currentSubmission = {
+			...currentSubmission,
+			project: {
+				...currentSubmission.project,
+				description: data.description,
+				screenshotUrl: data.screenshotUrl,
+				playableUrl: data.playableUrl,
+				repoUrl: data.repoUrl,
+			},
+		};
+		githubRepo = null;
+		readmeMarkdown = '';
+		if (data.repoUrl) {
+			githubLoading = true;
+			readmeLoading = true;
+			void loadGitHubData(data.repoUrl);
+			void loadReadme(data.repoUrl);
+		}
+	}
 </script>
 
 <svelte:head>
@@ -895,11 +933,13 @@
 							<ProjectCardPanel
 								projectTitle={currentSubmission.project.projectTitle}
 								projectDescription={currentSubmission.project.description}
-								screenshotUrl={currentSubmission.screenshotUrl}
+								screenshotUrl={currentSubmission.project.screenshotUrl}
 								projectType={currentSubmission.project.projectType}
-								demoUrl={currentSubmission.playableUrl ?? currentSubmission.project.playableUrl}
-								codeUrl={currentSubmission.repoUrl ?? currentSubmission.project.repoUrl}
+								demoUrl={currentSubmission.project.playableUrl}
+								codeUrl={currentSubmission.project.repoUrl}
 								readmeUrl={currentSubmission.project.readmeUrl}
+								onSave={saveProjectContent}
+								readOnly={readOnlyMode}
 							/>
 						</div>
 						<div class="absolute inset-0" class:hidden={activeTab !== 'verdict'}>

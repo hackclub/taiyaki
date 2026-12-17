@@ -156,6 +156,23 @@ export class ClaimResultResponse {
   claim: ClaimInfoResponse | null;
 }
 
+export class ReviewerProjectContentResponse {
+  @ApiProperty()
+  projectId: number;
+
+  @ApiProperty({ type: String, nullable: true })
+  description: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  playableUrl: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  repoUrl: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  screenshotUrl: string | null;
+}
+
 class SubmissionProjectResponse {
   @ApiProperty()
   projectId: number;
@@ -177,6 +194,9 @@ class SubmissionProjectResponse {
 
   @ApiProperty({ type: String, nullable: true })
   readmeUrl: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  screenshotUrl: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   adminComment: string | null;

@@ -9,8 +9,11 @@ import {
   MaxLength,
   IsBoolean,
   Min,
+  IsUrl,
+  ValidateIf,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsCdnUrl } from '../../uploads/cdn-url.validator';
 
 export class ReviewSubmissionDto {
   @ApiPropertyOptional({ enum: ['pending', 'approved', 'rejected'] })
@@ -176,6 +179,36 @@ export class Tier2PreviewDto {
   @MaxLength(2000)
   @IsOptional()
   note?: string;
+}
+
+export class UpdateReviewerProjectDto {
+  @ApiPropertyOptional({ maxLength: 500, nullable: true })
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  description?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsUrl()
+  @IsOptional()
+  playableUrl?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsUrl()
+  @IsOptional()
+  repoUrl?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Hack Club CDN URL only',
+  })
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsCdnUrl()
+  @IsOptional()
+  screenshotUrl?: string | null;
 }
 
 export class Tier2RejectDto {

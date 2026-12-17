@@ -16,6 +16,7 @@ import {
   SaveChecklistDto,
   PreviewSlackMessageDto,
   SendToAdminDto,
+  UpdateReviewerProjectDto,
 } from './dto/review-submission.dto';
 
 // A claim is "active" while heartbeats arrive within this window. Past it,
@@ -105,6 +106,50 @@ export class ReviewerService {
 
     const manifest = await this.manifestService.lookup(project.repoUrl);
     return { codeUrl: project.repoUrl, manifest };
+  }
+
+  /**
+   * Reviewer edit of the public-facing project card. Only the four fields a
+   * reviewer may correct — verdicts, hours, PII and notes stay on their own
+   * endpoints. Returns just the edited fields so the admin UI can swap them in.
+   */
+  async updateProjectContent(projectId: number, dto: UpdateReviewerProjectDto) {
+    const existing = await this.prisma.project.findFirst({
+      where: { projectId, deletedAt: null },
+      select: {
+        description: true,
+        playableUrl: true,
+        repoUrl: true,
+        screenshotUrl: true,
+      },
+    });
+
+    if (!existing) {
+      throw new NotFoundException('Project not found');
+    }
+
+    const data: Record<string, string | null> = {};
+    const updated = { ...existing };
+    for (const field of [
+      'description',
+      'playableUrl',
+      'repoUrl',
+      'screenshotUrl',
+    ] as const) {
+      if (dto[field] === undefined) continue;
+      const value = dto[field];
+      const next =
+        typeof value === 'string' && value.trim() === '' ? null : value;
+      data[field] = next;
+      updated[field] = next;
+    }
+
+    await this.prisma.project.update({
+      where: { projectId },
+      data,
+    });
+
+    return { projectId, ...updated };
   }
 
   /**
@@ -467,6 +512,7 @@ export class ReviewerService {
         playableUrl: submission.project.playableUrl,
         repoUrl: submission.project.repoUrl,
         readmeUrl: submission.project.readmeUrl,
+        screenshotUrl: submission.project.screenshotUrl,
         adminComment: submission.project.adminComment,
         nowHackatimeHours: submission.project.nowHackatimeHours,
         nowHackatimeProjects: submission.project.nowHackatimeProjects,

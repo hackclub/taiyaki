@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Put,
+  Patch,
   Post,
   Delete,
   Body,
@@ -25,6 +26,7 @@ import {
   Tier2ApproveDto,
   Tier2PreviewDto,
   Tier2RejectDto,
+  UpdateReviewerProjectDto,
 } from './dto/review-submission.dto';
 import {
   QueueItemResponse,
@@ -44,6 +46,7 @@ import {
   Tier2PreviewResponse,
   Tier2QueueItemResponse,
   Tier2ResultResponse,
+  ReviewerProjectContentResponse,
 } from './dto/reviewer-response.dto';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -273,6 +276,19 @@ export class ReviewerController {
     @Req() req: Request,
   ) {
     return this.tier2Service.reject(id, req.user, dto);
+  }
+
+  /**
+   * Edit the public-facing project card (description, screenshot, demo/code
+   * links). Reviewers and admins only; no hours, verdicts or PII are writable.
+   */
+  @Patch('projects/:id/content')
+  @ApiOkResponse({ type: ReviewerProjectContentResponse })
+  async updateProjectContent(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateReviewerProjectDto,
+  ) {
+    return this.reviewerService.updateProjectContent(id, dto);
   }
 
   /** Look up this project's codeUrl in the Manifest registry to see other YSWS submissions */

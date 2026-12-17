@@ -235,6 +235,7 @@ Submission review queue and actions. Accessible to `reviewer` and `admin` roles.
 | POST | `/submissions/:id/tier2/preview` | Tier 2 reviewer, Admin | The justification generated for the given `approvedHours` and `note`, so the tier 2 page's text follows them |
 | POST | `/submissions/:id/tier2/approve` | Tier 2 reviewer, Admin | Approve and pay. `approvedHours` defaults to the payable figure; lower is fine, higher only for superadmins with a `note`. An edited `justification` replaces the generated one, and must keep the `Taiyaki review by` / `Hackatime user ID:` / `Hackatime projects:` lines. Refused for the ship's own tier 1 reviewer (superadmins excepted) |
 | POST | `/submissions/:id/tier2/reject` | Tier 2 reviewer, Admin | Reject with `userFeedback` (sent to the user, `sendEmail` default true): a normal rejection, Robert told `rejected` |
+| PATCH | `/projects/:id/content` | Reviewer | Edit the public-facing project card (description, screenshot, demo/code links). Only those fields are writable; response contains just the edited content |
 | GET | `/projects/:id/notes` | Reviewer | Get shared reviewer note on project |
 | PUT | `/projects/:id/notes` | Reviewer | Save reviewer note on project |
 | GET | `/users/:id/notes` | Reviewer | Get shared reviewer note on user |
