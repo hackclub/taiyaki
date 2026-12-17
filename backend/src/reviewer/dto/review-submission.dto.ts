@@ -139,7 +139,7 @@ export class ClaimSubmissionDto {
 
 export class Tier2ApproveDto {
   // Cumulative hours to pay. Omit to pay the computed payable figure (the
-  // reviewer's hours capped at what Robert verified). Only superadmins may go
+  // reviewer's hours capped at what Robert verified). Only admins may go
   // above it, with a note.
   @ApiPropertyOptional({ minimum: 0 })
   @IsNumber()

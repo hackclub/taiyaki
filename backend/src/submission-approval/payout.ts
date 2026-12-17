@@ -73,19 +73,19 @@ export function computePayout(input: PayoutInput): PayoutBreakdown {
 
 /**
  * Why a tier 2 hours figure isn't allowed, or null when it is. Everyone may
- * lower the payable figure; only a superadmin may go above it, and then only
- * with a note saying why.
+ * lower the payable figure; only an admin (`canExceedCap`) may go above it,
+ * and then only with a note saying why.
  */
 export function tier2HoursProblem(
   requestedHours: number,
   payout: PayoutBreakdown,
-  opts: { isSuperadmin: boolean; note?: string | null },
+  opts: { canExceedCap: boolean; note?: string | null },
 ): string | null {
   if (!Number.isFinite(requestedHours) || requestedHours < 0) {
     return 'Hours must be zero or more';
   }
   if (requestedHours <= payout.payableHours + HOURS_EPSILON) return null;
-  if (!opts.isSuperadmin) {
+  if (!opts.canExceedCap) {
     return payout.capHours != null &&
       payout.capHours < payout.reviewerApprovedHours
       ? `Hours can't go above the ${payout.payableHours}h Robert verified`

@@ -196,6 +196,32 @@ Feeds for the dashboard's explore window: what everyone else is making. Signed-i
 
 ---
 
+### Jam (`/api/jam`, `/api/admin/jam`)
+
+Taiyaki's Jam to Japan (Dec 13–18 2026): entering projects, the gallery, voting and the leaderboard. Full rules and the ranking formula: [`docs/game-jam.md`](../docs/game-jam.md). Dates live in `jam/jam-dates.ts`.
+
+| Method | Route | Auth | Description |
+|--------|-------|------|-------------|
+| GET | `/api/jam/status` | User | Phase (`before`, `submissions`, `voting`, `closed`), dates, your projects created during the jam (each with `shipped` and its `entryId`), `participant` and `canVote` |
+| POST | `/api/jam/entries` | User | Enter `{ projectId }`: your own, created during the jam, shipped (≥ 1 submission), not deleted, permanently rejected or fraud-failed. Only while submissions are open (10/min). 409 with `teamMatch` when another entry has the same repo and playable link (a team game) |
+| DELETE | `/api/jam/entries/:entryId` | User | Withdraw your entry, while submissions are open. On a team, the first accepted teammate takes it over |
+| POST | `/api/jam/entries/:entryId/team` | User | Ask to join an entry's team with `{ projectId }`, your own copy with the same repo and playable link. Teams are up to 3 (10/min) |
+| PUT | `/api/jam/team-members/:memberId/accept` | User | Accept a join request; anyone on the team can |
+| DELETE | `/api/jam/team-members/:memberId` | User | Leave a team or cancel your request (your own), or decline a pending request to your team |
+| GET | `/api/jam/entries` | User | The gallery: every live entry, shuffled per viewer, with public project fields, every team member's display name and picture (`authors`), `mine`, and your own `myVote`. No totals |
+| PUT | `/api/jam/entries/:entryId/vote` | User | Rate `{ fun, art, theme }` 1–5 each, or change your rating. Only while voting is open, only for jam participants, never your own entry (60/min) |
+| DELETE | `/api/jam/entries/:entryId/vote` | User | Take your vote back while voting is open |
+| GET | `/api/admin/jam/leaderboard` | Admin | Every live entry ranked by Bayesian average (overall, fun, art, theme), with real names, vote counts, `m` and `C` |
+| POST | `/api/admin/jam/airtable-sync` | Admin | Copy every entry and its results to Airtable now |
+
+**Key logic:**
+- `JamEntry` is one per project (`projectId` unique); withdrawing sets `withdrawnAt` and entering again clears it. `JamVote` is one per voter per entry.
+- Live entries: not withdrawn, and the project isn't deleted, permanently rejected or fraud-failed, and its owner isn't banned. Hidden entries drop out of the gallery and leaderboard.
+- Votes from banned or fraud-flagged accounts don't count on the leaderboard.
+- `JamAirtableService` copies every entry with its vote count, averages, score and rank to `YSWS_JAM_ENTRIES_TABLE_ID` every 10 minutes from the jam's start until a day after voting ends. One way only; the database is the source of truth.
+
+---
+
 ### Song of the day (`/api/song-of-the-day`)
 
 The dashboard's mini CD player. Signed-in users only.
@@ -233,7 +259,7 @@ Submission review queue and actions. Accessible to `reviewer` and `admin` roles.
 | GET | `/tier2-queue` | Tier 2 reviewer, Admin | Ships a reviewer approved and Robert passed, waiting on tier 2 (the last check before payout), longest-waiting first, each with its payout breakdown and warnings |
 | GET | `/submissions/:id/tier2` | Tier 2 reviewer, Admin | Tier 2 detail: hours (shipped, reviewer, Robert-credited, `deflateHours`, cap, payable, held back), Robert's verdict, and previews of the justification and Airtable record (email/birthday/address masked for non-admins) |
 | POST | `/submissions/:id/tier2/preview` | Tier 2 reviewer, Admin | The justification generated for the given `approvedHours` and `note`, so the tier 2 page's text follows them |
-| POST | `/submissions/:id/tier2/approve` | Tier 2 reviewer, Admin | Approve and pay. `approvedHours` defaults to the payable figure; lower is fine, higher only for superadmins with a `note`. An edited `justification` replaces the generated one, and must keep the `Taiyaki review by` / `Hackatime user ID:` / `Hackatime projects:` lines. Refused for the ship's own tier 1 reviewer (superadmins excepted) |
+| POST | `/submissions/:id/tier2/approve` | Tier 2 reviewer, Admin | Approve and pay. `approvedHours` defaults to the payable figure; lower is fine, higher only for admins with a `note`. An edited `justification` replaces the generated one, and must keep the `Taiyaki review by` / `Hackatime user ID:` / `Hackatime projects:` lines. The ship's own tier 1 reviewer may do it too |
 | POST | `/submissions/:id/tier2/reject` | Tier 2 reviewer, Admin | Reject with `userFeedback` (sent to the user, `sendEmail` default true): a normal rejection, Robert told `rejected` |
 | PATCH | `/projects/:id/content` | Reviewer | Edit the public-facing project card (description, screenshot, demo/code links). Only those fields are writable; response contains just the edited content |
 | GET | `/projects/:id/notes` | Reviewer | Get shared reviewer note on project |
@@ -675,6 +701,9 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | **HuddleSession** | slackUserId, channelId, callId, joinedAt, lastSeenAt, leftAt (null = still in) | One stretch of locked-in time someone spent in the tracked huddle. Keyed by Slack ID (no FK) so people without accounts are counted |
 | **HuddleLockIn** | callId + slackUserId (unique), channelId, status (asked / locked / chilling / paused), askedAt, confirmedAt, checkSentAt, lastSeenAt | Someone's opt-in for one huddle: only `locked` time is counted, with a public check-in every 2 hours (`huddles/huddle-lock-in.service.ts`, see `docs/huddle-tracking.md`) |
 | **SlackMessage** | channelId + ts (primary key), slackUserId, postedAt | One message in the yap channel, for `/taiyaki yap` counts. Keyed by Slack's own ids so retried events never double count |
+| **JamEntry** | projectId (unique), userId, withdrawnAt, airtableRecId, airtableSyncedAt | A project entered into the game jam (`docs/game-jam.md`) |
+| **JamVote** | entryId + voterId (unique), fun, art, theme (1–5 each) | One participant's rating of another entry, changeable until voting ends |
+| **JamTeamMember** | entryId, userId, projectId (unique), accepted, acceptedAt | Someone else on a jam team, with their own copy of the game; pending until a teammate accepts |
 
 ### Enums
 
@@ -713,7 +742,7 @@ The backend never makes outbound HTTP requests against user-supplied URLs. The o
 |---------|---------|--------|
 | **Hack Club Auth** | OAuth login (OpenID Connect) | `HACKCLUB_CLIENT_ID`, `HACKCLUB_CLIENT_SECRET`, `HACKCLUB_REDIRECT_URI` |
 | **Hackatime** | Time tracking OAuth + hours API | `HACKATIME_CLIENT_ID`, `HACKATIME_CLIENT_SECRET`, `HACKATIME_API_KEY` |
-| **Airtable** | Record sync for users, approved projects, and transactions; question-of-the-day schedule (read only); song-of-the-day list (read only) | `YSWS_AIRTABLE_API_KEY`, `YSWS_BASE_ID`, `YSWS_USERS_TABLE_ID`, `YSWS_APPROVED_PROJECTS_TABLE_ID`, `YSWS_TRANSACTIONS_TABLE_ID`, `YSWS_QOTD_TABLE_ID`, `YSWS_SOTD_TABLE_ID` |
+| **Airtable** | Record sync for users, approved projects, and transactions; question-of-the-day schedule (read only); song-of-the-day list (read only) | `YSWS_AIRTABLE_API_KEY`, `YSWS_BASE_ID`, `YSWS_USERS_TABLE_ID`, `YSWS_APPROVED_PROJECTS_TABLE_ID`, `YSWS_TRANSACTIONS_TABLE_ID`, `YSWS_JAM_ENTRIES_TABLE_ID` (jam results copy, optional), `YSWS_QOTD_TABLE_ID`, `YSWS_SOTD_TABLE_ID` |
 | **Slack** | DM notifications to students; daily reviewer leaderboard (UTC midnight); shoku!'s daily post (11:00 New York time, all lowercase: the top 3 huddlers and top 3 message senders of the last 7 days, which @mentions them, today's song of the day (sent without link previews), and the question dated today in the Airtable QOTD table, see `airtable/SCHEMA.md`; any part may be missing, and with none nothing posts; needs `chat:write` and the bot in the channel) | `SLACK_BOT_TOKEN`, `SLACK_REVIEWER_LEADERBOARD_CHANNEL` (optional — channel ID; leaderboard cron no-ops if unset), `SLACK_QOTD_CHANNEL` (optional — channel ID; daily post no-ops if unset) |
 | **Loops** | Transactional emails (submission reviewed) | `LOOPS_API_KEY`, `LOOPS_TID_SUBMISSION_APPROVED`, `LOOPS_TID_SUBMISSION_DENIED` |
 | **GitHub** | Repo info and README for reviewers, via gh-proxy | `GH_PROXY_API_KEY` |

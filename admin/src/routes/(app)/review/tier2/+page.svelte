@@ -15,8 +15,6 @@
 	let refreshing = $state(false);
 	let search = $state('');
 	let sort = $state<SortKey>('oldest');
-	// Superadmins may do tier 2 on ships they approved at tier 1; nobody else can.
-	let isSuperadmin = $state(false);
 
 	async function load() {
 		const { data, error: err } = await api.GET('/api/reviewer/tier2-queue');
@@ -35,7 +33,6 @@
 			window.location.href = resolve('review');
 			return;
 		}
-		isSuperadmin = !!me?.roles?.includes('superadmin');
 		try {
 			await load();
 		} finally {
@@ -90,9 +87,7 @@
 		return resolve(`review/${item.projectId}?submissionId=${item.submissionId}&from=tier2`);
 	}
 
-	let visible = $derived(items.filter(matchesSearch).sort(compare));
-	let ready = $derived(visible.filter((i) => isSuperadmin || !i.reviewedByYou));
-	let yours = $derived(visible.filter((i) => !isSuperadmin && i.reviewedByYou));
+	let ready = $derived(items.filter(matchesSearch).sort(compare));
 
 	let stats = $derived({
 		waiting: items.length,
@@ -106,12 +101,10 @@
 	});
 </script>
 
-{#snippet card(item: Tier2Item, mine: boolean)}
+{#snippet card(item: Tier2Item)}
 	<a
 		href={reviewHref(item)}
-		class="flex flex-col gap-2.5 p-4 bg-rv-surface border rounded-[10px] no-underline transition-all duration-150 hover:bg-rv-surface2 {mine
-			? 'border-rv-border opacity-70 hover:opacity-100'
-			: 'border-teal-500/40 hover:border-teal-500'}"
+		class="flex flex-col gap-2.5 p-4 bg-rv-surface border border-teal-500/40 rounded-[10px] no-underline transition-all duration-150 hover:bg-rv-surface2 hover:border-teal-500"
 	>
 		<div class="flex items-start justify-between gap-3">
 			<div class="min-w-0">
@@ -266,7 +259,7 @@
 				</select>
 			</div>
 
-			<section class="px-6 pt-6 pb-2">
+			<section class="px-6 pt-6 pb-6">
 				<h2 class="text-[13px] uppercase tracking-wider font-semibold mb-3 text-teal-600">
 					Ready for tier 2
 					<span class="text-teal-600/60 font-normal normal-case ml-1">({ready.length})</span>
@@ -278,27 +271,11 @@
 				{:else}
 					<div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-3">
 						{#each ready as item (item.submissionId)}
-							{@render card(item, false)}
+							{@render card(item)}
 						{/each}
 					</div>
 				{/if}
 			</section>
-
-			{#if yours.length > 0}
-				<hr class="border-none border-t border-rv-border mx-6 my-4" />
-				<section class="px-6 py-2 pb-6">
-					<h2 class="text-[13px] uppercase tracking-wider text-rv-dim font-semibold mb-1">
-						You approved these at tier 1
-						<span class="text-rv-text/60 font-normal normal-case ml-1">({yours.length})</span>
-					</h2>
-					<p class="text-[12px] text-rv-dim mt-0 mb-3">Someone else does their tier 2.</p>
-					<div class="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-3">
-						{#each yours as item (item.submissionId)}
-							{@render card(item, true)}
-						{/each}
-					</div>
-				</section>
-			{/if}
 		{/if}
 	</div>
 </div>
