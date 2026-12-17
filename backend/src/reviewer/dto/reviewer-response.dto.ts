@@ -170,6 +170,9 @@ class SubmissionProjectResponse {
   description: string | null;
 
   @ApiProperty({ type: String, nullable: true })
+  screenshotUrl: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
   playableUrl: string | null;
 
   @ApiProperty({ type: String, nullable: true })
@@ -397,6 +400,26 @@ export class ReviewResultResponse {
 
   @ApiProperty()
   status: string;
+}
+
+export class ProjectDetailsResponse {
+  @ApiProperty()
+  submissionId: number;
+
+  @ApiProperty()
+  projectId: number;
+
+  @ApiProperty({ type: String, nullable: true })
+  description: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  screenshotUrl: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  playableUrl: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  repoUrl: string | null;
 }
 
 export class NoteResponse {

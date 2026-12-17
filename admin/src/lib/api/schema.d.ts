@@ -1862,6 +1862,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reviewer/submissions/{id}/project-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ReviewerController_updateProjectDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reviewer/submissions/{id}/preview-slack-message": {
         parameters: {
             query?: never;
@@ -5055,6 +5071,7 @@ export interface components {
             projectTitle: string;
             projectType: string;
             description: string | null;
+            screenshotUrl: string | null;
             playableUrl: string | null;
             repoUrl: string | null;
             readmeUrl: string | null;
@@ -5153,6 +5170,23 @@ export interface components {
             success: boolean;
             submissionId: number;
             status: string;
+        };
+        UpdateReviewerProjectDetailsDto: {
+            description?: string | null;
+            /** @description Hack Club CDN URL only */
+            screenshotUrl?: string | null;
+            /** Format: uri */
+            playableUrl?: string | null;
+            /** Format: uri */
+            repoUrl?: string | null;
+        };
+        ProjectDetailsResponse: {
+            submissionId: number;
+            projectId: number;
+            description: string | null;
+            screenshotUrl: string | null;
+            playableUrl: string | null;
+            repoUrl: string | null;
         };
         PreviewSlackMessageDto: {
             userFeedback?: string;
@@ -8762,6 +8796,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewResultResponse"];
+                };
+            };
+        };
+    };
+    ReviewerController_updateProjectDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReviewerProjectDetailsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetailsResponse"];
                 };
             };
         };
