@@ -124,9 +124,9 @@
 	// passed it says thanks instead.
 	const TIMELINE = [
 		{ at: Date.parse('2026-12-13T12:00:00-05:00'), label: 'kickoff call in', phase: 'before' },
-		{ at: Date.parse('2026-12-18T17:00:00-05:00'), label: 'submissions close in', phase: 'submissions' },
-		{ at: Date.parse('2026-12-20T09:00:00-05:00'), label: 'voting ends in', phase: 'voting' },
-		{ at: Date.parse('2026-12-20T12:00:00-05:00'), label: 'closing ceremonies in', phase: 'closed' },
+		{ at: Date.parse('2026-12-20T12:00:00-05:00'), label: 'submissions close in', phase: 'submissions' },
+		{ at: Date.parse('2026-12-21T21:00:00-05:00'), label: 'voting ends in', phase: 'voting' },
+		{ at: Date.parse('2026-12-21T23:59:00-05:00'), label: 'closing ceremonies in', phase: 'closed' },
 	];
 
 	let now = $state(Date.now());
@@ -203,7 +203,7 @@
 		</span>
 	</div>
 
-	<p class="intro">From December 13–18th, we’re making mini games to help each other get to Japan!</p>
+	<p class="intro">From December 13–20th, we’re making mini games to help each other get to Japan!</p>
 
 	{#if phase === 'submissions'}
 		<!-- during the jam: start a project for your game; tk-button gives this

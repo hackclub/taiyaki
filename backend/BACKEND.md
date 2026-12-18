@@ -198,7 +198,7 @@ Feeds for the dashboard's explore window: what everyone else is making. Signed-i
 
 ### Jam (`/api/jam`, `/api/admin/jam`)
 
-Taiyaki's Jam to Japan (Dec 13–18 2026): entering projects, the gallery, voting and the leaderboard. Full rules and the ranking formula: [`docs/game-jam.md`](../docs/game-jam.md). Dates live in `jam/jam-dates.ts`.
+Taiyaki's Jam to Japan (Dec 13–21 2026): entering projects, the gallery, voting and the leaderboard. Full rules and the ranking formula: [`docs/game-jam.md`](../docs/game-jam.md). Dates live in `jam/jam-dates.ts`.
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
