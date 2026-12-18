@@ -180,9 +180,9 @@ export const demoState = writable<{ id: string; world: World } | null>(null);
 // the jam's real dates (backend/src/jam/jam-dates.ts), so demo mode needs no server
 export const DEMO_DATES: Status['dates'] = {
 	jamStart: '2026-12-13T17:00:00.000Z',
-	submissionsClose: '2026-12-18T22:00:00.000Z',
-	votingEnd: '2026-12-20T14:00:00.000Z',
-	closingCeremonies: '2026-12-20T17:00:00.000Z',
+	submissionsClose: '2026-12-20T17:00:00.000Z',
+	votingEnd: '2026-12-22T02:00:00.000Z',
+	closingCeremonies: '2026-12-22T04:59:00.000Z',
 };
 
 const sampleStars = (id: number): Stars => ({ fun: 3 + (-id % 3), art: 2 + (-id % 4), theme: 5 - (-id % 3) });
