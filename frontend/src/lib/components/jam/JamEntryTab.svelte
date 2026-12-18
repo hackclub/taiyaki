@@ -360,7 +360,7 @@
 
 	<p class="lead first">
 		make a game during the jam, ship it, and then submit it to the gallery. projects created from december 13th
-		12:00pm et to december 18th, 5:00pm et are eligible. only those who have submitted a game to the jam can vote.
+		12:00pm et to december 20th, 12:00pm et are eligible. only those who have submitted a game to the jam can vote.
 	</p>
 	<p class="lead">
 		teams can only be up to 3 and you must ship your own copy of the github repo and playable link. your teammates

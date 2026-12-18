@@ -6,7 +6,7 @@
 		{
 			question: 'Which projects can I enter?',
 			answer:
-				"You can only enter a project that was created and worked on during the Jam. So from Kickoff (December 13, 12:00 ET) to project submissions (December 18, 5:00PM ET). Remember that there's a theme!",
+				"You can only enter a project that was created and worked on during the Jam. So from Kickoff (December 13, 12:00 ET) to project submissions (December 20, 12:00PM ET). Remember that there's a theme!",
 		},
 		{
 			question: 'Do I have to wait for my ship to be approved?',
@@ -29,7 +29,7 @@
 		{
 			question: 'Who can vote, and when?',
 			answer:
-				'Voting runs from when submissions close until Dec 20, 9:00 AM ET. Anyone who submitted a game to the Taiyaki jam can vote.',
+				'Voting runs from when submissions close until Dec 21, 9:00 PM ET. Anyone who submitted a game to the Taiyaki jam can vote.',
 		},
 	];
 </script>
