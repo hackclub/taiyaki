@@ -14,6 +14,8 @@ import { AUDIT_ACTIONS } from '../submission-approval/audit-actions';
 import {
   HOURS_EPSILON,
   computePayout,
+  hasLargeCountGap,
+  newTrackedHours,
   roundHours,
   tier2HoursProblem,
   type PayoutBreakdown,
@@ -149,6 +151,7 @@ export class Tier2Service {
     submission: {
       approvedHours: number | null;
       reviewerApprovedHours: number | null;
+      hackatimeHours: number | null;
       project: {
         joeCreditedHours: number | null;
         joeDeflateHours: number | null;
@@ -160,6 +163,10 @@ export class Tier2Service {
       reviewerApprovedHours:
         submission.reviewerApprovedHours ?? submission.approvedHours ?? 0,
       priorPaidHours: prior?.approvedHours ?? 0,
+      trackedHours: newTrackedHours(
+        submission.hackatimeHours,
+        prior?.hackatimeHours ?? null,
+      ),
       creditedHours: submission.project.joeCreditedHours,
       deflateHours: submission.project.joeDeflateHours,
     });
@@ -181,7 +188,16 @@ export class Tier2Service {
       );
     } else if (project.joeCreditedHours == null) {
       warnings.push(
-        "Robert didn't report the hours it verified, so nothing caps the reviewer's hours. Check the hour breakdown before paying.",
+        "Robert didn't report its own hour count, so there's nothing to compare Hackatime's hours with.",
+      );
+    } else if (hasLargeCountGap(payout)) {
+      warnings.push(
+        `Robert counted ${payout.creditedHours}h where Hackatime tracked ${payout.trackedHours}h. Robert usually counts a little lower, but this gap is large. Check the hour breakdown before paying.`,
+      );
+    }
+    if (payout.trackedHours == null) {
+      warnings.push(
+        "This ship has no Hackatime hours saved, so nothing caps the reviewer's hours. Check the hour breakdown before paying.",
       );
     }
     const robertText = [project.joeJustification, project.joeOutcomeReason]
@@ -194,7 +210,7 @@ export class Tier2Service {
     }
     if (payout.heldBackHours > HOURS_EPSILON) {
       warnings.push(
-        `${payout.heldBackHours}h of the reviewer's hours is more than Robert verified and won't be paid on this ship.`,
+        `${payout.heldBackHours}h of the reviewer's hours is over what this ship's Hackatime hours allow and won't be paid.`,
       );
     }
     return warnings;
@@ -207,7 +223,7 @@ export class Tier2Service {
     return submission.reviewedBy === String(viewer.userId);
   }
 
-  /** Admins (and superadmins) may pay more than Robert verified, with a note. */
+  /** Admins (and superadmins) may pay more than the cap, with a note. */
   private canExceedCap(viewer: Tier2Viewer): boolean {
     return hasRole(viewer.roles, Role.Admin);
   }
@@ -361,10 +377,7 @@ export class Tier2Service {
       shipped: {
         trackedHours,
         priorTrackedHours,
-        newTrackedHours:
-          trackedHours == null
-            ? null
-            : roundHours(Math.max(0, trackedHours - (priorTrackedHours ?? 0))),
+        newTrackedHours: newTrackedHours(trackedHours, priorTrackedHours),
       },
       robert: {
         projectId: project.joeProjectId,

@@ -5208,6 +5208,7 @@ export interface components {
         Tier2PayoutResponse: {
             reviewerApprovedHours: number;
             priorPaidHours: number;
+            trackedHours: number | null;
             creditedHours: number | null;
             deflateHours: number | null;
             verifiedThisShip: number | null;
