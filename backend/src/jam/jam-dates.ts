@@ -9,9 +9,9 @@
  *   rated in its finished state.
  */
 export const JAM_START = new Date('2026-12-13T12:00:00-05:00');
-export const SUBMISSIONS_CLOSE = new Date('2026-12-18T17:00:00-05:00');
-export const VOTING_END = new Date('2026-12-20T09:00:00-05:00');
-export const CLOSING_CEREMONIES = new Date('2026-12-20T12:00:00-05:00');
+export const SUBMISSIONS_CLOSE = new Date('2026-12-20T12:00:00-05:00');
+export const VOTING_END = new Date('2026-12-21T21:00:00-05:00');
+export const CLOSING_CEREMONIES = new Date('2026-12-21T23:59:00-05:00');
 
 export type JamPhase = 'before' | 'submissions' | 'voting' | 'closed';
 

@@ -1,6 +1,6 @@
 <script lang="ts">
 	// The "psst click me" tag in the dashboard's bottom-right corner, for
-	// Taiyaki's Jam to Japan (Dec 13–18). Clicking it opens the jam pop-up.
+	// Taiyaki's Jam to Japan (Dec 13–21). Clicking it opens the jam window.
 	let { onclick }: { onclick: () => void } = $props();
 </script>
 
