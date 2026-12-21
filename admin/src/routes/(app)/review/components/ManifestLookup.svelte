@@ -17,19 +17,23 @@
 	// draft elsewhere is still a meaningful cross-submission signal).
 	const PROGRAM_START_MS = Date.parse('2026-10-01T00:00:00Z');
 
-	// Hide our own YSWS so reviewers only see *other* programs this codeUrl was
-	// submitted to. The Taiyaki YSWS rec ID is configured backend-side; here
-	// we just collapse exact-name matches as a defensive UI filter.
-	const otherSubmissions = $derived(
-		submissions.filter((s) => {
+	function filterSubmissions(items: typeof submissions) {
+		return items.filter((s) => {
 			if ((s.yswsName ?? '').toLowerCase() === 'taiyaki') return false;
 			if (s.approvedAt) {
 				const approved = Date.parse(s.approvedAt);
 				if (Number.isFinite(approved) && approved < PROGRAM_START_MS) return false;
 			}
 			return true;
-		}),
-	);
+		});
+	}
+
+	// Hide our own YSWS so reviewers only see *other* programs this codeUrl was
+	// submitted to. The Taiyaki YSWS rec ID is configured backend-side; here
+	// we just collapse exact-name matches as a defensive UI filter.
+	const otherSubmissions = $derived(filterSubmissions(submissions));
+
+
 
 	function fmtDate(iso: string | null): string {
 		if (!iso) return '';

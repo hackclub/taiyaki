@@ -5329,6 +5329,8 @@ export interface components {
         ManifestLookupResponse: {
             codeUrl: string | null;
             manifest: components["schemas"]["ManifestProjectResponse"] | null;
+            /** @description Other Ships/YSWS entries by the same user (matched by Slack ID). */
+            userSubmissions: components["schemas"]["ManifestSubmissionResponse"][];
         };
         HackatimeProjectHours: {
             name: string;

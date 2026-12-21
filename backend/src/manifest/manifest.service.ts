@@ -26,6 +26,7 @@ type ShipsEntry = {
   approved_at: number | null;
   code_url: string | null;
   hours: number | null;
+  slack_id?: string | null;
 };
 
 @Injectable()
@@ -83,32 +84,55 @@ export class ManifestService {
     );
     if (matches.length === 0) return null;
 
-    const submissions: ManifestSubmission[] = matches.map((e) => {
-      const approvedMs =
-        typeof e.approved_at === 'number'
-          ? e.approved_at > 1e11
-            ? e.approved_at
-            : e.approved_at * 1000
-          : null;
-      const approvedAt = approvedMs ? new Date(approvedMs).toISOString() : null;
-      return {
-        submissionId: e.id,
-        ysws: e.ysws,
-        yswsName: e.ysws,
-        shipStatus: approvedAt ? 'shipped' : 'draft',
-        hoursShipped: e.hours,
-        airtableRecord: e.id,
-        approvedAt,
-        shippedAt: approvedAt,
-        createdAt: approvedAt ?? new Date(0).toISOString(),
-      };
-    });
-
     return {
       projectId: needle,
       codeUrl,
-      createdAt: submissions[0]?.createdAt ?? new Date(0).toISOString(),
-      submissions,
+      createdAt: this.toSubmission(matches[0]).createdAt,
+      submissions: matches.map((e) => this.toSubmission(e)),
+    };
+  }
+
+  async lookupBySlackId(
+    slackId: string,
+    excludeCodeUrl?: string | null,
+  ): Promise<ManifestSubmission[]> {
+    if (!this.enabled) return [];
+    const needle = slackId.trim();
+    if (!needle) return [];
+    const exclude = this.normalizeCodeUrl(excludeCodeUrl);
+
+    const entries = await this.getEntries();
+    if (!entries) return [];
+
+    return entries
+      .filter((e) => (e.slack_id ?? '').trim() === needle)
+      .filter((e) => !exclude || this.normalizeCodeUrl(e.code_url) !== exclude)
+      .map((e) => this.toSubmission(e))
+      .sort((a, b) => {
+        const ad = Date.parse(a.approvedAt ?? a.createdAt) || 0;
+        const bd = Date.parse(b.approvedAt ?? b.createdAt) || 0;
+        return bd - ad;
+      });
+  }
+
+  private toSubmission(e: ShipsEntry): ManifestSubmission {
+    const approvedMs =
+      typeof e.approved_at === 'number'
+        ? e.approved_at > 1e11
+          ? e.approved_at
+          : e.approved_at * 1000
+        : null;
+    const approvedAt = approvedMs ? new Date(approvedMs).toISOString() : null;
+    return {
+      submissionId: e.id,
+      ysws: e.ysws,
+      yswsName: e.ysws,
+      shipStatus: approvedAt ? 'shipped' : 'draft',
+      hoursShipped: e.hours,
+      airtableRecord: e.id,
+      approvedAt,
+      shippedAt: approvedAt,
+      createdAt: approvedAt ?? new Date(0).toISOString(),
     };
   }
 
