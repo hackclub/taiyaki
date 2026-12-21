@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import { letters } from './crew.ts';
 
 	// Someone in a crew, in the jam's photo frame: a tan outline with soft
 	// corners. Without a picture it shows `fallback`, or their first letter.
@@ -13,7 +14,7 @@
 </script>
 
 <span class="photo" style:--size={size} aria-hidden="true">
-	{#if fallback}{@render fallback()}{:else}{name.trim()[0] ?? '?'}{/if}
+	{#if fallback}{@render fallback()}{:else}{letters(name.trim())[0] ?? '?'}{/if}
 	<Avatar {src} size="100%" loading="eager" />
 </span>
 

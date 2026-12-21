@@ -1,12 +1,21 @@
 <script lang="ts">
 	// The jam's countdown in four boxes, in the crew's mode colour: how long
-	// is left until `until`.
-	let { until, label }: { until: string; label: string } = $props();
+	// is left until `until`, a midnight in New York. Calls onover once it's
+	// run out.
+	let { until, label, onover }: { until: string; label: string; onover: () => void } = $props();
 
 	let now = $state(Date.now());
 	$effect(() => {
 		const timer = setInterval(() => (now = Date.now()), 1000);
 		return () => clearInterval(timer);
+	});
+
+	// a few seconds late, and not all at once for everyone watching it
+	const over = $derived(now >= Date.parse(until));
+	$effect(() => {
+		if (!over) return;
+		const timer = setTimeout(onover, 1000 + Math.random() * 6000);
+		return () => clearTimeout(timer);
 	});
 
 	const units = $derived.by(() => {
@@ -30,6 +39,7 @@
 			</div>
 		{/each}
 	</div>
+	<p class="zone">until midnight, New York time</p>
 </div>
 
 <style>
@@ -40,6 +50,12 @@
 	.countdown .label {
 		margin: 0 0 clamp(8px, 1vw, 12px);
 		font-size: clamp(22px, 2.3vw, 30px);
+		line-height: 1.2;
+	}
+
+	.countdown .zone {
+		margin: 8px 0 0;
+		font-size: 17px;
 		line-height: 1.2;
 	}
 
@@ -71,5 +87,22 @@
 	.unit-name {
 		margin-top: 0.15em;
 		font-size: 0.4em;
+	}
+
+	/* Clear of the window's x, which stays put while this scrolls under it (on
+	   a phone the countdown is further down, on its own row). A narrower
+	   window has less padding there already (Window.svelte), so it needs more. */
+	@media (min-width: 761px) {
+		.countdown {
+			margin-right: calc(112px - clamp(16px, 4vw, 56px));
+		}
+	}
+
+	/* small phones: four boxes in the width there is */
+	@media (max-width: 400px) {
+		.unit {
+			min-width: 2.1em;
+			font-size: 7.4vw;
+		}
 	}
 </style>

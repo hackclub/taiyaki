@@ -9,7 +9,8 @@ export type Member = components['schemas']['CrewMemberResponse'];
 export type PastCrew = components['schemas']['PastCrewResponse'];
 export type Invite = components['schemas']['CrewInviteResponse'];
 
-type Result<T> = Promise<{ data?: T; error?: unknown }>;
+/** `response` is missing when the server couldn't be reached. */
+export type Result<T> = Promise<{ data?: T; error?: unknown; response?: { status: number } }>;
 
 // Everything the crew window asks the server. ?crewdemo swaps in a made-up
 // one (crew-demo.ts). Every action answers with your whole crew state.
@@ -33,9 +34,19 @@ export const crewServer: CrewServer = {
 	rename: (name) => api.PATCH('/api/crew/name', { body: { name } }),
 };
 
-/** "Dec 31". Crew dates are the end of a day in New York, so they're shown as that day wherever you are. */
+/** Whether the server said no, rather than broke: asking again won't change its mind. */
+export const saidNo = (response?: { status: number }) =>
+	!!response && response.status >= 400 && response.status < 500 && response.status !== 429;
+
+/**
+ * "Dec 31", kept on one line. Crew dates are the end of a day in New York, so
+ * they're shown as that day wherever you are.
+ */
 export function day(iso: string) {
-	return new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
+	const date = new Date(iso);
+	return date
+		.toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' })
+		.replace(' ', '\u00a0');
 }
 
 /** Hours to one decimal: "42.5", "40" */
@@ -48,3 +59,22 @@ export function list(xs: string[]) {
 }
 
 export const nameOf = (m: { displayName: string | null }) => m.displayName ?? 'someone';
+
+export const anyModeOpen = (me: CrewMe) => me.tiers.some((t) => t.signupOpen);
+
+/** Hackatime is the one thing in the way that has a button to fix it. The API only says so in words. */
+export const needsHackatime = (me: CrewMe) => !!me.you.blockedReason?.includes('Hackatime');
+
+/** Alone in a crew nobody can join any more, so it can't get the discount. */
+export const isStuck = (me: CrewMe, crew: Crew) => crew.members.length < me.minSize && !crew.canInvite;
+
+/** The invite code in whatever was typed or pasted: the code, or a whole invite link. */
+export function codeFrom(text: string) {
+	return (/[?&]code=([\w-]+)/.exec(text)?.[1] ?? text).trim();
+}
+
+/** What a reader would call the letters: a flag or a thumbs-up with a skin tone is one. */
+export function letters(text: string) {
+	if (!('Segmenter' in Intl)) return [...text];
+	return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].map((s) => s.segment);
+}

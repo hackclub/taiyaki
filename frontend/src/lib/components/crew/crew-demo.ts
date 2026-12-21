@@ -69,7 +69,8 @@ function person(
 	};
 }
 
-const you = (hours: [number, number, number], status: Member['status']) => person('Ava', hours, status, { isYou: true });
+const you = (hours: [number, number, number], status: Member['status'], extra: Partial<Member> = {}) =>
+	person('Ava', hours, status, { isYou: true, ...extra });
 
 function flame(streak: number, litToday: boolean): Crew['flame'] {
 	const days = Array.from({ length: 7 }, (_, i) => ({
@@ -122,6 +123,7 @@ function me(changes: Partial<CrewMe> = {}): CrewMe {
 const blocked = (blockedReason: string, hasTicket = false): Partial<CrewMe> => ({
 	you: { trackedHours: 31.4, shippedHours: 18, approvedHours: 12.5, blockedReason, hasTicket },
 });
+const NO_HACKATIME = 'Link Hackatime first, so your crew can see your hours.';
 const HAVE_TICKET = "You already have your Taiyaki Ticket, so you don't need a crew. See you in Osaka!";
 
 const past = (status: PastCrew['status'], discountGiven = false): PastCrew[] => [
@@ -138,8 +140,18 @@ const invite = (changes: Partial<Invite> = {}): Invite => ({
 	...changes,
 });
 
-/** invite: the crew an invite link shows, or null for a link that's no good */
-export type Scenario = { id: string; group: string; label: string; me: () => CrewMe; invite?: () => Invite | null };
+/**
+ * invite: the crew an invite link shows, or null for a link that's no good.
+ * refuse: what the server says when you try to join it.
+ */
+export type Scenario = {
+	id: string;
+	group: string;
+	label: string;
+	me: () => CrewMe;
+	invite?: () => Invite | null;
+	refuse?: string;
+};
 
 export const SCENARIOS: Scenario[] = [
 	{ id: 'new', group: 'opening page', label: 'no crew yet', me },
@@ -149,7 +161,7 @@ export const SCENARIOS: Scenario[] = [
 		id: 'no-hackatime',
 		group: 'opening page',
 		label: 'hackatime not linked',
-		me: () => me(blocked('Link Hackatime first, so your crew can see your hours.')),
+		me: () => me(blocked(NO_HACKATIME)),
 	},
 	{ id: 'has-ticket', group: 'opening page', label: 'already has a ticket', me: () => me(blocked(HAVE_TICKET, true)) },
 
@@ -163,6 +175,22 @@ export const SCENARIOS: Scenario[] = [
 	},
 	{ id: 'invite-made-it', group: 'invite link', label: 'crew already made it', me, invite: () => invite({ status: 'made_it' }) },
 	{ id: 'invite-closed', group: 'invite link', label: 'signup closed', me, invite: () => invite({ tier: closed(HARD) }) },
+	{ id: 'invite-empty', group: 'invite link', label: 'everyone left it', me, invite: () => invite({ members: [] }) },
+	{
+		id: 'invite-refused',
+		group: 'invite link',
+		label: 'removed from it before',
+		me,
+		invite: () => invite(),
+		refuse: "You can't rejoin this crew, but you can start your own or join another one.",
+	},
+	{
+		id: 'invite-no-hackatime',
+		group: 'invite link',
+		label: 'invited, hackatime not linked',
+		me: () => me(blocked(NO_HACKATIME)),
+		invite: () => invite(),
+	},
 	{ id: 'invite-bad', group: 'invite link', label: "code doesn't work", me, invite: () => null },
 
 	{
@@ -203,6 +231,20 @@ export const SCENARIOS: Scenario[] = [
 			}),
 	},
 	{
+		id: 'time-zones',
+		group: 'in a crew',
+		label: 'all coded, on different dates',
+		me: () =>
+			me({
+				crew: crew(
+					'Crispy Koi',
+					MEDIUM,
+					[you([61.4, 48, 42.5], 'in_progress'), person('Hana', [58.2, 40, 40], 'in_progress')],
+					flame(4, false),
+				),
+			}),
+	},
+	{
 		id: 'can-buy',
 		group: 'in a crew',
 		label: 'you can buy your ticket',
@@ -235,6 +277,34 @@ export const SCENARIOS: Scenario[] = [
 		group: 'in a crew',
 		label: 'crewmate left, signup closed',
 		me: () => me({ crew: crew('Crispy Koi', closed(HARD), [you([61.4, 48, 42.5], 'in_progress')]) }),
+	},
+	{
+		id: 'shrunk-ready',
+		group: 'in a crew',
+		label: 'left alone, could buy a ticket',
+		me: () =>
+			me({ tiers: hardClosed(), crew: crew('Crispy Koi', closed(HARD), [you([82, 79, 76.5], 'approved')]) }),
+	},
+	{
+		id: 'shrunk-ticket',
+		group: 'in a crew',
+		label: 'left alone, has a ticket',
+		me: () =>
+			me({
+				...blocked(HAVE_TICKET, true),
+				tiers: hardClosed(),
+				crew: crew('Crispy Koi', closed(HARD), [you([82, 79, 76.5], 'has_ticket')]),
+			}),
+	},
+	{
+		id: 'shrunk-closed',
+		group: 'in a crew',
+		label: 'left alone, every mode closed',
+		me: () =>
+			me({
+				tiers: TIERS.map(closed),
+				crew: crew('Crispy Koi', closed(EASY), [you([61.4, 48, 42.5], 'in_progress')]),
+			}),
 	},
 	{
 		id: 'made-it',
@@ -273,6 +343,12 @@ export const SCENARIOS: Scenario[] = [
 		label: "didn't make it",
 		me: () => me({ tiers: hardClosed(), pastCrews: past('missed') }),
 	},
+	{
+		id: 'past-unformed',
+		group: 'after the date',
+		label: 'nobody joined in time',
+		me: () => me({ tiers: hardClosed(), pastCrews: past('unformed') }),
+	},
 ];
 
 // The picked state, as the buttons have since changed it. Lives as long as
@@ -301,24 +377,34 @@ function changeCrew(change: (c: Crew) => Partial<Crew>) {
 export const demoServer: CrewServer = {
 	invite: async (code) => {
 		const data = code === CODE && invited();
-		return data ? { data } : { error: { error: 'No crew has that code. Check the link?' } };
+		if (data) return { data };
+		return { error: { error: 'No crew has that code. Check the link?' }, response: { status: 404 } };
 	},
 	start: (key) => {
 		const tier = demoMe().tiers.find((t) => t.key === key) ?? MEDIUM;
 		return answer({ ...demoMe(), crew: crew('Fluffy Pufferfish', tier, [you([31.4, 18, 12.5], 'in_progress')]) });
 	},
-	join: () => {
+	join: async () => {
+		if (picked?.refuse) return { error: { error: picked.refuse }, response: { status: 403 } };
 		const { name, tier, members } = invited() ?? invite();
 		const mates = members.map((m) => person(m.displayName ?? 'Hana', [58.2, 40, 40], 'in_progress'));
 		return answer({
 			...demoMe(),
-			crew: crew(name, tier, [you([31.4, 18, 12.5], 'in_progress'), ...mates], flame(4, false)),
+			crew: crew(
+				name,
+				tier,
+				[you([31.4, 18, 12.5], 'in_progress', { codedToday: false }), ...mates],
+				flame(4, false),
+			),
 		});
 	},
 	leave: () => answer({ ...demoMe(), crew: null }),
 	remove: (id) => changeCrew((c) => ({ members: c.members.filter((m) => m.memberId !== id) })),
 	rename: (name) => changeCrew(() => ({ name })),
 };
+
+/** "link hackatime": there's no other tab, so it's just linked now. */
+export const demoLink = () => answer({ ...demoMe(), you: { ...demoMe().you, blockedReason: null } });
 
 /** "buy your ticket": there's no shop to open, so you just have one now. */
 export const demoBuy = () =>

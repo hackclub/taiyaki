@@ -30,7 +30,7 @@
 		<span class="tick" aria-hidden="true"></span>
 	</span>
 	<span class="discount">{tier.discountHours}-hour discount each</span>
-	<span class="by">{closed ? 'signup has closed' : `everyone has a ticket by ${day(tier.deadline)}`}</span>
+	<span class="by">{closed ? 'signup has closed' : `if you all buy tickets by ${day(tier.deadline)}`}</span>
 </label>
 
 <style>
@@ -114,6 +114,11 @@
 		stroke-width: 7;
 		stroke-linejoin: round;
 		paint-order: stroke;
+	}
+
+	/* red on red would hide them */
+	[data-mode='hard'] .pepper {
+		fill: #8f210e;
 	}
 
 	.stem {

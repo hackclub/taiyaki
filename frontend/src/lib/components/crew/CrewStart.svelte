@@ -1,26 +1,48 @@
 <script lang="ts">
-	import { day, type CrewMe, type TierKey } from './crew.ts';
+	import type { Snippet } from 'svelte';
+	import { codeFrom, day, needsHackatime, type CrewMe, type TierKey } from './crew.ts';
 	import CrewBackdrop from './CrewBackdrop.svelte';
 	import CrewEquation from './CrewEquation.svelte';
 	import CrewModeCard from './CrewModeCard.svelte';
 	import CrewSteps from './CrewSteps.svelte';
 	import HopText from './HopText.svelte';
+	import JapanArt from './JapanArt.svelte';
 
 	// The crew window before you're in a crew: what a crew is, pick a mode,
-	// start one (or open an invite with its code), and how it works. Crews whose date has
-	// passed show at the top, saying how they did.
+	// start one (or open an invite with its code), and how it works. Crews whose
+	// date has passed show at the top, saying how they did. Someone who has
+	// their ticket gets a "you're going" page instead: they have nothing to win.
 	let {
 		me,
 		busy,
+		hackatime,
 		onstart,
 		oncode,
-	}: { me: CrewMe; busy: boolean; onstart: (mode: TierKey) => void; oncode: (code: string) => void } = $props();
+		onclear,
+	}: {
+		me: CrewMe;
+		busy: boolean;
+		/** the button for linking Hackatime, in place of "start a crew" */
+		hackatime: Snippet;
+		onstart: (mode: TierKey) => void;
+		oncode: (code: string) => void;
+		/** clears the last message */
+		onclear: () => void;
+	} = $props();
 
 	let choice = $state<TierKey>('medium');
 	const open = $derived(me.tiers.filter((t) => t.signupOpen));
 	// the one you picked; if its signup is closed, the first that's open
 	const picked = $derived(open.find((t) => t.key === choice) ?? open[0] ?? null);
 	const blocked = $derived(me.you.blockedReason);
+	const going = $derived(me.you.hasTicket);
+	const won = $derived(me.pastCrews.some((p) => p.status === 'made_it'));
+	const another = $derived(open.length && !blocked ? ', but you can start another one' : '');
+
+	function pick(key: TierKey) {
+		choice = key;
+		onclear();
+	}
 
 	let codeOpen = $state(false);
 	let code = $state('');
@@ -29,73 +51,83 @@
 <div class="hero">
 	<div>
 		<h1 aria-label="Crew"><HopText text="Crew" /></h1>
-		<p class="lead">come to Japan with your crew</p>
-		<p class="sub">code with friends, get discounts</p>
+		{#if going}
+			<p class="lead">you're going to Japan!</p>
+			<p class="sub">{won ? 'see you in Osaka' : "you already have your ticket, so you don't need a crew"}</p>
+		{:else}
+			<p class="lead">come to Japan with your crew</p>
+			<p class="sub">code with friends, get discounts</p>
+		{/if}
 	</div>
-	<CrewEquation />
+	{#if going && !won}
+		<div class="japan"><JapanArt cheer /></div>
+	{:else}
+		<div class:pitch={!going}><CrewEquation /></div>
+	{/if}
 </div>
 
 {#each me.pastCrews as p (p.crewId)}
 	{@const made = p.status === 'made_it'}
 	<div class="tk-card past" data-mode={p.tier.key}>
-		<p class="past-head">{p.name} {made ? 'made it!' : "didn't make it"}</p>
+		<p class="past-head">
+			{p.name}
+			{made ? 'made it!' : p.status === 'unformed' ? "didn't get going" : "didn't make it"}
+		</p>
 		<p>
 			{#if made && p.discountGiven}
-				an organizer has given each of you your {p.tier.discountHours}-hour discount
+				an organizer has given you your {p.tier.discountHours}-hour discount
 			{:else if made}
 				an organizer gives each of you the {p.tier.discountHours}-hour discount by hand
 			{:else if p.status === 'unformed'}
-				nobody else joined before signup closed
+				nobody else joined before signup closed{another}
 			{:else}
-				not everyone had a ticket by {day(p.tier.deadline)}{open.length && !blocked ? ', but you can start another one' : ''}
+				not everyone had a ticket by {day(p.tier.deadline)}{another}
 			{/if}
 		</p>
 	</div>
 {/each}
 
-{#if me.you.hasTicket}
-	<!-- nothing left to win, so there's nothing to pick -->
-	{#if blocked}<p class="big-note">{blocked}</p>{/if}
-{:else}
+{#if !going}
 	<fieldset class="pick">
 		<legend>{picked ? 'pick a mode' : 'the modes'}</legend>
 		<div class="modes">
 			{#each me.tiers as t (t.key)}
-				<CrewModeCard tier={t} picked={t.key === picked?.key} onpick={() => (choice = t.key)} />
+				<CrewModeCard tier={t} picked={t.key === picked?.key} onpick={() => pick(t.key)} />
 			{/each}
 		</div>
 	</fieldset>
 
 	<div class="go" data-mode={picked?.key}>
 		<CrewBackdrop />
-		{#if blocked}
-			<p class="big-note">{blocked}</p>
-		{:else if !picked}
+		{#if !picked}
 			<p class="big-note">signup for every mode has closed</p>
+		{:else if needsHackatime(me)}
+			{@render hackatime()}
+		{:else if blocked}
+			<p class="big-note">{blocked}</p>
 		{:else}
 			<button type="button" class="cta" disabled={busy} onclick={() => onstart(picked.key)}>start a crew</button>
-			<p class="fine">
-				<span>your crew sees your hours and if you have a ticket</span>
-				<button type="button" class="tk-plain link" aria-expanded={codeOpen} onclick={() => (codeOpen = !codeOpen)}
-					>have an invite code?</button
-				>
-			</p>
+			<p class="fine">your crew can see your hours and your ticket</p>
+			<button type="button" class="tk-plain link" aria-expanded={codeOpen} onclick={() => (codeOpen = !codeOpen)}
+				>have an invite code?</button
+			>
 			{#if codeOpen}
 				<form
 					class="code"
 					onsubmit={(e) => {
 						e.preventDefault();
-						oncode(code.trim());
+						oncode(codeFrom(code));
 					}}
 				>
+					<!-- long enough for a whole invite link -->
 					<input
 						bind:value={code}
-						maxlength={16}
+						maxlength={300}
 						placeholder="invite code"
 						aria-label="Invite code"
 						{@attach (input) => input.focus()}
 					/>
-					<button type="submit" class="cta cta--small" disabled={busy || !code.trim()}>open it</button>
+					<button type="submit" class="cta cta--small" disabled={busy || !codeFrom(code)}>open it</button>
 				</form>
 			{/if}
 		{/if}
@@ -146,14 +178,9 @@
 		text-align: center;
 	}
 
-	.fine {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 4px 28px;
-		margin: 14px 0 0;
+	.go .link {
+		margin-top: 4px;
 		font-size: clamp(17px, 1.5vw, 20px);
-		line-height: 1.3;
 	}
 
 	.code {
@@ -164,11 +191,18 @@
 		margin-top: 14px;
 	}
 
+	/* level with the input, whatever the theme does with a form's button */
+	.code button {
+		align-self: center;
+		margin-top: 0;
+	}
+
 	.big-note {
 		max-width: 36em;
 		margin: 0;
 		font-size: clamp(22px, 2.3vw, 30px);
 		line-height: 1.25;
+		text-wrap: balance;
 	}
 
 	.past {
@@ -180,6 +214,7 @@
 		margin: 0;
 		font-size: clamp(18px, 1.7vw, 22px);
 		line-height: 1.3;
+		text-wrap: pretty;
 	}
 
 	.past .past-head {
@@ -187,15 +222,63 @@
 		line-height: 1.15;
 		color: var(--mode-deep);
 		overflow-wrap: anywhere;
+		text-wrap: balance;
 	}
 
-	.hero ~ .big-note {
-		margin-top: 30px;
+	/* a small laptop still shows the whole button under a past crew */
+	@media (min-width: 901px) and (max-height: 860px) {
+		.past {
+			margin-top: 12px;
+			padding-block: 12px 9px;
+		}
+
+		.past .past-head {
+			font-size: 28px;
+		}
+
+		.past ~ .go {
+			margin-top: 16px;
+		}
+	}
+
+	/* its words pop up above and below it, clear of the window's x */
+	.japan {
+		width: clamp(150px, 15vw, 206px);
+		margin: 28px clamp(76px, 9vw, 130px) 26px auto;
 	}
 
 	@media (max-width: 900px) {
 		.modes {
 			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	@media (max-width: 760px) {
+		.japan {
+			margin: 28px auto 26px;
+		}
+	}
+
+	/* a phone fits all three modes and the button on one screen */
+	@media (max-width: 560px) {
+		.pitch {
+			display: none;
+		}
+
+		.pick {
+			margin-top: 18px;
+		}
+
+		.pick legend {
+			margin-bottom: 10px;
+		}
+
+		.modes {
+			gap: 14px;
+		}
+
+		.go {
+			margin-top: 18px;
 		}
 	}
 </style>

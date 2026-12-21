@@ -1,8 +1,9 @@
 <script lang="ts">
 	// Mount Fuji with a red sun: what a crew adds up to. The mountain hops and
 	// the sun rises when you hover it, and "yipee", "woo" and "see you there"
-	// take turns popping up around it, like the jam's heart. `cheer` keeps
-	// that going without hovering, for a crew that made it.
+	// take turns popping up around it, like the jam's heart. `cheer` is for a
+	// crew that made it: always sunny and cheering, with "see you in Japan!"
+	// under it for good.
 	let { cheer = false }: { cheer?: boolean } = $props();
 </script>
 
@@ -14,7 +15,7 @@
 	</svg>
 	<span class="word yipee">yipee</span>
 	<span class="word woo">woo</span>
-	<span class="word there">see you there</span>
+	<span class="word there">{cheer ? 'see you in Japan!' : 'see you there'}</span>
 </span>
 
 <style>
@@ -80,7 +81,9 @@
 		top: calc(100% + 2px);
 	}
 
-	.woo {
+	.woo,
+	.cheer .yipee {
+		top: auto;
 		bottom: calc(100% + 2px);
 	}
 
@@ -94,9 +97,14 @@
 		animation-delay: 0.9s;
 	}
 
-	.japan:hover .there,
-	.cheer .there {
+	.japan:hover .there {
 		animation-delay: 1.8s;
+	}
+
+	.cheer .there,
+	.cheer:hover .there {
+		opacity: 1;
+		animation: none;
 	}
 
 	/* each word has its own third of the cycle, gone before the next comes */
@@ -138,8 +146,7 @@
 			animation: none;
 		}
 
-		.japan:hover .there,
-		.cheer .there {
+		.japan:hover .there {
 			opacity: 1;
 		}
 	}

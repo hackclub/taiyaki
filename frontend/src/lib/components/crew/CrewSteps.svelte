@@ -95,7 +95,7 @@
 			<li><span class="pencil">ship a few days early</span>, your hours need a review before you can spend them</li>
 			<li>
 				<span class="pencil">everyone buys their ticket</span> by the date, and an organizer gives each of you the
-				discount
+				discount. <span class="zone">each date ends at midnight, New York time</span>
 			</li>
 		</ol>
 	</div>
@@ -187,6 +187,12 @@
 			repeat-x left bottom / 122px 10px;
 		-webkit-box-decoration-break: clone;
 		box-decoration-break: clone;
+	}
+
+	.zone {
+		display: block;
+		margin-top: 4px;
+		font-size: 0.72em;
 	}
 
 	/* across from its step, in the empty column, and wiggles when hovered */

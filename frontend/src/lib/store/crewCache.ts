@@ -13,12 +13,20 @@ export type CrewMe = components['schemas']['CrewMeResponse'];
 // Every crew action returns the same shape, so set() takes its result.
 const store = writable<CrewMe | null>(null);
 
+/** Whether the last load failed, for when there's no crew to show at all. */
+export const crewFailed = writable(false);
+
 let loading: Promise<void> | null = null;
+
+// Goes up with every load and every action. A load only counts if nothing
+// newer has come along since it began, so a slow poll can't undo what you did.
+let version = 0;
 
 export const crewStore = {
 	subscribe: store.subscribe,
 
 	set(data: CrewMe) {
+		version++;
 		store.set(data);
 	},
 
@@ -26,12 +34,16 @@ export const crewStore = {
 	async load(force = false) {
 		if (DEMO) return store.set(demoMe());
 		if (loading && !force) return loading;
+		const mine = ++version;
+		crewFailed.set(false);
 		loading = api
 			.GET('/api/crew/me')
+			.catch(() => ({ data: undefined }))
 			.then(({ data }) => {
+				if (mine !== version) return;
 				if (data) store.set(data);
-			})
-			.catch(() => {});
+				else crewFailed.set(true);
+			});
 		return loading;
 	},
 };

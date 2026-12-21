@@ -2,6 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { crewStore } from '#lib/store/crewCache.ts';
 	import { pollWhileVisible } from '#lib/perf.ts';
+	import { anyModeOpen, isStuck } from './crew.ts';
 	import { CREW_DEMO } from './crew-demo.ts';
 	import CrewArt from './CrewArt.svelte';
 	import Flame from './Flame.svelte';
@@ -11,7 +12,7 @@
 	// time someone sees it while they could start a crew, everything else dims
 	// and the tile sits big in the middle of the screen with a callout under
 	// it. Dismissing that slides it back to its corner.
-	let { onopen, windowOpen }: { onopen: (e: MouseEvent) => void; windowOpen: boolean } = $props();
+	let { onopen, openWindow }: { onopen: (e: MouseEvent) => void; openWindow: string | null | undefined } = $props();
 
 	const POLL_MS = 5 * 60_000;
 	const SEEN_KEY = 'crew.spotlightSeen';
@@ -22,7 +23,7 @@
 
 	const me = $derived($crewStore);
 	const crew = $derived(me?.crew ?? null);
-	const anyOpen = $derived(!!me?.tiers.some((t) => t.signupOpen));
+	const anyOpen = $derived(!!me && anyModeOpen(me));
 	// already has a ticket: there's nothing left for a crew to win, so no nudging
 	const done = $derived(!!me?.you.hasTicket);
 
@@ -31,18 +32,19 @@
 		if (crew) {
 			if (crew.status === 'forming') return { text: 'invite a crewmate!' };
 			if (crew.status === 'made_it') return { text: 'you made it!' };
+			// Alone once signup has closed: no flame to keep, and a ticket bought
+			// now would keep them out of any crew they could still win with.
+			if (isStuck(me, crew)) return null;
 			if (crew.members.some((m) => m.isYou && m.status === 'approved')) return { text: 'buy your ticket!' };
-			// alone once signup has closed, there's no flame to keep
-			return crew.members.length > 1 ? { text: String(crew.flame.streak), flame: true } : null;
+			return { text: String(crew.flame.streak), flame: true };
 		}
-		const last = me.pastCrews[0];
-		if (last?.status === 'made_it') return { text: 'you made it!' };
+		if (me.pastCrews.some((p) => p.status === 'made_it')) return { text: 'you made it!' };
 		if (done || !anyOpen) return null;
 		return { text: 'start a crew!' };
 	});
 
 	const spotlight = $derived(
-		!seen && !windowOpen && !!me && !crew && me.pastCrews.length === 0 && anyOpen && !done,
+		!seen && !openWindow && !!me && !crew && me.pastCrews.length === 0 && anyOpen && !done,
 	);
 
 	// how many fish to draw filled in: everyone in the crew, or all three
@@ -66,6 +68,12 @@
 			// storage blocked: it stays hidden for this visit
 		}
 	}
+
+	// Whoever has opened the crew window, from an invite link say, has met
+	// crews already.
+	$effect(() => {
+		if (openWindow === 'crew') markSeen();
+	});
 
 	// "not now", Escape or a click on the dimming: the tile glides from the
 	// middle of the screen back to its corner, where browsers can animate it
@@ -396,6 +404,27 @@
 	@media (max-width: 760px) {
 		.crew-tile:not(.lit) {
 			--tile: 72px;
+		}
+	}
+
+	/* No room for the callout under the tile on a short, wide screen (a phone
+	   held sideways), so it goes beside it. */
+	@media (max-height: 600px) and (min-width: 600px) {
+		.crew-tile.lit {
+			top: 50%;
+			left: calc(50% - 200px);
+		}
+
+		.crew-tile.lit .callout {
+			top: 50%;
+			left: calc(100% + 26px);
+			translate: 0 -50%;
+		}
+
+		.crew-tile.lit .callout::after {
+			top: 50%;
+			left: -12px;
+			transform: translateY(-50%) rotate(135deg);
 		}
 	}
 

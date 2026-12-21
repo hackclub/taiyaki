@@ -274,7 +274,7 @@
 	     long title or its player is open. -->
 	<div class="corner">
 		<SongOfTheDay />
-		<CrewTile onopen={(e) => open(e, 'crew')} windowOpen={!!openWindow} />
+		<CrewTile onopen={(e) => open(e, 'crew')} {openWindow} />
 	</div>
 
 	<!-- Taiyaki's Jam to Japan, in the bottom-right corner; opens the jam window -->
