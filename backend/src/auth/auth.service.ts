@@ -12,6 +12,7 @@ import { SlackService } from '../slack/slack.service';
 import { SlackChannelsService } from '../slack-channels/slack-channels.service';
 import { StreakService } from '../streaks/streak.service';
 import { isAgedOut, isHackClubEmail } from '../utils/age';
+import { normaliseEmail } from '../utils/email';
 import {
   firstNameOrNull,
   normalizeDisplayName,
@@ -231,7 +232,7 @@ export class AuthService {
       params.set('login_hint', email);
 
       this.airtableService
-        .syncPreAuthSignUp(email)
+        .syncPreAuthSignUp(normaliseEmail(email))
         .catch((err) =>
           console.error('Error syncing pre-auth signUp to Airtable:', err),
         );
@@ -518,7 +519,7 @@ export class AuthService {
     referralCode: string | null,
     utmSource: string | null,
   ) {
-    const email = claims.email;
+    const email = claims.email && normaliseEmail(claims.email);
     const hcaId = claims.sub;
 
     let existingUser = await this.prisma.user.findUnique({ where: { hcaId } });
@@ -624,17 +625,17 @@ export class AuthService {
         },
       });
 
-      this.airtableService
-        .syncUserEvent(email, existingUser.userId, 'signUp')
-        .catch((err) =>
-          console.error('Error syncing signUp event to Airtable:', err),
+      const newUserId = existingUser.userId;
+      void (async () => {
+        await this.airtableService.syncUserEvent(email, newUserId, 'signUp');
+        await this.airtableService.syncUserEvent(
+          email,
+          newUserId,
+          'authedWithHCA',
         );
-
-      this.airtableService
-        .syncUserEvent(email, existingUser.userId, 'authedWithHCA')
-        .catch((err) =>
-          console.error('Error syncing authedWithHCA event to Airtable:', err),
-        );
+      })().catch((err) =>
+        console.error('Error syncing sign-up events to Airtable:', err),
+      );
 
       if (slackUserId) {
         this.syncSlackTimezone(existingUser.userId, slackUserId);
