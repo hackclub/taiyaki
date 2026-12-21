@@ -16,17 +16,17 @@
 
 	const CREW_STATUS: Record<CrewStatus, { label: string; tone: string; order: number }> = {
 		made_it: { label: 'Made it', tone: 'bg-ds-green-bg text-ds-green', order: 0 },
-		waiting: { label: 'Waiting on review', tone: 'bg-amber-500/15 text-amber-600 dark:text-amber-300', order: 1 },
-		active: { label: 'Active', tone: 'bg-ds-accent-bg text-ds-accent', order: 2 },
-		forming: { label: 'Forming', tone: 'bg-ds-surface2 text-ds-text', order: 3 },
-		missed: { label: 'Missed', tone: 'bg-ds-red-bg text-ds-red', order: 4 },
-		unformed: { label: 'Broke up', tone: 'bg-ds-surface2 text-ds-text-tertiary', order: 5 },
+		active: { label: 'Active', tone: 'bg-ds-accent-bg text-ds-accent', order: 1 },
+		forming: { label: 'Forming', tone: 'bg-ds-surface2 text-ds-text', order: 2 },
+		missed: { label: 'Missed', tone: 'bg-ds-red-bg text-ds-red', order: 3 },
+		unformed: { label: 'Broke up', tone: 'bg-ds-surface2 text-ds-text-tertiary', order: 4 },
 	};
 
 	const MEMBER_STATUS: Record<Member['status'], string> = {
 		in_progress: 'In progress',
 		awaiting_review: 'Shipped 75h, in review',
-		approved: 'Approved',
+		approved: '75h approved, can buy',
+		has_ticket: 'Has ticket',
 		missed: 'Missed',
 	};
 
@@ -46,12 +46,12 @@
 	let statusFilter = $state('live');
 	let search = $state('');
 
-	// "Sprint (Dec 20)", so nobody has to remember which name is which date
+	// "Hard (Dec 31)", so nobody has to remember which name is which date
 	const tierLabels = $derived(
 		new Map((data?.summary.tiers ?? []).map((t) => [t.tier, `${t.name} (${date(t.deadline)})`])),
 	);
 
-	// Members whose crew made it and who haven't had their hours yet: the
+	// Members whose crew made it and who haven't had their discount yet: the
 	// one list admins have to act on.
 	const toGive = $derived(
 		(data?.crews ?? []).flatMap((crew) =>
@@ -133,7 +133,7 @@
 	async function setGiven(crew: Crew, member: Member, given: boolean) {
 		if (
 			!given &&
-			!confirm(`Take back the mark for ${name(member)}? Do this only if the ${crew.discountHours} hours weren't added.`)
+			!confirm(`Take back the mark for ${name(member)}? Do this only if they didn't get the ${crew.discountHours}h discount.`)
 		) {
 			return;
 		}
@@ -152,13 +152,16 @@
 	}
 
 	async function remove(crew: Crew, member: Member) {
-		const finished = crew.status === 'waiting' || crew.status === 'made_it';
-		const warning = finished
-			? ` The crew's date has passed, so they lose any discount, and the crew's result is worked out again without them.`
-			: crew.members.filter((m) => !m.leftAt).length <= 2
-				? ' That leaves one person, so the crew breaks up.'
-				: '';
-		if (!confirm(`Remove ${name(member)} from ${crew.name}?${warning} No Slack message is sent.`)) return;
+		const warnings: string[] = [];
+		if (crew.status === 'made_it') warnings.push('Their crew made it, so they lose the discount.');
+		if (crew.members.filter((m) => !m.leftAt).length <= 2) {
+			warnings.push("That leaves one person, and a crew needs two, so they can't get the discount either.");
+		} else if (crew.status !== 'made_it') {
+			warnings.push('If everyone left has a ticket in time, the crew makes it and the Fih tells them.');
+		}
+		if (!confirm(`Remove ${name(member)} from ${crew.name}? ${warnings.join(' ')} Nobody gets a message about the removal.`)) {
+			return;
+		}
 		busy = `remove-${member.memberId}`;
 		const { error } = await api.POST('/api/admin/crews/members/{memberId}/remove', {
 			params: { path: { memberId: member.memberId } },
@@ -183,6 +186,17 @@
 	<span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {CREW_STATUS[status].tone}">
 		{CREW_STATUS[status].label}
 	</span>
+{/snippet}
+
+{#snippet ticket(crew: Crew, m: Member)}
+	{#if !m.ticketBoughtAt}
+		<span class="text-ds-text-tertiary">None</span>
+	{:else}
+		<div class="text-ds-text">{dateTime(m.ticketBoughtAt)}</div>
+		{#if m.ticketBoughtAt > crew.deadline}
+			<div class="text-xs text-ds-red">after the date</div>
+		{/if}
+	{/if}
 {/snippet}
 
 {#snippet flags(m: Member)}
@@ -212,9 +226,9 @@
 				Crews
 			</h1>
 			<p class="mt-1 max-w-3xl text-sm text-ds-text-secondary">
-				Groups of 2 or 3 who try to each ship {TARGET_HOURS} hours by a date. When a crew makes it,
-				everyone still in it gets hours off their ticket, once their hours are approved. Nothing pays
-				out on its own: add the hours by hand, then mark them given here.
+				Groups of 2 or 3 who try to all buy the Taiyaki Ticket ({TARGET_HOURS} approved hours) by a date.
+				If every one of them does, each gets the discount. Nothing pays out on its own: give the
+				discounts by hand, then mark them given here.
 			</p>
 		</div>
 		<Button onclick={load} disabled={loading}>
@@ -243,7 +257,7 @@
 						<p class="text-xs font-semibold text-ds-green">{t.discountHours}h off</p>
 					</div>
 					<p class="mt-1 text-sm text-ds-text">
-						Ship by <strong>{date(t.deadline)}</strong>
+						Ticket by <strong>{date(t.deadline)}</strong>
 					</p>
 					<p class="text-xs text-ds-text-tertiary">
 						{new Date(t.signupClosesAt).getTime() > Date.now() ? 'Signup closes' : 'Signup closed'}
@@ -270,8 +284,9 @@
 				<div class="border-b border-ds-border px-4 py-3">
 					<h2 class="text-sm font-semibold text-ds-text">Discounts to give ({toGive.length})</h2>
 					<p class="text-xs text-ds-text-secondary">
-						Their crew made it and their hours are approved. Add the hours to their ticket, then mark it
-						given.
+						Everyone in their crew bought a ticket in time. Give each of them the discount by hand, then
+						mark it given. If you refund a ticket to do it, mark the whole crew given first: a refunded
+						ticket stops counting, and the crew drops off this list.
 					</p>
 				</div>
 				<div class="overflow-x-auto">
@@ -282,7 +297,7 @@
 							>
 								<th class="px-3 py-2 font-semibold">Person</th>
 								<th class="px-3 py-2 font-semibold">Crew</th>
-								<th class="px-3 py-2 text-right font-semibold">Approved</th>
+								<th class="px-3 py-2 font-semibold">Ticket bought</th>
 								<th class="px-3 py-2 text-right font-semibold">Discount</th>
 								<th class="px-3 py-2"></th>
 							</tr>
@@ -303,7 +318,7 @@
 										<div class="text-ds-text">{crew.name}</div>
 										<div class="text-xs text-ds-text-secondary">{crew.tierName}</div>
 									</td>
-									<td class="px-3 py-2 text-right tabular-nums">{hours(member.approvedHours)}h</td>
+									<td class="px-3 py-2 tabular-nums">{@render ticket(crew, member)}</td>
 									<td class="px-3 py-2 text-right font-semibold tabular-nums">{crew.discountHours}h</td>
 									<td class="px-3 py-2 text-right">
 										<Button
@@ -369,7 +384,7 @@
 							{/if}
 						</div>
 						<p class="mt-0.5 text-xs text-ds-text-secondary">
-							#{crew.crewId} · {crew.tierName}, ship by {date(crew.deadline)} ·
+							#{crew.crewId} · {crew.tierName}, ticket by {date(crew.deadline)} ·
 							{crew.discountHours}h off ·
 							{crew.formedAt ? `formed ${date(crew.formedAt)}` : `started ${date(crew.createdAt)}`} · code
 							<code>{crew.inviteCode}</code>
@@ -386,6 +401,7 @@
 							>
 								<th class="px-3 py-2 font-semibold">Member</th>
 								<th class="min-w-48 px-3 py-2 font-semibold">Hours (tracked · shipped · approved)</th>
+								<th class="px-3 py-2 font-semibold">Ticket bought</th>
 								<th class="px-3 py-2 font-semibold">Status</th>
 								<th class="px-3 py-2 font-semibold">Discount</th>
 								<th class="px-3 py-2"></th>
@@ -428,6 +444,7 @@
 											<div class="mt-0.5 text-[11px] text-ds-text-tertiary">some ships still in review</div>
 										{/if}
 									</td>
+									<td class="px-3 py-2 align-top tabular-nums">{@render ticket(crew, m)}</td>
 									<td class="px-3 py-2 align-top text-ds-text-secondary">{MEMBER_STATUS[m.status]}</td>
 									<td class="px-3 py-2 align-top">
 										{#if m.discountGivenAt}

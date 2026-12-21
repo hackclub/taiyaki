@@ -4,19 +4,13 @@ const MEMBER_STATUSES = [
   'in_progress',
   'awaiting_review',
   'approved',
+  'has_ticket',
   'missed',
 ];
-const CREW_STATUSES = [
-  'forming',
-  'unformed',
-  'active',
-  'waiting',
-  'made_it',
-  'missed',
-];
+const CREW_STATUSES = ['forming', 'unformed', 'active', 'made_it', 'missed'];
 
 export class CrewTierResponse {
-  @ApiProperty({ enum: ['sprint', 'steady', 'anchor'] })
+  @ApiProperty({ enum: ['easy', 'medium', 'hard'] })
   key: string;
 
   @ApiProperty()
@@ -25,7 +19,10 @@ export class CrewTierResponse {
   @ApiProperty({ description: 'Hours off the ticket for every member' })
   discountHours: number;
 
-  @ApiProperty({ description: 'ISO time ships must be submitted by' })
+  @ApiProperty({
+    description:
+      'ISO time everyone in the crew must have bought the Taiyaki Ticket by',
+  })
   deadline: string;
 
   @ApiProperty({ description: 'ISO time signup closes for this tier' })
@@ -160,9 +157,12 @@ export class CrewYouResponse {
     type: String,
     nullable: true,
     description:
-      "Why you can't start or join a crew right now (no Hackatime, no Slack, already shipped 75h); null if you can",
+      "Why you can't start or join a crew right now (no Hackatime, no Slack, already have a ticket); null if you can",
   })
   blockedReason: string | null;
+
+  @ApiProperty({ description: 'You already have a Taiyaki Ticket' })
+  hasTicket: boolean;
 }
 
 export class CrewMeResponse {
@@ -177,6 +177,12 @@ export class CrewMeResponse {
 
   @ApiProperty({ description: 'Minutes each member codes for the flame' })
   flameMinutes: number;
+
+  @ApiProperty({
+    description:
+      'The shop item that is the Taiyaki Ticket, for the "buy your ticket" link',
+  })
+  ticketItemId: number;
 
   @ApiProperty({ type: [CrewTierResponse] })
   tiers: CrewTierResponse[];

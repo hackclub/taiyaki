@@ -1,142 +1,203 @@
 import {
+  CREW_TICKET_ITEM_ID,
   CREW_TIERS,
   addDaysYmd,
+  boughtInTime,
   crewStatus,
   flameStreak,
+  isOngoing,
   isSignupOpen,
   litOn,
   memberStatus,
   randomInviteCode,
+  ticketItemId,
   tierByKey,
+  type CrewMemberStatus,
   type FlameMember,
 } from './crew-rules';
 
-const sprint = tierByKey('sprint');
+// Everyone buys by the end of Dec 31 in New York; signup closes Dec 28.
+const hard = tierByKey('hard');
 
 describe('crew tiers', () => {
-  it('has the three dates with their discounts', () => {
-    expect(CREW_TIERS.map((t) => [t.key, t.discountHours])).toEqual([
-      ['sprint', 10],
-      ['steady', 5],
-      ['anchor', 3],
-    ]);
-  });
+  // The dates and discounts are promises to players, so they're spelled out.
+  it.each([
+    ['easy', 'Easy', 2, '2027-01-21T04:59:59.999Z', '2027-01-18T04:59:59.999Z'],
+    [
+      'medium',
+      'Medium',
+      3,
+      '2027-01-11T04:59:59.999Z',
+      '2027-01-08T04:59:59.999Z',
+    ],
+    ['hard', 'Hard', 5, '2027-01-01T04:59:59.999Z', '2026-12-29T04:59:59.999Z'],
+  ])(
+    '%s has its discount, its date and its signup, ending at midnight in New York',
+    (key, name, discountHours, deadline, signupClosesAt) => {
+      const tier = tierByKey(key);
+      expect(tier.name).toBe(name);
+      expect(tier.discountHours).toBe(discountHours);
+      expect(tier.deadline.toISOString()).toBe(deadline);
+      expect(tier.signupClosesAt.toISOString()).toBe(signupClosesAt);
+    },
+  );
 
-  it('ends each date at midnight in New York', () => {
-    expect(sprint.deadline.toISOString()).toBe('2026-12-21T04:59:59.999Z');
-  });
-
-  it('closes signup a week before the date', () => {
-    for (const tier of CREW_TIERS) {
-      const gap = tier.deadline.getTime() - tier.signupClosesAt.getTime();
-      expect(gap).toBe(7 * 86_400_000);
-    }
+  it('lists them easy, medium, hard', () => {
+    expect(CREW_TIERS.map((t) => t.key)).toEqual(['easy', 'medium', 'hard']);
   });
 
   it('is open up to the last millisecond of the closing day', () => {
-    expect(isSignupOpen(sprint, new Date('2026-12-14T04:59:59.999Z'))).toBe(
-      true,
-    );
-    expect(isSignupOpen(sprint, new Date('2026-12-14T05:00:00.000Z'))).toBe(
+    expect(isSignupOpen(hard, new Date('2026-12-29T04:59:59.999Z'))).toBe(true);
+    expect(isSignupOpen(hard, new Date('2026-12-29T05:00:00.000Z'))).toBe(
       false,
     );
   });
 });
 
+describe('ticketItemId', () => {
+  const real = process.env.CREW_TICKET_ITEM_ID;
+  afterEach(() => {
+    if (real === undefined) delete process.env.CREW_TICKET_ITEM_ID;
+    else process.env.CREW_TICKET_ITEM_ID = real;
+  });
+
+  it('is the production ticket unless the environment says otherwise', () => {
+    delete process.env.CREW_TICKET_ITEM_ID;
+    expect(ticketItemId()).toBe(CREW_TICKET_ITEM_ID);
+    process.env.CREW_TICKET_ITEM_ID = '7';
+    expect(ticketItemId()).toBe(7);
+  });
+
+  it('ignores a blank or broken override', () => {
+    for (const bad of ['', 'ticket', '-1', '1.5']) {
+      process.env.CREW_TICKET_ITEM_ID = bad;
+      expect(ticketItemId()).toBe(CREW_TICKET_ITEM_ID);
+    }
+  });
+});
+
+describe('boughtInTime', () => {
+  it('counts a ticket up to the last millisecond of the date', () => {
+    expect(boughtInTime(hard, new Date('2026-12-22T12:00:00Z'))).toBe(true);
+    expect(boughtInTime(hard, hard.deadline)).toBe(true);
+  });
+
+  it("doesn't count one bought a second late", () => {
+    const late = new Date(hard.deadline.getTime() + 1000);
+    expect(boughtInTime(hard, late)).toBe(false);
+  });
+
+  it("doesn't count no ticket", () => {
+    expect(boughtInTime(hard, null)).toBe(false);
+  });
+});
+
 describe('memberStatus', () => {
-  it('is approved once approved hours reach 75', () => {
-    expect(
-      memberStatus({ shipped: 80, approved: 75, pending: false }, false),
-    ).toBe('approved');
+  const status = (
+    ticketInTime: boolean,
+    pastDeadline: boolean,
+    shipped: number,
+    approved: number,
+    pending: boolean,
+  ) =>
+    memberStatus({
+      ticketInTime,
+      pastDeadline,
+      hours: { shipped, approved, pending },
+    });
+
+  it('has a ticket whatever the hours or date say', () => {
+    expect(status(true, false, 80, 75, false)).toBe('has_ticket');
+    expect(status(true, true, 0, 0, false)).toBe('has_ticket');
+  });
+
+  it('is approved once 75 hours are, before they buy', () => {
+    expect(status(false, false, 80, 75, true)).toBe('approved');
   });
 
   it('waits on review when enough is shipped but not yet approved', () => {
-    expect(
-      memberStatus({ shipped: 76, approved: 40, pending: true }, true),
-    ).toBe('awaiting_review');
+    expect(status(false, false, 76, 40, true)).toBe('awaiting_review');
   });
 
-  it('is missed when review cut the hours below 75 after the date', () => {
-    expect(
-      memberStatus({ shipped: 76, approved: 60, pending: false }, true),
-    ).toBe('missed');
+  it('is in progress until enough is shipped', () => {
+    expect(status(false, false, 20, 0, true)).toBe('in_progress');
+    expect(status(false, false, 74.9, 74.9, false)).toBe('in_progress');
   });
 
-  it('is in progress before the date', () => {
-    expect(
-      memberStatus({ shipped: 20, approved: 0, pending: true }, false),
-    ).toBe('in_progress');
+  it('is missed after the date without a ticket, even with 75 approved', () => {
+    expect(status(false, true, 20, 0, true)).toBe('missed');
+    expect(status(false, true, 76, 40, true)).toBe('missed');
+    expect(status(false, true, 80, 80, false)).toBe('missed');
   });
 });
 
 describe('crewStatus', () => {
-  const before = new Date('2026-12-10T12:00:00Z');
-  const afterClose = new Date('2026-12-15T12:00:00Z');
-  const afterDate = new Date('2026-12-22T12:00:00Z');
+  const signupOpen = new Date('2026-12-22T12:00:00Z');
+  const signupClosed = new Date('2026-12-30T12:00:00Z');
+  const afterDate = new Date('2027-01-02T12:00:00Z');
 
-  it('is forming until it has two members', () => {
-    expect(
-      crewStatus({
-        tier: sprint,
-        formed: false,
-        now: before,
-        memberStatuses: [],
-      }),
-    ).toBe('forming');
-    expect(
-      crewStatus({
-        tier: sprint,
-        formed: false,
-        now: afterClose,
-        memberStatuses: [],
-      }),
-    ).toBe('unformed');
+  const status = (
+    now: Date,
+    memberStatuses: CrewMemberStatus[],
+    formed = true,
+  ) => crewStatus({ tier: hard, formed, now, memberStatuses });
+
+  it('is forming until it has two members, and unformed if it never does', () => {
+    expect(status(signupOpen, ['in_progress'], false)).toBe('forming');
+    expect(status(signupOpen, ['has_ticket'], false)).toBe('forming');
+    expect(status(signupClosed, ['in_progress'], false)).toBe('unformed');
+    expect(status(afterDate, ['has_ticket'], false)).toBe('unformed');
   });
 
-  it('is active until the date', () => {
-    expect(
-      crewStatus({
-        tier: sprint,
-        formed: true,
-        now: before,
-        memberStatuses: ['in_progress', 'approved'],
-      }),
-    ).toBe('active');
+  it('is active until the date while anyone needs a ticket', () => {
+    expect(status(signupOpen, ['has_ticket', 'in_progress'])).toBe('active');
+    expect(status(signupClosed, ['has_ticket', 'approved'])).toBe('active');
+    expect(status(signupClosed, ['has_ticket', 'awaiting_review'])).toBe(
+      'active',
+    );
   });
 
-  it('made it only when everyone is approved', () => {
-    expect(
-      crewStatus({
-        tier: sprint,
-        formed: true,
-        now: afterDate,
-        memberStatuses: ['approved', 'approved'],
-      }),
-    ).toBe('made_it');
-    expect(
-      crewStatus({
-        tier: sprint,
-        formed: true,
-        now: afterDate,
-        memberStatuses: ['approved', 'awaiting_review'],
-      }),
-    ).toBe('waiting');
-    expect(
-      crewStatus({
-        tier: sprint,
-        formed: true,
-        now: afterDate,
-        memberStatuses: ['approved', 'missed', 'awaiting_review'],
-      }),
-    ).toBe('missed');
+  it('made it as soon as everyone has a ticket, before the date too', () => {
+    expect(status(signupOpen, ['has_ticket', 'has_ticket'])).toBe('made_it');
+    expect(status(signupClosed, ['has_ticket', 'has_ticket'])).toBe('made_it');
+    expect(status(afterDate, ['has_ticket', 'has_ticket', 'has_ticket'])).toBe(
+      'made_it',
+    );
+  });
+
+  it('is missed after the date if one person had no ticket', () => {
+    expect(status(afterDate, ['has_ticket', 'has_ticket', 'missed'])).toBe(
+      'missed',
+    );
+  });
+
+  it("doesn't make it with one person left, even with a ticket", () => {
+    expect(status(signupClosed, ['has_ticket'])).toBe('active');
+    expect(status(afterDate, ['has_ticket'])).toBe('missed');
+    expect(status(afterDate, [])).toBe('missed');
+  });
+});
+
+describe('isOngoing', () => {
+  it('runs to the date once formed', () => {
+    expect(isOngoing(hard, true, hard.deadline)).toBe(true);
+    expect(isOngoing(hard, true, new Date('2027-01-01T05:00:00Z'))).toBe(false);
+  });
+
+  it('ends when signup closes if it never formed', () => {
+    expect(isOngoing(hard, false, hard.signupClosesAt)).toBe(true);
+    expect(isOngoing(hard, false, new Date('2026-12-29T05:00:00Z'))).toBe(
+      false,
+    );
   });
 });
 
 describe('the crew flame', () => {
-  const member = (joinedYmd: string, days: string[]): FlameMember => ({
-    joinedYmd,
-    days: new Set(days),
-  });
+  const member = (
+    joinedYmd: string,
+    days: string[],
+    ticketYmd: string | null = null,
+  ): FlameMember => ({ joinedYmd, days: new Set(days), ticketYmd });
 
   it('needs everyone in the crew that day', () => {
     const crew = [
@@ -153,6 +214,23 @@ describe('the crew flame', () => {
       member('2026-12-03', ['2026-12-03']),
     ];
     expect(litOn(crew, '2026-12-02')).toBe(true);
+  });
+
+  it("doesn't need someone from the day they bought their ticket", () => {
+    const crew = [
+      member('2026-12-01', ['2026-12-01'], '2026-12-03'),
+      member('2026-12-01', ['2026-12-01', '2026-12-02', '2026-12-03']),
+    ];
+    expect(litOn(crew, '2026-12-02')).toBe(false);
+    expect(litOn(crew, '2026-12-03')).toBe(true);
+  });
+
+  it('is out once everyone has a ticket', () => {
+    const crew = [
+      member('2026-12-01', ['2026-12-03'], '2026-12-02'),
+      member('2026-12-01', ['2026-12-03'], '2026-12-02'),
+    ];
+    expect(litOn(crew, '2026-12-03')).toBe(false);
   });
 
   it('counts back from today, or from yesterday while today is unlit', () => {

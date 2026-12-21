@@ -1,12 +1,11 @@
 import { randomInt } from 'crypto';
 
 /**
- * Crew rules, kept in code like the ship goal (ship-goal.service.ts): change
- * a date or discount here and redeploy. See docs/crew.md for why they are
- * what they are.
+ * Crew rules, kept in code: change a date or discount here and redeploy. See
+ * docs/crew.md for why they are what they are.
  */
 
-/** Shipped hours each member needs by the tier's date. */
+/** What the Taiyaki Ticket costs, in approved hours: the bar members work toward. */
 export const CREW_TARGET_HOURS = 75;
 export const CREW_MIN_SIZE = 2;
 export const CREW_MAX_SIZE = 3;
@@ -18,14 +17,29 @@ export const CREW_IDLE_DAYS = 7;
 export const CREW_NUDGE_AFTER_DAYS = 3;
 export const CREW_NAME_MAX_LENGTH = 40;
 
-export type CrewTierKey = 'sprint' | 'steady' | 'anchor';
+/** The Taiyaki Ticket's shop item in production. */
+export const CREW_TICKET_ITEM_ID = 190;
+
+/**
+ * The shop item crews have to buy. CREW_TICKET_ITEM_ID in the environment
+ * overrides it, for a database where the ticket has another ID. Read on each
+ * call, since main.ts loads .env after this file.
+ */
+export function ticketItemId(): number {
+  const fromEnv = Number(process.env.CREW_TICKET_ITEM_ID);
+  return Number.isInteger(fromEnv) && fromEnv > 0
+    ? fromEnv
+    : CREW_TICKET_ITEM_ID;
+}
+
+export type CrewTierKey = 'easy' | 'medium' | 'hard';
 
 export interface CrewTier {
   key: CrewTierKey;
   name: string;
-  /** Hours off the 75h ticket for every member, once everyone's hours are approved. */
+  /** Hours off the ticket for every member, if they all buy it in time. */
   discountHours: number;
-  /** Ships must be submitted by this moment (their hours can be approved later). */
+  /** Everyone must have bought the Taiyaki Ticket by this moment. */
   deadline: Date;
   /** No new crews or joins for the tier after this. */
   signupClosesAt: Date;
@@ -39,27 +53,28 @@ function endOfDayInNewYork(ymd: string): Date {
   return new Date(`${ymd}T23:59:59.999-05:00`);
 }
 
+/** Easiest first: more time, less off. Signup closes 3 days before each date. */
 export const CREW_TIERS: readonly CrewTier[] = [
   {
-    key: 'sprint',
-    name: 'Sprint',
-    discountHours: 10,
-    deadline: endOfDayInNewYork('2026-12-20'),
-    signupClosesAt: endOfDayInNewYork('2026-12-13'),
+    key: 'easy',
+    name: 'Easy',
+    discountHours: 2,
+    deadline: endOfDayInNewYork('2027-01-20'),
+    signupClosesAt: endOfDayInNewYork('2027-01-17'),
   },
   {
-    key: 'steady',
-    name: 'Steady',
-    discountHours: 5,
-    deadline: endOfDayInNewYork('2026-12-30'),
-    signupClosesAt: endOfDayInNewYork('2026-12-23'),
-  },
-  {
-    key: 'anchor',
-    name: 'Anchor',
+    key: 'medium',
+    name: 'Medium',
     discountHours: 3,
     deadline: endOfDayInNewYork('2027-01-10'),
-    signupClosesAt: endOfDayInNewYork('2027-01-03'),
+    signupClosesAt: endOfDayInNewYork('2027-01-07'),
+  },
+  {
+    key: 'hard',
+    name: 'Hard',
+    discountHours: 5,
+    deadline: endOfDayInNewYork('2026-12-31'),
+    signupClosesAt: endOfDayInNewYork('2026-12-28'),
   },
 ];
 
@@ -75,65 +90,77 @@ export function isPastDeadline(tier: CrewTier, now: Date): boolean {
   return now.getTime() > tier.deadline.getTime();
 }
 
+/** Whether a ticket bought at `boughtAt` (null: no ticket) counts for the tier. */
+export function boughtInTime(tier: CrewTier, boughtAt: Date | null): boolean {
+  return !!boughtAt && boughtAt.getTime() <= tier.deadline.getTime();
+}
+
 /**
  * Where one member stands:
- * - approved: approved hours (on ships made by the date) reach the target
- * - awaiting_review: shipped enough by the date, but some of it is still in review
- * - in_progress: not there yet, and the date hasn't passed
- * - missed: the date passed without enough shipped (or review cut it short)
+ * - has_ticket: bought the Taiyaki Ticket by the date
+ * - missed: the date passed and they hadn't, whatever their hours
+ * - approved: 75 hours approved, so they can buy it
+ * - awaiting_review: shipped enough, but some of it is still in review
+ * - in_progress: not there yet
  */
 export type CrewMemberStatus =
-  | 'in_progress'
-  | 'awaiting_review'
-  | 'approved'
-  | 'missed';
+  'in_progress' | 'awaiting_review' | 'approved' | 'has_ticket' | 'missed';
 
-export function memberStatus(
-  hours: { shipped: number; approved: number; pending: boolean },
-  pastDeadline: boolean,
-): CrewMemberStatus {
+export function memberStatus(args: {
+  /** Has a ticket bought by the date (boughtInTime). */
+  ticketInTime: boolean;
+  hours: { shipped: number; approved: number; pending: boolean };
+  pastDeadline: boolean;
+}): CrewMemberStatus {
+  const { ticketInTime, hours, pastDeadline } = args;
+  if (ticketInTime) return 'has_ticket';
+  if (pastDeadline) return 'missed';
   if (hours.approved >= CREW_TARGET_HOURS) return 'approved';
   if (hours.shipped >= CREW_TARGET_HOURS && hours.pending) {
     return 'awaiting_review';
   }
-  return pastDeadline ? 'missed' : 'in_progress';
+  return 'in_progress';
 }
 
 /**
  * Where a crew stands:
  * - forming: fewer than 2 members, signup still open
  * - unformed: signup closed before it reached 2; it doesn't count
- * - active: formed, the date hasn't passed
- * - waiting: the date passed, everyone shipped enough, some hours are in review
- * - made_it: everyone's hours are approved, so everyone is owed the discount
- * - missed: someone didn't make it, so nobody gets the discount
+ * - active: formed, the date hasn't passed, someone still needs their ticket
+ * - made_it: everyone has a ticket, so everyone is owed the discount. Happens
+ *   as soon as the last one buys theirs, often before the date
+ * - missed: the date passed and someone had no ticket, so nobody gets it
  */
 export type CrewStatus =
-  | 'forming'
-  | 'unformed'
-  | 'active'
-  | 'waiting'
-  | 'made_it'
-  | 'missed';
+  'forming' | 'unformed' | 'active' | 'made_it' | 'missed';
 
 export function crewStatus(args: {
   tier: CrewTier;
   formed: boolean;
   now: Date;
+  /** The people in it now, not those who left. */
   memberStatuses: CrewMemberStatus[];
 }): CrewStatus {
   const { tier, formed, now, memberStatuses } = args;
   if (!formed) return isSignupOpen(tier, now) ? 'forming' : 'unformed';
-  if (!isPastDeadline(tier, now)) return 'active';
-  if (memberStatuses.length === 0) return 'missed';
-  if (memberStatuses.every((s) => s === 'approved')) return 'made_it';
-  if (memberStatuses.some((s) => s === 'missed')) return 'missed';
-  return 'waiting';
+  // The size check is for a crew that shrank to one after signup closed: it
+  // stays formed, but one person isn't a crew.
+  if (
+    memberStatuses.length >= CREW_MIN_SIZE &&
+    memberStatuses.every((s) => s === 'has_ticket')
+  ) {
+    return 'made_it';
+  }
+  return isPastDeadline(tier, now) ? 'missed' : 'active';
 }
 
-/** Still running: you can't join another crew while you're in one of these. */
-export function isOngoing(status: CrewStatus): boolean {
-  return status === 'forming' || status === 'active';
+/**
+ * Whether being in this crew still takes up your one place. That runs to the
+ * date even if the crew has already made it: it's still the crew you're in,
+ * and with a ticket you couldn't join another anyway.
+ */
+export function isOngoing(tier: CrewTier, formed: boolean, now: Date): boolean {
+  return formed ? !isPastDeadline(tier, now) : isSignupOpen(tier, now);
 }
 
 // --- the crew flame -------------------------------------------------------
@@ -143,15 +170,20 @@ export interface FlameMember {
   joinedYmd: string;
   /** Local dates they coded 30 minutes or more. */
   days: Set<string>;
+  /** The local date they bought their ticket; null while they haven't. */
+  ticketYmd: string | null;
 }
 
 /**
- * Whether the flame was lit on a day: everyone in the crew that day coded 30
- * minutes or more, each by their own local date. Someone who joined later
- * isn't needed for the days before.
+ * Whether the flame was lit on a day: everyone in the crew still working
+ * toward their ticket that day coded 30 minutes or more, each by their own
+ * local date. Someone who joined later isn't needed for the days before, and
+ * someone with a ticket isn't needed from the day they bought it.
  */
 export function litOn(members: FlameMember[], ymd: string): boolean {
-  const needed = members.filter((m) => m.joinedYmd <= ymd);
+  const needed = members.filter(
+    (m) => m.joinedYmd <= ymd && (!m.ticketYmd || ymd < m.ticketYmd),
+  );
   return needed.length > 0 && needed.every((m) => m.days.has(ymd));
 }
 

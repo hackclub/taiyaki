@@ -1,30 +1,45 @@
 # Crews
 
-A crew is 2 or 3 people who each try to ship 75 hours by a date. If everyone makes it, everyone gets hours off their ticket. Crews give people a reason to code every day: teammates can see each other's hours, and a shared crew flame stays lit only on days when the whole crew codes.
+A crew is 2 or 3 people who promise to all buy their Taiyaki Ticket by a date. If every one of them does, each of them gets a discount. Crews give people a reason to code every day: teammates can see each other's hours, and a shared crew flame stays lit only on days when the whole crew codes.
 
 Code: `backend/src/crew/` (rules in `crew-rules.ts`), the dashboard's crew tile and window in `frontend/src/lib/components/crew/`, and the admin page at `/admin/crews`.
 
 ## The rules
 
-The rules live in code (`crew-rules.ts`), like the ship goal. To change a date or a discount, edit it there and redeploy.
-
-| Rule | Value |
-|---|---|
-| Target | 75 shipped hours per member, the same 75 that qualifies for the event |
-| Crew size | 2 to 3. A crew with 1 person is still forming and doesn't count |
-| Joining | A linked Hackatime account and a linked Slack account. Nobody who has already shipped 75 hours. One running crew at a time |
-| Leaving | Anytime, no penalty. Crewmates can remove someone who hasn't coded 30 minutes on any of the last 7 days |
-| Crew flame | Lit on each day that every member codes 30 minutes or more, each by their own local date |
+The rules live in code (`crew-rules.ts`). To change a date or a discount, edit it there and redeploy.
 
 There are three tiers. All dates end at 23:59 New York time (EST, since every date is in December or January).
 
-| Tier | Ship by | Signup closes | Discount for each member |
+| Tier | Everyone has their ticket by | Signup closes | Discount for each member |
 |---|---|---|---|
-| Sprint | Dec 20, 2026 | Dec 13 | 10 hours |
-| Steady | Dec 30, 2026 | Dec 23 | 5 hours |
-| Anchor | Jan 10, 2027 | Jan 3 | 3 hours |
+| Easy | Jan 20, 2027 | Jan 17 | 2 hours |
+| Medium | Jan 10, 2027 | Jan 7 | 3 hours |
+| Hard | Dec 31, 2026 | Dec 28 | 5 hours |
 
-Signup closes a week before each date. After that, nobody can start or join a crew on that tier. A crew that hasn't reached 2 people by then never counts (`unformed`). Its lone member gets a DM saying so.
+| Rule | Value |
+|---|---|
+| Goal | Every member buys the Taiyaki Ticket from the shop by the date. It's everyone or no one: one person without a ticket means no discount for anybody |
+| Crew size | 2 to 3. A crew with 1 person never makes it, even if that person has a ticket |
+| Joining | A linked Hackatime account, a linked Slack account, and no ticket yet. One running crew at a time |
+| Leaving | Anytime until the crew makes it, with no penalty. After that the crew can't change |
+| Removing someone | Crewmates can remove someone who hasn't coded 30 minutes on any of the last 7 days, unless they have their ticket |
+| Crew flame | Lit on each day that everyone still working toward their ticket codes 30 minutes or more, each by their own local date |
+
+Signup closes 3 days before each date. After that, nobody can start or join a crew on that tier. A crew that hasn't reached 2 people by then never counts (`unformed`). Its lone member gets a DM saying so.
+
+### Why the date is about buying the ticket
+
+Buying the ticket is what qualifies someone for Taiyaki, so that's what a crew promises. It's also one clear moment, a shop purchase with a time on it. The first version counted 75 shipped hours instead, which left crews waiting on review after their date without knowing how it had ended.
+
+The ticket costs 75 approved hours, so hours are still shown as progress toward it. Hours can't be spent until they're reviewed and approved, so anyone who ships on the last day is likely to miss it. The Fih tells people to ship a few days early.
+
+### What counts as a ticket (`crew-tickets.ts`)
+
+A ticket is a shop purchase (`Transaction`, kind `ShopItem`) of the ticket item that hasn't been refunded, made at or before the end of the tier's date. The ticket item is 190 in production (`CREW_TICKET_ITEM_ID` in `crew-rules.ts`). Set the `CREW_TICKET_ITEM_ID` environment variable if a database has it under another ID.
+
+A refunded ticket stops counting. If someone buys again after a refund, the new purchase's time is what counts.
+
+Crews only ever read transactions. Nothing in `backend/src/crew/` changes a price, a balance or a transaction.
 
 ## Making a crew
 
@@ -35,7 +50,7 @@ There are two ways:
 
 There used to be a find-me-a-crew queue that matched strangers. It was taken out, and can come back from git history if people can't find partners.
 
-The start and join buttons sit right next to a line saying your crew sees your name, avatar and hours, so pressing one is the agreement. Every one of those requests sends `agreeToShare: true`, and the backend refuses any that doesn't.
+The start and join buttons sit right next to a line saying what your crew will see about you, so pressing one is the agreement. Every one of those requests sends `agreeToShare: true`, and the backend refuses any that doesn't.
 
 ## Where a crew stands
 
@@ -43,30 +58,45 @@ The start and join buttons sit right next to a line saying your crew sees your n
 |---|---|
 | `forming` | Fewer than 2 people, and signup is open |
 | `unformed` | Signup closed before it reached 2. It doesn't count |
-| `active` | 2 or 3 people, and the date hasn't passed |
-| `waiting` | The date passed, and everyone shipped 75 hours, but some of those hours are still in review |
-| `made_it` | Everyone's 75 hours are approved, so everyone still in the crew is owed the discount |
-| `missed` | Someone didn't ship 75 hours by the date, so nobody gets the discount |
+| `active` | The date hasn't passed, and someone still needs their ticket (or only one person is left) |
+| `made_it` | At least 2 people, and all of them bought a ticket by the date. Everyone in the crew is owed the discount |
+| `missed` | The date passed and someone had no ticket, or only one person was left, so nobody gets the discount |
 
-A crew that drops back to 1 person before signup closes goes back to `forming`. After signup closes, the people left keep their tier and carry on.
+| Member status | Meaning |
+|---|---|
+| `in_progress` | Hasn't shipped 75 hours yet |
+| `awaiting_review` | Shipped 75 hours, and some of them are still in review |
+| `approved` | 75 hours approved, so they can buy the ticket. Someone who has spent hours on other things in the shop may still need more |
+| `has_ticket` | Bought the ticket by the date |
+| `missed` | The date passed and they hadn't bought it, however many hours they have |
 
-Each member is `in_progress`, `awaiting_review` (shipped 75 by the date, still in review), `approved` or `missed`.
+A crew makes it as soon as its last member buys their ticket, which can be weeks before the date. From then on it's settled: nobody can join, leave or be removed by a crewmate, so nobody can cost anyone else the discount. They stay in it until the date, and then it moves to their past crews.
+
+A third person can still join while signup is open and someone in the crew needs a ticket, even if another member already has one. The discount then depends on all three.
+
+A crew that drops back to 1 person before signup closes goes back to `forming`. If that happens after signup closes, the crew can't make it any more. The Fih says so, and the person left can leave and join a crew with a later date.
+
+Someone without a ticket can leave right up to the date, and the result is worked out from whoever is still in. So if the only person without a ticket leaves a crew of 3, the other two have made it.
 
 ### How hours count (`crew-hours.ts`)
 
+Hours show how close each person is to affording the ticket. They never decide whether a crew made it.
+
 - **Tracked:** Hackatime hours on the member's linked projects, right now.
-- **Shipped:** hours on ships made by the date. For each project, this is its latest ship made by the date that wasn't rejected. An approved ship counts its approved hours. A ship still in review counts the Hackatime hours it was shipped with.
+- **Shipped:** for each project, its latest ship that wasn't rejected. An approved ship counts its approved hours. A ship still in review counts the Hackatime hours it was shipped with.
 - **Approved:** approved hours on those same ships.
 
-A ship submitted after the date doesn't count, even if it's approved later, because its hours include time coded after the date. A ship submitted by the date counts once it's approved, however long review takes. So a crew can show `waiting`, with every member marked as done, until review catches up. The discount is owed only when the crew reaches `made_it`.
+Once the date has passed, only ships made by then count, so a finished crew's numbers don't keep growing.
 
-A ship silently rejected for fraud still looks like it's in review to the player and their crewmates, as it does everywhere else. Only the admin page shows it, flagged as a **silent reject**. Since that ship never leaves review, the crew stays `waiting`. An admin decides what happens: removing that member from the admin page works out the crew's result again without them.
+A ship silently rejected for fraud still looks like it's in review to the player and their crewmates, as it does everywhere else. Only the admin page shows it, flagged as a **silent reject**. Its hours are never approved, so that member may not be able to buy a ticket, and the crew would miss its date. An admin decides what happens: removing that member from the admin page works out the crew's result again without them, even after the date.
 
 ## The crew flame
 
 The flame needs per-day coding time. `UserDailyActivity` used to save only days with an hour or more (the streak bar). It now saves every day with 30 minutes or more. Only days with an hour or more are `qualified`, and streaks only read those, so streaks work exactly as before. Days before this change only have rows for an hour or more, so a 30-to-60-minute day from back then doesn't count toward the flame.
 
 The streak is the number of days in a row the flame was lit, ending today. While today isn't lit yet, the streak ends yesterday instead, so there's still time to keep it going. It never counts back past the day the crew formed. Someone who joined later isn't needed for the days before they joined.
+
+Someone who has their ticket isn't needed from the day they bought it. They've done their part, and it wouldn't be fair for the flame to go out because they stopped. The Fih doesn't nudge them either. Once everyone has a ticket, nobody is left to keep the flame going, so it goes out.
 
 ## The Fih (Slack)
 
@@ -76,31 +106,33 @@ The Fih is a real Slack user (made with taiyaki@hackclub.com), not a bot. It run
 
 | When | What the Fih says | Where |
 |---|---|---|
-| A crew forms (2nd member joins) | Welcome: the tier, the date, the discount, the flame | Group DM |
+| A crew forms (2nd member joins) | Welcome: the tier, the date to have tickets by, the discount, the flame, and to ship a few days early | Group DM |
 | A 3rd member joins | Welcome to the new group | The new group DM |
 | Someone leaves or is removed | Who left, and whether there's room to invite | Group DM, to whoever's left |
-| Someone is removed by crewmates | That they were removed, and that they can still qualify alone | Their own DM |
-| Mondays 10:00 New York | Check-in: days left, the flame, each member's tracked and shipped hours, days coded this week, and whether they're on pace | Group DM |
-| Daily 14:00 New York | A nudge for anyone with no 30-minute day in the last 3 days, at most once every 3 days | Their own DM, never the group |
-| Hourly, after a tier's date | The result: `made_it`, `waiting` or `missed` | Group DM |
-| Hourly, once a `waiting` crew is approved | "Made it", and an organizer will add the hours | Group DM |
+| Someone is removed by crewmates | That they were removed, and that they can still get their ticket alone | Their own DM |
+| Mondays 10:00 New York | Check-in: days left, the flame, and a line for each member. That's their ticket if they have it, a reminder to buy it if their hours are approved, or else their hours and pace. Skipped for a crew that made it or has one person left | Group DM |
+| Daily 14:00 New York | A nudge for anyone without a ticket who has no 30-minute day in the last 3 days, at most once every 3 days | Their own DM, never the group |
+| Hourly, as soon as everyone has a ticket | "Made it", and that an organizer gives the discount by hand | Group DM |
+| Hourly, after a tier's date | That the crew missed it, and why | Group DM |
 | After signup closes on a crew that never formed | That it won't count, and what to do instead | The lone member's DM |
 
-Each post is claimed with a timestamp on the row before it goes out (`lastCheckinAt`, `resultPostedAt`, `madeItPostedAt` on `Crew`, `lastNudgedAt` on `CrewMember`), so restarts and extra replicas never post twice.
+Each post is claimed with a timestamp on the row before it goes out (`lastCheckinAt`, `resultPostedAt`, `madeItPostedAt` on `Crew`, `lastNudgedAt` on `CrewMember`), so restarts and extra replicas never post twice. `madeItPostedAt` is the "made it" post. `resultPostedAt` is the miss, or the DM to a crew that never formed. A crew that was told it made it is never told that it missed. A crew that missed can still be told it made it, if an admin takes out the person who had no ticket.
 
 ## The discount (by hand)
 
-Nothing pays out on its own, and the shop isn't changed. When a crew reaches `made_it`, everyone still in it shows under **Discounts to give** on `/admin/crews`. An admin adds the hours to the person's balance (an admin adjustment, the usual way), then clicks **Mark given**. That saves `discountGivenAt` and `discountGivenById`, like marking a shop order fulfilled. **Undo** clears the mark. Members who left before the crew made it aren't owed anything.
+An organizer gives every discount by hand. No code changes the ticket's price, adds hours or refunds anything, and players are only told that "an organizer gives each of you the discount by hand", not how or when.
+
+When a crew reaches `made_it`, everyone in it shows under **Discounts to give** on `/admin/crews`. An organizer gives them the discount, then clicks **Mark given**. That saves `discountGivenAt` and `discountGivenById`, like marking a shop order fulfilled. It's only a record. **Undo** clears the mark. Members who left before the crew made it aren't owed anything.
+
+Refunding a ticket makes it stop counting, so the whole crew stops being `made_it` and drops off the list. If you give discounts by refunding tickets, mark everyone in the crew given first. Adding the hours to their balance (an admin adjustment) doesn't have this problem.
 
 ## The dashboard
 
-- **The crew tile** (`CrewTile.svelte`) sits in the top-right corner under the song CD (the two share a column, `.corner` in `app/+page.svelte`). A speech bubble beside it says "start a crew!", "invite a crewmate!", the flame and its streak, "in review…" or "you made it!".
-- **The spotlight.** The first time someone could start a crew (no crew, no past crews, a tier open, under 75 hours shipped), everything else dims and the tile sits big in the middle of the screen with a "new: crews!" callout under it. Opening the tile, clicking the dimmed area, "not now" or Escape dismisses it for good (`localStorage` `crew.spotlightSeen`). Dismissing it glides the tile back to its corner where the browser supports view transitions.
-- **The crew window** (`CrewWindow.svelte`, `?window=crew`) holds everything else, in its own colours (vermilion, like a torii gate, with white, and dark brown on the cream) and Judson for all but the big headlines. Your crew is a boarding pass to Osaka: a white pass with the crew's picture, its name and printed fields (to, qualify by, discount, crew size), and a vermilion stub with the days left (or days left to fill a seat while it's forming, or how it ended). Before you're in a crew the window opens on a blank pass, "come to Japan with your crew", the three deadlines as cards to pick from ("10-hour discount, qualify by Dec 20"), and one "start a crew" button. An invite code goes in behind "have an invite code?", and an invite link opens a pass saying "join …" with the discount on the stub. Once you're in a crew, under the pass sit the flame (its streak, the last 7 days, and who it's still waiting on today) and an "on board" list with a row per seat: each member's shipped hours as a number (not a bar) with their approved and tracked hours, whether they coded today, and a label only when they're in review, made it or missed. Open places are empty seats, the first with the copy-invite-link button. Renaming, removing an idle crewmate, leaving, and past crews are there too.
+The crew tile on the dashboard opens the crew window (`/app?window=crew`), where people pick a tier, start or join a crew, and follow it. The first time someone could start a crew, a spotlight points the tile out. See `frontend/FRONTEND.md` for how they're built.
 
 ## Privacy
 
-Crewmates see each other's display name, avatar, hours, status, whether they coded today and how many days they coded this week. They never see emails, Slack IDs, fraud or sus flags, or silent rejects. The admin page (admins only) shows emails, Slack IDs, flags and silent rejects so admins can act on them. See `docs/data-scoping.md`.
+Crewmates see each other's display name, avatar, hours, status (including whether they have their ticket), whether they coded today and how many days they coded this week. They never see when someone bought a ticket, their balance or other purchases, emails, Slack IDs, fraud or sus flags, or silent rejects. The admin page (admins only) shows emails, Slack IDs, flags, silent rejects and when each ticket was bought, so admins can act on them. See `docs/data-scoping.md`.
 
 ## API
 
@@ -108,22 +140,22 @@ Player endpoints (signed in):
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/crew/me` | Tiers, your hours, why you can't join (if you can't), your running crew and past crews |
+| GET | `/api/crew/me` | Tiers, the ticket's shop item, your hours, whether you have a ticket, why you can't join (if you can't), your running crew and past crews |
 | GET | `/api/crew/invite/:code` | Preview of the crew a link invites you to |
 | POST | `/api/crew` | Start a crew `{ tier, name?, agreeToShare }` |
 | POST | `/api/crew/join` | Join by code `{ code, agreeToShare }` |
-| POST | `/api/crew/leave` | Leave your crew |
+| POST | `/api/crew/leave` | Leave your crew. Refused once it has made it |
 | PATCH | `/api/crew/name` | Rename your crew `{ name }` |
-| POST | `/api/crew/members/:memberId/remove` | Remove a crewmate who hasn't coded 30 minutes on any of the last 7 days |
+| POST | `/api/crew/members/:memberId/remove` | Remove a crewmate who has no ticket and hasn't coded 30 minutes on any of the last 7 days |
 
 Admin endpoints (admins only):
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/admin/crews` | Every crew with every member (including people who left), and totals per tier |
+| GET | `/api/admin/crews` | Every crew with every member (including people who left) and when they bought their ticket, and totals per tier |
 | POST | `/api/admin/crews/members/:memberId/discount` | Mark a member's discount given |
 | DELETE | `/api/admin/crews/members/:memberId/discount` | Undo that |
-| POST | `/api/admin/crews/members/:memberId/remove` | Remove someone from a crew. No Slack messages |
+| POST | `/api/admin/crews/members/:memberId/remove` | Remove someone from a crew. Nobody is told about the removal |
 
 ## Data
 
@@ -132,5 +164,6 @@ Admin endpoints (admins only):
 
 ## Setting it up
 
-1. Create the migration with the Prisma CLI: `pnpm --filter backend exec prisma migrate dev --create-only --name add_crews`. Check it, then apply it.
+1. Apply the migration (`add_crews`) with the Prisma CLI.
 2. Set `SLACK_CREW_USER_TOKEN` to the Fih's user token (see above).
+3. Set `CREW_TICKET_ITEM_ID` if the ticket isn't shop item 190 in this database. Production doesn't need it.

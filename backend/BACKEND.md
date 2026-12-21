@@ -39,7 +39,7 @@ backend/src/
 ├── airtable/                    # Airtable record sync
 ├── github/                      # GitHub repo info & README fetching
 ├── uploads/                     # Image + video upload to CDN
-├── crew/                        # Crews: 2–3 people shipping 75h by a date together
+├── crew/                        # Crews: 2–3 people buying their tickets by a date together
 └── health/                      # Health check endpoint
 ```
 
@@ -637,23 +637,23 @@ Live huddle status and huddle time tracking for one channel (`SLACK_HUDDLE_CHANN
 
 ### Crew (`/api/crew`, `/api/admin/crews`)
 
-Crews of 2 or 3 people who each try to ship 75 hours by a tier's date (Sprint Dec 20, Steady Dec 30, Anchor Jan 10). If everyone makes it, each member is owed 10, 5 or 3 hours off their ticket, which an admin credits by hand and marks given. The rules are constants in `crew/crew-rules.ts`. Group DMs come from the Fih, a real Slack user posting with `SLACK_CREW_USER_TOKEN` (`crew-slack.service.ts`). Without the token, nothing posts. Full write-up: [`docs/crew.md`](../docs/crew.md).
+Crews of 2 or 3 people who all try to buy the Taiyaki Ticket from the shop by a tier's date (easy Jan 20, medium Jan 10, hard Dec 31). If every one of them does, each is owed a discount of 2, 3 or 5 hours, which an organizer gives by hand and marks given. Nothing here changes a price, a balance or a transaction. The rules are constants in `crew/crew-rules.ts`. Group DMs come from the Fih, a real Slack user posting with `SLACK_CREW_USER_TOKEN` (`crew-slack.service.ts`). Without the token, nothing posts. Full write-up: [`docs/crew.md`](../docs/crew.md).
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| GET | `/api/crew/me` | Signed in | Tiers, your hours, why you can't join (if you can't), your running crew (members' hours and status, the flame, the invite code) and past crews |
+| GET | `/api/crew/me` | Signed in | Tiers, the ticket's shop item, your hours, whether you have a ticket, why you can't join (if you can't), your running crew (members' hours and status, the flame, the invite code) and past crews |
 | GET | `/api/crew/invite/:code` | Signed in | Preview of the crew an invite link is for: name, tier, members, whether it's full |
 | POST | `/api/crew` | Signed in | Start a crew `{ tier, name?, agreeToShare }` |
 | POST | `/api/crew/join` | Signed in | Join by invite code `{ code, agreeToShare }` |
-| POST | `/api/crew/leave` | Signed in | Leave your crew |
+| POST | `/api/crew/leave` | Signed in | Leave your crew. Refused once it has made it |
 | PATCH | `/api/crew/name` | Signed in | Rename your crew `{ name }` |
-| POST | `/api/crew/members/:memberId/remove` | Signed in | Remove a crewmate with no 30-minute coding day in the last 7 |
-| GET | `/api/admin/crews` | Admin | Every crew and member (with email, Slack ID, fraud/sus flags and silent rejects), per-tier totals and discount hours owed and given |
+| POST | `/api/crew/members/:memberId/remove` | Signed in | Remove a crewmate with no ticket and no 30-minute coding day in the last 7 |
+| GET | `/api/admin/crews` | Admin | Every crew and member (with email, Slack ID, fraud/sus flags, silent rejects and when they bought their ticket), per-tier totals and discount hours owed and given |
 | POST | `/api/admin/crews/members/:memberId/discount` | Admin | Mark a member's discount given (only when their crew made it) |
 | DELETE | `/api/admin/crews/members/:memberId/discount` | Admin | Undo that mark |
-| POST | `/api/admin/crews/members/:memberId/remove` | Admin | Remove someone from a crew, with no Slack messages |
+| POST | `/api/admin/crews/members/:memberId/remove` | Admin | Remove someone from a crew, without telling anyone |
 
-Hours come from `crew-hours.ts`: shipped and approved hours count only ships made by the tier's date, so approval can come later. `CrewCronService` posts the Monday check-in (10:00 New York), sends private nudges to anyone with no 30-minute day in 3 days (14:00 New York), and posts results hourly after each date. Each post is claimed with a timestamp first, so it goes out once.
+Tickets come from `crew-tickets.ts`: a purchase of the ticket item (190, or `CREW_TICKET_ITEM_ID`) that isn't refunded, made by the end of the tier's date. Hours (`crew-hours.ts`) are only progress toward affording it. `CrewCronService` posts the Monday check-in (10:00 New York), sends private nudges to anyone with no ticket and no 30-minute day in 3 days (14:00 New York), and hourly posts "made it" as soon as a whole crew has tickets, or the miss after the date. Each post is claimed with a timestamp first, so it goes out once.
 
 ---
 

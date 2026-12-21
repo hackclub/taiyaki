@@ -18,7 +18,7 @@ const TIER_KEYS = CREW_TIERS.map((t) => t.key);
 class AgreesToShare {
   @ApiProperty({
     description:
-      'Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours',
+      'Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours, and whether they have a ticket',
   })
   @Equals(true, {
     message: 'You need to agree to share your hours with your crew',

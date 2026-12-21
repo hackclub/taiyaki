@@ -29,7 +29,9 @@ const EMPTY: CrewHours = {
 };
 
 /**
- * Each user's hours as of `cutoff` (a tier's date, or now). Hours are
+ * Each user's hours as of `cutoff` (a tier's date, or now): how close they are
+ * to affording the ticket. Whether a crew makes it depends on the ticket
+ * itself (crew-tickets.ts), not on these. Hours are
  * cumulative per project, so each project counts its latest ship made by the
  * cutoff: the latest one not rejected for "shipped", the latest approved one
  * for "approved". A ship rejected in review falls back to the one before it.

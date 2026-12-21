@@ -18,6 +18,7 @@ import {
 import { localDateOf } from '../streaks/spans';
 import { CrewSlackService } from './crew-slack.service';
 import { CrewHours, crewHoursFor } from './crew-hours';
+import { ticketsFor } from './crew-tickets';
 import {
   CREW_FLAME_SECONDS,
   CREW_IDLE_DAYS,
@@ -32,23 +33,26 @@ import {
   CrewTier,
   FlameMember,
   addDaysYmd,
+  boughtInTime,
   crewStatus,
   flameStreak,
+  isOngoing,
   isPastDeadline,
   isSignupOpen,
   litOn,
   memberStatus,
   randomCrewName,
   randomInviteCode,
+  ticketItemId,
   tierByKey,
 } from './crew-rules';
 import {
   checkinText,
   departureText,
   madeItText,
+  missedText,
   nudgeText,
   removedDmText,
-  resultText,
   unformedText,
   welcomeText,
 } from './crew-messages';
@@ -92,6 +96,8 @@ type MemberRow = CrewRow['members'][number];
 interface MemberView {
   member: MemberRow;
   hours: CrewHours;
+  /** Set even when they bought it after the date, so admins can see that. */
+  ticketBoughtAt: Date | null;
   status: CrewMemberStatus;
   codedToday: boolean;
   daysCodedThisWeek: number;
@@ -119,10 +125,11 @@ interface CrewView {
 }
 
 /**
- * Crews: 2–3 people commit to shipping 75 hours by a tier's date, and if all
- * of them make it, each gets that tier's discount off the ticket. Rules are
- * in crew-rules.ts, the Fih's messages in crew-messages.ts, and the whole
- * flow in docs/crew.md.
+ * Crews: 2–3 people commit to buying the Taiyaki Ticket by a tier's date, and
+ * if all of them do, each gets that tier's discount. An organizer gives the
+ * discount by hand: nothing here touches prices, balances or transactions.
+ * Rules are in crew-rules.ts, the Fih's messages in crew-messages.ts, and the
+ * whole flow in docs/crew.md.
  */
 @Injectable()
 export class CrewService {
@@ -138,7 +145,7 @@ export class CrewService {
 
   async getMe(userId: number): Promise<CrewMeResponse> {
     const now = new Date();
-    const [user, memberships, youHours] = await Promise.all([
+    const [user, memberships, youHours, hasTicket] = await Promise.all([
       this.prisma.user.findUnique({
         where: { userId },
         select: { hackatimeAccount: true, slackUserId: true },
@@ -151,6 +158,7 @@ export class CrewService {
         orderBy: { joinedAt: 'desc' },
       }),
       crewHoursFor(this.prisma, [userId], now).then((m) => m.get(userId)),
+      ticketsFor(this.prisma, [userId]).then((m) => m.has(userId)),
     ]);
 
     const current = memberships.find((m) => this.isOngoingRow(m.crew, now));
@@ -184,12 +192,14 @@ export class CrewService {
       minSize: CREW_MIN_SIZE,
       maxSize: CREW_MAX_SIZE,
       flameMinutes: CREW_FLAME_SECONDS / 60,
+      ticketItemId: ticketItemId(),
       tiers: CREW_TIERS.map((t) => this.tierResponse(t, now)),
       you: {
         trackedHours: youHours.tracked,
         shippedHours: youHours.shipped,
         approvedHours: youHours.approved,
-        blockedReason: this.blockedReason(user, youHours, !!current),
+        blockedReason: this.blockedReason(user, hasTicket, !!current),
+        hasTicket,
       },
       crew: currentView
         ? this.crewResponse(currentView, userId, names, now)
@@ -265,6 +275,11 @@ export class CrewService {
       throw new NotFoundException('No crew has that code. Check the link?');
     const tier = this.requireTier(found.tier);
     await this.assertCanJoin(userId, tier, now);
+    if ((await this.statusOf(found.crewId, now)) === 'made_it') {
+      throw new ConflictException(
+        "That crew already made it, so it isn't taking anyone new.",
+      );
+    }
 
     await this.prisma.$transaction(async (tx) => {
       await lockCrew(tx, found.crewId);
@@ -298,6 +313,13 @@ export class CrewService {
     const membership = await this.currentMembership(userId, now);
     if (!membership) throw new NotFoundException("You're not in a crew.");
     const tier = this.requireTier(membership.crew.tier);
+    // Leaving now could drop the crew to one person and cost the other the
+    // discount, or give up your own without meaning to.
+    if ((await this.statusOf(membership.crewId, now)) === 'made_it') {
+      throw new BadRequestException(
+        "Your crew already made it, so it can't change now.",
+      );
+    }
 
     await this.prisma.$transaction(async (tx) => {
       await lockCrew(tx, membership.crewId);
@@ -312,7 +334,10 @@ export class CrewService {
     return this.getMe(userId);
   }
 
-  /** Removes a crewmate who hasn't coded 30 minutes on any of the last 7 days. */
+  /**
+   * Removes a crewmate who hasn't coded 30 minutes on any of the last 7 days.
+   * Never one who has their ticket, so a crew that made it can't change.
+   */
   async removeMember(
     userId: number,
     memberId: number,
@@ -344,6 +369,11 @@ export class CrewService {
       now,
     );
     const targetView = view.active.find((m) => m.member.id === memberId);
+    if (targetView?.status === 'has_ticket') {
+      throw new BadRequestException(
+        "They already have their ticket, so they can't be removed.",
+      );
+    }
     if (!targetView?.removable) {
       throw new BadRequestException(
         `You can only remove someone who hasn't coded ${CREW_FLAME_SECONDS / 60} minutes on any of the last ${CREW_IDLE_DAYS} days.`,
@@ -386,7 +416,6 @@ export class CrewService {
     const views = await this.runningCrewViews(now);
     let posted = 0;
     for (const v of views) {
-      if (v.active.length === 0) continue;
       // once a week, even if this runs twice
       const claimed = await this.prisma.crew.updateMany({
         where: {
@@ -407,6 +436,7 @@ export class CrewService {
         flameStreak: v.flame.streak,
         members: members.map((m) => ({
           slackId: m.member.user.slackUserId,
+          status: m.status,
           trackedHours: m.hours.tracked,
           shippedHours: m.hours.shipped,
           daysCodedThisWeek: m.daysCodedThisWeek,
@@ -420,7 +450,8 @@ export class CrewService {
 
   /**
    * A private DM to anyone in a running crew who hasn't had a 30-minute day
-   * in the last 3, at most once every 3 days. Never posted to the group.
+   * in the last 3, at most once every 3 days. Never posted to the group, and
+   * never to someone who has their ticket: they're done.
    */
   async sendNudges(now = new Date()): Promise<number> {
     if (!this.fih.enabled) return 0;
@@ -429,7 +460,7 @@ export class CrewService {
     for (const v of views) {
       for (const m of v.active) {
         const slackId = m.member.user.slackUserId;
-        if (!slackId) continue;
+        if (!slackId || m.status === 'has_ticket') continue;
         if (
           now.getTime() - m.member.joinedAt.getTime() <
           CREW_NUDGE_AFTER_DAYS * DAY_MS
@@ -462,22 +493,15 @@ export class CrewService {
   }
 
   /**
-   * After a tier's date: the result in each crew's group DM, and later a
-   * "made it" post once every member's hours are approved. Also tells the
-   * lone member of a crew that never formed before signup closed.
+   * Each crew's result in its group DM: "made it" as soon as everyone has a
+   * ticket, or the miss once the date has passed. Also tells the lone member
+   * of a crew that never formed before signup closed.
    */
   async postResults(now = new Date()): Promise<void> {
-    const ended = CREW_TIERS.filter((t) => !isSignupOpen(t, now)).map(
-      (t) => t.key,
-    );
-    if (ended.length === 0) return;
     const rows = await this.prisma.crew.findMany({
       where: {
-        tier: { in: ended },
-        OR: [
-          { resultPostedAt: null },
-          { madeItPostedAt: null, formedAt: { not: null } },
-        ],
+        tier: { in: CREW_TIERS.map((t) => t.key) },
+        madeItPostedAt: null,
       },
       include: CREW_INCLUDE,
     });
@@ -486,47 +510,54 @@ export class CrewService {
     for (const v of views) {
       if (v.active.length === 0) continue;
 
-      if (v.status === 'unformed' && !v.crew.resultPostedAt) {
-        if (!(await this.claim(v.crew.crewId, 'resultPostedAt'))) continue;
-        for (const m of v.active) {
-          if (m.member.user.slackUserId) {
-            await this.fih.dm(
-              m.member.user.slackUserId,
-              unformedText(v.crew.name, v.tier),
-            );
-          }
-        }
-        continue;
-      }
-      if (!isPastDeadline(v.tier, now) || !v.crew.formedAt) continue;
-
-      if (!v.crew.resultPostedAt) {
-        if (!(await this.claim(v.crew.crewId, 'resultPostedAt'))) continue;
-        if (v.status === 'made_it')
-          await this.claim(v.crew.crewId, 'madeItPostedAt');
-        await this.postToCrew(
-          v,
-          resultText({ crewName: v.crew.name, tier: v.tier, status: v.status }),
-        );
-      } else if (v.status === 'made_it' && !v.crew.madeItPostedAt) {
+      // Even after a miss: an admin taking someone out can turn it around.
+      if (v.status === 'made_it') {
         if (!(await this.claim(v.crew.crewId, 'madeItPostedAt'))) continue;
         await this.postToCrew(v, madeItText(v.crew.name, v.tier));
+        continue;
+      }
+
+      if (v.status !== 'missed' && v.status !== 'unformed') continue;
+      if (v.crew.resultPostedAt) continue;
+      if (!(await this.claim(v.crew.crewId, 'resultPostedAt'))) continue;
+      if (v.status === 'missed') {
+        await this.postToCrew(
+          v,
+          missedText(v.crew.name, v.tier, v.active.length),
+        );
+        continue;
+      }
+      for (const m of v.active) {
+        if (m.member.user.slackUserId) {
+          await this.fih.dm(
+            m.member.user.slackUserId,
+            unformedText(v.crew.name, v.tier),
+          );
+        }
       }
     }
   }
 
-  /** Sets a "posted" timestamp only if it's still empty; true if this call set it. */
+  /**
+   * Sets a "posted" timestamp only if it's still empty; true if this call set
+   * it. madeItPostedAt is the "made it" post, resultPostedAt the miss or the
+   * never-formed DM. A crew told it made it is never told it missed.
+   */
   private async claim(
     crewId: number,
     field: 'resultPostedAt' | 'madeItPostedAt',
   ): Promise<boolean> {
     const res = await this.prisma.crew.updateMany({
-      where: { crewId, [field]: null },
+      where: { crewId, madeItPostedAt: null, [field]: null },
       data: { [field]: new Date() },
     });
     return res.count === 1;
   }
 
+  /**
+   * Crews that still have something to do: their date hasn't passed, someone
+   * still needs a ticket, and there are enough people left to make it.
+   */
   private async runningCrewViews(now: Date): Promise<CrewView[]> {
     const running = CREW_TIERS.filter((t) => !isPastDeadline(t, now)).map(
       (t) => t.key,
@@ -536,7 +567,9 @@ export class CrewService {
       where: { tier: { in: running }, formedAt: { not: null } },
       include: CREW_INCLUDE,
     });
-    return this.buildViews(rows, now);
+    return (await this.buildViews(rows, now)).filter(
+      (v) => v.status === 'active' && v.active.length >= CREW_MIN_SIZE,
+    );
   }
 
   // --- admin --------------------------------------------------------------
@@ -600,6 +633,7 @@ export class CrewService {
           pending: m.hours.pending,
           hiddenReject: m.hours.hiddenReject,
           status: m.status,
+          ticketBoughtAt: m.ticketBoughtAt?.toISOString() ?? null,
           discountOwed,
           discountGivenAt: m.member.discountGivenAt?.toISOString() ?? null,
           discountGivenBy: m.member.discountGivenById
@@ -650,8 +684,9 @@ export class CrewService {
   }
 
   /**
-   * Marks a member's discount as given (an admin added the hours by hand),
-   * or takes the mark back. Only for members of a crew that made it.
+   * Records that an organizer gave a member their discount by hand, or takes
+   * the mark back. Only a record: it changes no price or balance. Only for
+   * members of a crew that made it.
    */
   async adminSetDiscountGiven(
     adminUserId: number,
@@ -711,10 +746,15 @@ export class CrewService {
     });
   }
 
+  private async statusOf(crewId: number, now: Date): Promise<CrewStatus> {
+    const [view] = await this.buildViews(await this.loadCrews([crewId]), now);
+    return view?.status;
+  }
+
   /**
-   * Hours, statuses and the flame for each crew, batched: one hours query per
-   * cutoff (each tier's date once it has passed, else now) and one activity
-   * query for everyone.
+   * Hours, tickets, statuses and the flame for each crew, batched: one hours
+   * query per cutoff (each tier's date once it has passed, else now), and one
+   * ticket and one activity query for everyone.
    */
   private async buildViews(rows: CrewRow[], now: Date): Promise<CrewView[]> {
     const withTier = rows
@@ -739,12 +779,14 @@ export class CrewService {
       for (const [id, h] of res) hours.set(`${cutoff}:${id}`, h);
     }
 
-    // 30-minute days, far enough back for the flame and the week
     const allIds = [
       ...new Set(
         withTier.flatMap(({ crew }) => crew.members.map((m) => m.userId)),
       ),
     ];
+    const tickets = await ticketsFor(this.prisma, allIds);
+
+    // 30-minute days, far enough back for the flame and the week
     const earliest = Math.min(
       ...withTier.map(({ crew }) =>
         (crew.formedAt ?? crew.createdAt).getTime(),
@@ -793,10 +835,17 @@ export class CrewService {
           pending: false,
           hiddenReject: false,
         };
+        const ticketBoughtAt = tickets.get(member.userId) ?? null;
+        const status = memberStatus({
+          ticketInTime: boughtInTime(tier, ticketBoughtAt),
+          hours: h,
+          pastDeadline: past,
+        });
         return {
           member,
           hours: h,
-          status: memberStatus(h, past),
+          ticketBoughtAt,
+          status,
           codedToday: dayMap.has(todayYmd),
           daysCodedThisWeek,
           weekSeconds,
@@ -805,6 +854,7 @@ export class CrewService {
           removable:
             !past &&
             !member.leftAt &&
+            status !== 'has_ticket' &&
             daysCodedThisWeek === 0 &&
             now.getTime() - member.joinedAt.getTime() >=
               CREW_IDLE_DAYS * DAY_MS,
@@ -853,6 +903,12 @@ export class CrewService {
         m.member.user.timezone || 'UTC',
       ),
       days: m.days,
+      ticketYmd: m.ticketBoughtAt
+        ? localDateOf(
+            m.ticketBoughtAt.getTime() / 1000,
+            m.member.user.timezone || 'UTC',
+          )
+        : null,
     }));
     return {
       streak: flameStreak(members, startYmd, todayYmd),
@@ -889,8 +945,7 @@ export class CrewService {
       tier: this.tierResponse(view.tier, now),
       status: view.status,
       inviteCode: view.crew.inviteCode,
-      canInvite:
-        isSignupOpen(view.tier, now) && view.active.length < CREW_MAX_SIZE,
+      canInvite: canInvite(view, now),
       members: view.active.map((m) => ({
         memberId: m.member.id,
         displayName: names(m.member.user),
@@ -944,8 +999,7 @@ export class CrewService {
     now: Date,
   ): boolean {
     const tier = tierByKey(crew.tier);
-    if (!tier) return false;
-    return crew.formedAt ? !isPastDeadline(tier, now) : isSignupOpen(tier, now);
+    return !!tier && isOngoing(tier, !!crew.formedAt, now);
   }
 
   private async currentMembership(userId: number, now: Date) {
@@ -966,18 +1020,17 @@ export class CrewService {
       hackatimeAccount: string | null;
       slackUserId: string | null;
     } | null,
-    hours: CrewHours,
+    hasTicket: boolean,
     inCrew: boolean,
   ): string | null {
     if (!user) return 'Account not found';
     if (inCrew) return "You're already in a crew.";
+    if (hasTicket)
+      return "You already have your Taiyaki Ticket, so you don't need a crew. See you in Osaka!";
     if (!user.hackatimeAccount)
       return 'Link Hackatime first, so your crew can see your hours.';
     if (!user.slackUserId)
       return 'Your account needs a linked Slack account for the crew group DM.';
-    if (hours.shipped >= CREW_TARGET_HOURS) {
-      return `You've already shipped ${CREW_TARGET_HOURS} hours, so a crew can't take you any further. Nice work!`;
-    }
     return null;
   }
 
@@ -987,18 +1040,16 @@ export class CrewService {
     now: Date,
   ): Promise<void> {
     if (!isSignupOpen(tier, now)) {
-      throw new BadRequestException(
-        `Signup for the ${tier.name} tier has closed.`,
-      );
+      throw new BadRequestException(`Signup for ${tier.name} mode has closed.`);
     }
-    const [user, hours] = await Promise.all([
+    const [user, hasTicket] = await Promise.all([
       this.prisma.user.findUnique({
         where: { userId },
         select: { hackatimeAccount: true, slackUserId: true },
       }),
-      crewHoursFor(this.prisma, [userId], now).then((m) => m.get(userId)),
+      ticketsFor(this.prisma, [userId]).then((m) => m.has(userId)),
     ]);
-    const reason = this.blockedReason(user, hours, false);
+    const reason = this.blockedReason(user, hasTicket, false);
     if (reason) throw new BadRequestException(reason);
   }
 
@@ -1082,11 +1133,12 @@ export class CrewService {
         view,
         departureText({
           crewName: view.crew.name,
+          tier: view.tier,
           name: (leaver && names(leaver.member.user)) || 'A crewmate',
           removed,
           remaining: view.active.length,
-          canInvite:
-            isSignupOpen(view.tier, now) && view.active.length < CREW_MAX_SIZE,
+          canInvite: canInvite(view, now),
+          madeIt: view.status === 'made_it',
         }),
       );
     } catch (err) {
@@ -1098,6 +1150,15 @@ export class CrewService {
 }
 
 // --- module helpers ---------------------------------------------------------
+
+/** Room for more, signup still open, and the crew hasn't already made it. */
+function canInvite(view: CrewView, now: Date): boolean {
+  return (
+    isSignupOpen(view.tier, now) &&
+    view.active.length < CREW_MAX_SIZE &&
+    view.status !== 'made_it'
+  );
+}
 
 async function lockUsers(
   tx: Prisma.TransactionClient,

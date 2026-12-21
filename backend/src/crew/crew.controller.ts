@@ -22,14 +22,15 @@ import { CrewInviteResponse, CrewMeResponse } from './dto/crew-response.dto';
 
 /**
  * The signed-in user's crew. Crewmates see each other's display name,
- * picture, hours and whether they coded today, which they agree to when they
- * join (agreeToShare). Never email, age or flags. See docs/crew.md.
+ * picture, hours, whether they coded today and whether they have their ticket,
+ * which they agree to when they join (agreeToShare). Never email, age, flags
+ * or balance. See docs/crew.md.
  */
 @Controller('api/crew')
 export class CrewController {
   constructor(private crewService: CrewService) {}
 
-  /** Your crew (if any), the tiers, your hours, and your past crews. */
+  /** Your crew (if any), the tiers, your hours and ticket, and past crews. */
   @Get('me')
   @ApiOkResponse({ type: CrewMeResponse })
   me(@Req() req: Request): Promise<CrewMeResponse> {
@@ -64,6 +65,7 @@ export class CrewController {
     return this.crewService.join(req.user.userId, dto);
   }
 
+  /** Leaves your crew. Not once it has made it. */
   @Post('leave')
   @HttpCode(200)
   @ApiOkResponse({ type: CrewMeResponse })
@@ -80,7 +82,7 @@ export class CrewController {
     return this.crewService.rename(req.user.userId, dto.name);
   }
 
-  /** Removes a crewmate who hasn't coded 30 minutes on any of the last 7 days. */
+  /** Removes a crewmate with no ticket and no 30-minute day in the last 7. */
   @Post('members/:memberId/remove')
   @HttpCode(200)
   @ApiOkResponse({ type: CrewMeResponse })

@@ -18,9 +18,9 @@ import { CrewService } from './crew.service';
 import { AdminCrewsResponse } from './dto/crew-admin-response.dto';
 
 /**
- * /admin/crews: every crew, its members' hours, and who's owed a discount.
- * Discounts are handed out by hand (add the hours, then mark it here), like
- * fulfilling a shop order.
+ * /admin/crews: every crew, its members' hours and tickets, and who's owed a
+ * discount. An organizer gives discounts by hand, then records it here. The
+ * mark is only a record: it changes no price or balance.
  */
 @Controller('api/admin/crews')
 @UseGuards(RolesGuard)
@@ -34,7 +34,7 @@ export class CrewAdminController {
     return this.crewService.adminList();
   }
 
-  /** Marks a member's discount as given, once an admin has added the hours. */
+  /** Marks a member's discount as given, once an organizer has given it. */
   @Post('members/:memberId/discount')
   @HttpCode(204)
   async markDiscountGiven(

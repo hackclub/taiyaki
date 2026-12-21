@@ -6247,11 +6247,11 @@ export interface components {
         };
         CrewTierResponse: {
             /** @enum {string} */
-            key: "sprint" | "steady" | "anchor";
+            key: "easy" | "medium" | "hard";
             name: string;
             /** @description Hours off the ticket for every member */
             discountHours: number;
-            /** @description ISO time ships must be submitted by */
+            /** @description ISO time everyone in the crew must have bought the Taiyaki Ticket by */
             deadline: string;
             /** @description ISO time signup closes for this tier */
             signupClosesAt: string;
@@ -6261,8 +6261,10 @@ export interface components {
             trackedHours: number;
             shippedHours: number;
             approvedHours: number;
-            /** @description Why you can't start or join a crew right now (no Hackatime, no Slack, already shipped 75h); null if you can */
+            /** @description Why you can't start or join a crew right now (no Hackatime, no Slack, already have a ticket); null if you can */
             blockedReason: string | null;
+            /** @description You already have a Taiyaki Ticket */
+            hasTicket: boolean;
         };
         CrewMemberResponse: {
             /** @description The membership, for removing an idle crewmate */
@@ -6278,7 +6280,7 @@ export interface components {
             /** @description Approved hours on those ships */
             approvedHours: number;
             /** @enum {string} */
-            status: "in_progress" | "awaiting_review" | "approved" | "missed";
+            status: "in_progress" | "awaiting_review" | "approved" | "has_ticket" | "missed";
             /** @description Coded 30 minutes or more today, their time */
             codedToday: boolean;
             /** @description Days with 30+ minutes in their last 7 */
@@ -6303,7 +6305,7 @@ export interface components {
             name: string;
             tier: components["schemas"]["CrewTierResponse"];
             /** @enum {string} */
-            status: "forming" | "unformed" | "active" | "waiting" | "made_it" | "missed";
+            status: "forming" | "unformed" | "active" | "made_it" | "missed";
             /** @description For the invite link */
             inviteCode: string;
             /** @description Room for more and signup still open */
@@ -6318,7 +6320,7 @@ export interface components {
             name: string;
             tier: components["schemas"]["CrewTierResponse"];
             /** @enum {string} */
-            status: "forming" | "unformed" | "active" | "waiting" | "made_it" | "missed";
+            status: "forming" | "unformed" | "active" | "made_it" | "missed";
             /** @description An organizer has added the discount hours */
             discountGiven: boolean;
         };
@@ -6328,6 +6330,8 @@ export interface components {
             maxSize: number;
             /** @description Minutes each member codes for the flame */
             flameMinutes: number;
+            /** @description The shop item that is the Taiyaki Ticket, for the "buy your ticket" link */
+            ticketItemId: number;
             tiers: components["schemas"]["CrewTierResponse"][];
             you: components["schemas"]["CrewYouResponse"];
             /** @description The crew you are in now */
@@ -6343,20 +6347,20 @@ export interface components {
             name: string;
             tier: components["schemas"]["CrewTierResponse"];
             /** @enum {string} */
-            status: "forming" | "unformed" | "active" | "waiting" | "made_it" | "missed";
+            status: "forming" | "unformed" | "active" | "made_it" | "missed";
             members: components["schemas"]["CrewInviteMemberResponse"][];
             full: boolean;
         };
         CreateCrewDto: {
-            /** @description Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours */
+            /** @description Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours, and whether they have a ticket */
             agreeToShare: boolean;
             /** @enum {string} */
-            tier: "sprint" | "steady" | "anchor";
+            tier: "easy" | "medium" | "hard";
             /** @description Blank picks a random fishy name */
             name?: string;
         };
         JoinCrewDto: {
-            /** @description Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours */
+            /** @description Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours, and whether they have a ticket */
             agreeToShare: boolean;
             /** @description The invite code from the crew link */
             code: string;
@@ -6406,7 +6410,9 @@ export interface components {
             /** @description A counted ship was silently rejected (fraud) */
             hiddenReject: boolean;
             /** @enum {string} */
-            status: "in_progress" | "awaiting_review" | "approved" | "missed";
+            status: "in_progress" | "awaiting_review" | "approved" | "has_ticket" | "missed";
+            /** @description When they bought the Taiyaki Ticket (not refunded), even if it was after the date */
+            ticketBoughtAt: string | null;
             /** @description The crew made it and this member is still in it */
             discountOwed: boolean;
             discountGivenAt: string | null;
@@ -6421,7 +6427,7 @@ export interface components {
             deadline: string;
             discountHours: number;
             /** @enum {string} */
-            status: "forming" | "unformed" | "active" | "waiting" | "made_it" | "missed";
+            status: "forming" | "unformed" | "active" | "made_it" | "missed";
             inviteCode: string;
             formedAt: string | null;
             createdAt: string;

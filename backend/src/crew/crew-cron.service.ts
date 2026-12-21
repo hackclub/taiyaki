@@ -34,7 +34,7 @@ export class CrewCronService {
     }
   }
 
-  /** Results after each tier's date, and "made it" once hours are approved. */
+  /** "Made it" once a whole crew has tickets, and misses after each date. */
   @Cron('5 * * * *')
   async results(): Promise<void> {
     try {

@@ -57,9 +57,23 @@ export class AdminCrewMemberResponse {
   hiddenReject: boolean;
 
   @ApiProperty({
-    enum: ['in_progress', 'awaiting_review', 'approved', 'missed'],
+    enum: [
+      'in_progress',
+      'awaiting_review',
+      'approved',
+      'has_ticket',
+      'missed',
+    ],
   })
   status: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'When they bought the Taiyaki Ticket (not refunded), even if it was after the date',
+  })
+  ticketBoughtAt: string | null;
 
   @ApiProperty({
     description: 'The crew made it and this member is still in it',
@@ -97,7 +111,7 @@ export class AdminCrewResponse {
   discountHours: number;
 
   @ApiProperty({
-    enum: ['forming', 'unformed', 'active', 'waiting', 'made_it', 'missed'],
+    enum: ['forming', 'unformed', 'active', 'made_it', 'missed'],
   })
   status: string;
 

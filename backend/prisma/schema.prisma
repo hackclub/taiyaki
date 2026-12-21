@@ -125,15 +125,14 @@ model UserDailyActivity {
   @@map("user_daily_activity")
 }
 
-// A crew: 2 or 3 people who commit to shipping 75 hours by one tier's date
-// (the tiers are constants in backend/src/crew/crew-rules.ts). If everyone
-// makes it, each member's ticket costs the tier's discount less. Discounts
-// are given out by hand: an admin credits the hours and marks it on the
-// member. See docs/crew.md.
+// A crew: 2 or 3 people who commit to buying the Taiyaki Ticket by one tier's
+// date (the tiers are constants in backend/src/crew/crew-rules.ts). If
+// everyone does, each member gets the tier's discount. An organizer gives it
+// by hand and marks it on the member. See docs/crew.md.
 model Crew {
   crewId         Int          @id @default(autoincrement()) @map("crew_id")
   name           String       @db.VarChar(40)
-  // A tier key from CREW_TIERS ('sprint', 'steady', 'anchor'). Fixed once made.
+  // A tier key from CREW_TIERS ('easy', 'medium', 'hard'). Fixed once made.
   tier           String       @db.VarChar(20)
   inviteCode     String       @unique @map("invite_code") @db.VarChar(16)
   // When it first had 2 members. Reset if it drops back to 1 before signup
@@ -143,6 +142,8 @@ model Crew {
   // of members is a new group DM, so this changes when members do.
   slackChannelId String?      @map("slack_channel_id")
   // So each of the Fih's posts goes out once, even across restarts.
+  // resultPostedAt is the "time's up" post after a miss, or the DM to a crew
+  // that never formed; madeItPostedAt is the "made it" post.
   lastCheckinAt  DateTime?    @map("last_checkin_at")
   resultPostedAt DateTime?    @map("result_posted_at")
   madeItPostedAt DateTime?    @map("made_it_posted_at")
@@ -166,7 +167,7 @@ model CrewMember {
   leftReason        String?   @map("left_reason") @db.VarChar(20)
   // The last private "haven't seen you code" DM from the Fih.
   lastNudgedAt      DateTime? @map("last_nudged_at")
-  // Set by an admin once they've credited the member's discount hours.
+  // Set by an admin once they've given the member's discount by hand.
   discountGivenAt   DateTime? @map("discount_given_at")
   discountGivenById Int?      @map("discount_given_by_id")
   crew              Crew      @relation(fields: [crewId], references: [crewId], onDelete: Cascade)
