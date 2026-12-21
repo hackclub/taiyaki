@@ -99,6 +99,9 @@ model User {
   devlogReactions    DevlogReaction[]
   devlogComments     DevlogComment[]
   crewMemberships    CrewMember[]
+  jamEntries         JamEntry[]
+  jamVotes           JamVote[]
+  jamTeamMembers     JamTeamMember[]
 
   @@index([currentStreak(sort: Desc), lastActiveDate(sort: Desc), userId], name: "users_streak_leaderboard_idx")
   @@map("users")
@@ -224,6 +227,8 @@ model Project {
   user                 User         @relation(fields: [userId], references: [userId], onDelete: Cascade)
   submissions          Submission[]
   devlogs              Devlog[]
+  jamEntry             JamEntry?
+  jamTeamMember        JamTeamMember?
 
   @@index([userId])
   @@index([deletedAt])
@@ -821,4 +826,72 @@ model SlackMessage {
   @@index([channelId, postedAt])
   @@index([slackUserId, postedAt])
   @@map("slack_messages")
+}
+
+/// A project entered into Taiyaki's Jam to Japan (Dec 13-18 2026), one per
+/// project. Only the owner's projects created during the jam and shipped (at
+/// least one submission) can be entered, and only before submissions close.
+/// Withdrawing sets withdrawnAt; entering again clears it. Dates and rules:
+/// backend/src/jam/jam-dates.ts and docs/game-jam.md.
+model JamEntry {
+  entryId          Int       @id @default(autoincrement()) @map("entry_id")
+  projectId        Int       @unique @map("project_id")
+  userId           Int       @map("user_id")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  withdrawnAt      DateTime? @map("withdrawn_at") @db.Timestamptz(6)
+  /// The entry's row in the Airtable jam entries table (a one-way copy).
+  airtableRecId    String?   @map("airtable_rec_id")
+  airtableSyncedAt DateTime? @map("airtable_synced_at") @db.Timestamptz(6)
+  project          Project   @relation(fields: [projectId], references: [projectId], onDelete: Cascade)
+  user             User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  votes            JamVote[]
+  /// The rest of the team, if it's a team game (the entry's own user is
+  /// the first member and isn't listed here).
+  members          JamTeamMember[]
+
+  @@index([userId])
+  @@map("jam_entries")
+}
+
+/// Someone else on a jam team: they shipped their own project with the same
+/// GitHub repo and playable link as the entry's, and asked to join it instead
+/// of entering it separately. Pending until someone already on the team
+/// accepts. Teams are at most 3 people, the entry's own user included. See
+/// docs/game-jam.md.
+model JamTeamMember {
+  memberId   Int       @id @default(autoincrement()) @map("member_id")
+  entryId    Int       @map("entry_id")
+  userId     Int       @map("user_id")
+  /// The member's own copy of the game, which matched the entry's links.
+  projectId  Int       @unique @map("project_id")
+  accepted   Boolean   @default(false)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  acceptedAt DateTime? @map("accepted_at") @db.Timestamptz(6)
+  entry      JamEntry  @relation(fields: [entryId], references: [entryId], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  project    Project   @relation(fields: [projectId], references: [projectId], onDelete: Cascade)
+
+  @@unique([entryId, userId])
+  @@index([userId])
+  @@map("jam_team_members")
+}
+
+/// One jam participant's 1-5 star ratings of another entry in three
+/// categories. Changeable until voting ends. This table is the source of truth
+/// for results; Airtable only gets a copy.
+model JamVote {
+  voteId    Int      @id @default(autoincrement()) @map("vote_id")
+  entryId   Int      @map("entry_id")
+  voterId   Int      @map("voter_id")
+  fun       Int      @db.SmallInt
+  art       Int      @db.SmallInt
+  theme     Int      @db.SmallInt
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  entry     JamEntry @relation(fields: [entryId], references: [entryId], onDelete: Cascade)
+  voter     User     @relation(fields: [voterId], references: [userId], onDelete: Cascade)
+
+  @@unique([entryId, voterId])
+  @@index([voterId])
+  @@map("jam_votes")
 }

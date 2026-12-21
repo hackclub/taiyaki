@@ -25,6 +25,7 @@ declare global {
 				| 'ship'
 				| 'profile'
 				| 'community'
+				| 'jam'
 				| 'crew';
 			// Which project the project, edit, hackatime, ship and view-project
 			// windows show.

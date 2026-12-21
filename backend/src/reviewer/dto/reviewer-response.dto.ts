@@ -170,6 +170,9 @@ class SubmissionProjectResponse {
   description: string | null;
 
   @ApiProperty({ type: String, nullable: true })
+  screenshotUrl: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
   playableUrl: string | null;
 
   @ApiProperty({ type: String, nullable: true })
@@ -397,6 +400,26 @@ export class ReviewResultResponse {
 
   @ApiProperty()
   status: string;
+}
+
+export class ProjectDetailsResponse {
+  @ApiProperty()
+  submissionId: number;
+
+  @ApiProperty()
+  projectId: number;
+
+  @ApiProperty({ type: String, nullable: true })
+  description: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  screenshotUrl: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  playableUrl: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  repoUrl: string | null;
 }
 
 export class NoteResponse {
@@ -830,6 +853,13 @@ export class ManifestLookupResponse {
 
   @ApiProperty({ type: ManifestProjectResponse, nullable: true })
   manifest: ManifestProjectResponse | null;
+
+  @ApiProperty({
+    type: [ManifestSubmissionResponse],
+    description:
+      'Other Ships/YSWS entries by the same user (matched by Slack ID).',
+  })
+  userSubmissions: ManifestSubmissionResponse[];
 }
 
 /** How a ship's payout is worked out (see submission-approval/payout.ts). */
@@ -905,7 +935,7 @@ export class Tier2QueueItemResponse {
   @ApiProperty({ type: Tier2PayoutResponse })
   payout: Tier2PayoutResponse;
 
-  /** The viewer approved this ship at tier 1 (so can't do its tier 2). */
+  /** The viewer approved this ship at tier 1 (they may do its tier 2 too). */
   @ApiProperty()
   reviewedByYou: boolean;
 
@@ -1024,11 +1054,7 @@ export class Tier2DetailResponse {
   @ApiProperty()
   reviewedByYou: boolean;
 
-  /** False when the viewer did tier 1 on this ship (superadmins excepted). */
-  @ApiProperty()
-  canApprove: boolean;
-
-  /** Superadmins may pay more than Robert verified, with a note. */
+  /** Admins may pay more than Robert verified, with a note. */
   @ApiProperty()
   canExceedCap: boolean;
 }

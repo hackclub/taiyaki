@@ -84,8 +84,8 @@
 		{#if step === 0}
 			<h2>Set up your coding environment</h2>
 			<p>
-				Install an editor (recommended).
-				<a href="https://code.visualstudio.com/docs/setup/setup-overview" target="_blank" rel="noopener">Set up VSCode</a>
+				Install a game engine (recommended).
+				<a href="https://godotengine.org/download/" target="_blank" rel="noopener">Set up Godot</a>
 			</p>
 			<p>
 				Then, set up Hackatime (required). It tracks the hours you spend coding.

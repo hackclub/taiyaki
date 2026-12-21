@@ -224,6 +224,26 @@
 		}
 	}
 
+	function handleProjectDetailsUpdated(
+		details: components['schemas']['ProjectDetailsResponse'],
+	) {
+		if (!currentSubmission) return;
+		currentSubmission = {
+			...currentSubmission,
+			description: details.description,
+			screenshotUrl: details.screenshotUrl,
+			playableUrl: details.playableUrl,
+			repoUrl: details.repoUrl,
+			project: {
+				...currentSubmission.project,
+				description: details.description,
+				screenshotUrl: details.screenshotUrl,
+				playableUrl: details.playableUrl,
+				repoUrl: details.repoUrl,
+			},
+		};
+	}
+
 	function returnToGallery() {
 		galleryMode = true;
 		currentSubmission = null;
@@ -346,13 +366,15 @@
 						</div>
 						<div class="absolute inset-0" class:hidden={activeTab !== 'card'}>
 							<ProjectCardPanel
+								submissionId={currentSubmission.submissionId}
 								projectTitle={currentSubmission.project.projectTitle}
 								projectDescription={currentSubmission.project.description}
-								screenshotUrl={currentSubmission.screenshotUrl}
+								screenshotUrl={currentSubmission.screenshotUrl ?? currentSubmission.project.screenshotUrl ?? null}
 								projectType={currentSubmission.project.projectType}
 								demoUrl={currentSubmission.playableUrl ?? currentSubmission.project.playableUrl}
 								codeUrl={currentSubmission.repoUrl ?? currentSubmission.project.repoUrl}
 								readmeUrl={currentSubmission.project.readmeUrl}
+								onUpdated={handleProjectDetailsUpdated}
 							/>
 						</div>
 						<div class="absolute inset-0" class:hidden={activeTab !== 'verdict'}>

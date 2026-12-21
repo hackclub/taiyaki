@@ -222,6 +222,7 @@ const projectAdminInclude = {
 | Own projects/submissions | — | Yes | — | — |
 | Devlogs | Content/screenshots/clip/date on shipped projects (no hours) | Own, with hours; others' in explore (every project that isn't deleted, fraud-failed or a banned user's, shipped or not; no hours) | — | All, including deleted, with hours and author email (`/api/admin/devlogs`) |
 | Devlog reactions and comments | — | Reaction counts per kind (not who reacted) and whether they added each; comments with the commenter's display name and Slack picture only. They can delete their own comments | Same, and can delete any comment | Same, and can delete any comment (soft delete, `deletedBy` recorded) |
+| Game jam entries | — | Gallery: entered projects' public fields, author display name and Slack picture, and only their own stars on each. Never totals, averages or who voted | — | Leaderboard with real names, vote counts and averages (`/api/admin/jam/leaderboard`) |
 | Other projects (shipped, not fraud) | Title/desc/links/screenshot only | No | Queue only | Yes |
 | All projects/submissions | No | No | Queue only | Yes |
 

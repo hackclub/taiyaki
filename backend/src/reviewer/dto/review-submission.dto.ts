@@ -8,9 +8,12 @@ import {
   IsNotEmpty,
   MaxLength,
   IsBoolean,
+  IsUrl,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsCdnUrl } from '../../uploads/cdn-url.validator';
 
 export class ReviewSubmissionDto {
   @ApiPropertyOptional({ enum: ['pending', 'approved', 'rejected'] })
@@ -126,6 +129,37 @@ export class SaveChecklistDto {
   checkedItems: number[];
 }
 
+/** Snapshot fields a reviewer may correct while looking at a submission. */
+export class UpdateReviewerProjectDetailsDto {
+  @ApiPropertyOptional({ maxLength: 500, nullable: true })
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  description?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Hack Club CDN URL only',
+  })
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsCdnUrl()
+  @IsOptional()
+  screenshotUrl?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsUrl()
+  @IsOptional()
+  playableUrl?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsUrl()
+  @IsOptional()
+  repoUrl?: string | null;
+}
+
 export class ClaimSubmissionDto {
   // Set true to take over an active claim held by another reviewer. Without
   // this flag, the endpoint refuses with conflict info so the UI can prompt.
@@ -136,7 +170,7 @@ export class ClaimSubmissionDto {
 
 export class Tier2ApproveDto {
   // Cumulative hours to pay. Omit to pay the computed payable figure (the
-  // reviewer's hours capped at what Robert verified). Only superadmins may go
+  // reviewer's hours capped at what Robert verified). Only admins may go
   // above it, with a note.
   @ApiPropertyOptional({ minimum: 0 })
   @IsNumber()

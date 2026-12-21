@@ -123,36 +123,36 @@ describe('tier2HoursProblem', () => {
   });
 
   it('allows the payable figure or anything lower', () => {
-    expect(tier2HoursProblem(5.43, capped, { isSuperadmin: false })).toBeNull();
-    expect(tier2HoursProblem(4, capped, { isSuperadmin: false })).toBeNull();
-    expect(tier2HoursProblem(0, capped, { isSuperadmin: false })).toBeNull();
+    expect(tier2HoursProblem(5.43, capped, { canExceedCap: false })).toBeNull();
+    expect(tier2HoursProblem(4, capped, { canExceedCap: false })).toBeNull();
+    expect(tier2HoursProblem(0, capped, { canExceedCap: false })).toBeNull();
   });
 
   it('refuses negative or non-numeric hours', () => {
-    expect(tier2HoursProblem(-1, capped, { isSuperadmin: true })).toMatch(
+    expect(tier2HoursProblem(-1, capped, { canExceedCap: true })).toMatch(
       /zero or more/,
     );
-    expect(tier2HoursProblem(NaN, capped, { isSuperadmin: true })).toMatch(
+    expect(tier2HoursProblem(NaN, capped, { canExceedCap: true })).toMatch(
       /zero or more/,
     );
   });
 
-  it('keeps non-superadmins at or under the payable figure', () => {
-    expect(tier2HoursProblem(6, capped, { isSuperadmin: false })).toMatch(
+  it('keeps non-admins at or under the payable figure', () => {
+    expect(tier2HoursProblem(6, capped, { canExceedCap: false })).toMatch(
       /Robert verified/,
     );
-    expect(tier2HoursProblem(7, uncapped, { isSuperadmin: false })).toMatch(
+    expect(tier2HoursProblem(7, uncapped, { canExceedCap: false })).toMatch(
       /reviewer approved/,
     );
   });
 
-  it('lets a superadmin go higher only with a note', () => {
+  it('lets an admin go higher only with a note', () => {
     expect(
-      tier2HoursProblem(6.2, capped, { isSuperadmin: true, note: ' ' }),
+      tier2HoursProblem(6.2, capped, { canExceedCap: true, note: ' ' }),
     ).toMatch(/note/);
     expect(
       tier2HoursProblem(6.2, capped, {
-        isSuperadmin: true,
+        canExceedCap: true,
         note: 'Robert missed a second machine',
       }),
     ).toBeNull();

@@ -16,6 +16,7 @@ import {
   SaveChecklistDto,
   PreviewSlackMessageDto,
   SendToAdminDto,
+  UpdateReviewerProjectDetailsDto,
 } from './dto/review-submission.dto';
 
 // A claim is "active" while heartbeats arrive within this window. Past it,
@@ -90,21 +91,35 @@ export class ReviewerService {
    * the project isn't registered.
    */
   async getProjectManifestLookup(projectId: number) {
-    const project = await this.prisma.project.findUnique({
-      where: { projectId },
-      select: { repoUrl: true },
+    const project = await this.prisma.project.findFirst({
+      where: { projectId, deletedAt: null },
+      select: {
+        projectId: true,
+        repoUrl: true,
+        user: { select: { slackUserId: true } },
+      },
     });
 
     if (!project) {
       throw new NotFoundException('Project not found');
     }
 
-    if (!project.repoUrl || !this.manifestService.isEnabled()) {
-      return { codeUrl: project.repoUrl, manifest: null };
+    if (!this.manifestService.isEnabled()) {
+      return { codeUrl: project.repoUrl, manifest: null, userSubmissions: [] };
     }
 
-    const manifest = await this.manifestService.lookup(project.repoUrl);
-    return { codeUrl: project.repoUrl, manifest };
+    const manifest = project.repoUrl
+      ? await this.manifestService.lookup(project.repoUrl)
+      : null;
+    const userSubmissions: Awaited<
+      ReturnType<ManifestService['lookupBySlackId']>
+    > = project.user.slackUserId
+      ? await this.manifestService.lookupBySlackId(
+          project.user.slackUserId,
+          project.repoUrl,
+        )
+      : [];
+    return { codeUrl: project.repoUrl, manifest, userSubmissions };
   }
 
   /**
@@ -464,6 +479,7 @@ export class ReviewerService {
         projectTitle: submission.project.projectTitle,
         projectType: submission.project.projectType,
         description: submission.project.description,
+        screenshotUrl: submission.project.screenshotUrl,
         playableUrl: submission.project.playableUrl,
         repoUrl: submission.project.repoUrl,
         readmeUrl: submission.project.readmeUrl,
@@ -1830,6 +1846,105 @@ export class ReviewerService {
       select: { adminComment: true },
     });
     return { content: user?.adminComment ?? '' };
+  }
+
+  /**
+   * Let a reviewer correct the four project-card fields. Both the submission
+   * snapshot (what the review card shows) and the live project record (what the
+   * user sees) are updated so they can't drift apart after an edit.
+   */
+  async updateProjectDetails(
+    submissionId: number,
+    dto: UpdateReviewerProjectDetailsDto,
+    reviewerId: number,
+  ) {
+    const submission = await this.prisma.submission.findUnique({
+      where: { submissionId },
+      select: {
+        submissionId: true,
+        projectId: true,
+        description: true,
+        screenshotUrl: true,
+        playableUrl: true,
+        repoUrl: true,
+        project: {
+          select: {
+            projectId: true,
+            description: true,
+            screenshotUrl: true,
+            playableUrl: true,
+            repoUrl: true,
+          },
+        },
+      },
+    });
+
+    if (!submission) {
+      throw new NotFoundException(`Submission ${submissionId} not found`);
+    }
+
+    const keys = [
+      'description',
+      'screenshotUrl',
+      'playableUrl',
+      'repoUrl',
+    ] as const;
+    const submissionData: Record<string, string | null> = {};
+    const projectData: Record<string, string | null> = {};
+    const changes: Record<
+      string,
+      { previous: string | null; next: string | null }
+    > = {};
+
+    for (const key of keys) {
+      if (dto[key] === undefined) continue;
+      const raw = dto[key];
+      const next = typeof raw === 'string' && raw.trim() === '' ? null : raw;
+      if (submission[key] === next && submission.project[key] === next)
+        continue;
+      submissionData[key] = next;
+      projectData[key] = next;
+      changes[key] = { previous: submission[key], next };
+    }
+
+    let updated = submission;
+    if (Object.keys(submissionData).length > 0) {
+      const [nextSubmission] = await this.prisma.$transaction([
+        this.prisma.submission.update({
+          where: { submissionId },
+          data: submissionData,
+        }),
+        this.prisma.project.update({
+          where: { projectId: submission.projectId },
+          data: projectData,
+        }),
+        this.prisma.submissionAuditLog.create({
+          data: {
+            submissionId,
+            adminId: reviewerId,
+            action: AUDIT_ACTIONS.projectDetailsUpdate,
+            changes,
+          },
+        }),
+      ]);
+      updated = { ...submission, ...nextSubmission };
+    }
+
+    if (
+      submissionData.repoUrl &&
+      submissionData.repoUrl !== submission.project.repoUrl
+    ) {
+      this.manifestService.createDraft(submissionData.repoUrl).catch(() => {});
+    }
+
+    return {
+      submissionId,
+      projectId: submission.projectId,
+      description: updated.description,
+      screenshotUrl: updated.screenshotUrl,
+      playableUrl: updated.playableUrl,
+      repoUrl: updated.repoUrl,
+    };
   }
 
   async saveChecklist(submissionId: number, dto: SaveChecklistDto) {

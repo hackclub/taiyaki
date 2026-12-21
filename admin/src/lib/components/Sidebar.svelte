@@ -4,10 +4,11 @@
 	import { theme, toggleTheme } from '#lib/themeStore.ts';
 	import { api } from '#lib/api/index.ts';
 	import { clearUser } from '#lib/auth.ts';
-	import { FAQ_EDITOR_PAGES, hasRole, isFaqEditorOnly } from '#lib/roles.ts';
+	import { FAQ_EDITOR_PAGES, canTier2, hasRole, isFaqEditorOnly } from '#lib/roles.ts';
 	import {
 		Home,
 		PlaySquare,
+		BadgeCheck,
 		FolderKanban,
 		NotebookPen,
 		Users,
@@ -23,6 +24,7 @@
 		ShieldCheck,
 		HandCoins,
 		Headphones,
+		Trophy,
 		Send,
 		ShieldAlert,
 		Upload,
@@ -66,6 +68,7 @@
 	const isFaqOnly = $derived(isFaqEditorOnly(user?.roles));
 	const isSuperadmin = $derived(!!user?.roles?.includes('superadmin'));
 	const isAdmin = $derived(hasRole(user?.roles, 'admin'));
+	const isTier2 = $derived(canTier2(user?.roles));
 
 	const allGroups: NavGroup[] = [
 		{
@@ -77,6 +80,7 @@
 			label: 'Review',
 			items: [
 				{ href: '/review', url: resolve('review'), label: 'Review', icon: PlaySquare, tint: 'accent' },
+				{ href: '/review/tier2', url: resolve('review/tier2'), label: 'Tier 2', icon: BadgeCheck },
 				{ href: '/fraud-review', url: resolve('fraud-review'), label: 'Fraud Gallery', icon: ShieldAlert, tint: 'lilac' },
 				{ href: '/reviewer-payouts', url: resolve('reviewer-payouts'), label: 'Reviewer Payouts', icon: HandCoins }
 			]
@@ -89,7 +93,8 @@
 				{ href: '/devlogs', url: resolve('devlogs'), label: 'Devlogs', icon: NotebookPen },
 				{ href: '/users', url: resolve('users'), label: 'Users', icon: Users },
 				{ href: '/huddles', url: resolve('huddles'), label: 'Huddles', icon: Headphones },
-				{ href: '/crews', url: resolve('crews'), label: 'Crews', icon: UsersRound }
+				{ href: '/crews', url: resolve('crews'), label: 'Crews', icon: UsersRound },
+				{ href: '/jam', url: resolve('jam'), label: 'Jam Leaderboard', icon: Trophy }
 			]
 		},
 		{
@@ -115,7 +120,7 @@
 	];
 
 	// Pages whose endpoints are admin-only; reviewers would only get a 403.
-	const adminOnlyHrefs = ['/huddles', '/devlogs', '/shoku', '/crews'];
+	const adminOnlyHrefs = ['/huddles', '/devlogs', '/shoku', '/jam', '/crews'];
 
 	// event_viewer is scoped to homepage stats and player-facing copy
 	// (announcements, FAQ, guides); hide everything else.
@@ -144,7 +149,8 @@
 						? FAQ_EDITOR_PAGES.includes(i.href)
 						: isEventViewerOnly
 							? EVENT_VIEWER_PAGES.includes(i.href)
-							: !adminOnlyHrefs.includes(i.href) || isAdmin,
+							: (!adminOnlyHrefs.includes(i.href) || isAdmin) &&
+								(i.href !== '/review/tier2' || isTier2),
 				),
 			}))
 			.filter((g) => g.items.length > 0),
@@ -179,10 +185,23 @@
 		}
 	}
 
-	function isActive(href: string): boolean {
+	function matches(href: string): boolean {
 		const path = page.url.pathname.replace(/^\/admin/, '');
 		if (href === '/') return path === '' || path === '/';
 		return path === href || path.startsWith(href + '/');
+	}
+
+	// Only the most specific matching item is active, so /review/tier2
+	// highlights Tier 2 and not Review as well.
+	const activeHref = $derived(
+		[...navGroups, adminGroup]
+			.flatMap((g) => g.items.map((i) => i.href))
+			.filter(matches)
+			.sort((a, b) => b.length - a.length)[0] ?? null,
+	);
+
+	function isActive(href: string): boolean {
+		return href === activeHref;
 	}
 
 	function displayName(): string {

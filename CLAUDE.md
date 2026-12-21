@@ -26,6 +26,7 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `projects/` — Project CRUD, submission creation, Hackatime project linking
 - `devlogs/` — Owner-posted progress updates on a project (timeline), plus a public read-only list
 - `explore/` — Paginated feeds of everyone's shipped projects and their devlogs for the dashboard's explore window (public fields only), plus reactions and comments on devlogs
+- `jam/` — Taiyaki's Jam to Japan: entering shipped jam projects, the gallery, 1–5 star voting in fun/art/theme by participants, the admin leaderboard (Bayesian average) and a one-way Airtable copy of results (see `docs/game-jam.md`)
 - `reviewer/` — Review queue, approve/reject flow, notes, checklist (PII-scoped), and tier 2 (`tier2.service.ts`): the last check before payout, where a `tier2_reviewer` or admin approves a ship that Robert passed, paying at most what Robert verified
 - `fraud-review/` — The fraud gate: sends each ship to Robert (Telescreen's YSWS review desk, Joe's successor; on when `ROBERT_API_KEY` is set) once a reviewer approves it, polls every 5 min for fraud verdicts and the hours Robert credited (minus the fraud reviewer's `deflateHours`), and records our final decisions there as outcomes (see `docs/review-gates.md`)
 - `admin/` — Metrics, user/project management, fraud flags, settings, Slack lookup
@@ -44,7 +45,6 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `question-of-the-day/` — shoku!'s daily 11:00 ET post in the Taiyaki channel: the week's top 3 huddlers and yappers, the song of the day, and the question dated today in Airtable (cron only, no controller)
 - `song-of-the-day/` — Today's song for the dashboard's mini CD player, read from the Airtable Songs of the Day table (`GET /api/song-of-the-day`). `SongPickService` copies a Spotify playlist into that table hourly and picks each day's song
 - `crew/` — Crews: 2–3 people who each try to ship 75 hours by a tier's date (Dec 20 / Dec 30 / Jan 10) for 10 / 5 / 3 hours off their ticket. Starting, invite links, the crew flame (everyone codes 30 minutes a day), group DMs from the Fih (a real Slack user, `SLACK_CREW_USER_TOKEN`), and the admin page where discounts are marked given by hand. Rules are constants in `crew-rules.ts` (see `docs/crew.md`)
-- `ship-goal/` — The dashboard's ship goal tracker (`GET /api/ship-goal`): hours shipped toward a community challenge, set by the `SHIP_GOAL` constant (now: 500 hours shipped in a week or the org team gets water ballooned)
 - `airtable/` — Airtable record sync for users, approved projects, and transactions (internal service; table schemas in root `airtable/SCHEMA.md`)
 - `health/` — Health check endpoint
 - `integrations/` — Public-facing endpoints for external tools (referral lookups)
