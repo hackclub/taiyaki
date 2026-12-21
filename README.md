@@ -47,3 +47,7 @@ Open `http://localhost:3000`. The sign-up page is at `/`, the signed-in platform
 - **Frontend:** `frontend/.env.example`.
 - **Admin:** `admin/.env.example`.
 - **Gateway:** `.env.example` at the repo root.
+
+## License
+
+[MIT](LICENSE), except the Judson font files in `frontend/src/lib/assets/fonts/`, which are under the [SIL Open Font License](https://openfontlicense.org).
