@@ -96,8 +96,22 @@ export function boughtInTime(tier: CrewTier, boughtAt: Date | null): boolean {
 }
 
 /**
+ * Whether a member counts as having their ticket: they bought it by the date,
+ * or an organizer has marked their discount given. The mark settles it, because
+ * giving the discount can mean refunding the ticket so they can buy it again
+ * for less, and that mustn't undo the crew's result.
+ */
+export function ticketCounts(
+  tier: CrewTier,
+  boughtAt: Date | null,
+  discountGivenAt: Date | null,
+): boolean {
+  return !!discountGivenAt || boughtInTime(tier, boughtAt);
+}
+
+/**
  * Where one member stands:
- * - has_ticket: bought the Taiyaki Ticket by the date
+ * - has_ticket: bought the Taiyaki Ticket by the date (see ticketCounts)
  * - missed: the date passed and they hadn't, whatever their hours
  * - approved: 75 hours approved, so they can buy it
  * - awaiting_review: shipped enough, but some of it is still in review
@@ -107,7 +121,7 @@ export type CrewMemberStatus =
   'in_progress' | 'awaiting_review' | 'approved' | 'has_ticket' | 'missed';
 
 export function memberStatus(args: {
-  /** Has a ticket bought by the date (boughtInTime). */
+  /** Has a ticket that counts (ticketCounts). */
   ticketInTime: boolean;
   hours: { shipped: number; approved: number; pending: boolean };
   pastDeadline: boolean;
@@ -170,7 +184,7 @@ export interface FlameMember {
   joinedYmd: string;
   /** Local dates they coded 30 minutes or more. */
   days: Set<string>;
-  /** The local date they bought their ticket; null while they haven't. */
+  /** The local date they got a ticket that counts; null while they haven't. */
   ticketYmd: string | null;
 }
 

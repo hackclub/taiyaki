@@ -66,7 +66,7 @@ Crews (`docs/crew.md`) are the one place a user sees another user's hours. Every
 |---|---|---|
 | Display name, Slack profile picture | Yes | Same name rule as explore (profile name, else Slack, else first name) |
 | Tracked, shipped and approved hours; status (`in_progress` / `awaiting_review` / `approved` / `has_ticket` / `missed`) | Yes | After the crew's date, shipped and approved count only ships made by it |
-| Whether they have a Taiyaki Ticket | Yes | Only as the `has_ticket` status, which means bought by the crew's date. A late ticket shows as `missed` |
+| Whether they have a Taiyaki Ticket | Yes | Only as the `has_ticket` status, which means bought by the crew's date, or their discount has been given. A late ticket shows as `missed` |
 | When they bought it, their balance, other purchases, refunds | **No** | `ticketBoughtAt` is only in `GET /api/admin/crews`. `approved` means 75 approved hours, not that their balance covers a ticket |
 | Coded today, days coded this week | Yes | Yes/no and a count, never the minutes |
 | Email, Slack ID, user ID, real name | **No** | `memberId` (the crew membership row) is the only ID, so a crewmate can be removed. The picture's URL does contain their Slack ID, as in explore |

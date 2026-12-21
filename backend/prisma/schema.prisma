@@ -141,7 +141,8 @@ model Crew {
   // The Slack group DM the Fih last posted in (members + the Fih). A new set
   // of members is a new group DM, so this changes when members do.
   slackChannelId String?      @map("slack_channel_id")
-  // So each of the Fih's posts goes out once, even across restarts.
+  // So each of the Fih's posts goes out once, even across restarts. Set before
+  // the post, and set back if Slack didn't take it.
   // resultPostedAt is the "time's up" post after a miss, or the DM to a crew
   // that never formed; madeItPostedAt is the "made it" post.
   lastCheckinAt  DateTime?    @map("last_checkin_at")
@@ -167,7 +168,8 @@ model CrewMember {
   leftReason        String?   @map("left_reason") @db.VarChar(20)
   // The last private "haven't seen you code" DM from the Fih.
   lastNudgedAt      DateTime? @map("last_nudged_at")
-  // Set by an admin once they've given the member's discount by hand.
+  // Set by an admin once they've given the member's discount by hand. From then
+  // on they count as having a ticket, even if it's refunded.
   discountGivenAt   DateTime? @map("discount_given_at")
   discountGivenById Int?      @map("discount_given_by_id")
   crew              Crew      @relation(fields: [crewId], references: [crewId], onDelete: Cascade)

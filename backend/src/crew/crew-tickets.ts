@@ -1,13 +1,14 @@
-import { PrismaService } from '../prisma.service';
+import { Prisma } from '../../generated/prisma/client';
 import { ticketItemId } from './crew-rules';
 
 /**
  * When each of these people bought their Taiyaki Ticket, for those who have
  * one: the first purchase that wasn't refunded, whichever crew or date it was
- * for. Only reads the shop's transactions; crews never write to them.
+ * for. Only reads the shop's transactions; crews never write to them. Takes
+ * the client, so a crew change can ask again inside its own transaction.
  */
 export async function ticketsFor(
-  prisma: PrismaService,
+  prisma: Prisma.TransactionClient,
   userIds: number[],
 ): Promise<Map<number, Date>> {
   const ids = [...new Set(userIds)];

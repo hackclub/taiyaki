@@ -10,6 +10,7 @@ import {
   litOn,
   memberStatus,
   randomInviteCode,
+  ticketCounts,
   ticketItemId,
   tierByKey,
   type CrewMemberStatus,
@@ -89,6 +90,22 @@ describe('boughtInTime', () => {
 
   it("doesn't count no ticket", () => {
     expect(boughtInTime(hard, null)).toBe(false);
+  });
+});
+
+describe('ticketCounts', () => {
+  const given = new Date('2026-12-27T12:00:00Z');
+  const late = new Date(hard.deadline.getTime() + 1000);
+
+  it('needs a ticket bought in time until the discount is marked given', () => {
+    expect(ticketCounts(hard, hard.deadline, null)).toBe(true);
+    expect(ticketCounts(hard, late, null)).toBe(false);
+    expect(ticketCounts(hard, null, null)).toBe(false);
+  });
+
+  it('counts after that, even refunded or bought again late', () => {
+    expect(ticketCounts(hard, null, given)).toBe(true);
+    expect(ticketCounts(hard, late, given)).toBe(true);
   });
 });
 

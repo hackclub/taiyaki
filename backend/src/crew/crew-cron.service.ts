@@ -4,7 +4,8 @@ import { CrewService } from './crew.service';
 
 /**
  * Crew's schedule. Each post is claimed with a timestamp on the row before
- * it goes out (CrewService), so a second run or replica can't double-post.
+ * it goes out (CrewService), so a second run or replica can't double-post. A
+ * post Slack didn't take gives its claim back, and the next run tries again.
  */
 @Injectable()
 export class CrewCronService {
@@ -12,12 +13,15 @@ export class CrewCronService {
 
   constructor(private crew: CrewService) {}
 
-  /** The Monday check-in, 10:00 New York time. */
-  @Cron('0 10 * * 1', { timeZone: 'America/New_York' })
+  /**
+   * The Monday check-in, 10:00 New York time. Runs again at 11:00 and 12:00
+   * for any that didn't go through, since the next Monday is a week away.
+   */
+  @Cron('0 10-12 * * 1', { timeZone: 'America/New_York' })
   async checkins(): Promise<void> {
     try {
       const posted = await this.crew.postCheckins();
-      this.logger.log(`Posted ${posted} crew check-in(s)`);
+      if (posted) this.logger.log(`Posted ${posted} crew check-in(s)`);
     } catch (err) {
       this.logger.error(`Crew check-ins failed: ${message(err)}`);
     }

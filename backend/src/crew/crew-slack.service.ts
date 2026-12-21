@@ -6,6 +6,11 @@ interface SlackResponse {
   channel?: { id: string };
 }
 
+/** How long to wait for Slack to answer one request. */
+const TIMEOUT_MS = 5000;
+/** Times to wait and try again when Slack says we're going too fast. */
+const RATE_LIMIT_RETRIES = 2;
+
 /**
  * The Fih: a real Slack user (not a bot) that runs crew group DMs. It posts
  * with that user's own token, SLACK_CREW_USER_TOKEN (xoxp-…), which needs the
@@ -64,9 +69,11 @@ export class CrewSlackService {
     return !!data;
   }
 
+  /** Null if Slack refused it, or didn't answer in time. Never throws. */
   private async call(
     method: string,
     body: Record<string, unknown>,
+    retries = RATE_LIMIT_RETRIES,
   ): Promise<SlackResponse | null> {
     try {
       const res = await fetch(`https://slack.com/api/${method}`, {
@@ -76,7 +83,13 @@ export class CrewSlackService {
           'Content-Type': 'application/json; charset=utf-8',
         },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
+      if (res.status === 429 && retries > 0) {
+        const wait = Number(res.headers.get('retry-after')) || 5;
+        await new Promise((r) => setTimeout(r, wait * 1000));
+        return await this.call(method, body, retries - 1);
+      }
       const data = (await res.json()) as SlackResponse;
       if (!data.ok) {
         this.logger.warn(`Slack ${method} failed: ${data.error}`);

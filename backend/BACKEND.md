@@ -644,16 +644,16 @@ Crews of 2 or 3 people who all try to buy the Taiyaki Ticket from the shop by a 
 | GET | `/api/crew/me` | Signed in | Tiers, the ticket's shop item, your hours, whether you have a ticket, why you can't join (if you can't), your running crew (members' hours and status, the flame, the invite code) and past crews |
 | GET | `/api/crew/invite/:code` | Signed in | Preview of the crew an invite link is for: name, tier, members, whether it's full |
 | POST | `/api/crew` | Signed in | Start a crew `{ tier, name?, agreeToShare }` |
-| POST | `/api/crew/join` | Signed in | Join by invite code `{ code, agreeToShare }` |
+| POST | `/api/crew/join` | Signed in | Join by invite code `{ code, agreeToShare }`. Refused for someone who was removed from that crew |
 | POST | `/api/crew/leave` | Signed in | Leave your crew. Refused once it has made it |
 | PATCH | `/api/crew/name` | Signed in | Rename your crew `{ name }` |
 | POST | `/api/crew/members/:memberId/remove` | Signed in | Remove a crewmate with no ticket and no 30-minute coding day in the last 7 |
 | GET | `/api/admin/crews` | Admin | Every crew and member (with email, Slack ID, fraud/sus flags, silent rejects and when they bought their ticket), per-tier totals and discount hours owed and given |
-| POST | `/api/admin/crews/members/:memberId/discount` | Admin | Mark a member's discount given (only when their crew made it) |
+| POST | `/api/admin/crews/members/:memberId/discount` | Admin | Mark a member's discount given (only when their crew made it). 409 if it already is |
 | DELETE | `/api/admin/crews/members/:memberId/discount` | Admin | Undo that mark |
 | POST | `/api/admin/crews/members/:memberId/remove` | Admin | Remove someone from a crew, without telling anyone |
 
-Tickets come from `crew-tickets.ts`: a purchase of the ticket item (190, or `CREW_TICKET_ITEM_ID`) that isn't refunded, made by the end of the tier's date. Hours (`crew-hours.ts`) are only progress toward affording it. `CrewCronService` posts the Monday check-in (10:00 New York), sends private nudges to anyone with no ticket and no 30-minute day in 3 days (14:00 New York), and hourly posts "made it" as soon as a whole crew has tickets, or the miss after the date. Each post is claimed with a timestamp first, so it goes out once.
+Tickets come from `crew-tickets.ts`: a purchase of the ticket item (190, or `CREW_TICKET_ITEM_ID`) that isn't refunded, made by the end of the tier's date. Someone whose discount is marked given counts as having one from then on, even if it's refunded. Hours (`crew-hours.ts`) are only progress toward affording it. `CrewCronService` posts the Monday check-in (10:00 New York, tried again at 11:00 and 12:00), sends private nudges to anyone with no ticket and no 30-minute day in 3 days (14:00 New York), and hourly posts "made it" as soon as a whole crew has tickets, or the miss after the date. Each post is claimed with a timestamp first, so it goes out once, and the claim is given back if Slack doesn't take it, so the next run tries again. Join, leave and removal posts go out in the background, so requests don't wait for Slack. Changes to who's in a crew lock the crew's row, then its members' `users` rows in ID order, so they can't race a ticket purchase.
 
 ---
 

@@ -1,3 +1,4 @@
+import { escapeMrkdwn } from '../slack/mrkdwn';
 import {
   CREW_FLAME_SECONDS,
   CREW_IDLE_DAYS,
@@ -7,7 +8,21 @@ import {
   CrewTier,
 } from './crew-rules';
 
-/** What the Fih (the crew Slack user) says. Slack mrkdwn. */
+/**
+ * What the Fih (the crew Slack user) says. Slack mrkdwn, so every crew name and
+ * person's name goes through plain() first: people choose those themselves.
+ */
+
+const LOOKALIKES: Record<string, string> = {
+  '*': '∗',
+  _: 'ˍ',
+  '~': '∼',
+  '`': 'ˋ',
+};
+
+/** A name as plain text: no pings or links, and nothing that breaks the bold. */
+const plain = (name: string) =>
+  escapeMrkdwn(name).replace(/[*_~`]/g, (c) => LOOKALIKES[c]);
 
 export function crewLink(): string {
   const base = process.env.FRONTEND_URL || 'https://taiyaki.hackclub.com';
@@ -45,8 +60,8 @@ export function welcomeText(args: {
 }): string {
   const { crewName, tier, slackIds, joinedSlackId } = args;
   const hello = joinedSlackId
-    ? `:wave: ${mention(joinedSlackId)} just joined *${crewName}*! That makes ${slackIds.length} of you: ${slackIds.map(mention).join(', ')}.`
-    : `:fish: Hi ${slackIds.map(mention).join(', ')}! I'm the Fih, and this is your crew, *${crewName}*.`;
+    ? `:wave: ${mention(joinedSlackId)} just joined *${plain(crewName)}*! That makes ${slackIds.length} of you: ${slackIds.map(mention).join(', ')}.`
+    : `:fish: Hi ${slackIds.map(mention).join(', ')}! I'm the Fih, and this is your crew, *${plain(crewName)}*.`;
   return [
     hello,
     `You're on *${tier.name}* mode: everyone buys their Taiyaki Ticket (${CREW_TARGET_HOURS} approved hours) by *${formatCrewDate(tier.deadline)}*. If you all do, you each get a *${tier.discountHours}-hour discount*. ${SHIP_EARLY}`,
@@ -68,8 +83,8 @@ export function departureText(args: {
 }): string {
   const { crewName, tier, name, removed, remaining, canInvite, madeIt } = args;
   const what = removed
-    ? `${name} was removed from *${crewName}* after a week without coding.`
-    : `${name} left *${crewName}*.`;
+    ? `${plain(name)} was removed from *${plain(crewName)}* after a week without coding.`
+    : `${plain(name)} left *${plain(crewName)}*.`;
   if (madeIt) return what;
   const next =
     remaining === 1
@@ -84,12 +99,12 @@ export function departureText(args: {
 
 /** A private DM to someone removed by their crewmates. */
 export function removedDmText(crewName: string): string {
-  return `Your crewmates removed you from *${crewName}* after ${CREW_IDLE_DAYS} days without coding. No hard feelings! You can still get your Taiyaki Ticket on your own, or join another crew if signup's open: ${crewLink()}`;
+  return `Your crewmates removed you from *${plain(crewName)}* after ${CREW_IDLE_DAYS} days without coding. No hard feelings! You can still get your Taiyaki Ticket on your own, or join another crew if signup's open: ${crewLink()}`;
 }
 
 /** A private nudge to one member who hasn't coded in a few days. */
 export function nudgeText(crewName: string): string {
-  return `Hey! I haven't seen you code in a few days :eyes: *${crewName}* keeps its flame lit when everyone codes ${FLAME_MINUTES} minutes a day. Even a short session today counts: ${crewLink()}`;
+  return `Hey! I haven't seen you code in a few days :eyes: *${plain(crewName)}* keeps its flame lit when everyone codes ${FLAME_MINUTES} minutes a day. Even a short session today counts: ${crewLink()}`;
 }
 
 export interface CheckinMember {
@@ -120,7 +135,7 @@ export function checkinText(args: {
       : `:fire: Your flame is out. Light it again today with ${FLAME_MINUTES} minutes each.`;
 
   return [
-    `:calendar: *Monday check-in for ${crewName}* · ${daysLeft} day${daysLeft === 1 ? '' : 's'} to get your tickets (${date})`,
+    `:calendar: *Monday check-in for ${plain(crewName)}* · ${daysLeft} day${daysLeft === 1 ? '' : 's'} to get your tickets (${date})`,
     flame,
     members.map((m) => checkinLine(m, daysLeft, date)).join('\n'),
     ...(members.some((m) => m.status === 'in_progress') ? [SHIP_EARLY] : []),
@@ -150,7 +165,7 @@ function checkinLine(m: CheckinMember, daysLeft: number, date: string): string {
 
 /** Posted once, as soon as everyone in the crew has their ticket. */
 export function madeItText(crewName: string, tier: CrewTier): string {
-  return `:tada: *${crewName}* made it! You all have your Taiyaki Tickets, so you each get a *${tier.discountHours}-hour discount*. An organizer gives it to each of you by hand. See you in Osaka!`;
+  return `:tada: *${plain(crewName)}* made it! You all have your Taiyaki Tickets, so you each get a *${tier.discountHours}-hour discount*. An organizer gives it to each of you by hand. See you in Osaka!`;
 }
 
 /** Posted once, right after the tier's date, if the crew didn't make it. */
@@ -163,10 +178,10 @@ export function missedText(
     members < CREW_MIN_SIZE
       ? "There's only one of you left, and a crew needs two"
       : `Not everyone had their Taiyaki Ticket by ${formatCrewDate(tier.deadline)}`;
-  return `:alarm_clock: Time's up for *${crewName}*. ${why}, so there's no crew discount this time. Anyone still without one can buy it at ${CREW_TARGET_HOURS} approved hours, or join a crew with a later date if one's open: ${crewLink()}`;
+  return `:alarm_clock: Time's up for *${plain(crewName)}*. ${why}, so there's no crew discount this time. Anyone still without one can buy it at ${CREW_TARGET_HOURS} approved hours, or join a crew with a later date if one's open: ${crewLink()}`;
 }
 
 /** A DM to someone whose crew never got a second member before signup closed. */
 export function unformedText(crewName: string, tier: CrewTier): string {
-  return `Signup for *${tier.name}* mode closed before *${crewName}* got a second member, so it won't count. You can still start or join a crew with a later date if one's open: ${crewLink()}`;
+  return `Signup for *${tier.name}* mode closed before *${plain(crewName)}* got a second member, so it won't count. You can still start or join a crew with a later date if one's open: ${crewLink()}`;
 }

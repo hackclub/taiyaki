@@ -3,6 +3,7 @@
 	import { Flame, RefreshCw, UsersRound } from 'lucide-svelte';
 	import { api, type components } from '#lib/api/index.ts';
 	import { Button, Card, Select, TextField } from '#lib/components/index.ts';
+	import { errorMessage } from '#lib/errors.ts';
 	import { toast } from '#lib/toastStore.ts';
 
 	type Data = components['schemas']['AdminCrewsResponse'];
@@ -115,10 +116,9 @@
 		return Math.min(100, (n / TARGET_HOURS) * 100);
 	}
 
-	function errText(error: unknown, fallback: string): string {
-		const message = (error as { message?: string | string[] } | null)?.message;
-		if (Array.isArray(message)) return message[0] ?? fallback;
-		return message || fallback;
+	/** Bought by the crew's date and not refunded, so it counts without the discount mark. */
+	function hasTicket(crew: Crew, m: Member): boolean {
+		return !!m.ticketBoughtAt && m.ticketBoughtAt <= crew.deadline;
 	}
 
 	async function load() {
@@ -131,11 +131,14 @@
 	}
 
 	async function setGiven(crew: Crew, member: Member, given: boolean) {
-		if (
-			!given &&
-			!confirm(`Take back the mark for ${name(member)}? Do this only if they didn't get the ${crew.discountHours}h discount.`)
-		) {
-			return;
+		if (!given) {
+			const warnings = [`Do this only if they didn't get the ${crew.discountHours}h discount.`];
+			if (!member.leftAt && !hasTicket(crew, member)) {
+				warnings.push(
+					"Their ticket from before the date was refunded, so their crew will stop counting as made it, and you can't mark them given again.",
+				);
+			}
+			if (!confirm(`Take back the mark for ${name(member)}? ${warnings.join(' ')}`)) return;
 		}
 		busy = `discount-${member.memberId}`;
 		const params = { params: { path: { memberId: member.memberId } } };
@@ -144,10 +147,11 @@
 			: await api.DELETE('/api/admin/crews/members/{memberId}/discount', params);
 		busy = null;
 		if (error) {
-			toast.error(errText(error, "Couldn't save that"));
-			return;
+			toast.error(errorMessage(error, "Couldn't save that"));
+		} else {
+			toast.success(given ? `Marked ${crew.discountHours}h given to ${name(member)}` : 'Mark taken back');
 		}
-		toast.success(given ? `Marked ${crew.discountHours}h given to ${name(member)}` : 'Mark taken back');
+		// After an error too: it usually means another admin got there first.
 		await load();
 	}
 
@@ -168,10 +172,10 @@
 		});
 		busy = null;
 		if (error) {
-			toast.error(errText(error, "Couldn't remove them"));
-			return;
+			toast.error(errorMessage(error, "Couldn't remove them"));
+		} else {
+			toast.success(`Removed ${name(member)} from ${crew.name}`);
 		}
-		toast.success(`Removed ${name(member)} from ${crew.name}`);
 		await load();
 	}
 
@@ -190,12 +194,14 @@
 
 {#snippet ticket(crew: Crew, m: Member)}
 	{#if !m.ticketBoughtAt}
-		<span class="text-ds-text-tertiary">None</span>
+		<span class="text-ds-text-tertiary">{m.discountGivenAt ? 'Refunded' : 'None'}</span>
 	{:else}
 		<div class="text-ds-text">{dateTime(m.ticketBoughtAt)}</div>
-		{#if m.ticketBoughtAt > crew.deadline}
-			<div class="text-xs text-ds-red">after the date</div>
-		{/if}
+	{/if}
+	{#if m.discountGivenAt && !hasTicket(crew, m)}
+		<div class="text-xs text-ds-text-tertiary">still counts: discount given</div>
+	{:else if m.ticketBoughtAt && !hasTicket(crew, m)}
+		<div class="text-xs text-ds-red">after the date</div>
 	{/if}
 {/snippet}
 
@@ -285,8 +291,8 @@
 					<h2 class="text-sm font-semibold text-ds-text">Discounts to give ({toGive.length})</h2>
 					<p class="text-xs text-ds-text-secondary">
 						Everyone in their crew bought a ticket in time. Give each of them the discount by hand, then
-						mark it given. If you refund a ticket to do it, mark the whole crew given first: a refunded
-						ticket stops counting, and the crew drops off this list.
+						mark it given. If you give it by refunding their ticket, mark them given first: until then, a
+						refunded ticket stops counting and the whole crew drops off this list.
 					</p>
 				</div>
 				<div class="overflow-x-auto">

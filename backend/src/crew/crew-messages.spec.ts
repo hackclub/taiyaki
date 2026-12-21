@@ -4,6 +4,9 @@ import {
   departureText,
   madeItText,
   missedText,
+  nudgeText,
+  removedDmText,
+  unformedText,
   welcomeText,
   type CheckinMember,
 } from './crew-messages';
@@ -31,6 +34,50 @@ const checkin = (now: string, members: CheckinMember[], tier = easy) =>
   });
 
 describe('crew messages', () => {
+  // People choose crew names and their own names, and the Fih is a real user:
+  // a raw one could ping a channel or hide a link behind other words.
+  it.each([
+    ['<!channel>', '&lt;!channel&gt;'],
+    ['<https://evil.example|Win>', '&lt;https://evil.example|Win&gt;'],
+    ['<@U9> & co', '&lt;@U9&gt; &amp; co'],
+    ['a* _b_ ~c~ `d`', 'a∗ ˍbˍ ∼c∼ ˋdˋ'],
+  ])('posts the name %s as plain text everywhere', (raw, shown) => {
+    const base = { crewName: raw, tier: hard };
+    const departure = {
+      ...base,
+      name: raw,
+      remaining: 2,
+      canInvite: true,
+      madeIt: false,
+    };
+    const texts = [
+      welcomeText({ ...base, slackIds: ['U1', 'U2'] }),
+      welcomeText({ ...base, slackIds: ['U1', 'U2'], joinedSlackId: 'U2' }),
+      departureText({ ...departure, removed: false }),
+      departureText({ ...departure, removed: true }),
+      checkinText({
+        ...base,
+        now: new Date('2026-12-21T15:00:00Z'),
+        flameStreak: 0,
+        members: [member({})],
+      }),
+      removedDmText(raw),
+      nudgeText(raw),
+      madeItText(raw, hard),
+      missedText(raw, hard, 2),
+      unformedText(raw, hard),
+    ];
+    for (const text of texts) {
+      expect(text).not.toContain(raw);
+      expect(text).toContain(shown);
+    }
+    // the crew's name and the person's
+    expect(texts[2]).toContain(`${shown} left *${shown}*`);
+    expect(texts[3]).toContain(`${shown} was removed from *${shown}*`);
+    // real mentions still work
+    expect(texts[0]).toContain('<@U1>, <@U2>');
+  });
+
   it('asks for the ticket by the date, and to ship early', () => {
     const text = welcomeText({
       crewName: 'Toasty Guppies',
