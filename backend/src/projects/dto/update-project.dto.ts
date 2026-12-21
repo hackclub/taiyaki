@@ -2,7 +2,6 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsOptional,
   IsString,
-  IsUrl,
   MaxLength,
   IsArray,
   ArrayMinSize,
@@ -10,6 +9,7 @@ import {
 } from 'class-validator';
 import { ProjectType } from '../../../generated/prisma/client';
 import { IsCdnUrl } from '../../uploads/cdn-url.validator';
+import { IsHttpUrl } from '../../utils/http-url.validator';
 
 export class UpdateProjectDto {
   @ApiPropertyOptional({ description: 'Project title', maxLength: 30 })
@@ -32,17 +32,17 @@ export class UpdateProjectDto {
   // hoursJustification is not user-editable
 
   @ApiPropertyOptional({ description: 'Playable URL for the project' })
-  @IsUrl()
+  @IsHttpUrl()
   @IsOptional()
   playableUrl?: string;
 
   @ApiPropertyOptional({ description: 'Repository URL' })
-  @IsUrl()
+  @IsHttpUrl()
   @IsOptional()
   repoUrl?: string;
 
   @ApiPropertyOptional({ description: 'README URL' })
-  @IsUrl()
+  @IsHttpUrl()
   @IsOptional()
   readmeUrl?: string;
 
@@ -52,7 +52,7 @@ export class UpdateProjectDto {
   screenshotUrl?: string;
 
   @ApiPropertyOptional({ description: 'Journal URL (for hardware projects)' })
-  @IsUrl()
+  @IsHttpUrl()
   @IsOptional()
   journalUrl?: string;
 
