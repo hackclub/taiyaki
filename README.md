@@ -1,8 +1,10 @@
 # Taiyaki
 
-Hack Club's Taiyaki: gamedev for 75 hours & we'll take ya to Japan, for teens 13-18.
+![taiyaki](https://github.com/user-attachments/assets/dde6926c-490d-4d7f-ab90-5b58ebfdd8a0)
 
-The platform is built from the [Horizons](https://horizons.hackclub.com) codebase, which grew out of Midnight. Students sign up, link Hackatime, ship projects for review and spend approved hours in the shop.
+Taiyaki is a Hack Club program running a reality-show game jam in Osaka, Japan for teens 13-18. Build games for 75 hours & join us in Osaka from 28th Jan to 1st Feb, 2027. 
+
+The platform is built off of the [Horizons](https://github.com/hackclub/horizons) codebase. Huge shout out to them!
 
 ## Services
 
