@@ -147,9 +147,10 @@ model Project {
   joeFraudReviewedAt   DateTime?    @map("joe_fraud_reviewed_at")
   joeTrustScore        Float?       @map("joe_trust_score")
   joeJustification     String?      @map("joe_justification") @db.Text
-  // Hours Robert credited for the ship it reviewed (its window: last approved
-  // ship → this ship) and the hours its fraud reviewer asked to remove
-  // (the `deflateHours` review field). Together they cap what tier 2 can pay.
+  // Robert's own hour count for the ship it reviewed (its window: last approved
+  // ship → this ship), kept for comparison, and the hours its fraud reviewer
+  // asked to remove (the `deflateHours` review field), which come off the
+  // ship's Hackatime hours to cap what tier 2 can pay.
   joeCreditedHours     Float?       @map("joe_credited_hours")
   joeDeflateHours      Float?       @map("joe_deflate_hours")
   // Per Hackatime project, the first and last credited heartbeat Robert saw

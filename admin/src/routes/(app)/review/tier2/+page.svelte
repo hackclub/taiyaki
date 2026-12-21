@@ -146,8 +146,11 @@
 
 		<div class="grid grid-cols-3 gap-x-3 gap-y-1.5 text-[12px] pt-2 border-t border-rv-border">
 			<div>
-				<span class="text-rv-dim text-[11px]">Hackatime</span>
-				<p class="m-0 text-rv-text">{hours(item.hackatimeHours)}</p>
+				<span class="text-rv-dim text-[11px]">Hackatime, this ship</span>
+				<p class="m-0 text-rv-text">
+					{hours(item.payout.trackedHours)}{#if item.payout.deflateHours}
+						<span class="text-rv-dim" title="Deducted by the fraud reviewer (deflateHours)">{` − ${hours(item.payout.deflateHours)}`}</span>{/if}
+				</p>
 			</div>
 			<div>
 				<span class="text-rv-dim text-[11px]">Reviewer approved</span>
@@ -158,18 +161,15 @@
 				<p class="m-0 text-rv-text">{hours(item.payout.priorPaidHours)}</p>
 			</div>
 			<div>
-				<span class="text-rv-dim text-[11px]">Robert credited</span>
-				<p class="m-0 text-rv-text">
-					{hours(item.payout.creditedHours)}{#if item.payout.deflateHours}
-						<span class="text-rv-dim" title="Robert's deflateHours">{` − ${hours(item.payout.deflateHours)}`}</span>{/if}
-				</p>
+				<span class="text-rv-dim text-[11px]">Robert's count</span>
+				<p class="m-0 text-rv-dim" title="For comparison only. It doesn't change the payout.">{hours(item.payout.creditedHours)}</p>
 			</div>
 			<div>
 				<span class="text-rv-dim text-[11px]">Payable</span>
 				<p class="m-0 text-rv-text">{hours(item.payout.payableHours)}</p>
 			</div>
 			<div>
-				<span class="text-rv-dim text-[11px]">Held back</span>
+				<span class="text-rv-dim text-[11px]">Not paid</span>
 				<p class="m-0 {item.payout.heldBackHours > 0 ? 'text-amber-600 dark:text-amber-300' : 'text-rv-text'}">
 					{hours(item.payout.heldBackHours)}
 				</p>
@@ -214,7 +214,7 @@
 			<section class="px-6 pt-6">
 				<p class="text-[13px] text-rv-dim m-0 mb-4">
 					Ships a reviewer approved and Robert passed. Nothing is paid until tier 2 approves, and it pays at most
-					what Robert verified.
+					what Hackatime tracked for the ship, minus fraud deductions.
 				</p>
 				<div class="grid grid-cols-2 md:grid-cols-4 gap-3">
 					<div class="p-4 bg-rv-surface border border-rv-border rounded-[10px]">
@@ -228,9 +228,9 @@
 						<p class="text-[11px] text-rv-dim m-0 mt-0.5">if every ship is approved as is</p>
 					</div>
 					<div class="p-4 bg-rv-surface border border-rv-border rounded-[10px]">
-						<p class="text-[11px] uppercase tracking-wider text-rv-dim m-0">Held back</p>
+						<p class="text-[11px] uppercase tracking-wider text-rv-dim m-0">Not paid</p>
 						<p class="text-[22px] font-semibold text-rv-text m-0 mt-1">{hours(stats.heldBack)}</p>
-						<p class="text-[11px] text-rv-dim m-0 mt-0.5">over what Robert verified</p>
+						<p class="text-[11px] text-rv-dim m-0 mt-0.5">over what Hackatime tracked</p>
 					</div>
 					<div class="p-4 bg-rv-surface border border-rv-border rounded-[10px]">
 						<p class="text-[11px] uppercase tracking-wider text-rv-dim m-0">Longest wait</p>

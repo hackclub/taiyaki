@@ -69,7 +69,7 @@ function describeError(error: unknown): string {
  * fraud rejection (`rejected_fraud`), anything higher moves it to
  * `awaiting_outcome`. That score is our fraud gate (`Project.joeFraudPassed`;
  * the columns keep their Joe-era names). Once it passes, the ship waits on
- * tier 2, which pays at most the hours Robert credited minus `deflateHours`.
+ * tier 2, which pays at most the ship's Hackatime hours minus `deflateHours`.
  * The poll then records the final decision back in Robert as the outcome.
  */
 @Injectable()
