@@ -1,4 +1,5 @@
 import { formatDuration } from '../huddles/huddle-time';
+import { escapeMrkdwn } from '../slack/mrkdwn';
 
 export interface LockedInFriend {
   slackUserId: string;
@@ -67,10 +68,10 @@ export function dailyPostText({
 
   const middle: string[] = [];
   if (song) {
-    const title = `<${song.link}|${escape(song.title).replace(/\|/g, '¦')}>`;
+    const title = `<${song.link}|${escapeMrkdwn(song.title).replace(/\|/g, '¦')}>`;
     middle.push(
       song.artist
-        ? `la la la. give ${title} a listen today, it's by *${escape(song.artist)}*!`
+        ? `la la la. give ${title} a listen today, it's by *${escapeMrkdwn(song.artist)}*!`
         : `la la la. give ${title} a listen today!`,
     );
   }
@@ -94,12 +95,4 @@ export function dailyPostText({
 function listOf(items: string[]): string {
   if (items.length <= 2) return items.join(' and ');
   return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`;
-}
-
-/** Slack mrkdwn treats &, < and > as control characters. */
-function escape(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
 }

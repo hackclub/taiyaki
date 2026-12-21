@@ -141,7 +141,8 @@ There are 23 Prisma models in `backend/prisma/schema.prisma`. The ones that matt
 | `Shop`, `ShopItem`, `ShopItemVariant`, `Transaction`, `PinnedItem` | Shop. Costs are in hours. `Transaction.kind` is `ShopItem` or `AdminAdjustment`. |
 | `Announcement`, `AnnouncementRead`, `CommunityEvent`, `GiftCode` | Content |
 | `GlobalSettings` | A single row: submission freezes, shop on/off switch, whitelists |
-| `UserDailyActivity`, `HistoricalMetric` | Streaks and daily stats |
+| `UserDailyActivity`, `HistoricalMetric` | Streaks, the crew flame and daily stats |
+| `Crew`, `CrewMember` | Crews of 2–3 buying their tickets by a date (`docs/crew.md`) |
 
 Project types are `windows_playable`, `mac_playable`, `linux_playable`, `web_playable`, `cross_platform_playable`, `hardware` and `mobile_app`.
 
@@ -151,7 +152,7 @@ Project types are `windows_playable`, `mac_playable`, `linux_playable`, `web_pla
 |---|---|
 | Hack Club Auth | Login, profile data, the identity-verification check |
 | Hackatime | Hours, AI-time categories, streaks |
-| Slack | Review DMs, reviewer channel pings, shared-channel invites on onboarding, huddle status and huddle time tracking (`/taiyaki time`) |
+| Slack | Review DMs, reviewer channel pings, shared-channel invites on onboarding, huddle status and huddle time tracking (`/taiyaki time`), and crew group DMs from the Fih, a real Slack user (`SLACK_CREW_USER_TOKEN`) |
 | Loops | Approved and rejected emails |
 | Airtable | Users, approved projects (the YSWS handoff) and transactions mirror |
 | Hack Club CDN | Image uploads |

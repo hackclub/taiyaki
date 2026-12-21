@@ -12,6 +12,7 @@
 		FolderKanban,
 		NotebookPen,
 		Users,
+		UsersRound,
 		ShoppingBag,
 		Gift,
 		CalendarDays,
@@ -92,6 +93,7 @@
 				{ href: '/devlogs', url: resolve('devlogs'), label: 'Devlogs', icon: NotebookPen },
 				{ href: '/users', url: resolve('users'), label: 'Users', icon: Users },
 				{ href: '/huddles', url: resolve('huddles'), label: 'Huddles', icon: Headphones },
+				{ href: '/crews', url: resolve('crews'), label: 'Crews', icon: UsersRound },
 				{ href: '/jam', url: resolve('jam'), label: 'Jam Leaderboard', icon: Trophy }
 			]
 		},
@@ -118,7 +120,7 @@
 	];
 
 	// Pages whose endpoints are admin-only; reviewers would only get a 403.
-	const adminOnlyHrefs = ['/huddles', '/devlogs', '/shoku', '/jam'];
+	const adminOnlyHrefs = ['/huddles', '/devlogs', '/shoku', '/jam', '/crews'];
 
 	// event_viewer is scoped to homepage stats and player-facing copy
 	// (announcements, FAQ, guides); hide everything else.

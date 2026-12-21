@@ -58,6 +58,22 @@ Users can only see **their own data**. All project/submission endpoints check `u
 
 The legacy `Project.isFraud` admin flag has been removed. Fraud state is driven exclusively by Robert, Telescreen's review desk (`joeFraudPassed`).
 
+### What users see about their crewmates
+
+Crews (`docs/crew.md`) are the one place a user sees another user's hours. Everyone in a crew agrees to share them first: the start and join buttons sit next to a line saying what the crew sees, and the request must send `agreeToShare: true`.
+
+| Data | Visible | Notes |
+|---|---|---|
+| Display name, Slack profile picture | Yes | Same name rule as explore (profile name, else Slack, else first name) |
+| Tracked, shipped and approved hours; status (`in_progress` / `awaiting_review` / `approved` / `has_ticket` / `missed`) | Yes | After the crew's date, shipped and approved count only ships made by it |
+| Whether they have a Taiyaki Ticket | Yes | Only as the `has_ticket` status, which means bought by the crew's date, or their discount has been given. A late ticket shows as `missed` |
+| When they bought it, their balance, other purchases, refunds | **No** | `ticketBoughtAt` is only in `GET /api/admin/crews`. `approved` means 75 approved hours, not that their balance covers a ticket |
+| Coded today, days coded this week | Yes | Yes/no and a count, never the minutes |
+| Email, Slack ID, user ID, real name | **No** | `memberId` (the crew membership row) is the only ID, so a crewmate can be removed. The picture's URL does contain their Slack ID, as in explore |
+| Fraud/sus flags | **No** | |
+| Silent-reject state | **No** | A silently rejected ship counts as still in review, as it does for its owner. Only `GET /api/admin/crews` flags it (`hiddenReject`) |
+| An invite link's crew (before joining) | Name, tier, crew status, members' display names and pictures | No hours or member statuses until you join. `made_it` does say everyone in it has a ticket |
+
 ### Enforcement
 
 `projects.service.ts` uses `excludeAdminFields()` for Project-level scoping and `scopeSubmissionForUser()` for Submission-level scoping. Both are applied to all user-facing responses (including the `/me` endpoint in `auth.service.ts`).

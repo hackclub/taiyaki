@@ -48,7 +48,7 @@ export function localDateOf(unixSec: number, tz: string): string {
  * for east-of-UTC (Tokyo = +540), negative for west (NYC in summer = -240).
  * Handles DST implicitly by asking Intl for the wall-clock at the instant.
  */
-function tzOffsetMinutesAt(utcMs: number, tz: string): number {
+export function tzOffsetMinutesAt(utcMs: number, tz: string): number {
   const dtf = new Intl.DateTimeFormat('en-US', {
     timeZone: tz,
     hourCycle: 'h23',
