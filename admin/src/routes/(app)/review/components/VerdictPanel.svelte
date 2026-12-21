@@ -570,7 +570,7 @@
 			{/if}
 			{#if joeFraudPassed === null}
 				<div class="mb-3 rounded-md border border-rv-blue/60 bg-rv-blue/15 px-3 py-2 text-xs leading-relaxed text-rv-text">
-					<strong class="text-rv-blue">Next: fraud review, then tier 2.</strong> Approving sends this to Robert (Telescreen). Once it passes there, a tier 2 reviewer checks it before payout, and pays at most the hours Robert verified. A rejection goes to the user right away.
+					<strong class="text-rv-blue">Next: fraud review, then tier 2.</strong> Approving sends this to Robert (Telescreen). Once it passes there, a tier 2 reviewer checks it before payout, and pays at most the ship's Hackatime hours, minus fraud deductions. A rejection goes to the user right away.
 				</div>
 			{:else if joeFraudPassed === false}
 				<div class="mb-3 rounded-md border border-red-500 bg-red-500/10 px-3 py-2 text-xs text-red-700">

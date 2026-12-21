@@ -8,12 +8,12 @@ import {
   IsNotEmpty,
   MaxLength,
   IsBoolean,
-  IsUrl,
   Min,
   ValidateIf,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsCdnUrl } from '../../uploads/cdn-url.validator';
+import { IsHttpUrl } from '../../utils/http-url.validator';
 
 export class ReviewSubmissionDto {
   @ApiPropertyOptional({ enum: ['pending', 'approved', 'rejected'] })
@@ -149,13 +149,13 @@ export class UpdateReviewerProjectDetailsDto {
 
   @ApiPropertyOptional({ nullable: true })
   @ValidateIf((_, v) => v !== null && v !== '')
-  @IsUrl()
+  @IsHttpUrl()
   @IsOptional()
   playableUrl?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   @ValidateIf((_, v) => v !== null && v !== '')
-  @IsUrl()
+  @IsHttpUrl()
   @IsOptional()
   repoUrl?: string | null;
 }
@@ -170,8 +170,8 @@ export class ClaimSubmissionDto {
 
 export class Tier2ApproveDto {
   // Cumulative hours to pay. Omit to pay the computed payable figure (the
-  // reviewer's hours capped at what Robert verified). Only admins may go
-  // above it, with a note.
+  // reviewer's hours capped at Hackatime's, minus fraud deductions). Only
+  // admins may go above it, with a note.
   @ApiPropertyOptional({ minimum: 0 })
   @IsNumber()
   @Min(0)

@@ -1,6 +1,6 @@
 import { AirtableService } from './airtable.service';
 
-const EMAIL = 'leslie.ziola@gmail.com';
+const EMAIL = 'dino.orpheus@example.com';
 const SIGN_UP = 'Loops - taiyakiSignUpAt';
 const AUTHED = 'Loops - taiyakiAuthedWithHCA';
 
@@ -102,7 +102,7 @@ describe('AirtableService Users table sync', () => {
 
   it('creates one row when an event races the pre-auth sync', async () => {
     await Promise.all([
-      service.syncPreAuthSignUp('Leslie.Ziola@Gmail.com'),
+      service.syncPreAuthSignUp('Dino.Orpheus@Example.com'),
       service.syncUserEvent(EMAIL, 1, 'signUp'),
     ]);
 
@@ -111,14 +111,14 @@ describe('AirtableService Users table sync', () => {
   });
 
   it('normalises the email in the pre-auth lookup and new row', async () => {
-    await service.syncPreAuthSignUp(' Leslie.Ziola@Gmail.com ');
+    await service.syncPreAuthSignUp(' Dino.Orpheus@Example.com ');
 
     expect(searches()).toEqual([`LOWER({Email}) = "${EMAIL}"`]);
     expect(callsTo('POST')[0].body.records[0].fields.Email).toBe(EMAIL);
   });
 
   it('finds rows whose email has capitals, and escapes the formula', async () => {
-    rows = [{ id: 'recCaps', fields: { Email: 'Leslie.Ziola@Gmail.com' } }];
+    rows = [{ id: 'recCaps', fields: { Email: 'Dino.Orpheus@Example.com' } }];
     const found = await (service as any).findUserRecord(EMAIL);
     expect(found.id).toBe('recCaps');
 

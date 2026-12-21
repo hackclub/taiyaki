@@ -4,7 +4,7 @@ Project approval has three gates, run one after the other:
 
 1. **Reviewer gate** (`Submission.reviewPassed`) — a human reviewer's decision, set by the reviewer dashboard. Comes first.
 2. **Fraud gate** (`Project.joeFraudPassed`) — the fraud reviewer's score in Robert (Telescreen's YSWS review desk, which replaced Joe; the `joe*` columns keep their old names), copied in by the fraud polling service. A ship is sent to Robert only once a reviewer approves it, so the fraud team never reviews projects that are rejected for quality anyway. See [Robert integration](#robert-integration) below.
-3. **Tier 2** (`Submission.tier2ReviewedAt`) — the last check before payout. A tier 2 reviewer looks over everything about to be paid and synced, and approves (paying at most what Robert verified) or rejects. Nothing pays out automatically. See [Tier 2](#tier-2--the-last-check-before-payout) below.
+3. **Tier 2** (`Submission.tier2ReviewedAt`) — the last check before payout. A tier 2 reviewer looks over everything about to be paid and synced, and approves (paying at most what Hackatime tracked for the ship, minus fraud deductions) or rejects. Nothing pays out automatically. See [Tier 2](#tier-2--the-last-check-before-payout) below.
 
 A submission's final outcome (`Submission.approvalStatus`) stays `pending` until the gates have resolved. A reviewer rejection finalizes immediately (nothing goes to Robert); an approval waits for the fraud gate (unless the project already has a fraud verdict to reuse) and then for tier 2. The reconciliation is owned by `SubmissionApprovalService.evaluateAndFinalize()`.
 
@@ -37,27 +37,40 @@ Once the reviewer approved a ship and Robert passed it, the ship waits on tier 2
 
 **Where:** the tier 2 page at `/admin/review/tier2` lists the ships waiting (`GET /api/reviewer/tier2-queue`), with each one's payout breakdown and warnings; the review gallery links to it while any are waiting. Clicking a ship opens its review page on the "Tier 2" tab (`GET /api/reviewer/submissions/:id/tier2`), and the back button returns to the tier 2 page. The rest of the review page (readme, demo, lapses, hour breakdown, notes) stays there for spot checks. The tab shows:
 
-- the hours: tracked at ship (and since the last approved ship), reviewer-approved, Robert-credited, the fraud reviewer's `deflateHours`, already paid, the cap, what it pays, and what's held back;
+- the hours: tracked at ship (and since the last approved ship), reviewer-approved, tracked for this ship, Robert's own count (comparison only), the fraud reviewer's `deflateHours`, already paid, the cap, what it pays, and what isn't paid;
 - Robert's score, note and any outcome someone recorded in Robert directly;
-- warnings, e.g. Robert's note mentions a deduction but `deflateHours` is empty, or Robert didn't report its hours;
+- warnings, e.g. Robert's note mentions a deduction but `deflateHours` is empty, or Robert counted far less time than Hackatime;
 - the full justification and the Airtable Approved Projects record exactly as they'd be written. Tier 2 reviewers who aren't admins see email, birthday and address as "On file" / "Missing".
 
-**Approve** (`POST .../tier2/approve`): the hours default to the payable figure (below). Anyone may pay less; only an admin (or superadmin) may pay more than Robert verified, and then only with a note. The note goes into the justification as "Tier 2 note". The justification can be edited before approving (see [Editing the justification](#editing-the-justification)). The service saves the tier 1 figure in `reviewerApprovedHours`, writes the final one to `approvedHours`, stamps `tier2ReviewedAt`/`tier2ReviewedById`/`tier2Note`, writes a `tier2_approve` audit entry with the payout breakdown, then re-runs `evaluateAndFinalize`, which finalizes and fires the usual approval side effects.
+**Approve** (`POST .../tier2/approve`): the hours default to the payable figure (below). Anyone may pay less; only an admin (or superadmin) may pay more than the cap, and then only with a note. The note goes into the justification as "Tier 2 note". The justification can be edited before approving (see [Editing the justification](#editing-the-justification)). The service saves the tier 1 figure in `reviewerApprovedHours`, writes the final one to `approvedHours`, stamps `tier2ReviewedAt`/`tier2ReviewedById`/`tier2Note`, writes a `tier2_approve` audit entry with the payout breakdown, then re-runs `evaluateAndFinalize`, which finalizes and fires the usual approval side effects.
 
 **Reject** (`POST .../tier2/reject`): needs feedback for the user. It's a normal rejection: the user is told (email optional) and can reship, and Robert gets a `rejected` outcome. The tier 1 reviewer stays in `reviewedBy`; the audit log has a `tier2_reject` entry.
 
-### What a ship pays: only what Robert verified
+### What a ship pays: Hackatime's hours, minus fraud deductions
 
 `backend/src/submission-approval/payout.ts`. Hours are cumulative per project, like `approvedHours`:
 
 ```
-verifiedThisShip = max(0, robertCredited − deflateHours)
+trackedThisShip  = hackatimeHours − hackatimeHours at the last approved ship
+verifiedThisShip = max(0, trackedThisShip − deflateHours)
 cap              = priorPaid + verifiedThisShip      // priorPaid = last approved ship's approvedHours
 payable          = min(reviewerApproved, cap)
-heldBack         = reviewerApproved − payable        // not paid on this ship
+heldBack         = reviewerApproved − payable        // not paid
 ```
 
-Robert credits each ship only the time inside its window (last approved ship → this ship) and counts it with its own Hackatime query, which often comes out lower than ours. Held-back hours aren't lost: the next ship's cap starts from the lower figure actually paid, so they fit under it once Robert verifies enough new time. When Robert didn't report its hours (`creditedSeconds` missing, or fraud review off), there's no cap and tier 2 sees a warning.
+Both Hackatime figures are the ones saved when each ship was submitted (`Submission.hackatimeHours`). A ship with none saved has no cap, and tier 2 sees a warning.
+
+**Why not Robert's count?** Robert reads the same heartbeats for the same window but adds them up differently, so its total usually comes out lower:
+
+| Gap between two heartbeats | Hackatime | Robert |
+|---|---|---|
+| up to 2 min | counts in full | counts in full |
+| 2 to 5 min | counts 2 min | counts in full |
+| over 5 min | counts 2 min | counts nothing |
+
+Until December 2026 pay was capped at Robert's count, which cost 20 ships about 20 hours. We now pay Hackatime's hours, since that's the number the user sees. Robert's count (`joeCreditedHours`) is still stored and shown to tier 2, with a warning when it's at least 1h and 15% under Hackatime's. It never changes the payout; only the fraud verdict and `deflateHours` do.
+
+`tier2_approve` audit entries from before the change have a payout without `trackedHours`. A justification rebuilt from one keeps the old wording, because that ship really was capped at Robert's count.
 
 ## The Airtable justification
 
@@ -66,7 +79,7 @@ Every approved ship's Airtable record (Unified YSWS "Optional - Override Hours S
 ```
 This project was approved for 5h 12min.
 <how the hours were reached: tracked, AI reduction, reviewer change,
- Robert's credit and deduction, held-back hours, tier 2 change and note>
+ fraud deduction, Robert's count if it differs, unpaid hours, tier 2 change and note>
 
 Taiyaki review by Tia Reviewer (@/U0TIA0001) on 2026-12-01:
 <the reviewer's comments (reviewerAnalysis)>
@@ -170,7 +183,7 @@ A refusal is written as `fraud_enqueue_failed` with Robert's message and retried
 
 **The verdict.** A fraud reviewer scores the project 1–10 in Telescreen. 4 or below is `rejected_fraud` (final) and sets `joeFraudPassed=false`; above 4 moves it to `awaiting_outcome` and sets `joeFraudPassed=true`. `joeTrustScore` is the score; `joeJustification` is the reviewer's note plus any review fields the event asks for (e.g. `deflateHours: 1.5`), which Taiyaki reviewers see. Robert's note can hold fraud intel, so turn on **Shared justification** in the event settings if Taiyaki reviewers aren't trusted with it.
 
-**The hours.** The poll also copies Robert's `creditedSeconds` (hours it credited for the ship's window) to `joeCreditedHours`, the `deflateHours` review field (a number or numeric string ≥ 0; anything else counts as none) to `joeDeflateHours`, and each Hackatime project's first and last credited heartbeat (from `spans`) to `joeHackatimeRanges` for the justification. They're re-checked on every poll while the ship is pending, so a fraud reviewer can correct `deflateHours` before tier 2. They're cleared with the other `joe*` fields on a fresh reship and on an admin fraud reset. Tier 2 pays at most `credited − deflate` on top of what was already paid.
+**The hours.** The poll also copies Robert's `creditedSeconds` (hours it credited for the ship's window) to `joeCreditedHours`, the `deflateHours` review field (a number or numeric string ≥ 0; anything else counts as none) to `joeDeflateHours`, and each Hackatime project's first and last credited heartbeat (from `spans`) to `joeHackatimeRanges` for the justification. They're re-checked on every poll while the ship is pending, so a fraud reviewer can correct `deflateHours` before tier 2. They're cleared with the other `joe*` fields on a fresh reship and on an admin fraud reset. `deflateHours` comes off the ship's Hackatime hours; `joeCreditedHours` is only shown for comparison (see [What a ship pays](#what-a-ship-pays-hackatimes-hours-minus-fraud-deductions)).
 
 **The outcome.** `awaiting_outcome` waits on the organizer, which is us. Once the ship a Robert project was created for is finalized here (after tier 2), the poll records it there: approved → `approved`; rejected by a reviewer or at tier 2 → `rejected` with the user feedback as the reason. This is written as `fraud_outcome_sent` and copied to `joeOutcomeStatus/Reason/RecordedAt`. Record decisions in Taiyaki, not in Robert's UI: Robert's outcome is final and Taiyaki doesn't read an outcome made there as a reviewer verdict.
 
@@ -179,7 +192,7 @@ A refusal is written as `fraud_enqueue_failed` with Robert's message and retried
 The Taiyaki event in Telescreen needs a **number** review field with the key `deflateHours`. Paste this to the fraud reviewers:
 
 > - Score the project as usual. 4 or below rejects it as fraud.
-> - If some of the time shouldn't count (idle time, AI typing, time outside the project), put the number of hours to remove in **deflateHours**. It's taken off the hours Robert credited for this ship. Leave it at 0 (or empty) if nothing should come off.
+> - If some of the time shouldn't count (idle time, AI typing, time outside the project), put the number of hours to remove in **deflateHours**. It's taken off the hours Hackatime tracked for this ship. Leave it at 0 (or empty) if nothing should come off.
 > - Write the reason in the note, but put the number in deflateHours: Taiyaki only reads the number.
 > - Don't record an outcome in Robert. Taiyaki records it after its final check.
 

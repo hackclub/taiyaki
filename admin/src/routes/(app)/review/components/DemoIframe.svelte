@@ -7,6 +7,31 @@
 
 	let { demoUrl }: Props = $props();
 
+	/**
+	 * The student's link as an http(s) URL, or null when it's anything else.
+	 * The frame below is same-origin with the admin app, so a `javascript:` link
+	 * in its `src` would run with the reviewer's session. A link with no scheme
+	 * ("example.com") gets https://, as the browser's address bar would.
+	 */
+	function toHttpUrl(url: string | null): string | null {
+		const trimmed = url?.trim();
+		if (!trimmed) return null;
+		let parsed: URL;
+		try {
+			parsed = new URL(trimmed);
+		} catch {
+			try {
+				parsed = new URL(`https://${trimmed}`);
+			} catch {
+				return null;
+			}
+		}
+		return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+	}
+
+	// Everything that loads or opens the demo uses this, never `demoUrl` itself.
+	const safeUrl = $derived(toHttpUrl(demoUrl));
+
 	let iframeLoaded = $state(false);
 	let iframeElement: HTMLIFrameElement | undefined = $state();
 
@@ -35,11 +60,11 @@
 		return null;
 	}
 
-	const youtubeId = $derived(demoUrl ? getYouTubeId(demoUrl) : null);
-	const youtubeEmbedUrl = $derived(youtubeId ? `https://www.youtube.com/embed/${youtubeId}?autoplay=0` : null);
+	const youtubeId = $derived(safeUrl ? getYouTubeId(safeUrl) : null);
+	const youtubeEmbedUrl = $derived(youtubeId ? `https://www.youtube.com/embed/${encodeURIComponent(youtubeId)}?autoplay=0` : null);
 
 	function loadOrReload() {
-		if (!demoUrl || youtubeId) return; // YT embeds auto-load
+		if (!safeUrl || youtubeId) return; // YT embeds auto-load
 		if (!iframeLoaded) {
 			iframeLoaded = true;
 		} else if (iframeElement) {
@@ -48,9 +73,9 @@
 	}
 
 	function openExternal() {
-		if (!demoUrl) return;
+		if (!safeUrl) return;
 		// noopener: the student's page must not get a handle on the admin tab.
-		window.open(demoUrl, '_blank', 'noopener,noreferrer');
+		window.open(safeUrl, '_blank', 'noopener,noreferrer');
 	}
 
 	const btnClass = "bg-rv-surface2 border border-rv-border text-rv-dim p-1.5 rounded-md cursor-pointer transition-all duration-150 hover:not-disabled:border-rv-accent hover:not-disabled:text-rv-accent disabled:opacity-30 disabled:cursor-not-allowed";
@@ -58,7 +83,7 @@
 	// Reset state on navigation and probe whether the demo allows framing.
 	// The checklist shares this isolated URL check to show the link's status.
 	$effect(() => {
-		const url = demoUrl;
+		const url = safeUrl;
 		iframeLoaded = false;
 		embeddable = null;
 
@@ -84,7 +109,7 @@
 <div class="flex items-center gap-1.5 px-3 py-2 bg-rv-surface border-b border-rv-border shrink-0">
 	<!-- Reload / Load - hidden for YouTube embeds (auto-load) and framing-blocked demos (can't embed) -->
 	{#if !youtubeId && embeddable !== false}
-		<button class={btnClass} onclick={loadOrReload} disabled={!demoUrl} title={iframeLoaded ? 'Reload' : 'Load demo'}>
+		<button class={btnClass} onclick={loadOrReload} disabled={!safeUrl} title={iframeLoaded ? 'Reload' : 'Load demo'}>
 			<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 				<polyline points="23 4 23 10 17 10" />
 				<path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
@@ -98,7 +123,7 @@
 	</div>
 
 	<!-- Open external -->
-	<button class={btnClass} onclick={openExternal} disabled={!demoUrl} title="Open in new tab">
+	<button class={btnClass} onclick={openExternal} disabled={!safeUrl} title="Open in new tab">
 		<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 			<path d="M15 3h6v6" />
 			<path d="M10 14L21 3" />
@@ -117,7 +142,14 @@
 			allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
 			allowfullscreen
 		></iframe>
-	{:else if embeddable === false && demoUrl}
+	{:else if demoUrl && !safeUrl}
+		<!-- Not an http(s) link (javascript:, data:, …): never frame or open it -->
+		<div class="text-center text-rv-dim flex flex-col items-center px-6 max-w-sm">
+			<p class="text-[14px] text-gray-300">This demo link can't be opened</p>
+			<p class="text-[12px] opacity-60 mt-1">It isn't a web address (http:// or https://), so it's shown as text only.</p>
+			<p class="text-[11px] opacity-40 mt-3 break-all">{demoUrl}</p>
+		</div>
+	{:else if embeddable === false && safeUrl}
 		<!-- Site refuses to be framed (X-Frame-Options / CSP) — reviewing in-frame is impossible, so send them to a new tab -->
 		<div class="text-center text-rv-dim flex flex-col items-center px-6 max-w-sm">
 			<svg class="w-16 h-16 opacity-30 mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -139,11 +171,11 @@
 			</button>
 			<p class="text-[11px] opacity-40 mt-3 break-all">{demoUrl}</p>
 		</div>
-	{:else if iframeLoaded && demoUrl}
+	{:else if iframeLoaded && safeUrl}
 		<iframe
 			class="w-full h-full border-none"
 			bind:this={iframeElement}
-			src={demoUrl}
+			src={safeUrl}
 			title="Demo preview"
 			sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
 		></iframe>
@@ -152,7 +184,7 @@
 			type="button"
 			class="w-full h-full text-center text-rv-dim flex flex-col items-center justify-center cursor-pointer disabled:cursor-default"
 			onclick={loadOrReload}
-			disabled={!demoUrl}
+			disabled={!safeUrl}
 		>
 			<svg class="w-16 h-16 opacity-30 mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
 				<rect x="2" y="3" width="20" height="14" rx="2" />

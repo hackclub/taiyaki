@@ -44,6 +44,13 @@ export class GitHubService implements OnModuleInit {
   private readonly logger = new Logger(GitHubService.name);
   private apiKey: string | null = null;
 
+  /**
+   * Most pages of commits (100 each) read from one repo. `repoUrl` is whatever
+   * the student typed, so without a cap a link to a huge repo (the Linux
+   * kernel has over a million commits) would hold thousands of pages in memory
+   * and queue every other reviewer's GitHub lookup behind it.
+   */
+  private readonly MAX_COMMIT_PAGES = 10;
   /** Only the newest commits get +/- stats: each one is its own request. */
   private readonly COMMIT_STATS_LIMIT = 100;
   private readonly COMMIT_STATS_BATCH_SIZE = 8;
@@ -216,13 +223,21 @@ export class GitHubService implements OnModuleInit {
     return `GitHub API error ${response.status}: ${msg}`;
   }
 
-  /** Paginate through all commits on the default branch (newest first) */
+  /**
+   * Paginate through the commits on the default branch (newest first), up to
+   * MAX_COMMIT_PAGES pages. Older commits than that are left out.
+   */
   private async fetchAllCommits(owner: string, repo: string): Promise<any[]> {
     const allCommits: any[] = [];
-    let page = 1;
     const perPage = 100;
 
-    while (true) {
+    for (let page = 1; ; page++) {
+      if (page > this.MAX_COMMIT_PAGES) {
+        this.logger.warn(
+          `${owner}/${repo} has more than ${allCommits.length} commits; showing only the newest`,
+        );
+        break;
+      }
       const response = await this.githubFetch(
         `/repos/${owner}/${repo}/commits?per_page=${perPage}&page=${page}`,
       );
@@ -239,7 +254,6 @@ export class GitHubService implements OnModuleInit {
 
       allCommits.push(...pageData);
       if (pageData.length < perPage) break;
-      page++;
     }
 
     return allCommits;

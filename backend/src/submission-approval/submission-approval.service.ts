@@ -49,8 +49,10 @@ function describeDetermination(
 
 /** Format decimal hours as "Xh Ymin". */
 function formatHoursMin(hours: number): string {
-  const h = Math.floor(hours);
-  const m = Math.round((hours - h) * 60);
+  // Rounded as total minutes, so 5.9999 reads "6h" and not "5h 60min".
+  const minutes = Math.round(hours * 60);
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
   if (m === 0) return `${h}h`;
   return `${h}h ${m}min`;
 }
@@ -144,7 +146,7 @@ function adminBaseUrl(): string {
  * The hours story: what Hackatime tracked, what the automatic AI reduction did
  * to it, and what the reviewer changed by hand on top of that. `reviewerHours`
  * is the tier 1 reviewer's figure when tier 2 paid less (buildPayoutLines
- * explains that step), so the reviewer isn't credited with the fraud cap.
+ * explains that step), so the reviewer isn't credited with the cap.
  */
 function buildHoursNarrative(
   hackatimeHours: number | null,
@@ -256,15 +258,53 @@ function buildHoursNarrative(
   return lines;
 }
 
-/** Tier 2's part of the hours story: Robert's verified hours and the final figure. */
+/** Tier 2's part of the hours story: the fraud deduction, the cap and the final figure. */
 interface PayoutStory {
   payout: PayoutBreakdown;
   finalHours: number;
   note: string | null;
 }
 
-function buildPayoutLines(story: PayoutStory): string[] {
-  const { payout, finalHours, note } = story;
+/**
+ * How this ship's hours were capped. Ships approved before pay moved to
+ * Hackatime's hours have a payout snapshot without `trackedHours`; they were
+ * capped at Robert's count, so their text keeps saying that.
+ */
+function buildCapLines(payout: PayoutBreakdown): string[] {
+  if (payout.trackedHours === undefined) return buildRobertCapLines(payout);
+
+  const lines: string[] = [];
+  const { trackedHours, creditedHours } = payout;
+  const deflate = payout.deflateHours ?? 0;
+  if (trackedHours != null) {
+    const tracked = formatHoursMin(trackedHours);
+    if (deflate > 0) {
+      lines.push(
+        `Hackatime tracked ${tracked} for this ship, and the fraud reviewer deducted ${formatHoursMin(deflate)}, leaving ${formatHoursMin(payout.verifiedThisShip ?? 0)}.`,
+      );
+    } else {
+      lines.push(
+        `Hackatime tracked ${tracked} for this ship, and the fraud reviewer deducted nothing.`,
+      );
+    }
+    if (
+      creditedHours != null &&
+      Math.abs(trackedHours - creditedHours) >= 0.05
+    ) {
+      lines.push(
+        `Fraud review's own count of the same time was ${formatHoursMin(creditedHours)}. It treats gaps between heartbeats differently, so hours are paid from Hackatime's count.`,
+      );
+    }
+  }
+  if (payout.heldBackHours >= 0.05) {
+    lines.push(
+      `${formatHoursMin(payout.heldBackHours)} of the reviewer-approved time is over what Hackatime tracked for this ship${deflate > 0 ? ' after that deduction' : ''}, so it isn't paid.`,
+    );
+  }
+  return lines;
+}
+
+function buildRobertCapLines(payout: PayoutBreakdown): string[] {
   const lines: string[] = [];
   if (payout.creditedHours == null) {
     lines.push(
@@ -284,13 +324,19 @@ function buildPayoutLines(story: PayoutStory): string[] {
       `${formatHoursMin(payout.heldBackHours)} of the reviewer-approved time is more than fraud review verified, so it isn't paid now. It can be paid on a later ship once fraud review verifies it.`,
     );
   }
+  return lines;
+}
+
+export function buildPayoutLines(story: PayoutStory): string[] {
+  const { payout, finalHours, note } = story;
+  const lines = buildCapLines(payout);
   if (finalHours < payout.payableHours - 0.05) {
     lines.push(
       `The tier 2 reviewer lowered the hours from ${formatHoursMin(payout.payableHours)} to ${formatHoursMin(finalHours)}.`,
     );
   } else if (finalHours > payout.payableHours + 0.05) {
     lines.push(
-      `An admin approved ${formatHoursMin(finalHours)}, above the ${formatHoursMin(payout.payableHours)} fraud review verified.`,
+      `An admin approved ${formatHoursMin(finalHours)}, above the ${formatHoursMin(payout.payableHours)} ${payout.trackedHours === undefined ? 'fraud review verified' : "this ship's hours allowed"}.`,
     );
   }
   if (note?.trim()) lines.push(`Tier 2 note: ${note.trim()}`);
@@ -950,7 +996,7 @@ export class SubmissionApprovalService {
    * One builder for finalization, admin edits, the superadmin override and
    * the tier 2 preview, so they can't drift.
    *
-   * The tier 2 part (Robert's verified hours, the final figure, who signed it
+   * The tier 2 part (the payout breakdown, the final figure, who signed it
    * off) and the Hackatime projects come from the ship's tier2_approve audit
    * entry, which snapshots them: the project's joe* fields move on when it
    * reships. `opts.tier2Preview` supplies the tier 2 part before approval.
@@ -1100,7 +1146,7 @@ export class SubmissionApprovalService {
 
   /**
    * Cumulative hours paid at the project's last approved ship before this one
-   * (0 on a first ship): the base Robert's verified hours are added to.
+   * (0 on a first ship): the base this ship's hours are added to.
    */
   async priorPaidHours(submission: {
     submissionId: number;

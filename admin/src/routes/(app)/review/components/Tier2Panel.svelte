@@ -105,7 +105,7 @@
 		if (!detail) return null;
 		if (hours == null || !Number.isFinite(hours) || hours < 0) return 'Enter the hours to pay (0 or more).';
 		if (overCap && !detail.canExceedCap) return `Hours can't go above ${fmt(detail.payout.payableHours)}.`;
-		if (overCap && !note.trim()) return 'Add a note saying why this pays more than Robert verified.';
+		if (overCap && !note.trim()) return "Add a note saying why this pays more than the ship's Hackatime hours allow.";
 		return null;
 	});
 	let newHours = $derived(
@@ -175,8 +175,8 @@
 	{:else if detail}
 		<div class="rounded-md border border-teal-500/60 bg-teal-500/10 px-3 py-2 text-xs leading-relaxed text-rv-text">
 			<strong class="text-teal-600">Tier 2: last check before payout.</strong>
-			A reviewer approved this and Robert passed it. Approving pays at most what Robert verified;
-			anything above that waits for a later ship.
+			A reviewer approved this and Robert passed it. Approving pays at most what Hackatime tracked
+			for this ship, minus anything the fraud reviewer deducted.
 		</div>
 
 		{#if detail.warnings.length > 0}
@@ -205,8 +205,12 @@
 						<td class="px-3 py-1.5 text-right font-medium">{fmt(detail.payout.reviewerApprovedHours)}</td>
 					</tr>
 					<tr>
-						<td class="px-3 py-1.5 text-rv-dim">Robert credited for this ship</td>
-						<td class="px-3 py-1.5 text-right font-medium">{fmt(detail.payout.creditedHours)}</td>
+						<td class="px-3 py-1.5 text-rv-dim">Tracked on Hackatime for this ship</td>
+						<td class="px-3 py-1.5 text-right font-medium">{fmt(detail.payout.trackedHours)}</td>
+					</tr>
+					<tr>
+						<td class="px-3 py-1.5 text-rv-dim">Robert's own count (for comparison only)</td>
+						<td class="px-3 py-1.5 text-right text-rv-dim">{fmt(detail.payout.creditedHours)}</td>
 					</tr>
 					<tr>
 						<td class="px-3 py-1.5 text-rv-dim">Fraud reviewer deducted (deflateHours)</td>
@@ -217,8 +221,8 @@
 						<td class="px-3 py-1.5 text-right font-medium">{fmt(detail.payout.priorPaidHours)}</td>
 					</tr>
 					<tr>
-						<td class="px-3 py-1.5 text-rv-dim">Most this can pay in total (already paid + verified)</td>
-						<td class="px-3 py-1.5 text-right font-medium">{detail.payout.capHours == null ? 'No cap (Robert hours unknown)' : fmt(detail.payout.capHours)}</td>
+						<td class="px-3 py-1.5 text-rv-dim">Most this can pay in total (already paid + this ship)</td>
+						<td class="px-3 py-1.5 text-right font-medium">{detail.payout.capHours == null ? 'No cap (Hackatime hours unknown)' : fmt(detail.payout.capHours)}</td>
 					</tr>
 					<tr class="bg-teal-500/10">
 						<td class="px-3 py-1.5 font-semibold">Pays (total)</td>
@@ -229,7 +233,7 @@
 					</tr>
 					{#if detail.payout.heldBackHours > 0}
 						<tr class="bg-amber-500/10">
-							<td class="px-3 py-1.5 text-amber-700 dark:text-amber-300">Held back for a later ship</td>
+							<td class="px-3 py-1.5 text-amber-700 dark:text-amber-300">Not paid (over the most this can pay)</td>
 							<td class="px-3 py-1.5 text-right font-medium text-amber-700 dark:text-amber-300">{fmt(detail.payout.heldBackHours)}</td>
 						</tr>
 					{/if}
