@@ -2,7 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { crewStore } from '#lib/store/crewCache.ts';
 	import { pollWhileVisible } from '#lib/perf.ts';
-	import { anyModeOpen, isStuck } from './crew.ts';
+	import { anyModeOpen, canBuy, isStuck } from './crew.ts';
 	import { CREW_DEMO } from './crew-demo.ts';
 	import CrewArt from './CrewArt.svelte';
 	import Flame from './Flame.svelte';
@@ -35,7 +35,7 @@
 			// Alone once signup has closed: no flame to keep, and a ticket bought
 			// now would keep them out of any crew they could still win with.
 			if (isStuck(me, crew)) return null;
-			if (crew.members.some((m) => m.isYou && m.status === 'approved')) return { text: 'buy your ticket!' };
+			if (canBuy(me, crew)) return { text: 'buy your ticket!' };
 			return { text: String(crew.flame.streak), flame: true };
 		}
 		if (me.pastCrews.some((p) => p.status === 'made_it')) return { text: 'you made it!' };

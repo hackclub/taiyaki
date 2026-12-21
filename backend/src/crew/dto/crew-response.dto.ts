@@ -154,6 +154,12 @@ export class CrewYouResponse {
   approvedHours: number;
 
   @ApiProperty({
+    description:
+      'Your shop balance: approved hours minus what you have spent, so 75 approved is not always enough for the ticket',
+  })
+  hoursToSpend: number;
+
+  @ApiProperty({
     type: String,
     nullable: true,
     description:

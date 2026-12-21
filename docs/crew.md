@@ -31,7 +31,7 @@ Signup closes 3 days before each date. After that, nobody can start or join a cr
 
 Buying the ticket is what qualifies someone for Taiyaki, so that's what a crew promises. It's also one clear moment, a shop purchase with a time on it. The first version counted 75 shipped hours instead, which left crews waiting on review after their date without knowing how it had ended.
 
-The ticket costs 75 approved hours, so hours are still shown as progress toward it. Hours can't be spent until they're reviewed and approved, so anyone who ships on the last day is likely to miss it. The Fih tells people to ship a few days early.
+The ticket costs 75 approved hours, so hours are still shown as progress toward it. Hours spent on other things in the shop can't buy it, so "buy your ticket" only shows when your shop balance covers it. Otherwise you're told how many more hours you need. Only you see that. Hours can't be spent until they're reviewed and approved, so anyone who ships on the last day is likely to miss it. The Fih tells people to ship a few days early.
 
 ### What counts as a ticket (`crew-tickets.ts`)
 
@@ -160,7 +160,7 @@ Player endpoints (signed in):
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/crew/me` | Tiers, the ticket's shop item, your hours, whether you have a ticket, why you can't join (if you can't), your running crew and past crews |
+| GET | `/api/crew/me` | Tiers, the ticket's shop item, your hours, what you can spend in the shop, whether you have a ticket, why you can't join (if you can't), your running crew and past crews |
 | GET | `/api/crew/invite/:code` | Preview of the crew a link invites you to |
 | POST | `/api/crew` | Start a crew `{ tier, name?, agreeToShare }` |
 | POST | `/api/crew/join` | Join by code `{ code, agreeToShare }`. Refused (403) for someone who was removed from that crew |

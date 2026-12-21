@@ -68,6 +68,13 @@ export const needsHackatime = (me: CrewMe) => !!me.you.blockedReason?.includes('
 /** Alone in a crew nobody can join any more, so it can't get the discount. */
 export const isStuck = (me: CrewMe, crew: Crew) => crew.members.length < me.minSize && !crew.canInvite;
 
+/**
+ * Whether you can buy the ticket right now. That's your shop balance, not your
+ * approved hours: hours spent on other things can't buy it.
+ */
+export const canBuy = (me: CrewMe, crew: Crew) =>
+	me.you.hoursToSpend >= me.targetHours && crew.members.some((m) => m.isYou && m.status !== 'has_ticket');
+
 /** The invite code in whatever was typed or pasted: the code, or a whole invite link. */
 export function codeFrom(text: string) {
 	return (/[?&]code=([\w-]+)/.exec(text)?.[1] ?? text).trim();

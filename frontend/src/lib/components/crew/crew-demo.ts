@@ -105,7 +105,17 @@ function refresh(c: Crew): Crew {
 	};
 }
 
+const YOU: CrewMe['you'] = {
+	trackedHours: 31.4,
+	shippedHours: 18,
+	approvedHours: 12.5,
+	hoursToSpend: 12.5,
+	blockedReason: null,
+	hasTicket: false,
+};
+
 function me(changes: Partial<CrewMe> = {}): CrewMe {
+	const mine = changes.crew?.members.find((m) => m.isYou);
 	return {
 		targetHours: 75,
 		minSize: 2,
@@ -113,7 +123,7 @@ function me(changes: Partial<CrewMe> = {}): CrewMe {
 		flameMinutes: 30,
 		ticketItemId: 190,
 		tiers: TIERS,
-		you: { trackedHours: 31.4, shippedHours: 18, approvedHours: 12.5, blockedReason: null, hasTicket: false },
+		you: { ...YOU, hoursToSpend: mine?.approvedHours ?? YOU.hoursToSpend },
 		crew: null,
 		pastCrews: [],
 		...changes,
@@ -121,7 +131,7 @@ function me(changes: Partial<CrewMe> = {}): CrewMe {
 }
 
 const blocked = (blockedReason: string, hasTicket = false): Partial<CrewMe> => ({
-	you: { trackedHours: 31.4, shippedHours: 18, approvedHours: 12.5, blockedReason, hasTicket },
+	you: { ...YOU, blockedReason, hasTicket },
 });
 const NO_HACKATIME = 'Link Hackatime first, so your crew can see your hours.';
 const HAVE_TICKET = "You already have your Taiyaki Ticket, so you don't need a crew. See you in Osaka!";
@@ -250,6 +260,21 @@ export const SCENARIOS: Scenario[] = [
 		label: 'you can buy your ticket',
 		me: () =>
 			me({
+				crew: crew(
+					'Golden Guppies',
+					MEDIUM,
+					[you([82, 79, 76.5], 'approved'), person('Leo', [70, 64, 51], 'in_progress')],
+					flame(12, true),
+				),
+			}),
+	},
+	{
+		id: 'spent',
+		group: 'in a crew',
+		label: 'approved, but spent some',
+		me: () =>
+			me({
+				you: { ...YOU, approvedHours: 76.5, hoursToSpend: 68.5 },
 				crew: crew(
 					'Golden Guppies',
 					MEDIUM,

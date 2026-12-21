@@ -641,7 +641,7 @@ Crews of 2 or 3 people who all try to buy the Taiyaki Ticket from the shop by a 
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| GET | `/api/crew/me` | Signed in | Tiers, the ticket's shop item, your hours, whether you have a ticket, why you can't join (if you can't), your running crew (members' hours and status, the flame, the invite code) and past crews |
+| GET | `/api/crew/me` | Signed in | Tiers, the ticket's shop item, your hours, what you can spend in the shop, whether you have a ticket, why you can't join (if you can't), your running crew (members' hours and status, the flame, the invite code) and past crews |
 | GET | `/api/crew/invite/:code` | Signed in | Preview of the crew an invite link is for: name, tier, members, whether it's full |
 | POST | `/api/crew` | Signed in | Start a crew `{ tier, name?, agreeToShare }` |
 | POST | `/api/crew/join` | Signed in | Join by invite code `{ code, agreeToShare }`. Refused for someone who was removed from that crew |

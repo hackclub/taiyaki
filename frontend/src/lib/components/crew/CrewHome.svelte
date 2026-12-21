@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { anyModeOpen, day, hours, isStuck, list, nameOf, type Crew, type CrewMe, type Member } from './crew.ts';
+	import { anyModeOpen, canBuy, day, hours, isStuck, list, nameOf, type Crew, type CrewMe, type Member } from './crew.ts';
 	import CrewBackdrop from './CrewBackdrop.svelte';
 	import CrewCountdown from './CrewCountdown.svelte';
 	import CrewPhoto from './CrewPhoto.svelte';
@@ -61,6 +61,8 @@
 	// with a ticket can't be in a new crew).
 	const stuck = $derived(isStuck(me, crew));
 	const startAnother = $derived(stuck && anyModeOpen(me) && !me.you.hasTicket);
+	const buyable = $derived(!stuck && canBuy(me, crew));
+	const short = $derived(hours(me.targetHours - me.you.hoursToSpend));
 	const discount = $derived(`${crew.tier.discountHours}-hour discount`);
 
 	const anyTicket = $derived(crew.members.some((m) => m.status === 'has_ticket'));
@@ -78,13 +80,13 @@
 	const STATUS: Record<Member['status'], string> = {
 		in_progress: 'still coding',
 		awaiting_review: 'in review',
-		approved: 'ready to buy!',
+		approved: 'hours approved!',
 		has_ticket: 'got their ticket!',
 		missed: 'no ticket in time',
 	};
 	function statusOf(m: Member) {
 		if (m.isYou && m.status === 'has_ticket') return 'got your ticket!';
-		if (stuck && m.status === 'approved') return 'hours approved!';
+		if (m.isYou && buyable) return 'ready to buy!';
 		return STATUS[m.status];
 	}
 
@@ -192,14 +194,22 @@
 
 	{#if stuck}
 		<!-- nothing to buy or wait for here, see below -->
-	{:else if mine?.status === 'approved'}
+	{:else if buyable}
 		<div class="tk-card news">
 			<enhanced:img src={thumbs} sizes="92px" alt="" />
 			<p>
-				<strong>you've got {me.targetHours} hours approved!</strong> you can buy your ticket, and your crew needs you to
-				have it by {by}
+				<strong>you've got enough hours!</strong> buy your ticket, your crew needs you to have it by {by}
 			</p>
 			<a class="tk-button cta" href="/app?window=shop-item&item={me.ticketItemId}" onclick={onbuy}>buy your ticket</a>
+		</div>
+	{:else if mine?.status === 'approved'}
+		<!-- enough hours approved, but some went on other things in the shop -->
+		<div class="tk-card news">
+			<enhanced:img src={bear} sizes="92px" alt="" />
+			<p>
+				<strong>you need {short} more {short === '1' ? 'hour' : 'hours'}</strong> you've spent some in the shop, and your
+				crew needs you to have your ticket by {by}
+			</p>
 		</div>
 	{:else if madeIt}
 		<div class="tk-card news">
@@ -386,7 +396,8 @@
 		align-items: center;
 		gap: 14px clamp(16px, 2vw, 28px);
 		margin-top: clamp(20px, 2.6vw, 34px);
-		padding: 18px clamp(18px, 2.2vw, 30px) 16px;
+		/* the right side keeps its button clear of the window's x when scrolled */
+		padding: 18px clamp(18px, 3.6vw, 52px) 16px clamp(18px, 2.2vw, 30px);
 	}
 
 	.news enhanced\:img {

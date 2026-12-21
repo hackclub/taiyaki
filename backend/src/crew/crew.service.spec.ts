@@ -1,5 +1,6 @@
 import { ConflictException, Logger } from '@nestjs/common';
 import type { PrismaService } from '../prisma.service';
+import type { BalanceService } from '../balance/balance.service';
 import type { SlackService } from '../slack/slack.service';
 import type { CrewSlackService } from './crew-slack.service';
 import { CrewService, cleanCrewName } from './crew.service';
@@ -228,6 +229,10 @@ describe('CrewService', () => {
       prisma as unknown as PrismaService,
       slack as unknown as SlackService,
       fih as unknown as CrewSlackService,
+      {
+        getUserBalance: (userId: number) =>
+          Promise.resolve({ balance: userId * 10 }),
+      } as unknown as BalanceService,
     );
   });
 
@@ -235,6 +240,14 @@ describe('CrewService', () => {
     await service.announcementsSent();
     jest.useRealTimers();
     jest.restoreAllMocks();
+  });
+
+  it('tells you what you can spend, and only you', async () => {
+    const me = await service.getMe(2);
+    expect(me.you.hoursToSpend).toBe(20);
+    for (const m of me.crew.members) {
+      expect(m).not.toHaveProperty('hoursToSpend');
+    }
   });
 
   describe('who can start or join', () => {

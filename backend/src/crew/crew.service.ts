@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma.service';
+import { BalanceService } from '../balance/balance.service';
 import { SlackService } from '../slack/slack.service';
 import { slackAvatarUrl } from '../user/avatar';
 import {
@@ -144,13 +145,14 @@ export class CrewService {
     private prisma: PrismaService,
     private slack: SlackService,
     private fih: CrewSlackService,
+    private balance: BalanceService,
   ) {}
 
   // --- reading ------------------------------------------------------------
 
   async getMe(userId: number): Promise<CrewMeResponse> {
     const now = new Date();
-    const [user, memberships, youHours, hasTicket] = await Promise.all([
+    const [user, memberships, youHours, hasTicket, spend] = await Promise.all([
       this.prisma.user.findUnique({
         where: { userId },
         select: { hackatimeAccount: true, slackUserId: true },
@@ -164,6 +166,7 @@ export class CrewService {
       }),
       crewHoursFor(this.prisma, [userId], now).then((m) => m.get(userId)),
       ticketsFor(this.prisma, [userId]).then((m) => m.has(userId)),
+      this.balance.getUserBalance(userId),
     ]);
 
     const current = memberships.find((m) => this.isOngoingRow(m.crew, now));
@@ -202,6 +205,7 @@ export class CrewService {
         trackedHours: youHours.tracked,
         shippedHours: youHours.shipped,
         approvedHours: youHours.approved,
+        hoursToSpend: spend.balance,
         blockedReason: this.blockedReason(user, hasTicket, !!current),
         hasTicket,
       },
