@@ -366,7 +366,7 @@
 {:else if openWindow === 'community'}
 	<Window label="Community events" narrow onclose={close}><CommunityEvents /></Window>
 {:else if openWindow === 'crew'}
-	<Window label="Crew" width="min(940px, 92vw)" onclose={close}><CrewWindow code={page.state.crewCode ?? null} /></Window>
+	<Window label="Crew" onclose={close}><CrewWindow code={page.state.crewCode ?? null} /></Window>
 {:else if openWindow === 'profile'}
 	<Window label="Profile" narrow onclose={close}>
 		<!-- the picture comes after the name in the page but shows first, so the

@@ -2,6 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { crewStore } from '#lib/store/crewCache.ts';
 	import { pollWhileVisible } from '#lib/perf.ts';
+	import { CREW_DEMO } from './crew-demo.ts';
 	import CrewArt from './CrewArt.svelte';
 	import Flame from './Flame.svelte';
 
@@ -15,24 +16,27 @@
 	const POLL_MS = 5 * 60_000;
 	const SEEN_KEY = 'crew.spotlightSeen';
 
-	let seen = $state(readSeen());
+	// ?crewdemo (dev builds only) shows the spotlight on every load
+	const DEMO = import.meta.env.DEV && CREW_DEMO;
+	let seen = $state(!DEMO && readSeen());
 
 	const me = $derived($crewStore);
 	const crew = $derived(me?.crew ?? null);
 	const anyOpen = $derived(!!me?.tiers.some((t) => t.signupOpen));
-	// already shipped 75 hours: a crew can't take them further, so no nudging
-	const done = $derived(!!me && me.you.shippedHours >= me.targetHours);
+	// already has a ticket: there's nothing left for a crew to win, so no nudging
+	const done = $derived(!!me?.you.hasTicket);
 
 	const bubble = $derived.by((): { text: string; flame?: boolean } | null => {
 		if (!me) return null;
 		if (crew) {
 			if (crew.status === 'forming') return { text: 'invite a crewmate!' };
-			if (crew.status === 'active') return { text: String(crew.flame.streak), flame: true };
-			return null;
+			if (crew.status === 'made_it') return { text: 'you made it!' };
+			if (crew.members.some((m) => m.isYou && m.status === 'approved')) return { text: 'buy your ticket!' };
+			// alone once signup has closed, there's no flame to keep
+			return crew.members.length > 1 ? { text: String(crew.flame.streak), flame: true } : null;
 		}
 		const last = me.pastCrews[0];
 		if (last?.status === 'made_it') return { text: 'you made it!' };
-		if (last?.status === 'waiting') return { text: 'in review…' };
 		if (done || !anyOpen) return null;
 		return { text: 'start a crew!' };
 	});
@@ -55,6 +59,7 @@
 
 	function markSeen() {
 		seen = true;
+		if (DEMO) return;
 		try {
 			localStorage.setItem(SEEN_KEY, '1');
 		} catch {
@@ -102,10 +107,8 @@
 <div class="crew-tile" class:lit={spotlight}>
 	{#if spotlight}
 		<div class="callout" role="status">
-			<p class="callout-head">new: crews!</p>
-			<p>
-				Team up with 1 or 2 friends. If you all qualify by your deadline, you each get hours off your ticket.
-			</p>
+			<p class="callout-head">come to Japan with your crew</p>
+			<p>team up with 1 or 2 friends. if you all get your tickets in time, you each get a discount</p>
 			<div class="callout-actions">
 				<a href="/app?window=crew" class="tk-button show-me" onclick={open}>show me</a>
 				<button type="button" class="tk-plain" onclick={dismiss}>not now</button>
@@ -192,7 +195,6 @@
 		border: 7px solid #cd9856;
 		border-radius: 16px 13px 15px 17px / 15px 17px 13px 16px;
 		box-shadow: 0 6px 14px rgb(0 40 70 / 0.28);
-		transform: rotate(-1deg);
 		overflow: hidden;
 	}
 
@@ -211,7 +213,7 @@
 
 	.tile:hover,
 	.tile:focus-visible {
-		transform: scale(1.06) rotate(1deg);
+		transform: scale(1.06);
 	}
 
 	.tile:focus-visible {
@@ -232,7 +234,8 @@
 	.callout {
 		position: absolute;
 		right: calc(100% + 16px);
-		top: calc(var(--tile) / 2);
+		/* a little under the middle, clear of the open song player */
+		top: calc(var(--tile) * 0.62);
 		translate: 0 -50%;
 		margin: 0;
 		background: #fffaf0;
@@ -280,10 +283,9 @@
 		top: calc(100% + 22px);
 		left: 50%;
 		translate: -50% 0;
-		width: min(340px, calc(100vw - 24px));
-		padding: 14px 18px 4px;
-		font-size: 17px;
-		line-height: 1.25;
+		width: min(360px, calc(100vw - 24px));
+		padding: 18px 22px 16px;
+		font: 20px / 1.25 var(--font-taiyaki), var(--font-judson), Georgia, serif;
 		animation: pop-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
 	}
 
@@ -299,32 +301,43 @@
 	}
 
 	:global(.tk) .callout .callout-head {
-		margin-bottom: 4px;
-		font-size: 26px;
-		line-height: 1;
-		color: #b07a3a;
+		margin-bottom: 8px;
+		font-size: 29px;
+		line-height: 1.05;
+		text-wrap: balance;
 	}
 
 	.callout-actions {
 		display: flex;
 		align-items: center;
-		gap: 4px 14px;
+		gap: 4px 20px;
 	}
 
-	/* the crew window's vermilion button */
+	/* the crew window's button (CrewWindow.svelte, .cta) */
 	:global(.tk) .callout-actions .show-me {
-		--box-fill: #d63c22;
-		--box-shadow: -5px 4px 0 #9c2a14;
-		margin: 4px 0 14px 6px;
-		padding: 10px 22px 7px;
-		font: 700 20px/1.2 var(--font-judson), Georgia, serif;
-		color: #fff;
+		--box-fill: #f6b93b;
+		--box-shadow: 0 0 0 transparent;
+		margin: 6px 0 0;
+		padding: 13px 24px 9px;
+		font: 24px / 1.1 var(--font-taiyaki), var(--font-judson), Georgia, serif;
+		color: #4a2900;
+	}
+
+	:global(.tk) .callout-actions .show-me::before {
+		border: 5px solid #c47d12;
+		border-radius: 2px;
+		transform: none;
+	}
+
+	:global(.tk) .callout-actions .show-me:hover {
+		filter: none;
+		transform: scale(1.04);
 	}
 
 	:global(.tk) .callout-actions .tk-plain {
-		margin: 0 0 10px;
-		font-size: 17px;
-		color: #9a7a52;
+		margin: 6px 0 0;
+		font: inherit;
+		color: #5b4630;
 	}
 
 	.sr-only {

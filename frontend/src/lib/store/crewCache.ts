@@ -1,5 +1,10 @@
 import { writable } from 'svelte/store';
 import { api, type components } from '#lib/api/index.ts';
+import { CREW_DEMO, demoMe } from '#lib/components/crew/crew-demo.ts';
+
+// ?crewdemo: made-up crews, kept in the page. DEV is false in a production
+// build, which then leaves out crew-demo.ts.
+const DEMO = import.meta.env.DEV && CREW_DEMO;
 
 export type CrewMe = components['schemas']['CrewMeResponse'];
 
@@ -19,6 +24,7 @@ export const crewStore = {
 
 	/** Loads it once; pass force to refetch (the tile's poll, opening the window). */
 	async load(force = false) {
+		if (DEMO) return store.set(demoMe());
 		if (loading && !force) return loading;
 		loading = api
 			.GET('/api/crew/me')
@@ -58,10 +64,13 @@ export function takeCrewInvite(): string | null {
 
 /**
  * An API error's message for the user. The crew API writes them as sentences
- * meant to be shown (validation errors come as a list; the first is enough).
+ * meant to be shown. The backend sends them in `error`, as a list for
+ * validation errors (the first is enough); `message` is Nest's own shape.
  */
-export function errorText(error: unknown, fallback: string): string {
-	const message = (error as { message?: unknown } | undefined)?.message;
-	if (Array.isArray(message) && typeof message[0] === 'string') return message[0];
-	return typeof message === 'string' ? message : fallback;
+export function errorText(body: unknown, fallback: string): string {
+	const { error, message } = (body ?? {}) as { error?: unknown; message?: unknown };
+	for (const text of [error, message].map((e) => (Array.isArray(e) ? e[0] : e))) {
+		if (typeof text === 'string' && text) return text;
+	}
+	return fallback;
 }
