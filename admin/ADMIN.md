@@ -177,7 +177,7 @@ The review page at `/admin/review` is a specialized interface for processing sub
   - User info and profile data, with external tool links: Airlock (sandboxed repo VM, all reviewers), Introspect (`introspect.sahil.ink` prefilled with repo/demo/Slack ID/hours/submission date/Hackatime projects, all reviewers), and Robert (Telescreen fraud review, admin-only)
   - Project screenshots gallery
   - GitHub repo panel (stats, language, README)
-  - Demo iframe (sandboxed). On navigation it probes the demo URL via `/api/utils/check-url`; if the site blocks framing (`X-Frame-Options` / CSP `frame-ancestors`), the preview is replaced with an "Open in new tab" prompt instead of a silently blank frame. Falls back to attempting the iframe when embeddability can't be determined.
+  - Demo iframe (sandboxed). On navigation it probes the demo URL via `/api/utils/check-url`; if the site blocks framing (`X-Frame-Options` / CSP `frame-ancestors`), the preview is replaced with an "Open in new tab" prompt instead of a silently blank frame. Falls back to attempting the iframe when embeddability can't be determined. Only `http(s)` links are ever framed or opened (`toHttpUrl()` in the component): the frame is same-origin with the admin app, so a `javascript:` link in its `src` would run with the reviewer's session. Anything else is shown as text.
   - Hours breakdown with per-project details
   - Review history timeline
   - Notes (project and user-level)

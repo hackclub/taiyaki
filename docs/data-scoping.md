@@ -219,4 +219,5 @@ When adding new endpoints, follow these rules:
 - **User endpoints**: always filter by `userId`. Use `excludeAdminFields()` on any project/submission data. Never return address fields (the checkout shipping-address endpoint is the one exception), fraud flags, or admin comments.
 - **Reviewer endpoints**: use `SCOPED_USER_SELECT` when fetching user data. Always pass through `scopeUserData()` before returning. Never expose email or raw birthday.
 - **Admin endpoints**: use `projectAdminInclude` for full data access. No scoping needed. Hour recalculation loads `projectRecalcInclude` (same thing plus the owner's token) and must not return it.
+- **Links users type** (demo, repo, README, journal): validate with `@IsHttpUrl()` (`backend/src/utils/http-url.validator.ts`), not a bare `@IsUrl()`. They end up in `href`s and in the review page's demo iframe, and `@IsUrl()` alone accepts a `javascript:` URL behind a leading control character.
 - **Never return** `hackatimeAccessToken` to any role — it's an internal credential. If you spread a full `User` row into a response, add `omit: { hackatimeAccessToken: true }` to the query.
