@@ -10,6 +10,7 @@
     import { hasRole } from '#lib/roles.ts';
     import { addToast } from '#lib/toastStore.ts';
     import { robertProjectUrl } from '#lib/fraud-links.ts';
+    import { fraudGate, fraudResultLabel } from '#lib/fraud-result.ts';
     import { Skeleton } from '#lib/components/index.ts';
     import { Pencil, Timer, Send, CircleCheck, CircleX, Hourglass, ExternalLink, History, ChevronsRight } from 'lucide-svelte';
     import NoteCard from './NoteCard.svelte';
@@ -108,6 +109,8 @@
 
     // --- Derived link targets ---
     let robertUrl = $derived(robertProjectUrl(project?.joeProjectId));
+    let gate = $derived(fraudGate(project?.joeFraudPassed, project?.joeReviewResult));
+    let fraudResult = $derived(fraudResultLabel(project?.joeReviewResult, project?.joeTrustScore));
     let slackDmUrl = $derived(
         project?.user.slackUserId
             ? `https://hackclub.slack.com/team/${project.user.slackUserId}`
@@ -1773,11 +1776,11 @@
                                 <div class="flex items-center justify-between gap-2 flex-wrap">
                                     <h3 class="{sectionTitle} m-0">Fraud review (Robert)</h3>
                                     <div class="flex items-center gap-2">
-                                        {#if project.joeTrustScore != null}
-                                            <span class="text-[11px] text-rv-dim">Trust score <span class="font-semibold text-rv-text">{project.joeTrustScore}</span></span>
+                                        {#if fraudResult}
+                                            <span class="text-[11px] text-rv-dim">Result <span class="font-semibold text-rv-text">{fraudResult}</span></span>
                                         {/if}
-                                        <span class="py-0.5 px-2 rounded-xl text-[10px] font-semibold {project.joeFraudPassed === true ? 'bg-rv-green-bg text-rv-green' : project.joeFraudPassed === false ? 'bg-rv-red-bg text-rv-red' : 'bg-rv-surface2 text-rv-dim'}">
-                                            {project.joeFraudPassed === true ? 'Passed' : project.joeFraudPassed === false ? 'Failed' : 'Pending'}
+                                        <span class="py-0.5 px-2 rounded-xl text-[10px] font-semibold {gate === 'passed' ? 'bg-rv-green-bg text-rv-green' : gate === 'failed' ? 'bg-rv-red-bg text-rv-red' : gate === 'unreviewed' ? 'bg-amber-500/15 text-amber-600' : 'bg-rv-surface2 text-rv-dim'}">
+                                            {gate === 'passed' ? 'Passed' : gate === 'failed' ? 'Failed' : gate === 'unreviewed' ? 'Not cleared' : 'Pending'}
                                         </span>
                                         {#if robertUrl}
                                             <a href={robertUrl} target="_blank" rel="noreferrer" class="text-[11px] text-rv-blue no-underline hover:underline">Open in Robert ↗</a>

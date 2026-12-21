@@ -847,6 +847,7 @@ export class AuthService {
           joeProjectId: _joeProjectId,
           joeFraudPassed: _joeFraudPassed,
           joeFraudReviewedAt: _joeFraudReviewedAt,
+          joeReviewResult: _joeReviewResult,
           joeTrustScore: _joeTrustScore,
           joeJustification: _joeJustification,
           joeCreditedHours: _joeCreditedHours,

@@ -3979,6 +3979,8 @@ export interface components {
             /** @description Joe fraud-review project id, for deep-linking to Joe. */
             joeProjectId: string | null;
             joeFraudPassed: boolean | null;
+            /** @enum {string|null} */
+            joeReviewResult: "pass" | "pass_with_deduction" | "fraud" | "could_not_review" | null;
             joeTrustScore: number | null;
             joeJustification: string | null;
             /** Format: date-time */
@@ -4038,6 +4040,8 @@ export interface components {
             permReject: boolean;
             joeProjectId: string | null;
             joeFraudPassed: boolean | null;
+            /** @enum {string|null} */
+            joeReviewResult: "pass" | "pass_with_deduction" | "fraud" | "could_not_review" | null;
             joeTrustScore: number | null;
             /** Format: date-time */
             createdAt: string;
@@ -4066,13 +4070,9 @@ export interface components {
             /** @enum {string} */
             projectType?: "windows_playable" | "mac_playable" | "linux_playable" | "web_playable" | "cross_platform_playable" | "hardware" | "mobile_app";
             description?: string | null;
-            /** Format: uri */
             playableUrl?: string | null;
-            /** Format: uri */
             repoUrl?: string | null;
-            /** Format: uri */
             readmeUrl?: string | null;
-            /** Format: uri */
             journalUrl?: string | null;
             /** @description Hack Club CDN URL only */
             screenshotUrl?: string | null;
@@ -4224,7 +4224,6 @@ export interface components {
             avgResolvedFraudWaitMs: number | null;
             medianResolvedFraudWaitMs: number | null;
             longestPendingFraudWaitMs: number | null;
-            avgTrustScore: number | null;
         };
         FraudQueueProjectUserResponse: {
             userId: number;
@@ -4253,6 +4252,8 @@ export interface components {
             joeFraudPassed: boolean | null;
             /** Format: date-time */
             joeFraudReviewedAt: string | null;
+            /** @enum {string|null} */
+            joeReviewResult: "pass" | "pass_with_deduction" | "fraud" | "could_not_review" | null;
             joeTrustScore: number | null;
             joeJustification: string | null;
             joeOutcomeStatus: string | null;
@@ -4297,6 +4298,8 @@ export interface components {
             submissionCount: number;
             /** Format: date-time */
             joeFraudReviewedAt: string | null;
+            /** @enum {string|null} */
+            joeReviewResult: "pass" | "pass_with_deduction" | "fraud" | "could_not_review" | null;
             joeTrustScore: number | null;
             joeJustification: string | null;
             joeOutcomeStatus: string | null;
@@ -5080,6 +5083,8 @@ export interface components {
             nowHackatimeProjects: string[];
             joeProjectId: string | null;
             joeFraudPassed: boolean | null;
+            /** @enum {string|null} */
+            joeReviewResult: "pass" | "pass_with_deduction" | "fraud" | "could_not_review" | null;
             joeTrustScore: number | null;
             joeJustification: string | null;
             user: components["schemas"]["ScopedUserResponse"];
@@ -5175,9 +5180,7 @@ export interface components {
             description?: string | null;
             /** @description Hack Club CDN URL only */
             screenshotUrl?: string | null;
-            /** Format: uri */
             playableUrl?: string | null;
-            /** Format: uri */
             repoUrl?: string | null;
         };
         ProjectDetailsResponse: {
@@ -5228,7 +5231,8 @@ export interface components {
             reviewedAt: string | null;
             /** Format: date-time */
             fraudReviewedAt: string | null;
-            trustScore: number | null;
+            /** @enum {string|null} */
+            reviewResult: "pass" | "pass_with_deduction" | "fraud" | "could_not_review" | null;
             hackatimeHours: number | null;
             payout: components["schemas"]["Tier2PayoutResponse"];
             reviewedByYou: boolean;
@@ -5243,7 +5247,8 @@ export interface components {
         };
         Tier2RobertResponse: {
             projectId: string | null;
-            trustScore: number | null;
+            /** @enum {string|null} */
+            reviewResult: "pass" | "pass_with_deduction" | "fraud" | "could_not_review" | null;
             justification: string | null;
             creditedHours: number | null;
             deflateHours: number | null;

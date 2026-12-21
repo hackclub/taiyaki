@@ -316,6 +316,7 @@
 						userBalance={currentSubmission.userBalance ?? null}
 						joeProjectId={currentSubmission.project.joeProjectId ?? null}
 						joeFraudPassed={currentSubmission.project.joeFraudPassed ?? null}
+						joeReviewResult={currentSubmission.project.joeReviewResult ?? null}
 						joeTrustScore={currentSubmission.project.joeTrustScore ?? null}
 						joeJustification={currentSubmission.project.joeJustification ?? null}
 						submissionDate={currentSubmission.createdAt}

@@ -231,7 +231,7 @@ export class ReviewerController {
   }
 
   /**
-   * Tier 2 queue: ships a reviewer approved and Robert passed, waiting on the
+   * Tier 2 queue: ships a reviewer approved and Robert let through, waiting on the
    * last check before they pay out. Tier 2 reviewers and admins only.
    */
   @Get('tier2-queue')

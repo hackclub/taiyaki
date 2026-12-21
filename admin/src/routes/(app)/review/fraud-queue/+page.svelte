@@ -4,6 +4,7 @@
 	import { api, type components } from '#lib/api/index.ts';
 	import { ensureUser } from '#lib/auth.ts';
 	import { hasRole } from '#lib/roles.ts';
+	import { fraudGate, fraudResultLabel } from '#lib/fraud-result.ts';
 
 	type FraudQueueResponse = components['schemas']['FraudQueueResponse'];
 	type FraudProject = components['schemas']['FraudQueueProjectResponse'];
@@ -78,10 +79,14 @@
 	}
 
 	function statusLabel(p: FraudProject): { text: string; cls: string } {
-		if (p.joeFraudPassed === true) {
+		const gate = fraudGate(p.joeFraudPassed, p.joeReviewResult);
+		if (gate === 'passed') {
 			return { text: 'Passed', cls: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/40' };
 		}
-		if (p.joeFraudPassed === false) {
+		if (gate === 'unreviewed') {
+			return { text: 'Not cleared', cls: 'bg-amber-500/15 text-amber-600 border-amber-500/40' };
+		}
+		if (gate === 'failed') {
 			return { text: 'Failed', cls: 'bg-red-500/15 text-red-500 border-red-500/40' };
 		}
 		if (!p.joeProjectId) {
@@ -97,10 +102,6 @@
 		if (hours >= 72) return 'bg-red-500/15 text-red-500 border-red-500/40';
 		if (hours >= 24) return 'bg-orange-500/15 text-orange-500 border-orange-500/40';
 		return 'bg-rv-tag-bg text-rv-dim border-rv-border';
-	}
-
-	function formatTrust(score: number | null): string {
-		return score === null ? '—' : score.toFixed(2);
 	}
 
 	function matchesSearch(p: FraudProject): boolean {
@@ -185,9 +186,6 @@
 						<p class="text-[18px] font-semibold text-rv-text m-0 mt-1">
 							{formatDuration(data.stats.longestPendingFraudWaitMs)}
 						</p>
-						<p class="text-[11px] text-rv-dim m-0 mt-0.5">
-							avg trust {formatTrust(data.stats.avgTrustScore)}
-						</p>
 					</div>
 				</div>
 			</section>
@@ -258,8 +256,8 @@
 										<p class="m-0 text-rv-text font-mono text-[11px] truncate">{p.joeProjectId ?? '—'}</p>
 									</div>
 									<div>
-										<span class="text-rv-dim text-[11px]">Trust</span>
-										<p class="m-0 text-rv-text">{formatTrust(p.joeTrustScore)}</p>
+										<span class="text-rv-dim text-[11px]">Result</span>
+										<p class="m-0 text-rv-text">{fraudResultLabel(p.joeReviewResult, p.joeTrustScore) ?? '—'}</p>
 									</div>
 								</div>
 								{#if p.joeJustification}
@@ -341,8 +339,8 @@
 										<p class="m-0 text-rv-text font-mono text-[11px] truncate">{p.joeProjectId ?? '—'}</p>
 									</div>
 									<div>
-										<span class="text-rv-dim text-[11px]">Trust</span>
-										<p class="m-0 text-rv-text">{formatTrust(p.joeTrustScore)}</p>
+										<span class="text-rv-dim text-[11px]">Result</span>
+										<p class="m-0 text-rv-text">{fraudResultLabel(p.joeReviewResult, p.joeTrustScore) ?? '—'}</p>
 									</div>
 									<div>
 										<span class="text-rv-dim text-[11px]">Outcome</span>

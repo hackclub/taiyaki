@@ -115,6 +115,18 @@ export function hackatimeLines(
   ];
 }
 
+/** The justification's line about the Fraud Squad's review. */
+export function fraudReviewLine(review: {
+  joeProjectId: string;
+  reviewedAt: Date;
+  couldNotReview: boolean;
+}): string {
+  const day = isoDay(review.reviewedAt);
+  return review.couldNotReview
+    ? `The Fraud Squad could not review this project (case ${review.joeProjectId}, ${day}), so it was checked at tier 2 instead.`
+    : `Project passed fraud review (case ${review.joeProjectId}) from the Fraud Squad on ${day}.`;
+}
+
 /**
  * Lines Hack Club's payout rules need in every justification. A tier 2
  * reviewer may edit the text, but each of these must stay, with something

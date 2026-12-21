@@ -5,6 +5,7 @@
 	import HoursBreakdown from './HoursBreakdown.svelte';
 	import { Skeleton } from '#lib/components/index.ts';
 	import { robertProjectUrl } from '#lib/fraud-links.ts';
+	import { fraudGate, fraudResultLabel } from '#lib/fraud-result.ts';
 	import { checkUrl } from '../url-check';
 
 	interface Props {
@@ -19,6 +20,7 @@
 		userBalance?: number | null;
 		joeProjectId?: string | null;
 		joeFraudPassed?: boolean | null;
+		joeReviewResult?: string | null;
 		joeTrustScore?: number | null;
 		joeJustification?: string | null;
 		/** Submission createdAt — feeds Introspect's submission_date param. */
@@ -40,6 +42,7 @@
 		userBalance = null,
 		joeProjectId = null,
 		joeFraudPassed = null,
+		joeReviewResult = null,
 		joeTrustScore = null,
 		joeJustification = null,
 		submissionDate = null,
@@ -48,13 +51,14 @@
 		loading = false,
 	}: Props = $props();
 
-	const fraudBadge = $derived(
-		joeFraudPassed === true
-			? { label: 'Fraud: passed', class: 'border-green-500 text-green-600 bg-green-500/10' }
-			: joeFraudPassed === false
-				? { label: 'Fraud: failed', class: 'border-red-500 text-red-600 bg-red-500/10' }
-				: { label: 'Fraud: pending', class: 'border-gray-400 text-gray-500 bg-gray-500/10' },
-	);
+	const FRAUD_BADGES = {
+		passed: { label: 'Fraud: passed', class: 'border-green-500 text-green-600 bg-green-500/10' },
+		unreviewed: { label: 'Fraud: not cleared', class: 'border-amber-500 text-amber-600 bg-amber-500/10' },
+		failed: { label: 'Fraud: failed', class: 'border-red-500 text-red-600 bg-red-500/10' },
+		pending: { label: 'Fraud: pending', class: 'border-gray-400 text-gray-500 bg-gray-500/10' },
+	};
+	const fraudBadge = $derived(FRAUD_BADGES[fraudGate(joeFraudPassed, joeReviewResult)]);
+	const fraudResult = $derived(fraudResultLabel(joeReviewResult, joeTrustScore));
 
 	// Build Slack DM link from user's Slack ID
 	const slackDmUrl = $derived(
@@ -200,9 +204,9 @@
 				Balance: {userBalance.toFixed(1)}h
 			</span>
 		{/if}
-		{#if joeTrustScore != null}
-			<span class="inline-flex items-center rounded-full border border-rv-border text-rv-dim px-2 py-0.5 text-[11px] font-medium">
-				Trust: {joeTrustScore}
+		{#if fraudResult}
+			<span class="inline-flex items-center rounded-full border border-rv-border text-rv-dim px-2 py-0.5 text-[11px] font-medium" title="What Robert's fraud review concluded">
+				Robert: {fraudResult}
 			</span>
 		{/if}
 	</div>

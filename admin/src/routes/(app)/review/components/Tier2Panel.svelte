@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { api, type components } from '#lib/api/index.ts';
 	import { errorMessage } from '#lib/errors.ts';
+	import { fraudResultLabel } from '#lib/fraud-result.ts';
 	import { toast } from '#lib/toastStore.ts';
 	import { timeAgo, formatDate } from '../utils';
 
@@ -175,7 +176,7 @@
 	{:else if detail}
 		<div class="rounded-md border border-teal-500/60 bg-teal-500/10 px-3 py-2 text-xs leading-relaxed text-rv-text">
 			<strong class="text-teal-600">Tier 2: last check before payout.</strong>
-			A reviewer approved this and Robert passed it. Approving pays at most what Hackatime tracked
+			A reviewer approved this and Robert didn't reject it. Approving pays at most what Hackatime tracked
 			for this ship, minus anything the fraud reviewer deducted.
 		</div>
 
@@ -245,7 +246,7 @@
 			<h3 class={sectionTitle}>Robert</h3>
 			<div class="rounded-md border border-rv-border bg-rv-surface p-3 text-[13px] space-y-2">
 				<p class="m-0">
-					<span class="font-semibold">{detail.robert.trustScore ?? '—'}/10</span>
+					<span class="font-semibold">{fraudResultLabel(detail.robert.reviewResult) ?? 'No result'}</span>
 					{#if detail.robert.reviewedAt}
 						<span class="text-rv-dim">
 							· reviewed

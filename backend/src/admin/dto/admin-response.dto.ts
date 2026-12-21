@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { FRAUD_REVIEW_RESULTS } from '../../fraud-review/robert-mapping';
 
 export class AdminLightUserResponse {
   @ApiProperty()
@@ -268,6 +269,15 @@ export class AdminProjectResponse {
   @ApiProperty({ type: Boolean, nullable: true })
   joeFraudPassed: boolean | null;
 
+  /** Robert's fraud review result, or null when it reviewed the ship before December 2026. */
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: [...FRAUD_REVIEW_RESULTS],
+  })
+  joeReviewResult: string | null;
+
+  /** Robert's 1-10 score, on ships reviewed before it stopped giving one. */
   @ApiProperty({ type: Number, nullable: true })
   joeTrustScore: number | null;
 
@@ -503,6 +513,15 @@ export class AdminProjectListItemResponse {
   @ApiProperty({ type: Boolean, nullable: true })
   joeFraudPassed: boolean | null;
 
+  /** Robert's fraud review result, or null when it reviewed the ship before December 2026. */
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: [...FRAUD_REVIEW_RESULTS],
+  })
+  joeReviewResult: string | null;
+
+  /** Robert's 1-10 score, on ships reviewed before it stopped giving one. */
   @ApiProperty({ type: Number, nullable: true })
   joeTrustScore: number | null;
 
@@ -1618,6 +1637,15 @@ export class FraudQueueProjectResponse {
   @ApiProperty({ type: String, nullable: true, format: 'date-time' })
   joeFraudReviewedAt: Date | null;
 
+  /** Robert's fraud review result, or null when it reviewed the ship before December 2026. */
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: [...FRAUD_REVIEW_RESULTS],
+  })
+  joeReviewResult: string | null;
+
+  /** Robert's 1-10 score, on ships reviewed before it stopped giving one. */
   @ApiProperty({ type: Number, nullable: true })
   joeTrustScore: number | null;
 
@@ -1678,9 +1706,6 @@ export class FraudQueueStatsResponse {
 
   @ApiProperty({ type: Number, nullable: true })
   longestPendingFraudWaitMs: number | null;
-
-  @ApiProperty({ type: Number, nullable: true })
-  avgTrustScore: number | null;
 }
 
 export class FraudQueueResponse {
@@ -1865,6 +1890,15 @@ export class FraudReviewQueueItemResponse {
   @ApiProperty({ type: String, nullable: true, format: 'date-time' })
   joeFraudReviewedAt: Date | null;
 
+  /** Robert's fraud review result, or null when it reviewed the ship before December 2026. */
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: [...FRAUD_REVIEW_RESULTS],
+  })
+  joeReviewResult: string | null;
+
+  /** Robert's 1-10 score, on ships reviewed before it stopped giving one. */
   @ApiProperty({ type: Number, nullable: true })
   joeTrustScore: number | null;
 

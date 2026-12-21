@@ -69,7 +69,7 @@ interface PriorShip {
 
 /**
  * Tier 2: the last check before a ship pays out. A ship lands here once its
- * reviewer approved it and Robert passed it; it stays `pending` (so the user
+ * reviewer approved it and Robert let it through; it stays `pending` (so the user
  * sees "verifying hours" and nothing is paid) until a tier 2 reviewer approves
  * or rejects it. See docs/review-gates.md.
  */
@@ -174,6 +174,7 @@ export class Tier2Service {
 
   private warningsFor(
     project: {
+      joeReviewResult: string | null;
       joeCreditedHours: number | null;
       joeDeflateHours: number | null;
       joeJustification: string | null;
@@ -182,6 +183,11 @@ export class Tier2Service {
     payout: PayoutBreakdown,
   ): string[] {
     const warnings: string[] = [];
+    if (project.joeReviewResult === 'could_not_review') {
+      warnings.push(
+        "The Fraud Squad couldn't review this ship, so nobody has cleared it for fraud. Read Robert's note and check the time yourself before paying.",
+      );
+    }
     if (!this.fraudEnabled()) {
       warnings.push(
         "Fraud review isn't switched on, so Robert didn't check this ship.",
@@ -203,7 +209,14 @@ export class Tier2Service {
     const robertText = [project.joeJustification, project.joeOutcomeReason]
       .filter(Boolean)
       .join('\n');
-    if (!project.joeDeflateHours && DEDUCTION_WORDS.test(robertText)) {
+    if (
+      !project.joeDeflateHours &&
+      project.joeReviewResult === 'pass_with_deduction'
+    ) {
+      warnings.push(
+        'Robert passed this ship with a deduction, but deflateHours is empty, so nothing comes off. Read the note and lower the hours to match.',
+      );
+    } else if (!project.joeDeflateHours && DEDUCTION_WORDS.test(robertText)) {
       warnings.push(
         "Robert's note mentions a deduction, but deflateHours is empty. Read the note and lower the hours if it asks for that.",
       );
@@ -265,7 +278,7 @@ export class Tier2Service {
           select: {
             projectTitle: true,
             projectType: true,
-            joeTrustScore: true,
+            joeReviewResult: true,
             joeFraudReviewedAt: true,
             joeCreditedHours: true,
             joeDeflateHours: true,
@@ -300,7 +313,7 @@ export class Tier2Service {
             : null,
           reviewedAt: s.reviewedAt,
           fraudReviewedAt: s.project.joeFraudReviewedAt,
-          trustScore: s.project.joeTrustScore,
+          reviewResult: s.project.joeReviewResult,
           hackatimeHours: s.hackatimeHours,
           payout,
           reviewedByYou: this.reviewedBy(s, viewer),
@@ -381,7 +394,7 @@ export class Tier2Service {
       },
       robert: {
         projectId: project.joeProjectId,
-        trustScore: project.joeTrustScore,
+        reviewResult: project.joeReviewResult,
         justification: project.joeJustification,
         creditedHours: project.joeCreditedHours,
         deflateHours: project.joeDeflateHours,

@@ -1,5 +1,6 @@
 import * as dotenv from 'dotenv';
 import * as path from 'path';
+import { ROBERT_API_VERSION } from './robert-config';
 
 // Load .env from backend root before anything else
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
@@ -13,6 +14,7 @@ const API = `${BASE_URL}/api/v1/ysws`;
 function headers() {
   return {
     Authorization: `Bearer ${API_KEY}`,
+    'Robert-Version': ROBERT_API_VERSION,
     'Content-Type': 'application/json',
   };
 }

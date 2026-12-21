@@ -4,10 +4,11 @@
 	import { api, type components } from '#lib/api/index.ts';
 	import { ensureUser } from '#lib/auth.ts';
 	import { canTier2 } from '#lib/roles.ts';
+	import { fraudResultLabel } from '#lib/fraud-result.ts';
 	import { timeAgo, waitingFor } from '../utils';
 
 	type Tier2Item = components['schemas']['Tier2QueueItemResponse'];
-	type SortKey = 'oldest' | 'hours' | 'trust';
+	type SortKey = 'oldest' | 'hours' | 'robert';
 
 	let items = $state<Tier2Item[]>([]);
 	let loading = $state(true);
@@ -77,9 +78,16 @@
 		);
 	}
 
+	// Ships that need the closest look first: nobody cleared them, then a deduction.
+	const ROBERT_ORDER = ['could_not_review', 'pass_with_deduction'];
+	function robertRank(item: Tier2Item): number {
+		const i = ROBERT_ORDER.indexOf(item.reviewResult ?? '');
+		return i === -1 ? ROBERT_ORDER.length : i;
+	}
+
 	function compare(a: Tier2Item, b: Tier2Item): number {
 		if (sort === 'hours') return b.payout.newHoursThisShip - a.payout.newHoursThisShip;
-		if (sort === 'trust') return (a.trustScore ?? Infinity) - (b.trustScore ?? Infinity);
+		if (sort === 'robert' && robertRank(a) !== robertRank(b)) return robertRank(a) - robertRank(b);
 		return new Date(a.waitingSince).getTime() - new Date(b.waitingSince).getTime();
 	}
 
@@ -128,12 +136,14 @@
 
 		<div class="flex flex-wrap items-center gap-1.5">
 			<span class="inline-block py-0.5 px-2 rounded-xl text-[11px] bg-rv-tag-bg text-rv-accent">{formatTypeName(item.projectType)}</span>
-			{#if item.trustScore != null}
+			{#if item.reviewResult}
 				<span
-					class="inline-block py-0.5 px-2 rounded-xl text-[11px] border bg-rv-tag-bg text-rv-dim border-rv-border"
-					title="Robert trust score"
+					class="inline-block py-0.5 px-2 rounded-xl text-[11px] border {item.reviewResult === 'could_not_review'
+						? 'bg-amber-500/15 text-amber-600 border-amber-500/40'
+						: 'bg-rv-tag-bg text-rv-dim border-rv-border'}"
+					title="What Robert's fraud review concluded"
 				>
-					Robert {item.trustScore}/10
+					Robert: {fraudResultLabel(item.reviewResult)}
 				</span>
 			{/if}
 			<span
@@ -213,7 +223,7 @@
 		{:else}
 			<section class="px-6 pt-6">
 				<p class="text-[13px] text-rv-dim m-0 mb-4">
-					Ships a reviewer approved and Robert passed. Nothing is paid until tier 2 approves, and it pays at most
+					Ships a reviewer approved and Robert didn't reject. Nothing is paid until tier 2 approves, and it pays at most
 					what Hackatime tracked for the ship, minus fraud deductions.
 				</p>
 				<div class="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -255,7 +265,7 @@
 				>
 					<option value="oldest">Waiting longest</option>
 					<option value="hours">Most hours to pay</option>
-					<option value="trust">Lowest Robert score</option>
+					<option value="robert">Robert: not cleared first</option>
 				</select>
 			</div>
 

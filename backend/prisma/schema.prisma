@@ -145,6 +145,11 @@ model Project {
   // null = not yet reviewed; true = passed; false = auto-rejected
   joeFraudPassed       Boolean?     @map("joe_fraud_passed")
   joeFraudReviewedAt   DateTime?    @map("joe_fraud_reviewed_at")
+  // What Robert's fraud review concluded: pass, pass_with_deduction, fraud or
+  // could_not_review (FRAUD_REVIEW_RESULTS). Null on ships reviewed before
+  // December 2026, which have the 1-10 joeTrustScore instead; Robert no longer
+  // gives scores.
+  joeReviewResult      String?      @map("joe_review_result")
   joeTrustScore        Float?       @map("joe_trust_score")
   joeJustification     String?      @map("joe_justification") @db.Text
   // Robert's own hour count for the ship it reviewed (its window: last approved

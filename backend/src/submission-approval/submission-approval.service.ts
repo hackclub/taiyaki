@@ -16,6 +16,7 @@ import { type ApprovedProjectData } from '../airtable/approved-project-fields';
 import { type PayoutBreakdown } from './payout';
 import { readHackatimeRanges } from '../fraud-review/robert-mapping';
 import {
+  fraudReviewLine,
   hackatimeLines,
   hackatimeProjectDates,
   isoDay,
@@ -60,6 +61,8 @@ function formatHoursMin(hours: number): string {
 interface FraudReviewInfo {
   joeProjectId: string;
   reviewedAt: Date;
+  /** The Fraud Squad couldn't review it, so it can't be called a pass. */
+  couldNotReview: boolean;
 }
 
 /** The user's Hackatime ID and projects with their dates, as the justification lists them. */
@@ -412,9 +415,7 @@ function buildFullJustification(input: JustificationInput): string {
     `Project was submitted by @/${input.submitterSlackId || 'unknown'} on ${isoDay(input.submissionDate)}.`,
   );
   if (input.fraudReview) {
-    parts.push(
-      `Project passed fraud review (case ${input.fraudReview.joeProjectId}) from the Fraud Squad on ${isoDay(input.fraudReview.reviewedAt)}.`,
-    );
+    parts.push(fraudReviewLine(input.fraudReview));
   }
   if (input.tier2) {
     parts.push(
@@ -1219,11 +1220,13 @@ export class SubmissionApprovalService {
     joeProjectId: string | null;
     joeFraudPassed: boolean | null;
     joeFraudReviewedAt: Date | null;
+    joeReviewResult: string | null;
   }): FraudReviewInfo | null {
     if (!project.joeFraudPassed || !project.joeProjectId) return null;
     return {
       joeProjectId: project.joeProjectId,
       reviewedAt: project.joeFraudReviewedAt ?? new Date(),
+      couldNotReview: project.joeReviewResult === 'could_not_review',
     };
   }
 

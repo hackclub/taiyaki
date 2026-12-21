@@ -488,6 +488,7 @@ export class ReviewerService {
         nowHackatimeProjects: submission.project.nowHackatimeProjects,
         joeProjectId: submission.project.joeProjectId,
         joeFraudPassed: submission.project.joeFraudPassed,
+        joeReviewResult: submission.project.joeReviewResult,
         joeTrustScore: submission.project.joeTrustScore,
         joeJustification: submission.project.joeJustification,
         user: this.scopeUserData(submission.project.user, displayNameMap),
