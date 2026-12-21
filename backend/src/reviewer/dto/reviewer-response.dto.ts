@@ -872,7 +872,11 @@ export class Tier2PayoutResponse {
   @ApiProperty()
   priorPaidHours: number;
 
-  /** Hours Robert credited for this ship's window. */
+  /** Hackatime hours tracked since the last approved ship: what the cap is built on. */
+  @ApiProperty({ type: Number, nullable: true })
+  trackedHours: number | null;
+
+  /** Robert's own count of the same time, for comparison. Doesn't cap anything. */
   @ApiProperty({ type: Number, nullable: true })
   creditedHours: number | null;
 
@@ -880,10 +884,11 @@ export class Tier2PayoutResponse {
   @ApiProperty({ type: Number, nullable: true })
   deflateHours: number | null;
 
+  /** Tracked minus deflate. */
   @ApiProperty({ type: Number, nullable: true })
   verifiedThisShip: number | null;
 
-  /** Most the project can be paid in total; null when Robert's hours are unknown. */
+  /** Most the project can be paid in total; null when the Hackatime hours are unknown. */
   @ApiProperty({ type: Number, nullable: true })
   capHours: number | null;
 
@@ -891,7 +896,7 @@ export class Tier2PayoutResponse {
   @ApiProperty()
   payableHours: number;
 
-  /** Reviewer-approved hours over the cap, not paid on this ship. */
+  /** Reviewer-approved hours over the cap, which aren't paid. */
   @ApiProperty()
   heldBackHours: number;
 
@@ -1054,7 +1059,7 @@ export class Tier2DetailResponse {
   @ApiProperty()
   reviewedByYou: boolean;
 
-  /** Admins may pay more than Robert verified, with a note. */
+  /** Admins may pay more than the cap, with a note. */
   @ApiProperty()
   canExceedCap: boolean;
 }
