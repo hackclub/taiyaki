@@ -853,6 +853,13 @@ export class ManifestLookupResponse {
 
   @ApiProperty({ type: ManifestProjectResponse, nullable: true })
   manifest: ManifestProjectResponse | null;
+
+  @ApiProperty({
+    type: [ManifestSubmissionResponse],
+    description:
+      'Other Ships/YSWS entries by the same user (matched by Slack ID).',
+  })
+  userSubmissions: ManifestSubmissionResponse[];
 }
 
 /** How a ship's payout is worked out (see submission-approval/payout.ts). */

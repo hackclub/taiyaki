@@ -923,6 +923,8 @@
 							readmeUrl={currentSubmission.project.readmeUrl}
 							readOnly={readOnlyMode}
 							onUpdated={handleProjectDetailsUpdated}
+							userManifestSubmissions={manifestLookup?.userSubmissions ?? []}
+							userManifestLoading={manifestLoading}
 						/>
 						</div>
 						<div class="absolute inset-0" class:hidden={activeTab !== 'verdict'}>

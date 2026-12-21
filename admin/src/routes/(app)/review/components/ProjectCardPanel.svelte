@@ -4,6 +4,7 @@
 	import { toast } from '#lib/toastStore.ts';
 
 	type ProjectDetails = components['schemas']['ProjectDetailsResponse'];
+	type ManifestSubmission = components['schemas']['ManifestSubmissionResponse'];
 
 	interface Props {
 		submissionId: number;
@@ -16,6 +17,8 @@
 		readmeUrl: string | null;
 		readOnly?: boolean;
 		onUpdated?: (details: ProjectDetails) => void;
+		userManifestSubmissions?: ManifestSubmission[];
+		userManifestLoading?: boolean;
 	}
 
 	let {
@@ -29,6 +32,8 @@
 		readmeUrl,
 		readOnly = false,
 		onUpdated,
+		userManifestSubmissions = undefined,
+		userManifestLoading = false,
 	}: Props = $props();
 
 	const typeLabels: Record<string, string> = {
@@ -40,6 +45,27 @@
 		hardware: 'Hardware',
 		other: 'Other',
 	};
+
+	const PROGRAM_START_MS = Date.parse('2026-10-01T00:00:00Z');
+	const otherUserManifestSubmissions = $derived(
+		(userManifestSubmissions ?? []).filter((s) => {
+			if ((s.yswsName ?? '').toLowerCase() === 'taiyaki') return false;
+			if (s.approvedAt) {
+				const approved = Date.parse(s.approvedAt);
+				if (Number.isFinite(approved) && approved < PROGRAM_START_MS) return false;
+			}
+			return true;
+		}),
+	);
+
+	function fmtDate(iso: string | null): string {
+		if (!iso) return '';
+		try {
+			return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+		} catch {
+			return '';
+		}
+	}
 
 	const inputClass =
 		'w-full bg-rv-surface border border-rv-border rounded-md px-2.5 py-2 text-rv-text text-[13px] focus:outline-none focus:border-rv-accent';
@@ -208,6 +234,37 @@
 					{@render LinkRow({ label: 'README', url: readmeUrl })}
 				{/if}
 			</div>
+		{/if}
+
+		{#if userManifestLoading || userManifestSubmissions !== undefined}
+		<div class="shrink-0 border-t border-rv-border pt-4">
+			<div class="text-[11px] uppercase tracking-[0.8px] text-rv-dim font-semibold mb-2">
+				Previous YSWS entries by this user
+			</div>
+			{#if userManifestLoading}
+				<div class="text-[12px] text-rv-dim">Looking up…</div>
+			{:else if otherUserManifestSubmissions.length === 0}
+				<div class="text-[12px] text-rv-dim">No other YSWS entries found for this user.</div>
+			{:else}
+				<ul class="flex flex-col gap-1.5 list-none p-0 m-0">
+					{#each otherUserManifestSubmissions as sub (sub.submissionId)}
+						<li class="border border-rv-border rounded-md px-2.5 py-2 bg-rv-surface2">
+							<div class="flex items-center justify-between gap-2">
+								<span class="text-[12px] font-medium text-rv-text truncate">{sub.yswsName ?? sub.ysws ?? 'Unknown YSWS'}</span>
+								<span class={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-sm border ${sub.shipStatus === 'shipped' ? 'border-green-500 text-green-600 bg-green-500/10' : 'border-amber-500 text-amber-600 bg-amber-500/10'}`}>{sub.shipStatus}</span>
+							</div>
+							<div class="text-[10px] text-rv-dim mt-0.5">
+								{#if sub.shipStatus === 'shipped'}
+									shipped {sub.approvedAt ? fmtDate(sub.approvedAt) : '—'}{#if sub.hoursShipped != null} · {sub.hoursShipped}h{/if}
+								{:else}
+									drafted {fmtDate(sub.createdAt)}
+								{/if}
+							</div>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</div>
 		{/if}
 	{/if}
 </div>

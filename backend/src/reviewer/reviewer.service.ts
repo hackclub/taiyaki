@@ -91,21 +91,35 @@ export class ReviewerService {
    * the project isn't registered.
    */
   async getProjectManifestLookup(projectId: number) {
-    const project = await this.prisma.project.findUnique({
-      where: { projectId },
-      select: { repoUrl: true },
+    const project = await this.prisma.project.findFirst({
+      where: { projectId, deletedAt: null },
+      select: {
+        projectId: true,
+        repoUrl: true,
+        user: { select: { slackUserId: true } },
+      },
     });
 
     if (!project) {
       throw new NotFoundException('Project not found');
     }
 
-    if (!project.repoUrl || !this.manifestService.isEnabled()) {
-      return { codeUrl: project.repoUrl, manifest: null };
+    if (!this.manifestService.isEnabled()) {
+      return { codeUrl: project.repoUrl, manifest: null, userSubmissions: [] };
     }
 
-    const manifest = await this.manifestService.lookup(project.repoUrl);
-    return { codeUrl: project.repoUrl, manifest };
+    const manifest = project.repoUrl
+      ? await this.manifestService.lookup(project.repoUrl)
+      : null;
+    const userSubmissions: Awaited<
+      ReturnType<ManifestService['lookupBySlackId']>
+    > = project.user.slackUserId
+      ? await this.manifestService.lookupBySlackId(
+          project.user.slackUserId,
+          project.repoUrl,
+        )
+      : [];
+    return { codeUrl: project.repoUrl, manifest, userSubmissions };
   }
 
   /**
