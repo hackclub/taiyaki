@@ -457,7 +457,7 @@ GitHub repository information and README fetching. Accessible to `reviewer` and 
 
 **Key implementation details:**
 - **gh-proxy:** All GitHub API calls go through Hack Club's [gh-proxy](https://gh-proxy.hackclub.com/docs) (`https://gh-proxy.hackclub.com/gh/<github-path>`, `X-API-Key: GH_PROXY_API_KEY`), which serves them from a pool of donated tokens and caches GETs for 5 minutes. The proxy allows 10 req/s per key, so requests are spaced ~110ms apart and a 429 is retried after its `Retry-After`.
-- **Commit fetching:** Lists every commit on the default branch; the newest 100 get additions/deletions stats (one request each, in batches of 8). Older commits show without stats.
+- **Commit fetching:** Lists the newest 1,000 commits on the default branch (10 pages of 100; `repoUrl` is student input, so a link to a huge repo must not be paged through to the end); the newest 100 get additions/deletions stats (one request each, in batches of 8). Older commits show without stats.
 - **README resolution:** Asks GitHub's `/repos/{owner}/{repo}/readme` endpoint (default branch, any filename), then falls back to `raw.githubusercontent.com` across `main`/`master` and `README.md`/`readme.md`/`Readme.md`.
 - Without `GH_PROXY_API_KEY`, calls go straight to api.github.com unauthenticated (60 req/hr) — fine for local dev only.
 
