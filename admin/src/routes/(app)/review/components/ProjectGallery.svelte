@@ -272,7 +272,7 @@
 		isTier2 = canTier2(me?.roles);
 	});
 
-	// Tier 2: ships a reviewer approved and Robert passed, waiting on the last
+	// Tier 2: ships a reviewer approved and Robert let through, waiting on the last
 	// check before payout. Reloaded whenever the queue is (Refresh Queue).
 	let isTier2 = $state(false);
 	let tier2Items = $state<Tier2Item[]>([]);

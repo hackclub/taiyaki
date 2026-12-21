@@ -4,6 +4,7 @@
 	import { api } from '#lib/api/index.ts';
 	import { ensureUser } from '#lib/auth.ts';
 	import { hasRole } from '#lib/roles.ts';
+	import { fraudResultLabel } from '#lib/fraud-result.ts';
 	import { toast } from '#lib/toastStore.ts';
 
 	// Locally-typed to keep this file resilient to schema regen ordering. After
@@ -24,6 +25,7 @@
 		latestSubmissionCreatedAt: string | null;
 		submissionCount: number;
 		joeFraudReviewedAt: string | null;
+		joeReviewResult: string | null;
 		joeTrustScore: number | null;
 		joeJustification: string | null;
 		joeOutcomeStatus: string | null;
@@ -100,10 +102,6 @@
 
 	function formatTypeName(type: string): string {
 		return type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-	}
-
-	function formatTrust(score: number | null): string {
-		return score === null ? '—' : score.toFixed(2);
 	}
 
 	function matchesSearch(p: FraudReviewItem): boolean {
@@ -349,9 +347,9 @@
 								<div class="grid grid-cols-2 gap-3 text-[12px]">
 									<div class="flex flex-col gap-0.5">
 										<span class="text-[11px] uppercase tracking-wide text-rv-dim">
-											Trust score
+											Robert's result
 										</span>
-										<span class="text-rv-text">{formatTrust(p.joeTrustScore)}</span>
+										<span class="text-rv-text">{fraudResultLabel(p.joeReviewResult, p.joeTrustScore) ?? '—'}</span>
 									</div>
 									<div class="flex flex-col gap-0.5">
 										<span class="text-[11px] uppercase tracking-wide text-rv-dim">

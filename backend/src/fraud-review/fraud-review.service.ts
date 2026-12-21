@@ -9,11 +9,14 @@ import {
 } from '../submission-approval/audit-actions';
 import {
   isFraudReviewConfigured,
+  ROBERT_API_VERSION,
   robertApiKey,
   robertBaseUrl,
 } from './robert-config';
 import {
   buildSubmitPayload,
+  isAwaitingOutcome,
+  isUndecided,
   outcomeFor,
   parseSubmissionId,
   readyForFraudReview,
@@ -34,11 +37,21 @@ const PAGE_SIZE = 100;
 const MAX_PAGES = 100;
 
 /** States before a decision. Decided projects are read one at a time, only when needed. */
-const OPEN_STATES: RobertState[] = [
-  'awaiting_review',
-  'awaiting_outcome',
-  'rejected_fraud',
-];
+const OPEN_STATES: RobertState[] = ['awaiting_review', 'pending_rejection'];
+
+/** What the poll needs to know about one of our projects. */
+const SYNC_SELECT = {
+  projectId: true,
+  joeProjectId: true,
+  joeFraudPassed: true,
+  joeFraudReviewedAt: true,
+  joeReviewResult: true,
+  joeJustification: true,
+  joeCreditedHours: true,
+  joeDeflateHours: true,
+  joeHackatimeRanges: true,
+} as const;
+type SyncProject = Prisma.ProjectGetPayload<{ select: typeof SYNC_SELECT }>;
 
 export interface FraudPollResult {
   submitted: number;
@@ -65,12 +78,12 @@ function describeError(error: unknown): string {
  *
  * A ship goes to Robert as its own project once a Taiyaki reviewer approves it
  * (reviewers go first, so the fraud team only sees projects worth paying out).
- * A Telescreen fraud reviewer scores it from 1 to 10: 4 or below is a final
- * fraud rejection (`rejected_fraud`), anything higher moves it to
- * `awaiting_outcome`. That score is our fraud gate (`Project.joeFraudPassed`;
- * the columns keep their Joe-era names). Once it passes, the ship waits on
- * tier 2, which pays at most the ship's Hackatime hours minus `deflateHours`.
- * The poll then records the final decision back in Robert as the outcome.
+ * The Fraud Squad passes it, passes it with a deduction, rejects it as fraud or
+ * says it couldn't be reviewed. That result is our fraud gate
+ * (`Project.joeFraudPassed` and `joeReviewResult`; the columns keep their
+ * Joe-era names). Once it passes, the ship waits on tier 2, which pays at most
+ * the ship's Hackatime hours minus `deflateHours`. If Robert is still waiting
+ * for our decision, the poll records it there as the outcome.
  */
 @Injectable()
 export class FraudReviewService {
@@ -108,6 +121,7 @@ export class FraudReviewService {
       method,
       headers: {
         Authorization: `Bearer ${this.apiKey}`,
+        'Robert-Version': ROBERT_API_VERSION,
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -398,16 +412,7 @@ export class FraudReviewService {
           { joeFraudPassed: null },
         ],
       },
-      select: {
-        projectId: true,
-        joeProjectId: true,
-        joeFraudPassed: true,
-        joeTrustScore: true,
-        joeJustification: true,
-        joeCreditedHours: true,
-        joeDeflateHours: true,
-        joeHackatimeRanges: true,
-      },
+      select: SYNC_SELECT,
     });
 
     let updated = 0;
@@ -415,31 +420,37 @@ export class FraudReviewService {
       const robertId = project.joeProjectId;
       if (!robertId) continue;
       try {
-        let robertProject = open.get(robertId) ?? null;
+        // Anything reviewed is read on its own: lists leave out `spans` (the
+        // Hackatime dates), and a decided project isn't in the open lists. A
+        // ship already past the gate is read too, because the Fraud Squad can
+        // revert a pass, and a fraud rejection is just another `decided`.
+        const listed = open.get(robertId);
+        const robertProject =
+          listed && isUndecided(listed)
+            ? listed
+            : await this.getProject(robertId);
         if (!robertProject) {
           if (project.joeFraudPassed !== null) {
-            // Already resolved and since decided in Robert. Nothing new to
-            // copy; just let any pending submission finalize.
+            // We already have its verdict, so sending it again would only ask
+            // for a second review. Let any pending submission finalize.
             await this.submissionApprovalService.onFraudStatusChanged(
               project.projectId,
             );
             continue;
           }
-          // Not open and never seen resolved: decided in Robert between two
-          // polls, or deleted there. Read it directly.
-          robertProject = await this.getProject(robertId);
-          if (!robertProject) {
-            this.logger.warn(
-              `Robert no longer has ${robertId} (project ${project.projectId}); it will be sent again`,
-            );
-            await this.prisma.project.updateMany({
-              where: { projectId: project.projectId, joeProjectId: robertId },
-              data: { joeProjectId: null },
-            });
-            continue;
-          }
+          this.logger.warn(
+            `Robert no longer has ${robertId} (project ${project.projectId}); it will be sent again`,
+          );
+          await this.prisma.project.updateMany({
+            where: { projectId: project.projectId, joeProjectId: robertId },
+            data: { joeProjectId: null },
+          });
+          continue;
         }
-        if (await this.applyVerdict(project, robertProject)) updated++;
+        const changed = isUndecided(robertProject)
+          ? await this.reopenVerdict(project, robertProject)
+          : await this.applyVerdict(project, robertProject);
+        if (changed) updated++;
       } catch (error) {
         // One bad project must not stop the rest of the tick.
         this.logger.error(
@@ -450,27 +461,97 @@ export class FraudReviewService {
     return updated;
   }
 
+  /**
+   * Robert has no decision on this project. Normally we don't either and there
+   * is nothing to do. But if we stored a pass and the Fraud Squad has since
+   * reverted it or opened a case, take the pass back, so the ship leaves tier 2
+   * and can't be paid until Robert decides again. Returns true when it did.
+   */
+  private async reopenVerdict(
+    project: SyncProject,
+    robertProject: RobertProject,
+  ): Promise<boolean> {
+    if (project.joeFraudPassed !== true) return false;
+
+    const { count } = await this.prisma.project.updateMany({
+      where: {
+        projectId: project.projectId,
+        joeProjectId: robertProject.id,
+        joeFraudPassed: true,
+        // Not one tier 2 paid while we were reading Robert.
+        submissions: { some: { approvalStatus: 'pending' } },
+      },
+      data: {
+        joeFraudPassed: null,
+        joeFraudReviewedAt: null,
+        joeReviewResult: null,
+        joeTrustScore: null,
+        joeJustification: null,
+        joeCreditedHours: null,
+        joeDeflateHours: null,
+        joeHackatimeRanges: Prisma.DbNull,
+        joeOutcomeStatus: null,
+        joeOutcomeReason: null,
+        joeOutcomeRecordedAt: null,
+      },
+    });
+    if (count === 0) return false;
+
+    this.logger.warn(
+      `Robert reopened ${robertProject.id} (project ${project.projectId}, now ${robertProject.state}); its pass is on hold`,
+    );
+    await this.auditPending(project.projectId, AUDIT_ACTIONS.fraudReopened, {
+      robertState: robertProject.state,
+      joeProjectId: robertProject.id,
+      prior: {
+        joeFraudPassed: project.joeFraudPassed,
+        joeFraudReviewedAt: project.joeFraudReviewedAt?.toISOString() ?? null,
+        joeReviewResult: project.joeReviewResult,
+        joeJustification: project.joeJustification,
+        joeCreditedHours: project.joeCreditedHours,
+        joeDeflateHours: project.joeDeflateHours,
+      },
+    });
+    return true;
+  }
+
+  /** One system audit entry on each of the project's pending submissions. */
+  private async auditPending(
+    projectId: number,
+    action: string,
+    changes: Prisma.InputJsonObject,
+  ): Promise<void> {
+    const pending = await this.prisma.submission.findMany({
+      where: { projectId, approvalStatus: 'pending' },
+      select: { submissionId: true },
+    });
+    for (const { submissionId } of pending) {
+      await this.prisma.submissionAuditLog.create({
+        data: { submissionId, adminId: SYSTEM_ACTOR_ID, action, changes },
+      });
+    }
+  }
+
   /** Copy one Robert verdict onto the project. Returns true when anything changed. */
   private async applyVerdict(
-    project: {
-      projectId: number;
-      joeFraudPassed: boolean | null;
-      joeTrustScore: number | null;
-      joeJustification: string | null;
-      joeCreditedHours: number | null;
-      joeDeflateHours: number | null;
-      joeHackatimeRanges: unknown;
-    },
+    project: SyncProject,
     robertProject: RobertProject,
   ): Promise<boolean> {
     const verdict = verdictFrom(robertProject);
-    if (!verdict) return false;
+    if (!verdict) {
+      // Withdrawn, or something Robert added since. Leave the gate as it is:
+      // an admin can reset the fraud review to send the ship again.
+      this.logger.warn(
+        `Robert project ${robertProject.id} (project ${project.projectId}) has no verdict we can use: state=${robertProject.state}, result=${robertProject.review?.result ?? null}`,
+      );
+      return false;
+    }
 
     // Credited and deflate hours are compared too, so a fraud reviewer editing
     // `deflateHours` while the ship waits on tier 2 reaches us on the next poll.
     const changed =
       project.joeFraudPassed !== verdict.passed ||
-      project.joeTrustScore !== verdict.trustScore ||
+      project.joeReviewResult !== verdict.result ||
       project.joeJustification !== verdict.justification ||
       project.joeCreditedHours !== verdict.creditedHours ||
       project.joeDeflateHours !== verdict.deflateHours ||
@@ -485,7 +566,7 @@ export class FraudReviewService {
           joeFraudReviewedAt: robertProject.review?.at
             ? new Date(robertProject.review.at)
             : new Date(),
-          joeTrustScore: verdict.trustScore,
+          joeReviewResult: verdict.result,
           joeJustification: verdict.justification,
           joeCreditedHours: verdict.creditedHours,
           joeDeflateHours: verdict.deflateHours,
@@ -502,30 +583,21 @@ export class FraudReviewService {
       // Re-enqueued while we were reading Robert: this verdict is stale.
       if (count === 0) return false;
 
-      if (project.joeFraudPassed === null) {
-        const pending = await this.prisma.submission.findMany({
-          where: { projectId: project.projectId, approvalStatus: 'pending' },
-          select: { submissionId: true },
-        });
-        for (const submission of pending) {
-          await this.prisma.submissionAuditLog.create({
-            data: {
-              submissionId: submission.submissionId,
-              adminId: SYSTEM_ACTOR_ID,
-              action: AUDIT_ACTIONS.fraudResolved,
-              changes: {
-                joeFraudPassed: verdict.passed,
-                joeTrustScore: verdict.trustScore,
-                joeJustification: verdict.justification,
-                joeCreditedHours: verdict.creditedHours,
-                joeDeflateHours: verdict.deflateHours,
-                joeHackatimeRanges: verdict.hackatimeRanges,
-                robertState: robertProject.state,
-                joeProjectId: robertProject.id,
-              },
-            },
-          });
-        }
+      if (project.joeFraudPassed !== verdict.passed) {
+        await this.auditPending(
+          project.projectId,
+          AUDIT_ACTIONS.fraudResolved,
+          {
+            joeFraudPassed: verdict.passed,
+            joeReviewResult: verdict.result,
+            joeJustification: verdict.justification,
+            joeCreditedHours: verdict.creditedHours,
+            joeDeflateHours: verdict.deflateHours,
+            joeHackatimeRanges: verdict.hackatimeRanges,
+            robertState: robertProject.state,
+            joeProjectId: robertProject.id,
+          },
+        );
       }
     }
 
@@ -538,16 +610,17 @@ export class FraudReviewService {
   }
 
   /**
-   * Step 3. A Robert project in awaiting_outcome is waiting on the organizer,
-   * which is us. Once the ship it was created for is finalized here, record
-   * that decision there.
+   * Step 3. A project Robert has reviewed but not decided is waiting on the
+   * organizer, which is us (see `isAwaitingOutcome`). Once the ship it was
+   * created for is finalized here, record that decision there. Robert approves
+   * most passes by itself, so this is mainly for `could_not_review`.
    */
   private async sendOutcomes(
     open: Map<string, RobertProject>,
   ): Promise<number> {
     const awaiting = new Map<number, RobertProject>();
     for (const robertProject of open.values()) {
-      if (robertProject.state !== 'awaiting_outcome') continue;
+      if (!isAwaitingOutcome(robertProject)) continue;
       const submissionId = parseSubmissionId(robertProject.externalId);
       if (submissionId !== null) awaiting.set(submissionId, robertProject);
     }

@@ -5,10 +5,22 @@
  */
 
 export type RobertState =
+  /** In fraud review, or reviewed (`review` is set) and waiting for our outcome. */
   | 'awaiting_review'
-  | 'awaiting_outcome'
-  | 'rejected_fraud'
-  | 'decided';
+  /** The Fraud Squad opened a case; nothing is decided until it closes. */
+  | 'pending_rejection'
+  | 'decided'
+  | 'withdrawn';
+
+/** What the fraud review concluded (`review.result`), stored in `Project.joeReviewResult`. */
+export const FRAUD_REVIEW_RESULTS = [
+  'pass',
+  'pass_with_deduction',
+  'fraud',
+  /** Couldn't be checked the usual way. Not a fraud rejection: it's our call. */
+  'could_not_review',
+] as const;
+export type FraudReviewResult = (typeof FRAUD_REVIEW_RESULTS)[number];
 
 /** One project as Robert's list and read endpoints return it (fields Taiyaki uses). */
 export interface RobertProject {
@@ -16,7 +28,6 @@ export interface RobertProject {
   externalId: string | null;
   name: string;
   state: RobertState;
-  trustScore: number | null;
   /** Seconds Robert credited inside the project's window (its own Hackatime count). */
   creditedSeconds?: number | null;
   /** Coding spans per Hackatime project inside the window (fields Taiyaki uses). */
@@ -26,7 +37,8 @@ export interface RobertProject {
     endedAt: string;
   }> | null;
   review: {
-    trustScore: number;
+    /** One of FRAUD_REVIEW_RESULTS, unless Robert adds a new one. */
+    result: string | null;
     note: string | null;
     fields?: Record<string, unknown> | null;
     at: string;
@@ -56,7 +68,7 @@ export interface OutcomeDecision {
 
 export interface FraudVerdict {
   passed: boolean;
-  trustScore: number | null;
+  result: FraudReviewResult;
   justification: string | null;
   /** Hours Robert credited for the ship's window, or null when it didn't say. */
   creditedHours: number | null;
@@ -76,8 +88,6 @@ export type HackatimeRange = {
   end: string;
 };
 
-/** Robert treats a trust score of 4 or below as a fraud rejection. */
-export const FRAUD_REJECT_MAX_SCORE = 4;
 /**
  * The review field fraud reviewers fill in with hours to remove from Robert's
  * credited time. Set up as a number field in the Robert event's settings.
@@ -260,21 +270,52 @@ export function deflateHoursFrom(
   return Math.round(value * 100) / 100;
 }
 
+/** Robert's review result, or null when there's no review or we don't know the value. */
+export function reviewResultFrom(
+  review: RobertProject['review'],
+): FraudReviewResult | null {
+  return FRAUD_REVIEW_RESULTS.find((r) => r === review?.result) ?? null;
+}
+
 /**
- * Our fraud gate from a Robert project, or null while no fraud reviewer has
- * scored it. Scored above 4 (awaiting_outcome, then decided) passes;
- * rejected_fraud fails.
+ * Whether Robert hasn't decided this project: it's still in fraud review, or
+ * the Fraud Squad opened a case about it. A decided project comes back here
+ * when the Fraud Squad reverts its decision.
+ */
+export function isUndecided(robertProject: RobertProject): boolean {
+  return (
+    robertProject.state === 'pending_rejection' ||
+    (robertProject.state === 'awaiting_review' && !robertProject.review)
+  );
+}
+
+/** Whether Robert has reviewed this project and is waiting for our outcome. */
+export function isAwaitingOutcome(robertProject: RobertProject): boolean {
+  return (
+    robertProject.state === 'awaiting_review' &&
+    !robertProject.outcome &&
+    verdictFrom(robertProject) !== null
+  );
+}
+
+/**
+ * Our fraud gate from a Robert project, or null when there's no decision to
+ * act on. Only a named result counts: an unknown state or result is neither a
+ * pass (it would reach payout) nor a rejection (which the user never sees).
+ *
+ * `could_not_review` passes the gate because Robert leaves that decision to
+ * us. Tier 2 is warned that nobody cleared the ship for fraud.
  */
 export function verdictFrom(robertProject: RobertProject): FraudVerdict | null {
-  if (robertProject.state === 'awaiting_review') return null;
-  const trustScore =
-    robertProject.review?.trustScore ?? robertProject.trustScore ?? null;
-  const passed =
-    robertProject.state !== 'rejected_fraud' &&
-    !(trustScore !== null && trustScore <= FRAUD_REJECT_MAX_SCORE);
+  const { state, review } = robertProject;
+  if (state !== 'awaiting_review' && state !== 'decided') return null;
+  const result = reviewResultFrom(review);
+  if (!result) return null;
+  // A fraud rejection is always `decided`; before that it is not final.
+  if (result === 'fraud' && state !== 'decided') return null;
   return {
-    passed,
-    trustScore,
+    passed: result !== 'fraud',
+    result,
     justification: formatJustification(robertProject.review),
     creditedHours: creditedHoursFrom(robertProject.creditedSeconds),
     deflateHours: deflateHoursFrom(robertProject.review?.fields),

@@ -6,6 +6,9 @@ export const AUDIT_ACTIONS = {
   fraudEnqueueFailed: 'fraud_enqueue_failed',
   fraudReused: 'fraud_reused',
   fraudResolved: 'fraud_resolved',
+  // Robert reverted a pass, or opened a case about it, before the ship was
+  // paid. The gate is back to undecided (changes.prior holds the old verdict).
+  fraudReopened: 'fraud_reopened',
   fraudRequeued: 'fraud_requeued',
   // Our final decision on a ship was recorded as the Robert project's outcome
   // (changes: { joeProjectId, status, reason }). Recorded against SYSTEM_ACTOR_ID.

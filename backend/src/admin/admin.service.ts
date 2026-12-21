@@ -290,6 +290,7 @@ export class AdminService {
         permReject: true,
         joeProjectId: true,
         joeFraudPassed: true,
+        joeReviewResult: true,
         joeTrustScore: true,
         createdAt: true,
         updatedAt: true,
@@ -2935,6 +2936,7 @@ export class AdminService {
         joeProjectId: p.joeProjectId,
         joeFraudPassed: p.joeFraudPassed,
         joeFraudReviewedAt: p.joeFraudReviewedAt,
+        joeReviewResult: p.joeReviewResult,
         joeTrustScore: p.joeTrustScore,
         joeJustification: p.joeJustification,
         joeOutcomeStatus: p.joeOutcomeStatus,
@@ -2986,13 +2988,6 @@ export class AdminService {
       ? (inQueue[0].fraudQueueWaitMs ?? null)
       : null;
 
-    const trustScores = shaped
-      .map((p) => p.joeTrustScore)
-      .filter((s): s is number => s !== null);
-    const avgTrustScore = trustScores.length
-      ? trustScores.reduce((s, n) => s + n, 0) / trustScores.length
-      : null;
-
     return {
       stats: {
         enabled: this.fraudReviewService.isEnabled(),
@@ -3004,7 +2999,6 @@ export class AdminService {
         avgResolvedFraudWaitMs,
         medianResolvedFraudWaitMs,
         longestPendingFraudWaitMs,
-        avgTrustScore,
       },
       inQueue,
       notInQueue,
@@ -3424,6 +3418,7 @@ export class AdminService {
     createdAt: true,
     updatedAt: true,
     joeFraudReviewedAt: true,
+    joeReviewResult: true,
     joeTrustScore: true,
     joeJustification: true,
     joeOutcomeStatus: true,
@@ -3468,6 +3463,7 @@ export class AdminService {
     latestSubmissionCreatedAt: Date | null;
     submissionCount: number;
     joeFraudReviewedAt: Date | null;
+    joeReviewResult: string | null;
     joeTrustScore: number | null;
     joeJustification: string | null;
     joeOutcomeStatus: string | null;
@@ -3502,6 +3498,7 @@ export class AdminService {
       latestSubmissionCreatedAt: latest?.createdAt ?? null,
       submissionCount: p.submissions.length,
       joeFraudReviewedAt: p.joeFraudReviewedAt,
+      joeReviewResult: p.joeReviewResult,
       joeTrustScore: p.joeTrustScore,
       joeJustification: p.joeJustification,
       joeOutcomeStatus: p.joeOutcomeStatus,
@@ -3758,6 +3755,7 @@ export class AdminService {
         joeProjectId: true,
         joeFraudPassed: true,
         joeFraudReviewedAt: true,
+        joeReviewResult: true,
         joeTrustScore: true,
         joeJustification: true,
         joeCreditedHours: true,
@@ -3793,6 +3791,7 @@ export class AdminService {
       joeProjectId: project.joeProjectId,
       joeFraudPassed: project.joeFraudPassed,
       joeFraudReviewedAt: project.joeFraudReviewedAt,
+      joeReviewResult: project.joeReviewResult,
       joeTrustScore: project.joeTrustScore,
       joeJustification: project.joeJustification,
       joeCreditedHours: project.joeCreditedHours,
@@ -3817,6 +3816,7 @@ export class AdminService {
           joeProjectId: null,
           joeFraudPassed: null,
           joeFraudReviewedAt: null,
+          joeReviewResult: null,
           joeTrustScore: null,
           joeJustification: null,
           joeCreditedHours: null,

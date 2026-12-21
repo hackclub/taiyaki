@@ -75,6 +75,7 @@ export class ProjectsService {
     | 'joeProjectId'
     | 'joeFraudPassed'
     | 'joeFraudReviewedAt'
+    | 'joeReviewResult'
     | 'joeTrustScore'
     | 'joeJustification'
     | 'joeCreditedHours'
@@ -90,6 +91,7 @@ export class ProjectsService {
       joeProjectId,
       joeFraudPassed,
       joeFraudReviewedAt,
+      joeReviewResult,
       joeTrustScore,
       joeJustification,
       joeCreditedHours,
@@ -550,6 +552,7 @@ export class ProjectsService {
         joeProjectId: null,
         joeFraudPassed: null,
         joeFraudReviewedAt: null,
+        joeReviewResult: null,
         joeTrustScore: null,
         joeJustification: null,
         joeCreditedHours: null,
@@ -613,7 +616,7 @@ export class ProjectsService {
           changes: {
             priorSubmissionId: priorSubmission.submissionId,
             joeFraudPassed: project.joeFraudPassed,
-            joeTrustScore: project.joeTrustScore,
+            joeReviewResult: project.joeReviewResult,
             joeOutcomeStatus: project.joeOutcomeStatus,
           },
         },

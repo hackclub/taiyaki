@@ -6,6 +6,13 @@
  */
 export const ROBERT_DEFAULT_BASE_URL = 'https://telescreen.hackclub.com';
 
+/**
+ * The API behaviour we ask for, sent as `Robert-Version` on every request.
+ * It becomes the default on December 29, 2026 (the header is ignored after
+ * that), so sending it keeps us on one format before and after the switch.
+ */
+export const ROBERT_API_VERSION = '2026-12-29';
+
 export function robertApiKey(): string {
   return process.env.ROBERT_API_KEY?.trim() ?? '';
 }

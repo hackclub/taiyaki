@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { FRAUD_REVIEW_RESULTS } from '../../fraud-review/robert-mapping';
 
 export class ScopedUserResponse {
   @ApiProperty()
@@ -196,6 +197,15 @@ class SubmissionProjectResponse {
   @ApiProperty({ type: Boolean, nullable: true })
   joeFraudPassed: boolean | null;
 
+  /** Robert's fraud review result, or null when it reviewed the ship before December 2026. */
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: [...FRAUD_REVIEW_RESULTS],
+  })
+  joeReviewResult: string | null;
+
+  /** Robert's 1-10 score, on ships reviewed before it stopped giving one. */
   @ApiProperty({ type: Number, nullable: true })
   joeTrustScore: number | null;
 
@@ -930,8 +940,13 @@ export class Tier2QueueItemResponse {
   @ApiProperty({ type: String, nullable: true, format: 'date-time' })
   fraudReviewedAt: Date | null;
 
-  @ApiProperty({ type: Number, nullable: true })
-  trustScore: number | null;
+  /** Robert's fraud review result. */
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: [...FRAUD_REVIEW_RESULTS],
+  })
+  reviewResult: string | null;
 
   /** Hackatime hours snapshotted when the user shipped (cumulative). */
   @ApiProperty({ type: Number, nullable: true })
@@ -971,8 +986,13 @@ export class Tier2RobertResponse {
   @ApiProperty({ type: String, nullable: true })
   projectId: string | null;
 
-  @ApiProperty({ type: Number, nullable: true })
-  trustScore: number | null;
+  /** Robert's fraud review result. */
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: [...FRAUD_REVIEW_RESULTS],
+  })
+  reviewResult: string | null;
 
   /** The fraud reviewer's note plus review fields. */
   @ApiProperty({ type: String, nullable: true })

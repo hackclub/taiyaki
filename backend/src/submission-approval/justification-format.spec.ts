@@ -1,4 +1,5 @@
 import {
+  fraudReviewLine,
   hackatimeLines,
   hackatimeProjectDates,
   isoDay,
@@ -185,5 +186,24 @@ describe('missingJustificationLines', () => {
         full.replace('Hackatime user ID', '  Hackatime user ID'),
       ),
     ).toEqual([]);
+  });
+});
+
+describe('fraudReviewLine', () => {
+  const at = {
+    joeProjectId: 'case-1',
+    reviewedAt: new Date('2026-12-20T15:00:00.000Z'),
+  };
+
+  it('names the case a ship passed', () => {
+    expect(fraudReviewLine({ ...at, couldNotReview: false })).toBe(
+      'Project passed fraud review (case case-1) from the Fraud Squad on 2026-12-20.',
+    );
+  });
+
+  it("never says a ship passed when it couldn't be reviewed", () => {
+    const line = fraudReviewLine({ ...at, couldNotReview: true });
+    expect(line).toContain('could not review');
+    expect(line).not.toContain('passed');
   });
 });

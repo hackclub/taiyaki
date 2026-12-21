@@ -4,6 +4,8 @@ import {
   deflateHoursFrom,
   externalIdFor,
   hackatimeRangesFrom,
+  isAwaitingOutcome,
+  isUndecided,
   sameHackatimeRanges,
   formatJustification,
   outcomeFor,
@@ -32,7 +34,6 @@ function robertProject(overrides: Partial<RobertProject>): RobertProject {
     externalId: 'project-12-submission-34',
     name: 'Ducky Drive',
     state: 'awaiting_review',
-    trustScore: null,
     review: null,
     outcome: null,
     ...overrides,
@@ -133,7 +134,7 @@ describe('buildSubmitPayload', () => {
 
 describe('verdictFrom', () => {
   const review = {
-    trustScore: 8,
+    result: 'pass',
     note: 'Steady heartbeats, commits match.',
     fields: { deflateHours: 1.5, aiHeavy: false, empty: '' },
     at: '2026-11-21T15:04:11.000Z',
@@ -143,21 +144,20 @@ describe('verdictFrom', () => {
     expect(verdictFrom(robertProject({}))).toBeNull();
   });
 
-  it.each(['awaiting_outcome', 'decided'] as const)(
-    'passes a project scored above 4 (%s)',
+  it.each(['awaiting_review', 'decided'] as const)(
+    'passes a project the Fraud Squad passed (%s)',
     (state) => {
       expect(
         verdictFrom(
           robertProject({
             state,
-            trustScore: 8,
             review,
             creditedSeconds: 24226,
           }),
         ),
       ).toEqual({
         passed: true,
-        trustScore: 8,
+        result: 'pass',
         justification:
           'Steady heartbeats, commits match.\n\ndeflateHours: 1.5\naiHeavy: no',
         creditedHours: 6.73,
@@ -168,33 +168,95 @@ describe('verdictFrom', () => {
   );
 
   it("has no credited hours when Robert doesn't send them", () => {
-    const verdict = verdictFrom(
-      robertProject({ state: 'decided', trustScore: 8, review }),
-    );
+    const verdict = verdictFrom(robertProject({ state: 'decided', review }));
     expect(verdict?.creditedHours).toBeNull();
   });
 
-  it('fails a fraud rejection', () => {
-    const verdict = verdictFrom(
-      robertProject({
-        state: 'rejected_fraud',
-        trustScore: 2,
-        review: { ...review, trustScore: 2, fields: {} },
-      }),
-    );
-    expect(verdict?.passed).toBe(false);
-    expect(verdict?.trustScore).toBe(2);
-  });
-
-  it('fails a score of 4 or below even if the state disagrees', () => {
+  it('passes with a deduction and carries the hours to take off', () => {
     const verdict = verdictFrom(
       robertProject({
         state: 'decided',
-        review: { ...review, trustScore: 4 },
+        review: { ...review, result: 'pass_with_deduction' },
       }),
     );
-    expect(verdict?.passed).toBe(false);
+    expect(verdict).toMatchObject({
+      passed: true,
+      result: 'pass_with_deduction',
+      deflateHours: 1.5,
+    });
   });
+
+  it('fails a fraud rejection, which is a decided project', () => {
+    const verdict = verdictFrom(
+      robertProject({
+        state: 'decided',
+        review: { ...review, result: 'fraud', fields: {} },
+        outcome: { status: 'rejected', reason: 'Bot', at: review.at },
+      }),
+    );
+    expect(verdict).toMatchObject({ passed: false, result: 'fraud' });
+  });
+
+  it('does not fail a fraud flag before it is decided', () => {
+    expect(
+      verdictFrom(robertProject({ review: { ...review, result: 'fraud' } })),
+    ).toBeNull();
+  });
+
+  it("leaves a project the Fraud Squad couldn't review to us", () => {
+    const verdict = verdictFrom(
+      robertProject({ review: { ...review, result: 'could_not_review' } }),
+    );
+    expect(verdict).toMatchObject({ passed: true, result: 'could_not_review' });
+  });
+
+  it.each([
+    ['an open fraud case', { state: 'pending_rejection' as const }],
+    ['a withdrawn project', { state: 'withdrawn' as const }],
+    ['a decided project with no review', { state: 'decided' as const }],
+    [
+      'a result we do not know',
+      { state: 'decided' as const, review: { ...review, result: 'maybe' } },
+    ],
+    [
+      'a state we do not know',
+      { state: 'on_hold' as unknown as RobertProject['state'], review },
+    ],
+  ])('neither passes nor fails %s', (_label, overrides) => {
+    expect(verdictFrom(robertProject(overrides))).toBeNull();
+  });
+});
+
+describe('isUndecided / isAwaitingOutcome', () => {
+  const at = '2026-12-21T15:00:00.000Z';
+  const reviewed = (result: string) => ({ result, note: null, at });
+  const approved = { status: 'approved' as const, reason: null, at };
+
+  it.each([
+    ['still in fraud review', {}, true, false],
+    ['an open fraud case', { state: 'pending_rejection' }, true, false],
+    ['passed, waiting on us', { review: reviewed('pass') }, false, true],
+    [
+      'not reviewable, waiting on us',
+      { review: reviewed('could_not_review') },
+      false,
+      true,
+    ],
+    [
+      'approved by Robert itself',
+      { state: 'decided', review: reviewed('pass'), outcome: approved },
+      false,
+      false,
+    ],
+    ['withdrawn', { state: 'withdrawn' }, false, false],
+  ] as Array<[string, Partial<RobertProject>, boolean, boolean]>)(
+    '%s',
+    (_label, overrides, undecided, awaitingOutcome) => {
+      const p = robertProject(overrides);
+      expect(isUndecided(p)).toBe(undecided);
+      expect(isAwaitingOutcome(p)).toBe(awaitingOutcome);
+    },
+  );
 });
 
 describe('creditedHoursFrom', () => {
@@ -273,8 +335,8 @@ describe('hackatimeRangesFrom', () => {
   it('is carried on the verdict', () => {
     const verdict = verdictFrom(
       robertProject({
-        state: 'awaiting_outcome',
-        trustScore: 7,
+        state: 'decided',
+        review: { result: 'pass', note: null, at: '2026-11-28T00:00:00.000Z' },
         spans: [
           {
             name: 'ducky',
@@ -330,7 +392,7 @@ describe('formatJustification', () => {
   it('is null without a review or with nothing in it', () => {
     expect(formatJustification(null)).toBeNull();
     expect(
-      formatJustification({ trustScore: 9, note: '  ', fields: {}, at: '' }),
+      formatJustification({ result: 'pass', note: '  ', fields: {}, at: '' }),
     ).toBeNull();
   });
 });
