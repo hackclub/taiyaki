@@ -1,5 +1,6 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { normaliseEmail } from '../utils/email';
 import { resolveAttachmentUrl } from './resolve-cdn-url';
 import {
   ADMIN_LINK_FIELD,
@@ -23,11 +24,12 @@ export function airtableFormulaString(value: string): string {
 @Injectable()
 export class AirtableService {
   constructor(private prisma: PrismaService) {}
-  private readonly pendingPreAuthSyncs = new Map<
-    string,
-    { promise: Promise<void>; createdAt: number }
-  >();
-  private static readonly PENDING_SYNC_TTL_MS = 30_000;
+  /**
+   * Last queued Users-table sync per normalised email (see withUserLock).
+   * In-memory, so it only works while the backend runs as a single replica.
+   * Scaling past 1 replica needs a shared lock (e.g. Redis) instead.
+   */
+  private readonly userSyncLocks = new Map<string, Promise<void>>();
   private readonly AIRTABLE_API_KEY = process.env.YSWS_AIRTABLE_API_KEY;
   private readonly YSWS_BASE_ID = process.env.YSWS_BASE_ID;
   private readonly APPROVED_PROJECTS_TABLE_ID =
@@ -311,6 +313,9 @@ export class AirtableService {
       return;
     }
 
+    oldEmail = normaliseEmail(oldEmail);
+    newEmail = normaliseEmail(newEmail);
+
     try {
       let id = recordId ?? null;
       if (!id) {
@@ -348,7 +353,7 @@ export class AirtableService {
     }
 
     const formula = encodeURIComponent(
-      `{Email} = ${airtableFormulaString(email)}`,
+      `LOWER({Email}) = ${airtableFormulaString(normaliseEmail(email))}`,
     );
     const response = await fetch(
       `https://api.airtable.com/v0/${this.YSWS_BASE_ID}/${this.USERS_TABLE_ID}?filterByFormula=${formula}&maxRecords=1`,
@@ -359,8 +364,10 @@ export class AirtableService {
       },
     );
 
+    // Don't report a failed lookup (e.g. a 429) as "no row": callers would
+    // create a duplicate.
     if (!response.ok) {
-      return null;
+      throw new Error(`Airtable user lookup failed (${response.status})`);
     }
 
     const result = await response.json();
@@ -368,21 +375,56 @@ export class AirtableService {
     return record ? { id: record.id, fields: record.fields } : null;
   }
 
-  private cleanExpiredPendingSyncs(): void {
-    const now = Date.now();
-    for (const [email, entry] of this.pendingPreAuthSyncs) {
-      if (now - entry.createdAt > AirtableService.PENDING_SYNC_TTL_MS) {
-        this.pendingPreAuthSyncs.delete(email);
+  /** Read a Users row by its record ID. Null if the row no longer exists. */
+  private async getUserRecord(
+    recordId: string,
+  ): Promise<{ id: string; fields: Record<string, any> } | null> {
+    const response = await fetch(
+      `https://api.airtable.com/v0/${this.YSWS_BASE_ID}/${this.USERS_TABLE_ID}/${recordId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${this.AIRTABLE_API_KEY}`,
+        },
+      },
+    );
+
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new Error(`Airtable user read failed (${response.status})`);
+    }
+
+    const record = await response.json();
+    return { id: record.id, fields: record.fields ?? {} };
+  }
+
+  /**
+   * Run find-or-create work on the Users table one at a time per email, so a
+   * second sync finds the row the first one created instead of adding another.
+   * `email` must already be normalised.
+   */
+  private async withUserLock(
+    email: string,
+    task: () => Promise<void>,
+  ): Promise<void> {
+    const previous = this.userSyncLocks.get(email) ?? Promise.resolve();
+    const run = previous.then(task);
+    // The queued promise never rejects, so a failed sync can't block the next.
+    const tail = run.catch(() => {});
+    this.userSyncLocks.set(email, tail);
+    try {
+      await run;
+    } finally {
+      if (this.userSyncLocks.get(email) === tail) {
+        this.userSyncLocks.delete(email);
       }
     }
   }
 
   async syncPreAuthSignUp(email: string): Promise<void> {
-    this.cleanExpiredPendingSyncs();
-    const promise = this._syncPreAuthSignUp(email);
-    this.pendingPreAuthSyncs.set(email, { promise, createdAt: Date.now() });
-    promise.finally(() => this.pendingPreAuthSyncs.delete(email));
-    return promise;
+    const normalised = normaliseEmail(email);
+    return this.withUserLock(normalised, () =>
+      this._syncPreAuthSignUp(normalised),
+    );
   }
 
   private async _syncPreAuthSignUp(email: string): Promise<void> {
@@ -454,13 +496,20 @@ export class AirtableService {
       | 'onboardingCompleted',
     dateOverride?: string,
   ): Promise<void> {
+    const normalised = normaliseEmail(email);
+    return this.withUserLock(normalised, () =>
+      this._syncUserEvent(normalised, userId, event, dateOverride),
+    );
+  }
+
+  private async _syncUserEvent(
+    email: string,
+    userId: number,
+    event: Parameters<AirtableService['syncUserEvent']>[2],
+    dateOverride?: string,
+  ): Promise<void> {
     if (!this.AIRTABLE_API_KEY || !this.YSWS_BASE_ID || !this.USERS_TABLE_ID) {
       return;
-    }
-
-    const entry = this.pendingPreAuthSyncs.get(email);
-    if (entry) {
-      await entry.promise.catch(() => {});
     }
 
     const fieldMap: Record<string, string> = {
@@ -477,39 +526,41 @@ export class AirtableService {
     try {
       let user = await this.prisma.user.findUnique({
         where: { email },
-        select: { referralCode: true },
+        select: { referralCode: true, airtableRecId: true },
       });
 
       if (!user?.referralCode) {
         user = await this.prisma.user.update({
           where: { email },
           data: { referralCode: userId.toString() },
-          select: { referralCode: true },
+          select: { referralCode: true, airtableRecId: true },
         });
       }
 
-      let recordId: string | null = null;
-      const [existingRecord, stats] = await Promise.all([
-        this.findUserRecord(email),
+      const storedId = user.airtableRecId;
+      const [storedRecord, stats] = await Promise.all([
+        storedId ? this.getUserRecord(storedId) : null,
         this.computeUserStats(userId).catch(() => null),
       ]);
 
-      if (existingRecord) {
-        recordId = existingRecord.id;
-
+      // Returns false if the row was deleted, so the caller can look again.
+      const updateRecord = async (record: {
+        id: string;
+        fields: Record<string, any>;
+      }): Promise<boolean> => {
         const fieldsToUpdate: Record<string, any> = {};
-        if (!existingRecord.fields[fieldName]) {
+        if (!record.fields[fieldName]) {
           if (
             event === 'authedWithHCA' &&
-            existingRecord.fields['Loops - taiyakiSignUpAt']
+            record.fields['Loops - taiyakiSignUpAt']
           ) {
             fieldsToUpdate[fieldName] =
-              existingRecord.fields['Loops - taiyakiSignUpAt'];
+              record.fields['Loops - taiyakiSignUpAt'];
           } else {
             fieldsToUpdate[fieldName] = now;
           }
         }
-        if (!existingRecord.fields['Taiyaki User ID']) {
+        if (!record.fields['Taiyaki User ID']) {
           fieldsToUpdate['Taiyaki User ID'] = userId;
         }
         if (user?.referralCode) {
@@ -518,24 +569,37 @@ export class AirtableService {
         if (stats) {
           Object.assign(fieldsToUpdate, this.statsToFields(stats));
         }
+        if (Object.keys(fieldsToUpdate).length === 0) return true;
 
-        if (Object.keys(fieldsToUpdate).length > 0) {
-          fieldsToUpdate['Last Synced At'] = new Date().toISOString();
-          await fetch(
-            `https://api.airtable.com/v0/${this.YSWS_BASE_ID}/${this.USERS_TABLE_ID}/${existingRecord.id}`,
-            {
-              method: 'PATCH',
-              headers: {
-                Authorization: `Bearer ${this.AIRTABLE_API_KEY}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                fields: fieldsToUpdate,
-              }),
+        fieldsToUpdate['Last Synced At'] = new Date().toISOString();
+        const response = await fetch(
+          `https://api.airtable.com/v0/${this.YSWS_BASE_ID}/${this.USERS_TABLE_ID}/${record.id}`,
+          {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${this.AIRTABLE_API_KEY}`,
+              'Content-Type': 'application/json',
             },
-          );
-        }
+            body: JSON.stringify({
+              fields: fieldsToUpdate,
+            }),
+          },
+        );
+        return response.status !== 404;
+      };
+
+      let recordId: string | null = null;
+      if (storedRecord && (await updateRecord(storedRecord))) {
+        recordId = storedRecord.id;
       } else {
+        // No stored ID, or its row is gone: find the row by email.
+        const foundRecord = await this.findUserRecord(email);
+        if (foundRecord && (await updateRecord(foundRecord))) {
+          recordId = foundRecord.id;
+        }
+      }
+
+      if (!recordId) {
         const response = await fetch(
           `https://api.airtable.com/v0/${this.YSWS_BASE_ID}/${this.USERS_TABLE_ID}`,
           {
@@ -569,7 +633,7 @@ export class AirtableService {
         }
       }
 
-      if (recordId) {
+      if (recordId && recordId !== storedId) {
         await this.prisma.user.update({
           where: { email },
           data: { airtableRecId: recordId },
@@ -590,6 +654,8 @@ export class AirtableService {
     if (!this.AIRTABLE_API_KEY || !this.YSWS_BASE_ID || !this.USERS_TABLE_ID) {
       return;
     }
+
+    email = normaliseEmail(email);
 
     try {
       const user = await this.prisma.user.findUnique({
