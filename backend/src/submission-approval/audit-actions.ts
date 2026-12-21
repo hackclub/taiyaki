@@ -11,6 +11,10 @@ export const AUDIT_ACTIONS = {
   // (changes: { joeProjectId, status, reason }). Recorded against SYSTEM_ACTOR_ID.
   fraudOutcomeSent: 'fraud_outcome_sent',
   noteUpdate: 'note_update',
+  // A reviewer corrected the project-card details on a submission. `changes`
+  // holds per-field previous/next values; both the submission snapshot and the
+  // project record are updated together.
+  projectDetailsUpdate: 'project_details_update',
   // Reviewer escalated the submission to the admin queue (changes.note holds
   // the required explanation) / admin sent it back to the reviewer queue.
   sendToAdmin: 'send_to_admin',

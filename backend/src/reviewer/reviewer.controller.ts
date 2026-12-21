@@ -25,6 +25,7 @@ import {
   Tier2ApproveDto,
   Tier2PreviewDto,
   Tier2RejectDto,
+  UpdateReviewerProjectDetailsDto,
 } from './dto/review-submission.dto';
 import {
   QueueItemResponse,
@@ -44,6 +45,7 @@ import {
   Tier2PreviewResponse,
   Tier2QueueItemResponse,
   Tier2ResultResponse,
+  ProjectDetailsResponse,
 } from './dto/reviewer-response.dto';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -162,6 +164,17 @@ export class ReviewerController {
       req.user.userId,
       req.user.roles,
     );
+  }
+
+  /** Correct the project-card details (description, screenshot, demo, code) on a submission */
+  @Put('submissions/:id/project-details')
+  @ApiOkResponse({ type: ProjectDetailsResponse })
+  async updateProjectDetails(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateReviewerProjectDetailsDto,
+    @Req() req: Request,
+  ) {
+    return this.reviewerService.updateProjectDetails(id, dto, req.user.userId);
   }
 
   /** Send a preview Slack DM to the reviewer to preview the message (e.g. their username shows up, double-checking Slack formatting). */

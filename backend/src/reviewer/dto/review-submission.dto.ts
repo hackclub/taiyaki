@@ -8,9 +8,12 @@ import {
   IsNotEmpty,
   MaxLength,
   IsBoolean,
+  IsUrl,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsCdnUrl } from '../../uploads/cdn-url.validator';
 
 export class ReviewSubmissionDto {
   @ApiPropertyOptional({ enum: ['pending', 'approved', 'rejected'] })
@@ -124,6 +127,37 @@ export class SaveChecklistDto {
   @IsArray()
   @IsInt({ each: true })
   checkedItems: number[];
+}
+
+/** Snapshot fields a reviewer may correct while looking at a submission. */
+export class UpdateReviewerProjectDetailsDto {
+  @ApiPropertyOptional({ maxLength: 500, nullable: true })
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  description?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Hack Club CDN URL only',
+  })
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsCdnUrl()
+  @IsOptional()
+  screenshotUrl?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsUrl()
+  @IsOptional()
+  playableUrl?: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @ValidateIf((_, v) => v !== null && v !== '')
+  @IsUrl()
+  @IsOptional()
+  repoUrl?: string | null;
 }
 
 export class ClaimSubmissionDto {

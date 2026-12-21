@@ -233,6 +233,26 @@
 		}
 	});
 
+	function handleProjectDetailsUpdated(
+		details: components['schemas']['ProjectDetailsResponse'],
+	) {
+		if (!currentSubmission) return;
+		currentSubmission = {
+			...currentSubmission,
+			description: details.description,
+			screenshotUrl: details.screenshotUrl,
+			playableUrl: details.playableUrl,
+			repoUrl: details.repoUrl,
+			project: {
+				...currentSubmission.project,
+				description: details.description,
+				screenshotUrl: details.screenshotUrl,
+				playableUrl: details.playableUrl,
+				repoUrl: details.repoUrl,
+			},
+		};
+	}
+
 	function handleTier2Decided(approvalStatus: 'pending' | 'approved' | 'rejected') {
 		invalidateReviewData();
 		skipLeavePrompt = true;
@@ -892,15 +912,18 @@
 							/>
 						</div>
 						<div class="absolute inset-0" class:hidden={activeTab !== 'card'}>
-							<ProjectCardPanel
-								projectTitle={currentSubmission.project.projectTitle}
-								projectDescription={currentSubmission.project.description}
-								screenshotUrl={currentSubmission.screenshotUrl}
-								projectType={currentSubmission.project.projectType}
-								demoUrl={currentSubmission.playableUrl ?? currentSubmission.project.playableUrl}
-								codeUrl={currentSubmission.repoUrl ?? currentSubmission.project.repoUrl}
-								readmeUrl={currentSubmission.project.readmeUrl}
-							/>
+						<ProjectCardPanel
+							submissionId={currentSubmission.submissionId}
+							projectTitle={currentSubmission.project.projectTitle}
+							projectDescription={currentSubmission.project.description}
+							screenshotUrl={currentSubmission.screenshotUrl ?? currentSubmission.project.screenshotUrl ?? null}
+							projectType={currentSubmission.project.projectType}
+							demoUrl={currentSubmission.playableUrl ?? currentSubmission.project.playableUrl}
+							codeUrl={currentSubmission.repoUrl ?? currentSubmission.project.repoUrl}
+							readmeUrl={currentSubmission.project.readmeUrl}
+							readOnly={readOnlyMode}
+							onUpdated={handleProjectDetailsUpdated}
+						/>
 						</div>
 						<div class="absolute inset-0" class:hidden={activeTab !== 'verdict'}>
 							<VerdictPanel
