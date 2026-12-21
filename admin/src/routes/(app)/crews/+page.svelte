@@ -270,7 +270,7 @@
 						{date(t.signupClosesAt)}
 					</p>
 					<p class="mt-2 text-sm tabular-nums text-ds-text-secondary">
-						<strong class="text-ds-text">{t.crews}</strong> crews ·
+						<strong class="text-ds-text">{t.crews}</strong> {t.crews === 1 ? 'crew' : 'crews'} ·
 						<strong class="text-ds-text">{t.members}</strong> people
 					</p>
 				</Card>

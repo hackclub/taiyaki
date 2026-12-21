@@ -139,7 +139,7 @@ export class PastCrewResponse {
   @ApiProperty({ enum: CREW_STATUSES })
   status: string;
 
-  @ApiProperty({ description: 'An organizer has added the discount hours' })
+  @ApiProperty({ description: 'An organizer has marked your discount given' })
   discountGiven: boolean;
 }
 

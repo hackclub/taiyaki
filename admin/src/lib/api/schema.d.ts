@@ -6321,7 +6321,7 @@ export interface components {
             tier: components["schemas"]["CrewTierResponse"];
             /** @enum {string} */
             status: "forming" | "unformed" | "active" | "made_it" | "missed";
-            /** @description An organizer has added the discount hours */
+            /** @description An organizer has marked your discount given */
             discountGiven: boolean;
         };
         CrewMeResponse: {

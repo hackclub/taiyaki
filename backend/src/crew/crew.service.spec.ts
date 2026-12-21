@@ -656,6 +656,20 @@ describe('CrewService', () => {
       });
     });
 
+    it('keeps a crew nobody joined as a past crew once signup closes', async () => {
+      crew = crewOf([1]);
+      let me = await service.getMe(1);
+      expect(me.crew.status).toBe('forming');
+      expect(me.pastCrews).toEqual([]);
+
+      jest.setSystemTime(CLOSED);
+      me = await service.getMe(1);
+      expect(me.crew).toBeNull();
+      expect(me.pastCrews).toMatchObject([
+        { name: 'Toasty Guppies', status: 'unformed', discountGiven: false },
+      ]);
+    });
+
     it('goes by the real ticket again after an undo', async () => {
       buy(1);
       buy(2);

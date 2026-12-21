@@ -167,16 +167,15 @@ export class CrewService {
     ]);
 
     const current = memberships.find((m) => this.isOngoingRow(m.crew, now));
+    // Includes crews that never got a second member, so theirs doesn't just
+    // disappear when signup closes.
     const pastIds = memberships
-      .filter((m) => {
-        const tier = tierByKey(m.crew.tier);
-        return (
+      .filter(
+        (m) =>
           m !== current &&
-          !!m.crew.formedAt &&
-          !!tier &&
-          isPastDeadline(tier, now)
-        );
-      })
+          !!tierByKey(m.crew.tier) &&
+          !this.isOngoingRow(m.crew, now),
+      )
       .map((m) => m.crewId);
 
     const rows = await this.loadCrews([
@@ -209,8 +208,9 @@ export class CrewService {
       crew: currentView
         ? this.crewResponse(currentView, userId, names, now)
         : null,
-      pastCrews: views
-        .filter((v) => pastIds.includes(v.crew.crewId))
+      // in the order they joined them, latest first
+      pastCrews: pastIds
+        .map((id) => views.find((v) => v.crew.crewId === id))
         .map((v): PastCrewResponse => {
           const mine = v.active.find((m) => m.member.userId === userId);
           return {

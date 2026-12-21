@@ -70,7 +70,7 @@ The start and join buttons sit right next to a line saying what your crew will s
 | `has_ticket` | Bought the ticket by the date, or their discount has been marked given |
 | `missed` | The date passed and they hadn't bought it, however many hours they have |
 
-A crew makes it as soon as its last member buys their ticket, which can be weeks before the date. From then on it's settled: nobody can join, leave or be removed by a crewmate, so nobody can cost anyone else the discount. They stay in it until the date, and then it moves to their past crews.
+A crew makes it as soon as its last member buys their ticket, which can be weeks before the date. From then on it's settled: nobody can join, leave or be removed by a crewmate, so nobody can cost anyone else the discount. They stay in it until the date, and then it moves to their past crews. A crew that never got a second member moves there too, once signup closes.
 
 A third person can still join while signup is open and someone in the crew needs a ticket, even if another member already has one. The discount then depends on all three.
 
