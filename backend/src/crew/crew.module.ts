@@ -6,11 +6,10 @@ import { CrewController } from './crew.controller';
 import { CrewAdminController } from './crew-admin.controller';
 import { CrewService } from './crew.service';
 import { CrewSlackService } from './crew-slack.service';
-import { CrewCronService } from './crew-cron.service';
 
 @Module({
   imports: [BalanceModule, SlackModule],
   controllers: [CrewController, CrewAdminController],
-  providers: [CrewService, CrewSlackService, CrewCronService, PrismaService],
+  providers: [CrewService, CrewSlackService, PrismaService],
 })
 export class CrewModule {}

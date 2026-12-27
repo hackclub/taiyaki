@@ -351,7 +351,7 @@
 	<!-- a crew that made it is settled: nobody can leave it -->
 	{#if !madeIt && !startAnother}
 		<div class="foot">
-			{#if crew.groupDm && !tooSmall}<p>the Fih checks in on your Slack group DM every monday</p>{/if}
+			{#if crew.groupDm && !tooSmall}<p>your crew has a group DM on Slack</p>{/if}
 			{#if crew.canLeave}
 				<p class="leave">
 					<button

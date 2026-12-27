@@ -48,7 +48,6 @@ describe('CrewSlackService', () => {
   it('says a post failed when Slack takes too long', async () => {
     fetchMock.mockRejectedValue(new DOMException('timed out', 'TimeoutError'));
     expect(await fih.postToGroup(['U1', 'U2'], 'hi')).toBeNull();
-    expect(await fih.dm('U1', 'hi')).toBe(false);
   });
 
   it('waits as long as Slack asks after a 429, then tries again', async () => {
@@ -56,19 +55,19 @@ describe('CrewSlackService', () => {
       .mockResolvedValueOnce(tooFast())
       .mockResolvedValueOnce(opened())
       .mockResolvedValueOnce(posted());
-    const sent = fih.dm('U1', 'hi');
+    const sent = fih.postToGroup(['U1', 'U2'], 'hi');
     await jest.advanceTimersByTimeAsync(1900);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await jest.advanceTimersByTimeAsync(200);
-    expect(await sent).toBe(true);
+    expect(await sent).toBe('G1');
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('gives up after two waits', async () => {
     fetchMock.mockImplementation(() => Promise.resolve(tooFast()));
-    const sent = fih.dm('U1', 'hi');
+    const sent = fih.postToGroup(['U1', 'U2'], 'hi');
     await jest.advanceTimersByTimeAsync(60_000);
-    expect(await sent).toBe(false);
+    expect(await sent).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
@@ -76,7 +75,6 @@ describe('CrewSlackService', () => {
     delete process.env.SLACK_CREW_USER_TOKEN;
     expect(fih.enabled).toBe(false);
     expect(await fih.postToGroup(['U1', 'U2'], 'hi')).toBeNull();
-    expect(await fih.dm('U1', 'hi')).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
