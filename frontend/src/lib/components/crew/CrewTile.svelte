@@ -2,7 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { crewStore } from '#lib/store/crewCache.ts';
 	import { pollWhileVisible } from '#lib/perf.ts';
-	import { anyModeOpen, canBuy, isStuck } from './crew.ts';
+	import { anyModeOpen, canBuy, hasWon, inReview, isStuck } from './crew.ts';
 	import { CREW_DEMO } from './crew-demo.ts';
 	import CrewArt from './CrewArt.svelte';
 	import Flame from './Flame.svelte';
@@ -29,16 +29,15 @@
 
 	const bubble = $derived.by((): { text: string; flame?: boolean } | null => {
 		if (!me) return null;
+		if (canBuy(me)) return { text: 'buy your ticket!' };
+		if (hasWon(me)) return { text: 'you made it!' };
+		if (inReview(me)) return { text: 'in review!' };
 		if (crew) {
 			if (crew.status === 'forming') return { text: 'invite a crewmate!' };
-			if (crew.status === 'made_it') return { text: 'you made it!' };
-			// Alone once signup has closed: no flame to keep, and a ticket bought
-			// now would keep them out of any crew they could still win with.
+			// alone once signup has closed: no flame to keep
 			if (isStuck(me, crew)) return null;
-			if (canBuy(me, crew)) return { text: 'buy your ticket!' };
 			return { text: String(crew.flame.streak), flame: true };
 		}
-		if (me.pastCrews.some((p) => p.status === 'made_it')) return { text: 'you made it!' };
 		if (done || !anyOpen) return null;
 		return { text: 'start a crew!' };
 	});
@@ -120,8 +119,8 @@
 		<div class="callout" role="status">
 			<p class="callout-head">get a discount on the ticket to Japan</p>
 			<p>
-				team up with 1 or 2 friends. if you all get your tickets in time, you each get up to {mostOff} hours off. if
-				not, you each get a <span class="keep">{me?.fineHours}-hour fine</span>
+				team up with 1 or 2 friends. if you all ship your hours in time, you each get up to {mostOff} hours off. if not,
+				you each get a <span class="keep">{me?.fineHours}-hour fine</span>
 			</p>
 			<div class="callout-actions">
 				<a href="/app?window=crew" class="tk-button show-me" onclick={open}>show me</a>

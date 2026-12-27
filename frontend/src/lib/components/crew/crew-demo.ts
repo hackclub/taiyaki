@@ -17,6 +17,7 @@ export const CODE = 'k7mqx3ab';
 const EASY: Tier = {
 	key: 'easy',
 	name: 'Easy',
+	targetHours: 73,
 	discountHours: 2,
 	deadline: '2027-01-15T04:59:59.999Z',
 	signupClosesAt: '2027-01-12T04:59:59.999Z',
@@ -25,6 +26,7 @@ const EASY: Tier = {
 const MEDIUM: Tier = {
 	key: 'medium',
 	name: 'Medium',
+	targetHours: 72,
 	discountHours: 3,
 	deadline: '2027-01-11T04:59:59.999Z',
 	signupClosesAt: '2027-01-08T04:59:59.999Z',
@@ -33,6 +35,7 @@ const MEDIUM: Tier = {
 const HARD: Tier = {
 	key: 'hard',
 	name: 'Hard',
+	targetHours: 70,
 	discountHours: 5,
 	deadline: '2027-01-06T04:59:59.999Z',
 	signupClosesAt: '2027-01-03T04:59:59.999Z',
@@ -92,6 +95,7 @@ function crew(name: string, tier: Tier, members: Member[], fire = flame(0, false
 		canInvite: true,
 		canLeave: true,
 		leaveBy: '',
+		discountGiven: false,
 		members,
 		flame: fire,
 		groupDm: true,
@@ -101,11 +105,12 @@ function crew(name: string, tier: Tier, members: Member[], fire = flame(0, false
 /** Works out the crew's status, and whether it has room and you can leave, like the server. */
 function refresh(c: Crew): Crew {
 	const size = c.members.length;
-	const madeIt = size >= 2 && c.members.every((m) => m.status === 'has_ticket');
+	const madeIt = size >= 2 && c.members.every((m) => m.status === 'approved');
+	const inReview = size >= 2 && !madeIt && c.members.every((m) => m.status !== 'in_progress');
 	const leaveBy = Date.parse(c.members.find((m) => m.isYou)!.joinedAt) + 864e5;
 	return {
 		...c,
-		status: madeIt ? 'made_it' : size < 2 && c.tier.signupOpen ? 'forming' : 'active',
+		status: madeIt ? 'made_it' : inReview ? 'in_review' : size < 2 && c.tier.signupOpen ? 'forming' : 'active',
 		canInvite: !madeIt && size < 3 && c.tier.signupOpen,
 		canLeave: !madeIt && (size < 2 || Date.now() <= leaveBy),
 		leaveBy: new Date(leaveBy).toISOString(),
@@ -124,7 +129,7 @@ const YOU: CrewMe['you'] = {
 function me(changes: Partial<CrewMe> = {}): CrewMe {
 	const mine = changes.crew?.members.find((m) => m.isYou);
 	return {
-		targetHours: 75,
+		ticketHours: 75,
 		fineHours: 2,
 		leaveHours: 24,
 		minSize: 2,
@@ -142,6 +147,8 @@ function me(changes: Partial<CrewMe> = {}): CrewMe {
 const blocked = (blockedReason: string, hasTicket = false): Partial<CrewMe> => ({
 	you: { ...YOU, blockedReason, hasTicket },
 });
+const HAS_WON = 'Your last crew made it, so you already have a discount. One each!';
+const STILL_IN_REVIEW = "Your last crew's hours are still in review, so you can't be in another one yet.";
 const NO_HACKATIME = 'Link Hackatime first, so your crew can see your hours.';
 const HAVE_TICKET = "You already have your Taiyaki Ticket, so you don't need a crew. See you in Osaka!";
 
@@ -157,6 +164,17 @@ const past = (status: PastCrew['status'], changes: Partial<PastCrew> = {}): Past
 		...changes,
 	},
 ];
+
+/** A crew that made Hard mode: 70 hours each. */
+const winners = (changes: Partial<Crew> = {}): Crew => ({
+	...crew(
+		'Golden Guppies',
+		closed(HARD),
+		[you([75, 73, 71.5], 'approved'), person('Leo', [88, 84, 81], 'approved'), person('Mei', [74, 70, 70], 'approved')],
+		flame(15, true),
+	),
+	...changes,
+});
 
 const friends = (...names: string[]) => names.map((displayName) => ({ displayName, avatarUrl: null }));
 const invite = (changes: Partial<Invite> = {}): Invite => ({
@@ -303,35 +321,6 @@ export const SCENARIOS: Scenario[] = [
 			}),
 	},
 	{
-		id: 'can-buy',
-		group: 'in a crew',
-		label: 'you can buy your ticket',
-		me: () =>
-			me({
-				crew: crew(
-					'Golden Guppies',
-					MEDIUM,
-					[you([82, 79, 76.5], 'approved'), person('Leo', [70, 64, 51], 'in_progress')],
-					flame(12, true),
-				),
-			}),
-	},
-	{
-		id: 'spent',
-		group: 'in a crew',
-		label: 'approved, but spent some',
-		me: () =>
-			me({
-				you: { ...YOU, approvedHours: 76.5, hoursToSpend: 68.5 },
-				crew: crew(
-					'Golden Guppies',
-					MEDIUM,
-					[you([82, 79, 76.5], 'approved'), person('Leo', [70, 64, 51], 'in_progress')],
-					flame(12, true),
-				),
-			}),
-	},
-	{
 		id: 'waiting',
 		group: 'in a crew',
 		label: 'waiting on a crewmate',
@@ -340,7 +329,21 @@ export const SCENARIOS: Scenario[] = [
 				crew: crew(
 					'Golden Guppies',
 					closed(HARD),
-					[you([82, 79, 76.5], 'has_ticket'), person('Leo', [79, 76, 51], 'awaiting_review')],
+					[you([75, 73, 51.5], 'awaiting_review'), person('Leo', [68, 62, 51], 'in_progress')],
+					flame(9, true),
+				),
+			}),
+	},
+	{
+		id: 'in-review',
+		group: 'in a crew',
+		label: 'all shipped, in review',
+		me: () =>
+			me({
+				crew: crew(
+					'Golden Guppies',
+					closed(HARD),
+					[you([75, 73, 71.5], 'approved'), person('Leo', [79, 76, 51], 'awaiting_review')],
 					flame(9, true),
 				),
 			}),
@@ -354,7 +357,7 @@ export const SCENARIOS: Scenario[] = [
 	{
 		id: 'shrunk-ready',
 		group: 'in a crew',
-		label: 'left alone, could buy a ticket',
+		label: 'left alone, has the hours',
 		me: () =>
 			me({ tiers: hardClosed(), crew: crew('Crispy Koi', closed(HARD), [you([82, 79, 76.5], 'approved')]) }),
 	},
@@ -366,7 +369,7 @@ export const SCENARIOS: Scenario[] = [
 			me({
 				...blocked(HAVE_TICKET, true),
 				tiers: hardClosed(),
-				crew: crew('Crispy Koi', closed(HARD), [you([82, 79, 76.5], 'has_ticket')]),
+				crew: crew('Crispy Koi', closed(HARD), [you([82, 79, 76.5], 'approved')]),
 			}),
 	},
 	{
@@ -379,35 +382,53 @@ export const SCENARIOS: Scenario[] = [
 				crew: crew('Crispy Koi', closed(EASY), [you([61.4, 48, 42.5], 'in_progress')]),
 			}),
 	},
+	{ id: 'made-it', group: 'your crew made it', label: 'discount to come', me: () => me({ crew: winners() }) },
 	{
-		id: 'made-it',
-		group: 'in a crew',
-		label: 'everyone made it',
-		me: () =>
-			me({
-				crew: crew(
-					'Golden Guppies',
-					closed(HARD),
-					[
-						you([82, 79, 76.5], 'has_ticket'),
-						person('Leo', [88, 84, 81], 'has_ticket'),
-						person('Mei', [90, 80, 78], 'has_ticket'),
-					],
-					flame(15, true),
-				),
-			}),
+		id: 'can-buy',
+		group: 'your crew made it',
+		label: 'you can buy your ticket',
+		me: () => me({ you: { ...YOU, hoursToSpend: 76.5 }, crew: winners({ discountGiven: true }) }),
+	},
+	{
+		id: 'spent',
+		group: 'your crew made it',
+		label: 'discount given, but spent some',
+		me: () => me({ you: { ...YOU, hoursToSpend: 68.5 }, crew: winners({ discountGiven: true }) }),
+	},
+	{
+		id: 'going',
+		group: 'your crew made it',
+		label: 'you have your ticket',
+		me: () => me({ ...blocked(HAVE_TICKET, true), crew: winners({ discountGiven: true }) }),
 	},
 
+	{
+		id: 'past-in-review',
+		group: 'after the date',
+		label: 'all shipped, in review',
+		me: () => me({ ...blocked(STILL_IN_REVIEW), tiers: hardClosed(), pastCrews: past('in_review') }),
+	},
 	{
 		id: 'past-made',
 		group: 'after the date',
 		label: 'made it, discount to come',
-		me: () => me({ ...blocked(HAVE_TICKET, true), tiers: hardClosed(), pastCrews: past('made_it') }),
+		me: () => me({ ...blocked(HAS_WON), tiers: hardClosed(), pastCrews: past('made_it') }),
 	},
 	{
 		id: 'past-given',
 		group: 'after the date',
-		label: 'made it, discount given',
+		label: 'made it, can buy a ticket',
+		me: () =>
+			me({
+				you: { ...YOU, blockedReason: HAS_WON, hoursToSpend: 76.5 },
+				tiers: hardClosed(),
+				pastCrews: past('made_it', { discountGiven: true }),
+			}),
+	},
+	{
+		id: 'past-going',
+		group: 'after the date',
+		label: 'made it, has a ticket',
 		me: () => me({ ...blocked(HAVE_TICKET, true), tiers: hardClosed(), pastCrews: past('made_it', { discountGiven: true }) }),
 	},
 	{
@@ -494,6 +515,4 @@ export const demoServer: CrewServer = {
 export const demoLink = () => answer({ ...demoMe(), you: { ...demoMe().you, blockedReason: null } });
 
 /** "buy your ticket": there's no shop to open, so you just have one now. */
-export const demoBuy = () =>
-	changeCrew((c) => ({ members: c.members.map((m) => (m.isYou ? { ...m, status: 'has_ticket' } : m)) }));
-
+export const demoBuy = () => answer({ ...demoMe(), ...blocked(HAVE_TICKET, true) });

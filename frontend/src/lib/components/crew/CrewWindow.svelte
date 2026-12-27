@@ -203,6 +203,7 @@
 						{hackatime}
 						onstart={(mode) => act(() => server.start(mode), 'crew started! now invite a friend')}
 						oncode={look}
+						onbuy={buy}
 						onclear={clear}
 					/>
 				{/if}

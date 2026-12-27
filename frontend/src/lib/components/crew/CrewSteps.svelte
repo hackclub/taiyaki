@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { CrewMe } from './crew.ts';
+	import { day, type CrewMe, type Tier } from './crew.ts';
 	import doodleBear from '#lib/assets/jam/doodle-bear.png?w=234;117&enhanced';
 	import doodleThumbs from '#lib/assets/jam/doodle-thumbs.png?w=240;120&enhanced';
 	import doodleShocked from '#lib/assets/jam/doodle-shocked.png?w=218;109&enhanced';
@@ -7,8 +7,8 @@
 
 	// "how this works", drawn like the jam's (JamInfo.svelte): steps zigzagging
 	// down, left then right, joined by a dashed pencil line, with a doodle
-	// across from each one.
-	let { me }: { me: CrewMe } = $props();
+	// across from each one. The numbers are the picked mode's.
+	let { me, tier }: { me: CrewMe; tier: Tier } = $props();
 
 	const DOODLES = [doodleBear, bgComputer, doodleThumbs];
 
@@ -91,11 +91,13 @@
 		{/each}
 		<ol class="steps">
 			<li><span class="pencil">pick a mode</span> and invite {me.minSize - 1} or {me.maxSize - 1} friends</li>
-			<li>code and ship until <span class="pencil">each of you has {me.targetHours} hours</span></li>
-			<li><span class="pencil">ship a few days early</span>, your hours need a review before you can spend them</li>
 			<li>
-				<span class="pencil">everyone buys their ticket</span> by the date, and an organizer gives each of you the
-				discount. <span class="zone">each date ends at midnight, New York time</span>
+				code until <span class="pencil">each of you has shipped {tier.targetHours} hours</span>, by
+				{day(tier.deadline)}. <span class="zone">each date ends at midnight, New York time</span>
+			</li>
+			<li>
+				<span class="pencil">once your hours are approved</span>, an organizer takes {tier.discountHours} hours off each of
+				your tickets
 			</li>
 		</ol>
 	</div>
@@ -107,8 +109,8 @@
 		<div>
 			<p class="all-head">everyone or no one!</p>
 			<p>
-				if one of you has no ticket by the date, nobody gets the discount, and an organizer takes a {me.fineHours}-hour
-				fine from each of you. you can only leave a crew in your first {me.leaveHours} hours
+				if one of you is short on the date, nobody gets the discount, and an organizer takes a {me.fineHours}-hour fine
+				from each of you. you can only leave a crew in your first {me.leaveHours} hours
 			</p>
 		</div>
 	</div>

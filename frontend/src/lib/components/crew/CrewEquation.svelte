@@ -89,6 +89,11 @@
 		white-space: nowrap;
 	}
 
+	/* only names can be too long */
+	.equation:not(.invite) .caption {
+		max-width: none;
+	}
+
 	/* the + and = sit level with the pictures, not the captions under them */
 	.sym {
 		margin-bottom: 30px;

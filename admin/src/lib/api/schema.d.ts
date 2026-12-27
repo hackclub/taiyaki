@@ -6071,9 +6071,11 @@ export interface components {
             /** @enum {string} */
             key: "easy" | "medium" | "hard";
             name: string;
+            /** @description Hours everyone in the crew has to ship by the date */
+            targetHours: number;
             /** @description Hours off the ticket for every member */
             discountHours: number;
-            /** @description ISO time everyone in the crew must have bought the Taiyaki Ticket by */
+            /** @description ISO time everyone must have shipped their `targetHours` by. They can be approved later */
             deadline: string;
             /** @description ISO time signup closes for this tier */
             signupClosesAt: string;
@@ -6083,9 +6085,9 @@ export interface components {
             trackedHours: number;
             shippedHours: number;
             approvedHours: number;
-            /** @description Your shop balance: approved hours minus what you have spent, so 75 approved is not always enough for the ticket */
+            /** @description Your shop balance: approved hours minus what you have spent, plus or minus what organizers have given and taken */
             hoursToSpend: number;
-            /** @description Why you can't start or join a crew right now (no Hackatime, no Slack, already have a ticket); null if you can */
+            /** @description Why you can't start or join a crew right now (no Hackatime, no Slack, already have a ticket, or your last crew made it or is still in review); null if you can */
             blockedReason: string | null;
             /** @description You already have a Taiyaki Ticket */
             hasTicket: boolean;
@@ -6101,10 +6103,10 @@ export interface components {
             trackedHours: number;
             /** @description Hours on ships made by the date (or so far) */
             shippedHours: number;
-            /** @description Approved hours on those ships */
+            /** @description Hours approved so far on those ships */
             approvedHours: number;
             /** @enum {string} */
-            status: "in_progress" | "awaiting_review" | "approved" | "has_ticket" | "missed";
+            status: "in_progress" | "awaiting_review" | "approved" | "missed";
             /** @description Coded 30 minutes or more today, their time */
             codedToday: boolean;
             /** @description Days with 30+ minutes in their last 7 */
@@ -6127,7 +6129,7 @@ export interface components {
             name: string;
             tier: components["schemas"]["CrewTierResponse"];
             /** @enum {string} */
-            status: "forming" | "unformed" | "active" | "made_it" | "missed";
+            status: "forming" | "unformed" | "active" | "in_review" | "made_it" | "missed";
             /** @description For the invite link */
             inviteCode: string;
             /** @description Room for more and signup still open */
@@ -6137,6 +6139,8 @@ export interface components {
             /** @description ISO time your first `leaveHours` in it are over */
             leaveBy: string;
             members: components["schemas"]["CrewMemberResponse"][];
+            /** @description An organizer has marked your discount given */
+            discountGiven: boolean;
             flame: components["schemas"]["CrewFlameResponse"];
             /** @description The Fih is set up, so the crew has a Slack group DM */
             groupDm: boolean;
@@ -6146,7 +6150,7 @@ export interface components {
             name: string;
             tier: components["schemas"]["CrewTierResponse"];
             /** @enum {string} */
-            status: "forming" | "unformed" | "active" | "made_it" | "missed";
+            status: "forming" | "unformed" | "active" | "in_review" | "made_it" | "missed";
             /** @description An organizer has marked your discount given */
             discountGiven: boolean;
             /** @description You owe the fine, or have paid it */
@@ -6155,7 +6159,8 @@ export interface components {
             fineTaken: boolean;
         };
         CrewMeResponse: {
-            targetHours: number;
+            /** @description What the ticket costs in the shop */
+            ticketHours: number;
             /** @description Hours each person is fined if their crew doesn't make it */
             fineHours: number;
             /** @description Hours after joining a crew that you can still leave it */
@@ -6181,12 +6186,12 @@ export interface components {
             name: string;
             tier: components["schemas"]["CrewTierResponse"];
             /** @enum {string} */
-            status: "forming" | "unformed" | "active" | "made_it" | "missed";
+            status: "forming" | "unformed" | "active" | "in_review" | "made_it" | "missed";
             members: components["schemas"]["CrewInviteMemberResponse"][];
             full: boolean;
         };
         CreateCrewDto: {
-            /** @description Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours, and whether they have a ticket */
+            /** @description Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours */
             agreeToShare: boolean;
             /** @enum {string} */
             tier: "easy" | "medium" | "hard";
@@ -6194,7 +6199,7 @@ export interface components {
             name?: string;
         };
         JoinCrewDto: {
-            /** @description Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours, and whether they have a ticket */
+            /** @description Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours */
             agreeToShare: boolean;
             /** @description The invite code from the crew link */
             code: string;
@@ -6207,6 +6212,8 @@ export interface components {
             name: string;
             deadline: string;
             signupClosesAt: string;
+            /** @description Hours each member has to ship by then */
+            targetHours: number;
             discountHours: number;
             /** @description Formed crews on this tier */
             crews: number;
@@ -6242,21 +6249,22 @@ export interface components {
             leftAt: string | null;
             trackedHours: number;
             shippedHours: number;
+            /** @description Hours approved so far on those ships */
             approvedHours: number;
             /** @description Some shipped hours are still in review */
             pending: boolean;
             /** @description A counted ship was silently rejected (fraud) */
             hiddenReject: boolean;
             /** @enum {string} */
-            status: "in_progress" | "awaiting_review" | "approved" | "has_ticket" | "missed";
-            /** @description When they bought the Taiyaki Ticket (not refunded), even if it was after the date */
+            status: "in_progress" | "awaiting_review" | "approved" | "missed";
+            /** @description When they bought the Taiyaki Ticket, if they have (not refunded) */
             ticketBoughtAt: string | null;
             /** @description The crew made it and this member is still in it */
             discountOwed: boolean;
             discountGivenAt: string | null;
             /** @description Who marked it given */
             discountGivenBy: string | null;
-            /** @description They owe the fine, taken or not: their crew missed its date, or they left it after signup closed */
+            /** @description They owe the fine, taken or not: their crew missed its date */
             fined: boolean;
             fineTakenAt: string | null;
             /** @description Who marked it taken */
@@ -6268,9 +6276,11 @@ export interface components {
             tier: string;
             tierName: string;
             deadline: string;
+            /** @description Hours each member has to ship by then */
+            targetHours: number;
             discountHours: number;
             /** @enum {string} */
-            status: "forming" | "unformed" | "active" | "made_it" | "missed";
+            status: "forming" | "unformed" | "active" | "in_review" | "made_it" | "missed";
             inviteCode: string;
             formedAt: string | null;
             createdAt: string;

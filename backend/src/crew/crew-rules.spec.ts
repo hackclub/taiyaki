@@ -1,9 +1,9 @@
 import {
   CREW_FINE_HOURS,
+  CREW_TICKET_HOURS,
   CREW_TICKET_ITEM_ID,
   CREW_TIERS,
   addDaysYmd,
-  boughtInTime,
   canLeave,
   crewStatus,
   flameStreak,
@@ -14,7 +14,6 @@ import {
   memberStatus,
   owesFine,
   randomInviteCode,
-  ticketCounts,
   ticketItemId,
   tierByKey,
   type CrewMemberStatus,
@@ -22,31 +21,32 @@ import {
   type FlameMember,
 } from './crew-rules';
 
-// Everyone buys by the end of Jan 5 in New York; signup closes Jan 2.
+// 70 hours each by the end of Jan 5 in New York; signup closes Jan 2.
 const hard = tierByKey('hard');
 
 describe('crew tiers', () => {
-  // The dates and discounts are promises to players, so they're spelled out.
+  // The hours, dates and discounts are promises to players, so they're spelled out.
   it.each([
-    ['easy', 'Easy', 2, '2027-01-15T04:59:59.999Z', '2027-01-12T04:59:59.999Z'],
-    [
-      'medium',
-      'Medium',
-      3,
-      '2027-01-11T04:59:59.999Z',
-      '2027-01-08T04:59:59.999Z',
-    ],
-    ['hard', 'Hard', 5, '2027-01-06T04:59:59.999Z', '2027-01-03T04:59:59.999Z'],
+    ['easy', 73, 2, '2027-01-15T04:59:59.999Z', '2027-01-12T04:59:59.999Z'],
+    ['medium', 72, 3, '2027-01-11T04:59:59.999Z', '2027-01-08T04:59:59.999Z'],
+    ['hard', 70, 5, '2027-01-06T04:59:59.999Z', '2027-01-03T04:59:59.999Z'],
   ])(
-    '%s has its discount, its date and its signup, ending at midnight in New York',
-    (key, name, discountHours, deadline, signupClosesAt) => {
+    '%s takes %i hours for %i off, with its dates ending at midnight in New York',
+    (key, targetHours, discountHours, deadline, signupClosesAt) => {
       const tier = tierByKey(key);
-      expect(tier.name).toBe(name);
+      expect(tier.name.toLowerCase()).toBe(key);
+      expect(tier.targetHours).toBe(targetHours);
       expect(tier.discountHours).toBe(discountHours);
       expect(tier.deadline.toISOString()).toBe(deadline);
       expect(tier.signupClosesAt.toISOString()).toBe(signupClosesAt);
     },
   );
+
+  it('adds up to a whole ticket: the hours plus the discount', () => {
+    for (const t of CREW_TIERS) {
+      expect(t.targetHours + t.discountHours).toBe(CREW_TICKET_HOURS);
+    }
+  });
 
   it('lists them easy, medium, hard', () => {
     expect(CREW_TIERS.map((t) => t.key)).toEqual(['easy', 'medium', 'hard']);
@@ -82,74 +82,45 @@ describe('ticketItemId', () => {
   });
 });
 
-describe('boughtInTime', () => {
-  it('counts a ticket up to the last millisecond of the date', () => {
-    expect(boughtInTime(hard, new Date('2026-12-27T12:00:00Z'))).toBe(true);
-    expect(boughtInTime(hard, hard.deadline)).toBe(true);
-  });
-
-  it("doesn't count one bought a second late", () => {
-    const late = new Date(hard.deadline.getTime() + 1000);
-    expect(boughtInTime(hard, late)).toBe(false);
-  });
-
-  it("doesn't count no ticket", () => {
-    expect(boughtInTime(hard, null)).toBe(false);
-  });
-});
-
-describe('ticketCounts', () => {
-  const given = new Date('2027-01-01T12:00:00Z');
-  const late = new Date(hard.deadline.getTime() + 1000);
-
-  it('needs a ticket bought in time until the discount is marked given', () => {
-    expect(ticketCounts(hard, hard.deadline, null)).toBe(true);
-    expect(ticketCounts(hard, late, null)).toBe(false);
-    expect(ticketCounts(hard, null, null)).toBe(false);
-  });
-
-  it('counts after that, even refunded or bought again late', () => {
-    expect(ticketCounts(hard, null, given)).toBe(true);
-    expect(ticketCounts(hard, late, given)).toBe(true);
-  });
-});
-
 describe('memberStatus', () => {
   const status = (
-    ticketInTime: boolean,
+    approved: boolean,
     pastDeadline: boolean,
     shipped: number,
-    approved: number,
     pending: boolean,
+    tier = hard,
   ) =>
     memberStatus({
-      ticketInTime,
+      tier,
+      approved,
       pastDeadline,
-      hours: { shipped, approved, pending },
+      hours: { shipped, pending },
     });
 
-  it('has a ticket whatever the hours or date say', () => {
-    expect(status(true, false, 80, 75, false)).toBe('has_ticket');
-    expect(status(true, true, 0, 0, false)).toBe('has_ticket');
+  it('is approved once their hours are, whatever else is going on', () => {
+    expect(status(true, false, 80, true)).toBe('approved');
+    expect(status(true, true, 0, false)).toBe('approved');
   });
 
-  it('is approved once 75 hours are, before they buy', () => {
-    expect(status(false, false, 80, 75, true)).toBe('approved');
-  });
-
-  it('waits on review when enough is shipped but not yet approved', () => {
-    expect(status(false, false, 76, 40, true)).toBe('awaiting_review');
+  it("waits on review once the tier's hours are shipped", () => {
+    expect(status(false, false, 70, true)).toBe('awaiting_review');
+    expect(status(false, false, 70, true, tierByKey('easy'))).toBe(
+      'in_progress',
+    );
   });
 
   it('is in progress until enough is shipped', () => {
-    expect(status(false, false, 20, 0, true)).toBe('in_progress');
-    expect(status(false, false, 74.9, 74.9, false)).toBe('in_progress');
+    expect(status(false, false, 20, true)).toBe('in_progress');
+    expect(status(false, false, 69.9, true)).toBe('in_progress');
   });
 
-  it('is missed after the date without a ticket, even with 75 approved', () => {
-    expect(status(false, true, 20, 0, true)).toBe('missed');
-    expect(status(false, true, 76, 40, true)).toBe('missed');
-    expect(status(false, true, 80, 80, false)).toBe('missed');
+  it('keeps waiting on review after the date', () => {
+    expect(status(false, true, 70, true)).toBe('awaiting_review');
+  });
+
+  it("is missed after the date without enough shipped, or if a review didn't leave enough", () => {
+    expect(status(false, true, 69.9, true)).toBe('missed');
+    expect(status(false, true, 69.9, false)).toBe('missed');
   });
 });
 
@@ -166,36 +137,46 @@ describe('crewStatus', () => {
 
   it('is forming until it has two members, and unformed if it never does', () => {
     expect(status(signupOpen, ['in_progress'], false)).toBe('forming');
-    expect(status(signupOpen, ['has_ticket'], false)).toBe('forming');
+    expect(status(signupOpen, ['approved'], false)).toBe('forming');
     expect(status(signupClosed, ['in_progress'], false)).toBe('unformed');
-    expect(status(afterDate, ['has_ticket'], false)).toBe('unformed');
+    expect(status(afterDate, ['approved'], false)).toBe('unformed');
   });
 
-  it('is active until the date while anyone needs a ticket', () => {
-    expect(status(signupOpen, ['has_ticket', 'in_progress'])).toBe('active');
-    expect(status(signupClosed, ['has_ticket', 'approved'])).toBe('active');
-    expect(status(signupClosed, ['has_ticket', 'awaiting_review'])).toBe(
+  it('is active until the date while anyone has hours to ship', () => {
+    expect(status(signupOpen, ['approved', 'in_progress'])).toBe('active');
+    expect(status(signupClosed, ['awaiting_review', 'in_progress'])).toBe(
       'active',
     );
   });
 
-  it('made it as soon as everyone has a ticket, before the date too', () => {
-    expect(status(signupOpen, ['has_ticket', 'has_ticket'])).toBe('made_it');
-    expect(status(signupClosed, ['has_ticket', 'has_ticket'])).toBe('made_it');
-    expect(status(afterDate, ['has_ticket', 'has_ticket', 'has_ticket'])).toBe(
+  it('is in review once everyone has shipped, before the date and after', () => {
+    for (const now of [signupOpen, signupClosed, afterDate]) {
+      expect(status(now, ['awaiting_review', 'awaiting_review'])).toBe(
+        'in_review',
+      );
+      expect(status(now, ['approved', 'awaiting_review'])).toBe('in_review');
+    }
+  });
+
+  it('made it as soon as everyone is approved, before the date too', () => {
+    expect(status(signupOpen, ['approved', 'approved'])).toBe('made_it');
+    expect(status(signupClosed, ['approved', 'approved'])).toBe('made_it');
+    expect(status(afterDate, ['approved', 'approved', 'approved'])).toBe(
       'made_it',
     );
   });
 
-  it('is missed after the date if one person had no ticket', () => {
-    expect(status(afterDate, ['has_ticket', 'has_ticket', 'missed'])).toBe(
+  it('is missed after the date if one person was short', () => {
+    expect(status(afterDate, ['approved', 'approved', 'missed'])).toBe(
       'missed',
     );
+    expect(status(afterDate, ['awaiting_review', 'missed'])).toBe('missed');
   });
 
-  it("doesn't make it with one person left, even with a ticket", () => {
-    expect(status(signupClosed, ['has_ticket'])).toBe('active');
-    expect(status(afterDate, ['has_ticket'])).toBe('missed');
+  it("doesn't make it with one person left, even with the hours", () => {
+    expect(status(signupClosed, ['approved'])).toBe('active');
+    expect(status(signupClosed, ['awaiting_review'])).toBe('active');
+    expect(status(afterDate, ['approved'])).toBe('missed');
     expect(status(afterDate, [])).toBe('missed');
   });
 });
@@ -231,7 +212,13 @@ describe('owesFine', () => {
 
   it('is owed by everyone in a crew that missed, and nobody else', () => {
     expect(owes('missed')).toBe(true);
-    for (const status of ['forming', 'unformed', 'active', 'made_it'] as const)
+    for (const status of [
+      'forming',
+      'unformed',
+      'active',
+      'in_review',
+      'made_it',
+    ] as const)
       expect(owes(status)).toBe(false);
   });
 
@@ -262,8 +249,8 @@ describe('the crew flame', () => {
   const member = (
     joinedYmd: string,
     days: string[],
-    ticketYmd: string | null = null,
-  ): FlameMember => ({ joinedYmd, days: new Set(days), ticketYmd });
+    doneYmd: string | null = null,
+  ): FlameMember => ({ joinedYmd, days: new Set(days), doneYmd });
 
   it('needs everyone in the crew that day', () => {
     const crew = [
@@ -282,7 +269,7 @@ describe('the crew flame', () => {
     expect(litOn(crew, '2026-12-02')).toBe(true);
   });
 
-  it("doesn't need someone from the day they bought their ticket", () => {
+  it("doesn't need someone from the day they'd shipped their hours", () => {
     const crew = [
       member('2026-12-01', ['2026-12-01'], '2026-12-03'),
       member('2026-12-01', ['2026-12-01', '2026-12-02', '2026-12-03']),
@@ -291,7 +278,7 @@ describe('the crew flame', () => {
     expect(litOn(crew, '2026-12-03')).toBe(true);
   });
 
-  it('is out once everyone has a ticket', () => {
+  it('is out once everyone has shipped their hours', () => {
     const crew = [
       member('2026-12-01', ['2026-12-03'], '2026-12-02'),
       member('2026-12-01', ['2026-12-03'], '2026-12-02'),

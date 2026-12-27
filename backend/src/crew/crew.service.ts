@@ -17,7 +17,13 @@ import {
 } from '../user/display-name';
 import { localDateOf } from '../streaks/spans';
 import { CrewSlackService } from './crew-slack.service';
-import { CrewHours, crewHoursFor } from './crew-hours';
+import {
+  CrewHours,
+  ShipHours,
+  crewHoursFor,
+  reachedAt,
+  shipHoursFor,
+} from './crew-hours';
 import { ticketsFor } from './crew-tickets';
 import {
   CREW_FINE_HOURS,
@@ -26,7 +32,7 @@ import {
   CREW_MAX_SIZE,
   CREW_MIN_SIZE,
   CREW_NAME_MAX_LENGTH,
-  CREW_TARGET_HOURS,
+  CREW_TICKET_HOURS,
   CREW_TIERS,
   CrewMemberStatus,
   CrewStatus,
@@ -45,7 +51,6 @@ import {
   owesFine,
   randomCrewName,
   randomInviteCode,
-  ticketCounts,
   ticketItemId,
   tierByKey,
 } from './crew-rules';
@@ -67,6 +72,10 @@ const DAY_MS = 86_400_000;
 
 const HAS_TICKET =
   "You already have your Taiyaki Ticket, so you don't need a crew. See you in Osaka!";
+const HAS_WON =
+  'Your last crew made it, so you already have a discount. One each!';
+const IN_REVIEW =
+  "Your last crew's hours are still in review, so you can't be in another one yet.";
 
 const MEMBER_USER = {
   userId: true,
@@ -93,7 +102,9 @@ type MemberRow = CrewRow['members'][number];
 interface MemberView {
   member: MemberRow;
   hours: CrewHours;
-  /** Set even when they bought it after the date, so admins can see that. */
+  /** When they'd shipped the tier's hours; null if they haven't. */
+  shippedAt: Date | null;
+  /** Only for admins, who may have to know before giving the discount. */
   ticketBoughtAt: Date | null;
   status: CrewMemberStatus;
   codedToday: boolean;
@@ -121,8 +132,9 @@ interface CrewView {
 }
 
 /**
- * Crews: 2–3 people commit to buying the Taiyaki Ticket by a tier's date, and
- * if all of them do, each gets that tier's discount; if not, each gets a fine.
+ * Crews: 2–3 people commit to shipping a tier's hours by its date, a few less
+ * than the Taiyaki Ticket costs. If all of them do, each gets the difference as
+ * a discount once their hours are approved; if not, each gets a fine.
  * An organizer gives discounts and takes fines by hand: nothing here touches
  * prices, balances or transactions.
  * Rules are in crew-rules.ts, the Fih's messages in crew-messages.ts, and the
@@ -188,7 +200,7 @@ export class CrewService {
       : null;
 
     return {
-      targetHours: CREW_TARGET_HOURS,
+      ticketHours: CREW_TICKET_HOURS,
       fineHours: CREW_FINE_HOURS,
       leaveHours: CREW_LEAVE_HOURS,
       minSize: CREW_MIN_SIZE,
@@ -201,7 +213,11 @@ export class CrewService {
         shippedHours: youHours.shipped,
         approvedHours: youHours.approved,
         hoursToSpend: spend.balance,
-        blockedReason: this.blockedReason(user, hasTicket, !!current),
+        blockedReason: this.blockedReason(user, {
+          inCrew: !!current,
+          hasTicket,
+          pastCrew: pastCrewBlock(views),
+        }),
         hasTicket,
       },
       crew: currentView
@@ -257,7 +273,7 @@ export class CrewService {
     const name = cleanCrewName(dto.name) || randomCrewName();
 
     await this.prisma.$transaction(async (tx) => {
-      await lockUsers(tx, [userId]);
+      await lockUser(tx, userId);
       await this.assertFree(tx, userId, now);
       await tx.crew.create({
         data: {
@@ -355,7 +371,7 @@ export class CrewService {
       include: CREW_INCLUDE,
       orderBy: { createdAt: 'desc' },
     });
-    const views = (await this.buildViews(rows, now)).filter(
+    const views = (await this.buildViews(rows, now, { admin: true })).filter(
       (v) => v.all.length > 0,
     );
     const names = await this.namesFor(
@@ -432,6 +448,7 @@ export class CrewService {
         tier: v.tier.key,
         tierName: v.tier.name,
         deadline: v.tier.deadline.toISOString(),
+        targetHours: v.tier.targetHours,
         discountHours: v.tier.discountHours,
         status: v.status,
         inviteCode: v.crew.inviteCode,
@@ -454,6 +471,7 @@ export class CrewService {
             name: t.name,
             deadline: t.deadline.toISOString(),
             signupClosesAt: t.signupClosesAt.toISOString(),
+            targetHours: t.targetHours,
             discountHours: t.discountHours,
             crews: formed.length,
             members: formed.reduce((n, v) => n + v.active.length, 0),
@@ -473,8 +491,8 @@ export class CrewService {
   /**
    * Records that an organizer gave a member their discount by hand, or takes
    * the mark back. Only a record: it changes no price or balance. Only for
-   * members of a crew that made it. Once marked, a member counts as having
-   * their ticket even if it's refunded, until the mark is taken back.
+   * members of a crew that made it. Once marked, a member counts as done even
+   * if a ship of theirs is rejected later, until the mark is taken back.
    */
   async adminSetDiscountGiven(
     adminUserId: number,
@@ -535,6 +553,7 @@ export class CrewService {
     const [view] = await this.buildViews(
       await this.loadCrews([member.crewId]),
       new Date(),
+      { admin: true },
     );
     if (!view.all.find((m) => m.member.id === memberId)?.fined) {
       throw new BadRequestException("This member doesn't owe a fine.");
@@ -561,11 +580,18 @@ export class CrewService {
   }
 
   /**
-   * Hours, tickets, statuses and the flame for each crew, batched: one hours
-   * query per cutoff (each tier's date once it has passed, else now), and one
-   * ticket and one activity query for everyone.
+   * Hours, statuses, tickets and the flame for each crew, batched: hours once
+   * per cutoff (each tier's date once it has passed, else now), and one ticket
+   * and one activity query for everyone.
+   *
+   * Players see a silently rejected ship as still in review, so their crew can
+   * look that way for good. With `admin`, statuses count it as rejected.
    */
-  private async buildViews(rows: CrewRow[], now: Date): Promise<CrewView[]> {
+  private async buildViews(
+    rows: CrewRow[],
+    now: Date,
+    { admin = false } = {},
+  ): Promise<CrewView[]> {
     const withTier = rows
       .map((crew) => ({ crew, tier: tierByKey(crew.tier) }))
       .filter((r): r is { crew: CrewRow; tier: CrewTier } => !!r.tier);
@@ -623,6 +649,8 @@ export class CrewService {
     return withTier.map(({ crew, tier }) => {
       const past = isPastDeadline(tier, now);
       const cutoff = cutoffOf(tier).getTime();
+      // An organizer taking a fine settles it: nobody waits for a review now.
+      const settled = crew.members.some((m) => m.fineTakenAt);
       const everyone = crew.members.map((member) => {
         const tz = member.user.timezone || 'UTC';
         const todayYmd = localDateOf(now.getTime() / 1000, tz);
@@ -631,27 +659,19 @@ export class CrewService {
         for (let i = 0; i < 7; i++) {
           if (days.has(addDaysYmd(todayYmd, -i))) daysCodedThisWeek++;
         }
-        const h = hours.get(`${cutoff}:${member.userId}`) ?? {
-          tracked: 0,
-          shipped: 0,
-          approved: 0,
-          pending: false,
-          hiddenReject: false,
-        };
-        const ticketBoughtAt = tickets.get(member.userId) ?? null;
+        const h = hours.get(`${cutoff}:${member.userId}`);
+        const { shipped, pending } = admin ? h.real : h;
         const status = memberStatus({
-          ticketInTime: ticketCounts(
-            tier,
-            ticketBoughtAt,
-            member.discountGivenAt,
-          ),
-          hours: h,
+          tier,
+          approved: isApproved(tier, h, member.discountGivenAt),
+          hours: { shipped, pending: pending && !settled },
           pastDeadline: past,
         });
         return {
           member,
           hours: h,
-          ticketBoughtAt,
+          shippedAt: shippedAt(tier, h, member.discountGivenAt),
+          ticketBoughtAt: tickets.get(member.userId) ?? null,
           status,
           codedToday: days.has(todayYmd),
           daysCodedThisWeek,
@@ -707,15 +727,11 @@ export class CrewService {
     // In UTC it's already tomorrow during a New York evening, and the days
     // people code are local ones.
     const startYmd = active.map((m) => ymdFor(m, crew.formedAt)).sort()[0];
-    const members: FlameMember[] = active.map((m) => {
-      // a marked discount stands in for a ticket that's been refunded
-      const doneAt = m.ticketBoughtAt ?? m.member.discountGivenAt;
-      return {
-        joinedYmd: ymdFor(m, m.member.joinedAt),
-        days: m.days,
-        ticketYmd: doneAt ? ymdFor(m, doneAt) : null,
-      };
-    });
+    const members = active.map((m): FlameMember => ({
+      joinedYmd: ymdFor(m, m.member.joinedAt),
+      days: m.days,
+      doneYmd: m.shippedAt ? ymdFor(m, m.shippedAt) : null,
+    }));
     return {
       streak: flameStreak(members, startYmd, todayYmd),
       litToday: litOn(members, todayYmd),
@@ -732,6 +748,7 @@ export class CrewService {
     return {
       key: tier.key,
       name: tier.name,
+      targetHours: tier.targetHours,
       discountHours: tier.discountHours,
       deadline: tier.deadline.toISOString(),
       signupClosesAt: tier.signupClosesAt.toISOString(),
@@ -741,11 +758,11 @@ export class CrewService {
 
   private crewResponse(
     view: CrewView,
-    viewer: { userId: number; joinedAt: Date },
+    viewer: { userId: number; joinedAt: Date; discountGivenAt: Date | null },
     names: (u: MemberRow['user']) => string | null,
     now: Date,
   ): CrewResponse {
-    const { userId, joinedAt } = viewer;
+    const { userId, joinedAt, discountGivenAt } = viewer;
     return {
       crewId: view.crew.crewId,
       name: view.crew.name,
@@ -770,6 +787,7 @@ export class CrewService {
         codedToday: m.codedToday,
         daysCodedThisWeek: m.daysCodedThisWeek,
       })),
+      discountGiven: !!discountGivenAt,
       flame: view.flame,
       groupDm: this.fih.enabled,
     };
@@ -830,12 +848,16 @@ export class CrewService {
       hackatimeAccount: string | null;
       slackUserId: string | null;
     } | null,
-    hasTicket: boolean,
-    inCrew: boolean,
+    {
+      inCrew = false,
+      hasTicket = false,
+      pastCrew = null,
+    }: { inCrew?: boolean; hasTicket?: boolean; pastCrew?: string | null },
   ): string | null {
     if (!user) return 'Account not found';
     if (inCrew) return "You're already in a crew.";
     if (hasTicket) return HAS_TICKET;
+    if (pastCrew) return pastCrew;
     if (!user.hackatimeAccount)
       return 'Link Hackatime first, so your crew can see your hours.';
     if (!user.slackUserId)
@@ -851,27 +873,41 @@ export class CrewService {
     if (!isSignupOpen(tier, now)) {
       throw new BadRequestException(`Signup for ${tier.name} mode has closed.`);
     }
-    const [user, hasTicket] = await Promise.all([
+    const [user, hasTicket, pastCrew] = await Promise.all([
       this.prisma.user.findUnique({
         where: { userId },
         select: { hackatimeAccount: true, slackUserId: true },
       }),
       ticketsFor(this.prisma, [userId]).then((m) => m.has(userId)),
+      this.pastCrews(userId, now).then(pastCrewBlock),
     ]);
-    const reason = this.blockedReason(user, hasTicket, false);
+    const reason = this.blockedReason(user, { hasTicket, pastCrew });
     if (reason) throw new BadRequestException(reason);
   }
 
+  /** The crews they were in that are over. */
+  private async pastCrews(userId: number, now: Date): Promise<CrewView[]> {
+    const memberships = await this.prisma.crewMember.findMany({
+      where: { userId, leftAt: null },
+      include: { crew: { select: { tier: true, formedAt: true } } },
+    });
+    const past = memberships.filter((m) => !this.isOngoingRow(m.crew, now));
+    return this.buildViews(
+      await this.loadCrews(past.map((m) => m.crewId)),
+      now,
+    );
+  }
+
   /**
-   * Locks a crew and its people before changing who's in it, and returns how
-   * things stand now.
+   * Locks a crew before changing who's in it, and returns how things stand now.
    *
    * Every change to a crew's members takes its locks in this order: the crew's
-   * row, then the users' rows, all at once and lowest ID first. Starting a crew
-   * only locks the user, and selling a ticket (BalanceService) only locks the
-   * buyer, so nobody holding a user's row ever waits for a crew, and none of
-   * these can deadlock. Nobody here can buy a ticket until this transaction
-   * ends, so a crew can't make it between checking that and changing it.
+   * row, then the row of whoever is joining. Starting a crew only locks the
+   * user, and so does selling a ticket (BalanceService), so nobody holding a
+   * user's row ever waits for a crew, and none of these can deadlock.
+   *
+   * A ship can still be approved while this runs. That's fine: it's as if it
+   * was approved just after the change.
    */
   private async lockForChange(
     tx: Prisma.TransactionClient,
@@ -881,7 +917,7 @@ export class CrewService {
     joiningId?: number,
   ) {
     await lockCrew(tx, crewId);
-    const { formedAt, members: rows } = await tx.crew.findUniqueOrThrow({
+    const { formedAt, members } = await tx.crew.findUniqueOrThrow({
       where: { crewId },
       select: {
         formedAt: true,
@@ -891,25 +927,21 @@ export class CrewService {
         },
       },
     });
-    const ids = rows.map((m) => m.userId);
-    await lockUsers(tx, joiningId ? [...ids, joiningId] : ids);
+    if (joiningId) await lockUser(tx, joiningId);
 
-    const tickets = await ticketsFor(tx, ids);
-    const members = rows.map((m) => ({
-      id: m.id,
-      userId: m.userId,
-      hasTicket: ticketCounts(
-        tier,
-        tickets.get(m.userId) ?? null,
-        m.discountGivenAt,
-      ),
-    }));
+    const hours = await shipHoursFor(
+      tx,
+      members.map((m) => m.userId),
+      now,
+    );
     const status = crewStatus({
       tier,
       formed: !!formedAt,
       now,
       memberStatuses: members.map((m) =>
-        m.hasTicket ? 'has_ticket' : 'in_progress',
+        isApproved(tier, hours.get(m.userId), m.discountGivenAt)
+          ? 'approved'
+          : 'in_progress',
       ),
     });
     return { formed: !!formedAt, members, madeIt: status === 'made_it' };
@@ -1014,14 +1046,57 @@ function canInvite(view: CrewView, now: Date): boolean {
   );
 }
 
-async function lockUsers(
+/**
+ * Why a crew of theirs that's over keeps someone out of another, if one does:
+ * it made it, or it still might. A crew takes no ticket to win, so without this
+ * they could win twice.
+ */
+function pastCrewBlock(views: CrewView[]): string | null {
+  if (views.some((v) => v.status === 'made_it')) return HAS_WON;
+  if (views.some((v) => v.status === 'in_review')) return IN_REVIEW;
+  return null;
+}
+
+/**
+ * Whether the hours someone shipped in time have been approved. An organizer
+ * marking their discount given settles it, so a ship rejected after that can't
+ * undo the crew's result.
+ */
+function isApproved(
+  tier: CrewTier,
+  hours: ShipHours,
+  discountGivenAt: Date | null,
+): boolean {
+  return (
+    !!discountGivenAt || !!reachedAt(hours.approvedTotals, tier.targetHours)
+  );
+}
+
+/** When someone had shipped the tier's hours; null if they haven't, or a review since left them short. */
+function shippedAt(
+  tier: CrewTier,
+  hours: ShipHours,
+  discountGivenAt: Date | null,
+): Date | null {
+  const { targetHours } = tier;
+  if (
+    hours.shipped < targetHours &&
+    !isApproved(tier, hours, discountGivenAt)
+  ) {
+    return null;
+  }
+  return (
+    reachedAt(hours.shippedTotals, targetHours) ??
+    reachedAt(hours.approvedTotals, targetHours) ??
+    discountGivenAt
+  );
+}
+
+async function lockUser(
   tx: Prisma.TransactionClient,
-  userIds: number[],
+  userId: number,
 ): Promise<void> {
-  if (userIds.length === 0) return;
-  // in a fixed order, so two transactions locking the same people can't deadlock
-  const ids = [...new Set(userIds)].sort((a, b) => a - b);
-  await tx.$queryRaw`SELECT user_id FROM users WHERE user_id IN (${Prisma.join(ids)}) ORDER BY user_id FOR UPDATE`;
+  await tx.$queryRaw`SELECT user_id FROM users WHERE user_id = ${userId} FOR UPDATE`;
 }
 
 async function lockCrew(

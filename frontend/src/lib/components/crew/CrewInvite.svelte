@@ -98,8 +98,9 @@
 			<p class="problem" role={shut ? undefined : 'alert'}>{no}</p>
 		{:else}
 			<p class="deal">
-				it's on {invite.tier.name} mode: if everyone has a ticket by {day(invite.tier.deadline)}, you each get a
-				{invite.tier.discountHours}-hour discount. if not, you each get a {me.fineHours}-hour fine
+				it's on {invite.tier.name} mode: if you all ship {invite.tier.targetHours} hours by
+				{day(invite.tier.deadline)}, you each get {invite.tier.discountHours} hours off your ticket. if not, you each get
+				a {me.fineHours}-hour fine
 				<span class="zone">(that's midnight, New York time)</span>
 			</p>
 			{#if linkFirst}
@@ -108,9 +109,7 @@
 				<p class="problem">{me.you.blockedReason}</p>
 			{:else}
 				<button type="button" class="cta" disabled={busy} onclick={onjoin}>join the crew</button>
-				<p class="fine">
-					you can only leave in your first {me.leaveHours} hours. your crew can see your hours and your ticket
-				</p>
+				<p class="fine">you can only leave in your first {me.leaveHours} hours. your crew can see your hours</p>
 			{/if}
 		{/if}
 	{:else if error}

@@ -1,5 +1,5 @@
 import { escapeMrkdwn } from '../slack/mrkdwn';
-import { CREW_TARGET_HOURS, CrewTier } from './crew-rules';
+import { CREW_TICKET_HOURS, CrewTier } from './crew-rules';
 
 /**
  * What shuon (the Fih, the crew Slack user) says. shuon types in lowercase, in
@@ -50,8 +50,8 @@ export function welcomeText(args: {
     hello,
     [
       `you picked *${modeName(tier)} mode*, so:`,
-      `• everyone buys their taiyaki ticket (${CREW_TARGET_HOURS} approved hours) by *${formatCrewDate(tier.deadline)}*`,
-      `• if you all do it, you each get *${tier.discountHours} hours off*`,
+      `• everyone ships *${tier.targetHours} hours* by *${formatCrewDate(tier.deadline)}*`,
+      `• once they're all approved, your tickets cost *${tier.targetHours} hours* each instead of ${CREW_TICKET_HOURS}`,
     ].join('\n'),
     'LOCK IN GUYS!! :aga:',
   ].join('\n\n');

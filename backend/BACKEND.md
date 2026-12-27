@@ -39,7 +39,7 @@ backend/src/
 ├── airtable/                    # Airtable record sync
 ├── github/                      # GitHub repo info & README fetching
 ├── uploads/                     # Image + video upload to CDN
-├── crew/                        # Crews: 2–3 people buying their tickets by a date together
+├── crew/                        # Crews: 2–3 people shipping their hours by a date together
 └── health/                      # Health check endpoint
 ```
 
@@ -637,11 +637,11 @@ Live huddle status and huddle time tracking for one channel (`SLACK_HUDDLE_CHANN
 
 ### Crew (`/api/crew`, `/api/admin/crews`)
 
-Crews of 2 or 3 people who all try to buy the Taiyaki Ticket from the shop by a tier's date (easy Jan 14, medium Jan 10, hard Jan 5). If every one of them does, each is owed a discount of 2, 3 or 5 hours, which an organizer gives by hand and marks given. If not, each owes a 2-hour fine (`owesFine`), also taken by hand and marked. Nothing here changes a price, a balance or a transaction. The rules are constants in `crew/crew-rules.ts`. Group DMs come from the Fih, a real Slack user posting with `SLACK_CREW_USER_TOKEN` (`crew-slack.service.ts`). Without the token, nothing posts. Full write-up: [`docs/crew.md`](../docs/crew.md).
+Crews of 2 or 3 people who all try to ship a tier's hours by its date (easy 73 by Jan 14, medium 72 by Jan 10, hard 70 by Jan 5). If every one of them does, the crew is `in_review` until all those hours are approved, whenever that is, and then each is owed the rest of the 75-hour Taiyaki Ticket as a discount (2, 3 or 5 hours), which an organizer gives by hand and marks given. If not, each owes a 2-hour fine (`owesFine`), also taken by hand and marked. Nothing here changes a price, a balance or a transaction. The rules are constants in `crew/crew-rules.ts`. Group DMs come from the Fih, a real Slack user posting with `SLACK_CREW_USER_TOKEN` (`crew-slack.service.ts`). Without the token, nothing posts. Full write-up: [`docs/crew.md`](../docs/crew.md).
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| GET | `/api/crew/me` | Signed in | Tiers, the ticket's shop item, your hours, what you can spend in the shop, whether you have a ticket, why you can't join (if you can't), your running crew (members' hours and status, the flame, the invite code, whether you can still leave it), past crews and whether you owe the fine for them |
+| GET | `/api/crew/me` | Signed in | Tiers, the ticket's shop item, your hours, what you can spend in the shop, whether you have a ticket, why you can't join (if you can't), your running crew (members' hours and status, the flame, the invite code, whether you can still leave it, whether you've been given your discount), past crews and whether you owe the fine for them |
 | GET | `/api/crew/invite/:code` | Signed in | Preview of the crew an invite link is for: name, tier, members, whether it's full |
 | POST | `/api/crew` | Signed in | Start a crew `{ tier, name?, agreeToShare }` |
 | POST | `/api/crew/join` | Signed in | Join by invite code `{ code, agreeToShare }` |
@@ -653,7 +653,7 @@ Crews of 2 or 3 people who all try to buy the Taiyaki Ticket from the shop by a 
 | POST | `/api/admin/crews/members/:memberId/fine` | Admin | Mark a member's fine taken (only when they owe one). 409 if it already is |
 | DELETE | `/api/admin/crews/members/:memberId/fine` | Admin | Undo that mark |
 
-Tickets come from `crew-tickets.ts`: a purchase of the ticket item (190, or `CREW_TICKET_ITEM_ID`) that isn't refunded, made by the end of the tier's date. Someone whose discount is marked given counts as having one from then on, even if it's refunded. Hours (`crew-hours.ts`) are only progress toward affording it. The Fih posts a welcome when a crew forms and when a third person joins, in the background, so requests don't wait for Slack. Changes to who's in a crew lock the crew's row, then its members' `users` rows in ID order, so they can't race a ticket purchase.
+Hours come from `crew-hours.ts`: each project's latest ship made by the tier's date, leaving out rejected ones. The approval can come any time. Someone whose discount is marked given counts as approved from then on, even if a ship is rejected later. Tickets (`crew-tickets.ts`: a purchase of the ticket item, 190 or `CREW_TICKET_ITEM_ID`, that isn't refunded) only decide who can't start or join a crew, along with having been in one that made it or is still in review. The Fih posts a welcome when a crew forms and when a third person joins, in the background, so requests don't wait for Slack. Changes to who's in a crew lock the crew's row, then the joiner's `users` row, so they can't race each other or a ticket purchase.
 
 ---
 

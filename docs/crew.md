@@ -1,44 +1,52 @@
 # Crews
 
-A crew is 2 or 3 people who promise to all buy their Taiyaki Ticket by a date. If every one of them does, each of them gets a discount. If not, each of them gets a 2-hour fine. Crews give people a reason to code every day: teammates can see each other's hours, and a shared crew flame stays lit only on days when the whole crew codes.
+A crew is 2 or 3 people who promise to all ship a number of hours by a date, a few less than the 75 a Taiyaki Ticket costs. If every one of them does, each of them gets the rest as a discount once those hours are approved, so they're enough for the ticket. If not, each of them gets a 2-hour fine. Crews give people a reason to code every day: teammates can see each other's hours, and a shared crew flame stays lit only on days when the whole crew codes.
 
 Code: `backend/src/crew/` (rules in `crew-rules.ts`), the dashboard's crew tile and window in `frontend/src/lib/components/crew/`, and the admin page at `/admin/crews`.
 
 ## The rules
 
-The rules live in code (`crew-rules.ts`). To change a date, a discount or the fine, edit it there and redeploy.
+The rules live in code (`crew-rules.ts`). To change a date, a tier's hours or the fine, edit it there and redeploy. A tier's discount is worked out: 75 minus its hours.
 
 There are three tiers. All dates end at 23:59 New York time (EST, since every date is in January).
 
-| Tier | Everyone has their ticket by | Signup closes | Discount for each member |
-|---|---|---|---|
-| Easy | Jan 14, 2027 | Jan 11 | 2 hours |
-| Medium | Jan 10, 2027 | Jan 7 | 3 hours |
-| Hard | Jan 5, 2027 | Jan 2 | 5 hours |
+| Tier | Hours each ships | By | Signup closes | Discount for each member |
+|---|---|---|---|---|
+| Easy | 73 | Jan 14, 2027 | Jan 11 | 2 hours |
+| Medium | 72 | Jan 10, 2027 | Jan 7 | 3 hours |
+| Hard | 70 | Jan 5, 2027 | Jan 2 | 5 hours |
 
 | Rule | Value |
 |---|---|
-| Goal | Every member buys the Taiyaki Ticket from the shop by the date. It's everyone or no one: one person without a ticket means no discount for anybody |
-| Fine | 2 hours each, on every tier (`CREW_FINE_HOURS`), if the crew misses its date. See [The fine](#the-fine-by-hand) |
-| Crew size | 2 to 3. A crew with 1 person never makes it, even if that person has a ticket |
-| Joining | A linked Hackatime account, a linked Slack account, and no ticket yet. One running crew at a time |
+| Goal | Every member ships their tier's hours by the date, and they're approved, whenever that is. It's everyone or no one: one person short means no discount for anybody |
+| Fine | 2 hours each, on every tier (`CREW_FINE_HOURS`), if the crew misses. See [The fine](#the-fine-by-hand) |
+| Crew size | 2 to 3. A crew with 1 person never makes it, even if that person has the hours |
+| Joining | A linked Hackatime account, a linked Slack account, no ticket yet, and no earlier crew that made it or is still in review. One running crew at a time |
 | Leaving | Only in your first 24 hours in the crew (`CREW_LEAVE_HOURS`), at no cost. Someone who's the only one in it can leave any time. Once it has made it, the crew can't change. Someone who left can come back with the invite link while there's room, and gets a new 24 hours |
 | Removing someone | Nobody can be removed from a crew, by crewmates or by an organizer |
-| Crew flame | Lit on each day that everyone still working toward their ticket codes 30 minutes or more, each by their own local date |
+| Crew flame | Lit on each day that everyone still working toward the tier's hours codes 30 minutes or more, each by their own local date |
 
-Signup closes 3 days before each date. After that, nobody can start or join a crew on that tier. A crew that hasn't reached 2 people by then never counts (`unformed`). Its lone member gets a DM saying so.
+Signup closes 3 days before each date. After that, nobody can start or join a crew on that tier. A crew that hasn't reached 2 people by then never counts (`unformed`).
 
-### Why the date is about buying the ticket
+### Shipped by the date, approved whenever
 
-Buying the ticket is what qualifies someone for Taiyaki, so that's what a crew promises. It's also one clear moment, a shop purchase with a time on it. The first version counted 75 shipped hours instead, which left crews waiting on review after their date without knowing how it had ended.
+At first a crew had to buy its tickets by the date, at the full 75 hours, and got the discount back afterwards. Now the discount comes first: the tier's hours are enough, and an organizer gives the rest so everyone can buy their ticket.
 
-The ticket costs 75 approved hours, so hours are still shown as progress toward it. Hours spent on other things in the shop can't buy it, so "buy your ticket" only shows when your shop balance covers it. Otherwise you're told how many more hours you need. Only you see that. Hours can't be spent until they're reviewed and approved, so anyone who ships on the last day is likely to miss it. "How this works" tells people to ship a few days early.
+The date is about **shipping**, since that's the part a crew controls. A ship counts if it was made by the date (`Submission.createdAt`), and its approval can come any time after. Ships made after the date don't count, even if they're for hours coded before it.
 
-### What counts as a ticket (`crew-tickets.ts`)
+Once everyone has shipped enough, the crew is `in_review` until the last approval, before the date or long after it. Its page then says exactly "yay! your hours are in-review, after they're approved - you'll get the discount :)" (`IN_REVIEW` in `crew.ts`), and nothing about having made it.
 
-A ticket is a shop purchase (`Transaction`, kind `ShopItem`) of the ticket item that hasn't been refunded, made at or before the end of the tier's date. The ticket item is 190 in production (`CREW_TICKET_ITEM_ID` in `crew-rules.ts`). Set the `CREW_TICKET_ITEM_ID` environment variable if a database has it under another ID.
+A review can still leave someone short: it approves fewer hours than they shipped, or rejects a ship. Before the date they can ship more. After it, the crew has missed, like any other. A rejected ship that's fixed and shipped again after the date is a new ship, so it doesn't count.
 
-A refunded ticket stops counting. If someone buys again after a refund, the new purchase's time is what counts. The exception is someone whose discount an organizer has marked given: they count as having their ticket from then on, whatever happens to the purchase (`ticketCounts`). Giving the discount can mean refunding the ticket so they can buy it again for less, and that mustn't undo the crew's result.
+Everyone can win one discount. A ticket keeps people out of another crew, but someone whose crew made it may not have bought theirs yet, so having been in a crew that made it, or is still in review, keeps them out too (`pastCrewBlock` in `crew.service.ts`).
+
+### The ticket (`crew-tickets.ts`)
+
+A ticket is a shop purchase (`Transaction`, kind `ShopItem`) of the ticket item that hasn't been refunded. The ticket item is 190 in production (`CREW_TICKET_ITEM_ID` in `crew-rules.ts`). Set the `CREW_TICKET_ITEM_ID` environment variable if a database has it under another ID.
+
+Tickets don't decide whether a crew makes it. Someone who has one can't start or join a crew, the crew page stops telling them to buy one, and the admin page shows when each person bought theirs.
+
+Once a crew has made it, "buy your ticket" shows as soon as your shop balance covers the ticket. Your balance is not your approved hours: it has your discount in it once an organizer has added it, and leaves out what you've spent on other things. If you have your discount and still can't afford the ticket, it says how many more hours you need. Only you see that.
 
 Crews only ever read transactions. Nothing in `backend/src/crew/` changes a price, a balance or a transaction.
 
@@ -59,27 +67,27 @@ The start and join buttons sit right next to a line saying what your crew will s
 |---|---|
 | `forming` | Fewer than 2 people, and signup is open |
 | `unformed` | Signup closed before it reached 2. It doesn't count |
-| `active` | The date hasn't passed, and someone still needs their ticket (or only one person is left) |
-| `made_it` | At least 2 people, and all of them bought a ticket by the date. Everyone in the crew is owed the discount |
-| `missed` | The date passed and someone had no ticket, or only one person was left, so nobody gets the discount. Everyone still in it gets the fine, unless only one person was left |
+| `active` | The date hasn't passed, and someone still has hours to ship (or only one person is left) |
+| `in_review` | At least 2 people, all of them shipped the tier's hours by the date, and some of those are still in review. Nobody is owed a discount or a fine yet |
+| `made_it` | The same, and all of them have the tier's hours approved. Everyone in the crew is owed the discount |
+| `missed` | The date passed and someone was short, or only one person was left, so nobody gets the discount. Everyone still in it gets the fine, unless only one person was left |
 
 | Member status | Meaning |
 |---|---|
-| `in_progress` | Hasn't shipped 75 hours yet |
-| `awaiting_review` | Shipped 75 hours, and some of them are still in review |
-| `approved` | 75 hours approved, so they can buy the ticket. Someone who has spent hours on other things in the shop may still need more |
-| `has_ticket` | Bought the ticket by the date, or their discount has been marked given |
-| `missed` | The date passed and they hadn't bought it, however many hours they have |
+| `in_progress` | Hasn't shipped the tier's hours yet |
+| `awaiting_review` | Shipped the tier's hours by the date (or so far), and some of them are still in review |
+| `approved` | And they've been approved, or their discount has been marked given |
+| `missed` | The date passed and they hadn't shipped enough, or a review since then left them short |
 
-A crew makes it as soon as its last member buys their ticket, which can be weeks before the date. From then on it's settled: nobody can join or leave, so nobody can cost anyone else the discount. They stay in it until the date, and then it moves to their past crews. A crew that never got a second member moves there too, once signup closes.
+A crew makes it as soon as its last member's hours are approved, which can be weeks before the date or after it. From then on it's settled: nobody can join or leave, so nobody can cost anyone else the discount. People stay in their crew until its date, and then it moves to their past crews, in review or not. A crew that never got a second member moves there too, once signup closes.
 
-A third person can still join while signup is open and someone in the crew needs a ticket, even if another member already has one. The discount then depends on all three.
+A third person can still join while signup is open, until the crew has made it. The discount then depends on all three.
 
 A crew that drops back to 1 person before signup closes goes back to `forming`. If that happens after signup closes, the crew can't make it any more. The person left can leave and join a crew with a later date.
 
 ### Changing who's in a crew
 
-Joining and leaving each run in one transaction that locks the crew's row first, then the `users` rows of everyone in it (and the joiner), all at once and lowest ID first. Then it looks again at who's in the crew and who has a ticket. The shop locks the buyer's `users` row to sell a ticket, so nobody in the crew can buy one in between, and a crew can't make it halfway through a change. Every crew change uses that order, and the shop never locks a crew, so none of them can deadlock. A new crew operation has to keep to it (`lockForChange` in `crew.service.ts`).
+Joining and leaving each run in one transaction that locks the crew's row first, then the `users` row of whoever is joining. Then it looks again at who's in the crew and whether it has made it. The shop locks the buyer's `users` row to sell a ticket and never locks a crew, so none of them can deadlock. A new crew operation has to keep to that order (`lockForChange` in `crew.service.ts`).
 
 If someone clicks leave twice, the second click does nothing and nothing is posted twice.
 
@@ -91,19 +99,21 @@ Someone on their own can always leave (`canLeave` in `crew-rules.ts`). They have
 
 There's no other way out. Crewmates can't remove someone, even someone who has stopped coding, and organizers can't either.
 
-The result is worked out from whoever is still in. So if the only person without a ticket leaves a crew of 3 in their first 24 hours, the other two have made it.
+The result is worked out from whoever is still in. So if the only person who still needs hours leaves a crew of 3 in their first 24 hours, the other two have made it.
 
 ### How hours count (`crew-hours.ts`)
 
-Hours show how close each person is to affording the ticket. They never decide whether a crew made it.
+Shipped hours decide whether someone is done in time, and approved hours whether the crew has made it.
 
 - **Tracked:** Hackatime hours on the member's linked projects, right now.
-- **Shipped:** for each project, its latest ship that wasn't rejected. An approved ship counts its approved hours. A ship still in review counts the Hackatime hours it was shipped with.
-- **Approved:** approved hours on those same ships.
+- **Shipped:** for each project, its latest ship that wasn't rejected. An approved ship counts its approved hours. A ship still in review counts the Hackatime hours it was shipped with. So it's the most those ships can still come to. Adding them up in order also says when someone had shipped enough, which the flame needs.
+- **Approved:** for each project, the approved hours of its latest approved ship.
 
-Once the date has passed, only ships made by then count, so a finished crew's numbers don't keep growing.
+Once the date has passed, only ships made by then count, so a finished crew's hours can only change by a review. Hours an organizer adds to or takes from someone's balance are never approved hours.
 
-A ship silently rejected for fraud still looks like it's in review to the player and their crewmates, as it does everywhere else. Only the admin page shows it, flagged as a **silent reject**. Its hours are never approved, so that member may not be able to buy a ticket, and the crew would miss its date. Nobody can be taken out of a crew, so that costs their crewmates the discount like any other miss. Fines are taken by hand, so an organizer can choose not to take the crewmates'.
+If an approval is undone later, those hours stop counting, even after the date, and the crew's result can change. Marking someone's discount given settles it for them: from then on they count as approved whatever happens to their ships (`isApproved` in `crew.service.ts`).
+
+A ship silently rejected for fraud still looks like it's in review to the player and their crewmates, as it does everywhere else. So to them their crew can stay `in_review` for good. The admin page flags it as a **silent reject** and counts it as rejected, so there the crew is `missed` once its date passes. Marking a fine taken for anyone in it settles it, and from then on the players see that it missed too. Nobody can be taken out of a crew, so that costs their crewmates the discount like any other miss. Fines are taken by hand, so an organizer can choose not to take the crewmates'.
 
 ## The crew flame
 
@@ -111,7 +121,7 @@ The flame needs per-day coding time. `UserDailyActivity` used to save only days 
 
 The streak is the number of days in a row the flame was lit, ending today. While today isn't lit yet, the streak ends yesterday instead, so there's still time to keep it going. It never counts back past the day the crew formed, by its members' local dates (the earliest, if they differ), so a crew that forms in the evening can light its flame that day. Someone who joined later isn't needed for the days before they joined.
 
-Someone who has their ticket isn't needed from the day they bought it. They've done their part, and it wouldn't be fair for the flame to go out because they stopped. Once everyone has a ticket, nobody is left to keep the flame going, so it goes out.
+Someone who has shipped the tier's hours isn't needed from that day on. They've done their part, and it wouldn't be fair for the flame to go out because they stopped. Once everyone has, nobody is left to keep the flame going, so it goes out.
 
 ## The Fih (Slack)
 
@@ -121,7 +131,7 @@ The Fih is a real Slack user (made with taiyaki@hackclub.com, named shuon in Sla
 
 | When | What the Fih says | Where |
 |---|---|---|
-| A crew forms (2nd member joins) | Welcome: the tier, the date to have tickets by and the discount | Group DM |
+| A crew forms (2nd member joins) | Welcome: the tier's hours, the date to ship them by and what the ticket costs once they're approved | Group DM |
 | A 3rd member joins | Welcome to the new group | The new group DM |
 
 That's all it says. It doesn't check in on anyone, or post when someone leaves, when a crew makes it or misses, or when signup closes on a crew nobody joined. People see those on the crew page.
@@ -140,21 +150,21 @@ Slack won't open a group DM with a deactivated account in it, so a crew with one
 
 An organizer gives every discount by hand. No code changes the ticket's price, adds hours or refunds anything, and players are only told that "an organizer gives each of you the discount by hand", not how or when.
 
-When a crew reaches `made_it`, everyone in it shows under **Discounts to give** on `/admin/crews`. An organizer gives them the discount, then clicks **Mark given**. That saves `discountGivenAt` and `discountGivenById`, like marking a shop order fulfilled. If another admin already marked them, the page says so (409) and reloads, so nobody gets it twice. Members who left before the crew made it aren't owed anything.
+When a crew reaches `made_it`, everyone in it shows under **Discounts to give** on `/admin/crews`. That can be well before the date or after it, and most of them can't buy their ticket until they have the discount, so it's worth doing soon. An organizer adds the hours to their balance (a superadmin can on the Users page), then clicks **Mark given**. The shop still charges 75 for the ticket. That saves `discountGivenAt` and `discountGivenById`, like marking a shop order fulfilled. If another admin already marked them, the page says so (409) and reloads, so nobody gets it twice. Members who left before the crew made it aren't owed anything.
 
-If you give a discount by refunding someone's ticket so they can buy it again for less, **mark them given first**. Once they're marked they count as having their ticket for good, so the refund and the later purchase change nothing. Refund someone who isn't marked, and the whole crew stops being `made_it` and drops off the list. You don't have to mark the rest of the crew before you refund the first person. Adding the hours to their balance (an admin adjustment) works in any order.
+Some people will already have bought their ticket at 75 by then. They get the same hours, which stay in their balance.
 
-**Undo** clears the mark, and they go back to counting only if they have a ticket bought by the date. If theirs was refunded, the crew stops being `made_it` and they can't be marked again, so the page warns about that first.
+**Undo** clears the mark, and they go back to counting by their approved hours. If those have dropped below the tier's since, the crew stops being `made_it` and they can't be marked again, so the page warns about that first.
 
 ## The fine (by hand)
 
-When a crew misses its date, everyone in it gets a 2-hour fine (`CREW_FINE_HOURS`), whichever tier it was on. Like the discount, an organizer takes it by hand and no code touches anyone's balance.
+When a crew misses, everyone in it gets a 2-hour fine (`CREW_FINE_HOURS`), whichever tier it was on. A crew in review owes nothing unless a review leaves someone short. Like the discount, an organizer takes it by hand and no code touches anyone's balance.
 
 Who owes it is worked out each time, never stored (`owesFine` in `crew-rules.ts`):
 
 | Someone who… | Fine? |
 |---|---|
-| Was still in a crew that missed its date | Yes, even if they had their own ticket. It's everyone or no one, like the discount |
+| Was still in a crew that missed | Yes, even if they shipped their own hours. It's everyone or no one, like the discount |
 | Left | No. They can only do that in their first 24 hours |
 | Was the only one left, because their crewmates left | No. They couldn't have made it alone |
 | Was in a crew that never got a second person | No |
@@ -169,7 +179,7 @@ The crew tile on the dashboard opens the crew window (`/app?window=crew`), where
 
 ## Privacy
 
-Crewmates see each other's display name, avatar, hours, status (including whether they have their ticket), whether they coded today and how many days they coded this week. They never see when someone bought a ticket, their balance or other purchases, whether their fine has been taken, emails, Slack IDs, fraud or sus flags, or silent rejects. The admin page (admins only) shows emails, Slack IDs, flags, silent rejects and when each ticket was bought, so admins can act on them. See `docs/data-scoping.md`.
+Crewmates see each other's display name, avatar, hours, status, whether they coded today and how many days they coded this week. They never see whether someone has a ticket, their balance or purchases, whether their discount has been given, whether their fine has been taken, emails, Slack IDs, fraud or sus flags, or silent rejects. The admin page (admins only) shows emails, Slack IDs, flags, silent rejects and when each ticket was bought, so admins can act on them. See `docs/data-scoping.md`.
 
 ## API
 
@@ -177,7 +187,7 @@ Player endpoints (signed in):
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/crew/me` | Tiers, the ticket's shop item, your hours, what you can spend in the shop, whether you have a ticket, why you can't join (if you can't), your running crew (with whether you can still leave it, and until when) and past crews (with whether you owe the fine, and whether it's been taken) |
+| GET | `/api/crew/me` | Tiers, the ticket's shop item, your hours, what you can spend in the shop, whether you have a ticket, why you can't join (if you can't), your running crew (with whether you can still leave it, and until when, and whether you've been given your discount) and past crews (with whether you owe the fine, and whether it's been taken) |
 | GET | `/api/crew/invite/:code` | Preview of the crew a link invites you to |
 | POST | `/api/crew` | Start a crew `{ tier, name?, agreeToShare }` |
 | POST | `/api/crew/join` | Join by code `{ code, agreeToShare }` |

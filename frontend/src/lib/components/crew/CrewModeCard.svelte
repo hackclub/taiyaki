@@ -29,8 +29,8 @@
 		</span>
 		<span class="tick" aria-hidden="true"></span>
 	</span>
-	<span class="discount">{tier.discountHours}-hour discount each</span>
-	<span class="by">{closed ? 'signup has closed' : `if you all buy tickets by ${day(tier.deadline)}`}</span>
+	<span class="goal">ship {tier.targetHours} hours by {day(tier.deadline)}</span>
+	<span class="by">{closed ? 'signup has closed' : `${tier.discountHours} hours off your tickets`}</span>
 </label>
 
 <style>
@@ -154,7 +154,7 @@
 		transform: rotate(42deg);
 	}
 
-	.discount {
+	.goal {
 		margin-top: 0.35em;
 		font-size: clamp(22px, 2.1vw, 29px);
 	}
