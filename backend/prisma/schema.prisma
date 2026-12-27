@@ -165,8 +165,6 @@ model CrewMember {
   userId            Int       @map("user_id")
   joinedAt          DateTime  @default(now()) @map("joined_at")
   leftAt            DateTime? @map("left_at")
-  // 'left' (their choice), 'removed' (idle, by a crewmate) or 'admin'
-  leftReason        String?   @map("left_reason") @db.VarChar(20)
   // The last private "haven't seen you code" DM from the Fih.
   lastNudgedAt      DateTime? @map("last_nudged_at")
   // Set by an admin once they've given the member's discount by hand. From then

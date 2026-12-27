@@ -179,7 +179,6 @@
 						crew={me.crew}
 						{busy}
 						onrename={(name) => act(() => server.rename(name))}
-						onremove={(id) => act(() => server.remove(id))}
 						onleave={leave}
 						onbuy={buy}
 						onover={() => crewStore.load(true)}

@@ -22,7 +22,6 @@ interface Member {
   userId: number;
   joinedAt: Date;
   leftAt: Date | null;
-  leftReason: string | null;
   lastNudgedAt: Date | null;
   discountGivenAt: Date | null;
   discountGivenById: number | null;
@@ -89,7 +88,6 @@ const crewOf = (userIds: number[]) => ({
     userId,
     joinedAt: new Date('2026-12-19T12:00:00Z'),
     leftAt: null,
-    leftReason: null,
     lastNudgedAt: null,
     discountGivenAt: null,
     discountGivenById: null,
@@ -297,21 +295,9 @@ describe('CrewService', () => {
       ).rejects.toThrow('already made it');
     });
 
-    it.each(['removed', 'admin'])(
-      "doesn't take back someone whose leftReason is %s",
-      async (leftReason) => {
-        crew = crewOf([1, 2, 3]);
-        Object.assign(memberOf(3), { leftAt: BEFORE, leftReason });
-        await expect(
-          service.join(3, { code: 'abcd2345', agreeToShare: true }),
-        ).rejects.toThrow("You can't rejoin this crew");
-        expect(crew.members).toHaveLength(3);
-      },
-    );
-
-    it('takes back someone who left on their own', async () => {
+    it('takes back someone who left', async () => {
       crew = crewOf([1, 2, 3]);
-      Object.assign(memberOf(3), { leftAt: BEFORE, leftReason: 'left' });
+      Object.assign(memberOf(3), { leftAt: BEFORE });
       const me = await service.join(3, {
         code: 'abcd2345',
         agreeToShare: true,
@@ -321,7 +307,7 @@ describe('CrewService', () => {
   });
 
   // Checked again inside the transaction, once nobody can buy one.
-  describe('a ticket bought while someone is joining, leaving or being removed', () => {
+  describe('a ticket bought while someone is joining or leaving', () => {
     beforeEach(() => {
       buy(1);
       beforeTransaction = () => buy(2);
@@ -346,13 +332,6 @@ describe('CrewService', () => {
       await expect(service.leave(2)).rejects.toThrow('already made it');
       expect(memberOf(2).leftAt).toBeNull();
     });
-
-    it('stops the removal', async () => {
-      await expect(service.removeMember(1, 20)).rejects.toThrow(
-        'already have their ticket',
-      );
-      expect(memberOf(2).leftAt).toBeNull();
-    });
   });
 
   it('locks the crew, then its people and the joiner, lowest ID first', async () => {
@@ -366,19 +345,7 @@ describe('CrewService', () => {
     expect(locks).toEqual(['crews 1', 'users 2,3,5']);
   });
 
-  describe('leaving and removing', () => {
-    it('posts once when two people remove the same person at once', async () => {
-      crew = crewOf([1, 2, 3]);
-      await Promise.all([
-        service.removeMember(1, 30),
-        service.removeMember(2, 30),
-      ]);
-      await service.announcementsSent();
-      expect(dms).toEqual(['U3']);
-      expect(posts).toHaveLength(1);
-      expect(posts[0]).toContain('player3 was removed');
-    });
-
+  describe('leaving', () => {
     it('posts once when someone clicks leave twice', async () => {
       crew = crewOf([1, 2, 3]);
       justJoined(3);
@@ -386,16 +353,6 @@ describe('CrewService', () => {
       await service.announcementsSent();
       expect(posts).toHaveLength(1);
       expect(posts[0]).toContain('player3 left');
-    });
-
-    it("doesn't let two idle people remove each other", async () => {
-      // the other one's removal of player 1 gets the crew's lock first
-      beforeTransaction = () =>
-        Object.assign(memberOf(1), { leftAt: BEFORE, leftReason: 'removed' });
-      await expect(service.removeMember(1, 20)).rejects.toThrow(
-        "You're not in that crew",
-      );
-      expect(memberOf(2).leftAt).toBeNull();
     });
 
     it('lets someone leave in their first 24 hours, and not after', async () => {
@@ -416,7 +373,7 @@ describe('CrewService', () => {
 
       jest.setSystemTime(new Date('2026-12-30T11:00:00Z'));
       await service.leave(2);
-      expect(memberOf(2).leftReason).toBe('left');
+      expect(memberOf(2).leftAt).toEqual(new Date());
     });
 
     it('lets someone on their own leave any time', async () => {
@@ -424,7 +381,7 @@ describe('CrewService', () => {
       await service.leave(2);
       expect((await service.getMe(1)).crew.canLeave).toBe(true);
       await service.leave(1);
-      expect(memberOf(1).leftReason).toBe('left');
+      expect(memberOf(1).leftAt).toEqual(BEFORE);
     });
 
     it("doesn't let anyone leave a crew that has made it", async () => {
@@ -434,19 +391,6 @@ describe('CrewService', () => {
       expect((await service.getMe(1)).crew.canLeave).toBe(false);
       await expect(service.leave(1)).rejects.toThrow('already made it');
       expect(memberOf(1).leftAt).toBeNull();
-    });
-
-    it("can't remove an idle crewmate who has their ticket", async () => {
-      buy(2);
-      const { crew: mine } = await service.getMe(1);
-      expect(mine.members.map((m) => m.removable)).toEqual([false, false]);
-      await expect(service.removeMember(1, 20)).rejects.toThrow(
-        'already have their ticket',
-      );
-
-      tickets = [];
-      await service.removeMember(1, 20);
-      expect(memberOf(2).leftReason).toBe('removed');
     });
   });
 
@@ -600,18 +544,6 @@ describe('CrewService', () => {
       expect(posts).toHaveLength(1);
     });
 
-    it('posts "made it" after a miss if an admin takes someone out', async () => {
-      crew = crewOf([1, 2, 3]);
-      buy(1);
-      buy(2);
-      await service.postResults(AFTER);
-      jest.setSystemTime(AFTER);
-      await service.adminRemoveMember(30);
-      await service.postResults(AFTER);
-      expect(posts).toHaveLength(2);
-      expect(posts[1]).toContain('made it!');
-    });
-
     it('DMs the one person in a crew that never formed', async () => {
       crew = crewOf([1]);
       await service.postResults(BEFORE);
@@ -698,15 +630,13 @@ describe('CrewService', () => {
       });
     });
 
-    it('is owed by whoever is removed after signup closes, not the one left', async () => {
+    it("isn't owed by someone whose crewmates all left", async () => {
       jest.setSystemTime(CLOSED);
-      await service.removeMember(1, 20);
-      expect((await fines()).owing).toEqual([2]);
-      jest.advanceTimersByTime(60_000);
-      await service.leave(1);
-      expect((await fines()).owing).toEqual([2]);
+      justJoined(2);
+      await service.leave(2);
       jest.setSystemTime(AFTER);
-      expect((await fines()).owing).toEqual([2]);
+      expect((await service.adminList()).crews[0].status).toBe('missed');
+      expect((await fines()).owing).toEqual([]);
     });
 
     it("isn't owed by someone who left, even once signup had closed", async () => {

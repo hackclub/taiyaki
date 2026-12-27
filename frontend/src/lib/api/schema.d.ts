@@ -3065,22 +3065,6 @@ export interface paths {
         patch: operations["CrewController_rename"];
         trace?: never;
     };
-    "/api/crew/members/{memberId}/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["CrewController_removeMember"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/admin/crews": {
         parameters: {
             query?: never;
@@ -3124,22 +3108,6 @@ export interface paths {
         put?: never;
         post: operations["CrewAdminController_markFineTaken"];
         delete: operations["CrewAdminController_unmarkFineTaken"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/crews/members/{memberId}/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["CrewAdminController_removeMember"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6112,7 +6080,7 @@ export interface components {
             hasTicket: boolean;
         };
         CrewMemberResponse: {
-            /** @description The membership, for removing an idle crewmate */
+            /** @description The membership */
             memberId: number;
             displayName: string | null;
             avatarUrl: string | null;
@@ -6130,8 +6098,6 @@ export interface components {
             codedToday: boolean;
             /** @description Days with 30+ minutes in their last 7 */
             daysCodedThisWeek: number;
-            /** @description No 30-minute day in a week, so the others can remove them from the crew */
-            removable: boolean;
         };
         CrewFlameDayResponse: {
             /** @description YYYY-MM-DD */
@@ -6263,8 +6229,6 @@ export interface components {
             isSus: boolean;
             joinedAt: string;
             leftAt: string | null;
-            /** @enum {string|null} */
-            leftReason: "left" | "removed" | "admin" | null;
             trackedHours: number;
             shippedHours: number;
             approvedHours: number;
@@ -11315,27 +11279,6 @@ export interface operations {
             };
         };
     };
-    CrewController_removeMember: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                memberId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CrewMeResponse"];
-                };
-            };
-        };
-    };
     CrewAdminController_list: {
         parameters: {
             query?: never;
@@ -11413,25 +11356,6 @@ export interface operations {
         };
     };
     CrewAdminController_unmarkFineTaken: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                memberId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    CrewAdminController_removeMember: {
         parameters: {
             query?: never;
             header?: never;

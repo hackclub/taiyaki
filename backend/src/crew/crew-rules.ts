@@ -11,14 +11,12 @@ export const CREW_MIN_SIZE = 2;
 export const CREW_MAX_SIZE = 3;
 /** Coding a member needs on a day for the crew flame (UserDailyActivity rows start here). */
 export const CREW_FLAME_SECONDS = 30 * 60;
-/** A crewmate with no 30-minute day in this many days can be removed by the others. */
-export const CREW_IDLE_DAYS = 7;
 /** The Fih privately nudges a member after this many days without a 30-minute day. */
 export const CREW_NUDGE_AFTER_DAYS = 3;
 export const CREW_NAME_MAX_LENGTH = 40;
 /** Hours each person is fined if their crew doesn't make it (see owesFine). */
 export const CREW_FINE_HOURS = 2;
-/** You can leave a crew for this long after joining it, then you're in it for good. */
+/** You can leave a crew for this long after joining it. After that nobody gets out, and nobody can be removed. */
 export const CREW_LEAVE_HOURS = 24;
 
 /** The Taiyaki Ticket's shop item in production. */
@@ -172,14 +170,6 @@ export function crewStatus(args: {
   return isPastDeadline(tier, now) ? 'missed' : 'active';
 }
 
-/** Someone's time in a crew. */
-export interface CrewStay {
-  joinedAt: Date;
-  leftAt: Date | null;
-  /** 'left' (their choice), 'removed' (idle, by a crewmate) or 'admin' */
-  leftReason: string | null;
-}
-
 /** The last moment someone can leave the crew they joined then. */
 export function leaveBy(joinedAt: Date): Date {
   return new Date(joinedAt.getTime() + CREW_LEAVE_HOURS * 3_600_000);
@@ -200,34 +190,20 @@ export function canLeave(args: {
 }
 
 /**
- * Whether someone owes the fine (CREW_FINE_HOURS):
- * - they were in a crew that missed its date, ticket or not: like the
- *   discount, it's everyone or no one
- * - or their crewmates removed them for being idle after signup closed, when
- *   nobody could take their place. Otherwise not coding would get anyone out
- *   of it
+ * Whether someone owes the fine (CREW_FINE_HOURS): they're in a crew that missed
+ * its date, ticket or not. Like the discount, it's everyone or no one.
  *
  * Never if they left, which they can only do early on (see canLeave), or if
- * they were the only one left: a crew nobody else is in can't make it, and that
- * isn't their doing. Nor if an organizer took them out, which is how to let
- * someone off.
+ * they're the only one in it: one person can't make it, and that isn't their
+ * doing.
  */
 export function owesFine(args: {
-  tier: CrewTier;
   status: CrewStatus;
-  stay: CrewStay;
-  /** Everyone else who has ever been in the crew. */
-  others: CrewStay[];
+  left: boolean;
+  /** How many people are in the crew, not counting those who left. */
+  size: number;
 }): boolean {
-  const { tier, status, stay, others } = args;
-  if (stay.leftAt) {
-    if (stay.leftReason !== 'removed') return false;
-    if (isSignupOpen(tier, stay.leftAt)) return false;
-  } else if (status !== 'missed') {
-    return false;
-  }
-  const end = stay.leftAt ?? tier.deadline;
-  return others.some((o) => o.joinedAt <= end && (!o.leftAt || o.leftAt > end));
+  return args.status === 'missed' && !args.left && args.size >= CREW_MIN_SIZE;
 }
 
 /**

@@ -31,12 +31,6 @@
 		missed: 'Missed',
 	};
 
-	const LEFT_REASON: Record<NonNullable<Member['leftReason']>, string> = {
-		left: 'left',
-		removed: 'removed by crewmates',
-		admin: 'removed by an admin',
-	};
-
 	let data = $state<Data | null>(null);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
@@ -125,8 +119,7 @@
 
 	/** Why someone owes the fine. */
 	function fineReason(m: Member): string {
-		if (!m.leftAt) return m.status === 'has_ticket' ? 'Crew missed (they had a ticket)' : 'Crew missed';
-		return `Removed by crewmates ${date(m.leftAt)}, after signup closed`;
+		return m.status === 'has_ticket' ? 'Crew missed (they had a ticket)' : 'Crew missed';
 	}
 
 	/** Bought by the crew's date and not refunded, so it counts without the discount mark. */
@@ -186,31 +179,6 @@
 		await load();
 	}
 
-	async function remove(crew: Crew, member: Member) {
-		const warnings: string[] = [];
-		if (member.fined && !member.fineTakenAt) warnings.push('This also lets them off the fine.');
-		if (crew.status === 'made_it') warnings.push('Their crew made it, so they lose the discount.');
-		if (crew.members.filter((m) => !m.leftAt).length <= 2) {
-			warnings.push("That leaves one person, and a crew needs two, so they can't get the discount either.");
-		} else if (crew.status !== 'made_it') {
-			warnings.push('If everyone left has a ticket in time, the crew makes it and the Fih tells them.');
-		}
-		if (!confirm(`Remove ${name(member)} from ${crew.name}? ${warnings.join(' ')} Nobody gets a message about the removal.`)) {
-			return;
-		}
-		busy = `remove-${member.memberId}`;
-		const { error } = await api.POST('/api/admin/crews/members/{memberId}/remove', {
-			params: { path: { memberId: member.memberId } },
-		});
-		busy = null;
-		if (error) {
-			toast.error(errorMessage(error, "Couldn't remove them"));
-		} else {
-			toast.success(`Removed ${name(member)} from ${crew.name}`);
-		}
-		await load();
-	}
-
 	onMount(load);
 </script>
 
@@ -265,9 +233,9 @@
 			</h1>
 			<p class="mt-1 max-w-3xl text-sm text-ds-text-secondary">
 				Groups of 2 or 3 who try to all buy the Taiyaki Ticket ({TARGET_HOURS} approved hours) by a date.
-				If every one of them does, each gets the discount. If not, each gets a fine, and so does anyone
-				their crewmates removed after signup closed. People can only leave in their first 24 hours in a
-				crew. Nothing happens on its own: give discounts and take fines by hand, then mark them here.
+				If every one of them does, each gets the discount. If not, each gets a fine. People can
+				only leave in their first 24 hours in a crew, and nobody can be removed from one. Nothing happens on
+				its own: give discounts and take fines by hand, then mark them here.
 			</p>
 		</div>
 		<Button onclick={load} disabled={loading}>
@@ -389,8 +357,8 @@
 				<div class="border-b border-ds-border px-4 py-3">
 					<h2 class="text-sm font-semibold text-ds-text">Fines to take ({toFine.length})</h2>
 					<p class="text-xs text-ds-text-secondary">
-						Their crew didn't all have a ticket in time, or removed them after signup closed for not coding.
-						Take {fineHours}h from each by hand (a superadmin can on the Users page), then mark it taken.
+						Their crew didn't all have a ticket in time. Take {fineHours}h from each by hand (a superadmin can
+						on the Users page), then mark it taken.
 					</p>
 				</div>
 				<div class="overflow-x-auto">
@@ -502,7 +470,6 @@
 								<th class="px-3 py-2 font-semibold">Ticket bought</th>
 								<th class="px-3 py-2 font-semibold">Status</th>
 								<th class="px-3 py-2 font-semibold">Discount or fine</th>
-								<th class="px-3 py-2"></th>
 							</tr>
 						</thead>
 						<tbody>
@@ -519,7 +486,7 @@
 										</div>
 										<div class="text-xs text-ds-text-tertiary">
 											joined {date(m.joinedAt)}
-											{#if m.leftAt && m.leftReason}· {LEFT_REASON[m.leftReason]} {date(m.leftAt)}{/if}
+											{#if m.leftAt}· left {date(m.leftAt)}{/if}
 										</div>
 									</td>
 									<td class="px-3 py-2 align-top">
@@ -586,17 +553,6 @@
 											<Button disabled={busy !== null} onclick={() => setFined(m, true)}>
 												Mark {fineHours}h fine taken
 											</Button>
-										{/if}
-									</td>
-									<td class="px-3 py-2 text-right align-top">
-										{#if !m.leftAt && crew.status !== 'unformed'}
-											<button
-												class="text-xs text-ds-red hover:underline disabled:opacity-50"
-												disabled={busy !== null}
-												onclick={() => remove(crew, m)}
-											>
-												Remove
-											</button>
 										{/if}
 									</td>
 								</tr>

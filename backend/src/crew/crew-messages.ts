@@ -2,7 +2,6 @@ import { escapeMrkdwn } from '../slack/mrkdwn';
 import {
   CREW_FINE_HOURS,
   CREW_FLAME_SECONDS,
-  CREW_IDLE_DAYS,
   CREW_LEAVE_HOURS,
   CREW_MIN_SIZE,
   CREW_TARGET_HOURS,
@@ -72,21 +71,18 @@ export function welcomeText(args: {
   ].join('\n\n');
 }
 
-/** Posted to whoever's left after someone leaves or is removed. */
+/** Posted to whoever's left after someone leaves. */
 export function departureText(args: {
   crewName: string;
   tier: CrewTier;
   name: string;
-  removed: boolean;
   remaining: number;
   canInvite: boolean;
   /** Everyone left has a ticket; the "made it" post says the rest. */
   madeIt: boolean;
 }): string {
-  const { crewName, tier, name, removed, remaining, canInvite, madeIt } = args;
-  const what = removed
-    ? `${plain(name)} was removed from *${plain(crewName)}* after a week without coding.`
-    : `${plain(name)} left *${plain(crewName)}*.`;
+  const { crewName, tier, name, remaining, canInvite, madeIt } = args;
+  const what = `${plain(name)} left *${plain(crewName)}*.`;
   if (madeIt) return what;
   const next =
     remaining === 1
@@ -97,14 +93,6 @@ export function departureText(args: {
         ? `There's room for one more if you want to invite someone: ${crewLink()}`
         : `You two are still on for ${formatCrewDate(tier.deadline)}. Keep the flame lit!`;
   return `${what} ${next}`;
-}
-
-/** A private DM to someone removed by their crewmates. */
-export function removedDmText(crewName: string, fined: boolean): string {
-  const fine = fined
-    ? ` Signup had already closed, so you still get the ${CREW_FINE_HOURS}-hour fine, which an organizer takes by hand.`
-    : ' No hard feelings!';
-  return `Your crewmates removed you from *${plain(crewName)}* after ${CREW_IDLE_DAYS} days without coding.${fine} You can still get your Taiyaki Ticket on your own, or join another crew if signup's open: ${crewLink()}`;
 }
 
 /** A private nudge to one member who hasn't coded in a few days. */

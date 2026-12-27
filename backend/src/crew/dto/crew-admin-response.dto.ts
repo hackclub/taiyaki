@@ -34,13 +34,6 @@ export class AdminCrewMemberResponse {
   @ApiProperty({ type: String, nullable: true })
   leftAt: string | null;
 
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    enum: ['left', 'removed', 'admin'],
-  })
-  leftReason: string | null;
-
   @ApiProperty()
   trackedHours: number;
 

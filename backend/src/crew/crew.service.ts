@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -23,7 +22,6 @@ import { ticketsFor } from './crew-tickets';
 import {
   CREW_FINE_HOURS,
   CREW_FLAME_SECONDS,
-  CREW_IDLE_DAYS,
   CREW_LEAVE_HOURS,
   CREW_MAX_SIZE,
   CREW_MIN_SIZE,
@@ -58,7 +56,6 @@ import {
   madeItText,
   missedText,
   nudgeText,
-  removedDmText,
   unformedText,
   welcomeText,
 } from './crew-messages';
@@ -115,7 +112,6 @@ interface MemberView {
   /** Local dates with 30+ minutes, recent ones. */
   days: Set<string>;
   todayYmd: string;
-  removable: boolean;
   /** They owe the fine, whether or not it's been taken (see owesFine). */
   fined: boolean;
 }
@@ -301,15 +297,6 @@ export class CrewService {
     await this.prisma.$transaction(async (tx) => {
       const crew = await this.lockForChange(tx, crewId, tier, now, userId);
       await this.assertFree(tx, userId, now);
-      // The invite link still works for someone who was removed, so say no here.
-      const removed = await tx.crewMember.findFirst({
-        where: { crewId, userId, leftReason: { in: ['removed', 'admin'] } },
-      });
-      if (removed) {
-        throw new ForbiddenException(
-          "You can't rejoin this crew, but you can start your own or join another one.",
-        );
-      }
       const active = crew.members.length;
       if (active === 0)
         throw new BadRequestException('That crew has broken up.');
@@ -353,87 +340,13 @@ export class CrewService {
           `You can only leave a crew in your first ${CREW_LEAVE_HOURS} hours in it.`,
         );
       }
-      if (!(await takeOut(tx, id, 'left', now))) return false;
+      if (!(await takeOut(tx, id, now))) return false;
       await unformIfTooSmall(tx, crewId, tier, now);
       return true;
     });
 
     if (left) {
-      this.announce(crewId, () => this.postDeparture(crewId, userId, false));
-    }
-    return this.getMe(userId);
-  }
-
-  /**
-   * Removes a crewmate who hasn't coded 30 minutes on any of the last 7 days.
-   * Never one who has their ticket, so a crew that made it can't change.
-   */
-  async removeMember(
-    userId: number,
-    memberId: number,
-  ): Promise<CrewMeResponse> {
-    const now = new Date();
-    const target = await this.prisma.crewMember.findUnique({
-      where: { id: memberId },
-      include: {
-        crew: { select: { tier: true, formedAt: true, name: true } },
-        user: { select: { slackUserId: true } },
-      },
-    });
-    if (!target || target.leftAt)
-      throw new NotFoundException('That crewmate is already gone.');
-    if (target.userId === userId) {
-      throw new BadRequestException('To leave the crew yourself, use leave.');
-    }
-    const mine = await this.prisma.crewMember.findFirst({
-      where: { crewId: target.crewId, userId, leftAt: null },
-    });
-    if (!mine) throw new ForbiddenException("You're not in that crew.");
-    if (!this.isOngoingRow(target.crew, now)) {
-      throw new BadRequestException(
-        "This crew's date has passed, so it can't change.",
-      );
-    }
-
-    const { crewId } = target;
-    const tier = this.requireTier(target.crew.tier);
-
-    const [view] = await this.buildViews(await this.loadCrews([crewId]), now);
-    const targetView = view.active.find((m) => m.member.id === memberId);
-    // Whether they have a ticket, or are already gone, is settled below.
-    if (
-      targetView &&
-      targetView.status !== 'has_ticket' &&
-      !targetView.removable
-    ) {
-      throw new BadRequestException(
-        `You can only remove someone who hasn't coded ${CREW_FLAME_SECONDS / 60} minutes on any of the last ${CREW_IDLE_DAYS} days.`,
-      );
-    }
-
-    const removed = await this.prisma.$transaction(async (tx) => {
-      const { members } = await this.lockForChange(tx, crewId, tier, now);
-      // two idle people can't remove each other
-      if (!members.some((m) => m.userId === userId))
-        throw new ForbiddenException("You're not in that crew.");
-      if (members.find((m) => m.id === memberId)?.hasTicket) {
-        throw new BadRequestException(
-          "They already have their ticket, so they can't be removed.",
-        );
-      }
-      if (!(await takeOut(tx, memberId, 'removed', now))) return false;
-      await unformIfTooSmall(tx, crewId, tier, now);
-      return true;
-    });
-
-    if (removed) {
-      this.announce(crewId, async () => {
-        await this.fih.dm(
-          target.user.slackUserId,
-          removedDmText(target.crew.name, !isSignupOpen(tier, now)),
-        );
-        await this.postDeparture(crewId, target.userId, true);
-      });
+      this.announce(crewId, () => this.postDeparture(crewId, userId));
     }
     return this.getMe(userId);
   }
@@ -575,7 +488,6 @@ export class CrewService {
       const { crewId, name, resultPostedAt } = v.crew;
       if (v.active.length === 0) continue;
 
-      // Even after a miss: an admin taking someone out can turn it around.
       if (v.status === 'made_it') {
         await this.postOnce(crewId, 'madeItPostedAt', () =>
           this.postToCrew(v, madeItText(name, v.tier)),
@@ -698,7 +610,6 @@ export class CrewService {
           isSus: m.member.user.isSus,
           joinedAt: m.member.joinedAt.toISOString(),
           leftAt: m.member.leftAt?.toISOString() ?? null,
-          leftReason: m.member.leftReason,
           trackedHours: m.hours.tracked,
           shippedHours: m.hours.shipped,
           approvedHours: m.hours.approved,
@@ -838,22 +749,6 @@ export class CrewService {
     }
   }
 
-  /** Takes someone out of a crew from the admin page. No Slack messages. */
-  async adminRemoveMember(memberId: number): Promise<void> {
-    const now = new Date();
-    const member = await this.prisma.crewMember.findUnique({
-      where: { id: memberId },
-      include: { crew: { select: { tier: true } } },
-    });
-    if (!member) throw new NotFoundException('Crew member not found');
-    const tier = this.requireTier(member.crew.tier);
-    await this.prisma.$transaction(async (tx) => {
-      await lockCrew(tx, member.crewId);
-      if (!(await takeOut(tx, memberId, 'admin', now))) return;
-      await unformIfTooSmall(tx, member.crewId, tier, now);
-    });
-  }
-
   // --- building views -----------------------------------------------------
 
   private loadCrews(crewIds: number[]): Promise<CrewRow[]> {
@@ -968,13 +863,6 @@ export class CrewService {
           weekSeconds,
           days: new Set(dayMap.keys()),
           todayYmd,
-          removable:
-            !past &&
-            !member.leftAt &&
-            status !== 'has_ticket' &&
-            daysCodedThisWeek === 0 &&
-            now.getTime() - member.joinedAt.getTime() >=
-              CREW_IDLE_DAYS * DAY_MS,
         };
       });
       const status = crewStatus({
@@ -985,14 +873,10 @@ export class CrewService {
           .filter((m) => !m.member.leftAt)
           .map((m) => m.status),
       });
+      const size = crew.members.filter((m) => !m.leftAt).length;
       const all = everyone.map((m): MemberView => ({
         ...m,
-        fined: owesFine({
-          tier,
-          status,
-          stay: m.member,
-          others: crew.members.filter((o) => o.userId !== m.member.userId),
-        }),
+        fined: owesFine({ status, left: !!m.member.leftAt, size }),
       }));
       const active = all.filter((m) => !m.member.leftAt);
       return {
@@ -1091,7 +975,6 @@ export class CrewService {
         status: m.status,
         codedToday: m.codedToday,
         daysCodedThisWeek: m.daysCodedThisWeek,
-        removable: m.removable && m.member.userId !== userId,
       })),
       flame: view.flame,
       groupDm: this.fih.enabled,
@@ -1325,11 +1208,7 @@ export class CrewService {
     );
   }
 
-  private async postDeparture(
-    crewId: number,
-    leaverId: number,
-    removed: boolean,
-  ): Promise<void> {
+  private async postDeparture(crewId: number, leaverId: number): Promise<void> {
     const now = new Date();
     const [view] = await this.buildViews(await this.loadCrews([crewId]), now);
     if (!view || view.active.length === 0) return;
@@ -1341,7 +1220,6 @@ export class CrewService {
         crewName: view.crew.name,
         tier: view.tier,
         name: (leaver && names(leaver.member.user)) || 'A crewmate',
-        removed,
         remaining: view.active.length,
         canInvite: canInvite(view, now),
         madeIt: view.status === 'made_it',
@@ -1382,12 +1260,11 @@ async function lockCrew(
 async function takeOut(
   tx: Prisma.TransactionClient,
   memberId: number,
-  leftReason: 'left' | 'removed' | 'admin',
   now: Date,
 ): Promise<boolean> {
   const { count } = await tx.crewMember.updateMany({
     where: { id: memberId, leftAt: null },
-    data: { leftAt: now, leftReason },
+    data: { leftAt: now },
   });
   return count === 1;
 }

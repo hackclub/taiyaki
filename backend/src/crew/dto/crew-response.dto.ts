@@ -33,7 +33,7 @@ export class CrewTierResponse {
 }
 
 export class CrewMemberResponse {
-  @ApiProperty({ description: 'The membership, for removing an idle crewmate' })
+  @ApiProperty({ description: 'The membership' })
   memberId: number;
 
   @ApiProperty({ type: String, nullable: true })
@@ -65,12 +65,6 @@ export class CrewMemberResponse {
 
   @ApiProperty({ description: 'Days with 30+ minutes in their last 7' })
   daysCodedThisWeek: number;
-
-  @ApiProperty({
-    description:
-      'No 30-minute day in a week, so the others can remove them from the crew',
-  })
-  removable: boolean;
 }
 
 export class CrewFlameDayResponse {

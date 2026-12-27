@@ -64,7 +64,6 @@ function person(
 		status,
 		codedToday: true,
 		daysCodedThisWeek: 6,
-		removable: false,
 		...extra,
 	};
 }
@@ -208,10 +207,10 @@ export const SCENARIOS: Scenario[] = [
 	{
 		id: 'invite-refused',
 		group: 'invite link',
-		label: 'removed from it before',
+		label: 'fills up as you join',
 		me,
 		invite: () => invite(),
-		refuse: "You can't rejoin this crew, but you can start your own or join another one.",
+		refuse: 'That crew is full.',
 	},
 	{
 		id: 'invite-no-hackatime',
@@ -279,17 +278,13 @@ export const SCENARIOS: Scenario[] = [
 	{
 		id: 'trio',
 		group: 'in a crew',
-		label: 'three, long names, one idle',
+		label: 'three, long names',
 		me: () =>
 			me({
 				crew: crew('Midnight Mackerel Appreciation Club', EASY, [
 					you([31.4, 18, 12.5], 'in_progress'),
 					person('Hana', [78.2, 76, 40], 'awaiting_review'),
-					person('Bartholomew Featherstone', [12, 0, 0], 'in_progress', {
-						codedToday: false,
-						daysCodedThisWeek: 0,
-						removable: true,
-					}),
+					person('Bartholomew Featherstone', [12, 0, 0], 'in_progress', { codedToday: false, daysCodedThisWeek: 0 }),
 				]),
 			}),
 	},
@@ -492,7 +487,6 @@ export const demoServer: CrewServer = {
 		});
 	},
 	leave: () => answer({ ...demoMe(), crew: null }),
-	remove: (id) => changeCrew((c) => ({ members: c.members.filter((m) => m.memberId !== id) })),
 	rename: (name) => changeCrew(() => ({ name })),
 };
 

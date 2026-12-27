@@ -70,7 +70,7 @@ Crews (`docs/crew.md`) are the one place a user sees another user's hours. Every
 | When they bought it, their balance, other purchases, refunds | **No** | `ticketBoughtAt` is only in `GET /api/admin/crews`. `approved` means 75 approved hours, not that their balance covers a ticket |
 | Whether they owe the crew fine, or it's been taken | **No** | `GET /api/crew/me` only says it about you, on your past crews. It can be worked out for crewmates, since everyone in a crew that missed owes it |
 | Coded today, days coded this week | Yes | Yes/no and a count, never the minutes |
-| Email, Slack ID, user ID, real name | **No** | `memberId` (the crew membership row) is the only ID, so a crewmate can be removed. The picture's URL does contain their Slack ID, as in explore |
+| Email, Slack ID, user ID, real name | **No** | `memberId` (the crew membership row) is the only ID. The picture's URL does contain their Slack ID, as in explore |
 | Fraud/sus flags | **No** | |
 | Silent-reject state | **No** | A silently rejected ship counts as still in review, as it does for its owner. Only `GET /api/admin/crews` flags it (`hiddenReject`) |
 | An invite link's crew (before joining) | Name, tier, crew status, members' display names and pictures | No hours or member statuses until you join. `made_it` does say everyone in it has a ticket |

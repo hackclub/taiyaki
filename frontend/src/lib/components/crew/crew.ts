@@ -19,7 +19,6 @@ export type CrewServer = {
 	start(tier: TierKey): Result<CrewMe>;
 	join(code: string): Result<CrewMe>;
 	leave(): Result<CrewMe>;
-	remove(memberId: number): Result<CrewMe>;
 	rename(name: string): Result<CrewMe>;
 };
 
@@ -30,7 +29,6 @@ export const crewServer: CrewServer = {
 	start: (tier) => api.POST('/api/crew', { body: { tier, agreeToShare: true } }),
 	join: (code) => api.POST('/api/crew/join', { body: { code, agreeToShare: true } }),
 	leave: () => api.POST('/api/crew/leave'),
-	remove: (memberId) => api.POST('/api/crew/members/{memberId}/remove', { params: { path: { memberId } } }),
 	rename: (name) => api.PATCH('/api/crew/name', { body: { name } }),
 };
 
@@ -73,9 +71,6 @@ export const needsHackatime = (me: CrewMe) => !!me.you.blockedReason?.includes('
 
 /** Alone in a crew nobody can join any more, so it can't get the discount. */
 export const isStuck = (me: CrewMe, crew: Crew) => crew.members.length < me.minSize && !crew.canInvite;
-
-/** Whether being removed now still means the fine: signup has closed, so nobody can take the place. */
-export const removalCosts = (crew: Crew) => !crew.tier.signupOpen;
 
 /**
  * Whether you can buy the ticket right now. That's your shop balance, not your

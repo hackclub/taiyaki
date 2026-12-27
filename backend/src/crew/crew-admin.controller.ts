@@ -79,12 +79,4 @@ export class CrewAdminController {
   ): Promise<void> {
     await this.crewService.adminSetFineTaken(req.user.userId, memberId, false);
   }
-
-  @Post('members/:memberId/remove')
-  @HttpCode(204)
-  async removeMember(
-    @Param('memberId', ParseIntPipe) memberId: number,
-  ): Promise<void> {
-    await this.crewService.adminRemoveMember(memberId);
-  }
 }

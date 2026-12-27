@@ -4,7 +4,6 @@ import {
   Get,
   HttpCode,
   Param,
-  ParseIntPipe,
   Patch,
   Post,
   Req,
@@ -80,16 +79,5 @@ export class CrewController {
     @Body() dto: RenameCrewDto,
   ): Promise<CrewMeResponse> {
     return this.crewService.rename(req.user.userId, dto.name);
-  }
-
-  /** Removes a crewmate with no ticket and no 30-minute day in the last 7. */
-  @Post('members/:memberId/remove')
-  @HttpCode(200)
-  @ApiOkResponse({ type: CrewMeResponse })
-  removeMember(
-    @Req() req: Request,
-    @Param('memberId', ParseIntPipe) memberId: number,
-  ): Promise<CrewMeResponse> {
-    return this.crewService.removeMember(req.user.userId, memberId);
   }
 }

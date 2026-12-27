@@ -644,18 +644,16 @@ Crews of 2 or 3 people who all try to buy the Taiyaki Ticket from the shop by a 
 | GET | `/api/crew/me` | Signed in | Tiers, the ticket's shop item, your hours, what you can spend in the shop, whether you have a ticket, why you can't join (if you can't), your running crew (members' hours and status, the flame, the invite code, whether you can still leave it), past crews and whether you owe the fine for them |
 | GET | `/api/crew/invite/:code` | Signed in | Preview of the crew an invite link is for: name, tier, members, whether it's full |
 | POST | `/api/crew` | Signed in | Start a crew `{ tier, name?, agreeToShare }` |
-| POST | `/api/crew/join` | Signed in | Join by invite code `{ code, agreeToShare }`. Refused for someone who was removed from that crew |
+| POST | `/api/crew/join` | Signed in | Join by invite code `{ code, agreeToShare }` |
 | POST | `/api/crew/leave` | Signed in | Leave your crew. Refused after your first 24 hours in it (`CREW_LEAVE_HOURS`), unless you're the only one, and once it has made it |
 | PATCH | `/api/crew/name` | Signed in | Rename your crew `{ name }` |
-| POST | `/api/crew/members/:memberId/remove` | Signed in | Remove a crewmate with no ticket and no 30-minute coding day in the last 7 |
 | GET | `/api/admin/crews` | Admin | Every crew and member (with email, Slack ID, fraud/sus flags, silent rejects and when they bought their ticket), who owes the fine, per-tier totals, and discount and fine hours still to do and done |
 | POST | `/api/admin/crews/members/:memberId/discount` | Admin | Mark a member's discount given (only when their crew made it). 409 if it already is |
 | DELETE | `/api/admin/crews/members/:memberId/discount` | Admin | Undo that mark |
 | POST | `/api/admin/crews/members/:memberId/fine` | Admin | Mark a member's fine taken (only when they owe one). 409 if it already is |
 | DELETE | `/api/admin/crews/members/:memberId/fine` | Admin | Undo that mark |
-| POST | `/api/admin/crews/members/:memberId/remove` | Admin | Remove someone from a crew, without telling anyone |
 
-Tickets come from `crew-tickets.ts`: a purchase of the ticket item (190, or `CREW_TICKET_ITEM_ID`) that isn't refunded, made by the end of the tier's date. Someone whose discount is marked given counts as having one from then on, even if it's refunded. Hours (`crew-hours.ts`) are only progress toward affording it. `CrewCronService` posts the Monday check-in (10:00 New York, tried again at 11:00 and 12:00), sends private nudges to anyone with no ticket and no 30-minute day in 3 days (14:00 New York), and hourly posts "made it" as soon as a whole crew has tickets, or the miss after the date. Each post is claimed with a timestamp first, so it goes out once, and the claim is given back if Slack doesn't take it, so the next run tries again. Join, leave and removal posts go out in the background, so requests don't wait for Slack. Changes to who's in a crew lock the crew's row, then its members' `users` rows in ID order, so they can't race a ticket purchase.
+Tickets come from `crew-tickets.ts`: a purchase of the ticket item (190, or `CREW_TICKET_ITEM_ID`) that isn't refunded, made by the end of the tier's date. Someone whose discount is marked given counts as having one from then on, even if it's refunded. Hours (`crew-hours.ts`) are only progress toward affording it. `CrewCronService` posts the Monday check-in (10:00 New York, tried again at 11:00 and 12:00), sends private nudges to anyone with no ticket and no 30-minute day in 3 days (14:00 New York), and hourly posts "made it" as soon as a whole crew has tickets, or the miss after the date. Each post is claimed with a timestamp first, so it goes out once, and the claim is given back if Slack doesn't take it, so the next run tries again. Join and leave posts go out in the background, so requests don't wait for Slack. Changes to who's in a crew lock the crew's row, then its members' `users` rows in ID order, so they can't race a ticket purchase.
 
 ---
 
@@ -727,7 +725,7 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | **SlackMessage** | channelId + ts (primary key), slackUserId, postedAt | One message in the yap channel, for `/taiyaki yap` counts. Keyed by Slack's own ids so retried events never double count |
 | **UserDailyActivity** | userId + localDate (unique), seconds, qualified | Coding time per local day. Saved from 30 minutes (the crew flame); `qualified` (an hour or more) marks the days streaks count |
 | **Crew** | name, tier, inviteCode, formedAt (null while under 2 people), slackChannelId, lastCheckinAt / resultPostedAt / madeItPostedAt | A crew (`docs/crew.md`) |
-| **CrewMember** | crewId, userId, joinedAt, leftAt, leftReason (left / removed / admin), lastNudgedAt, discountGivenAt, discountGivenById, fineTakenAt, fineTakenById | Someone's place in a crew. Rows stay after they leave |
+| **CrewMember** | crewId, userId, joinedAt, leftAt, lastNudgedAt, discountGivenAt, discountGivenById, fineTakenAt, fineTakenById | Someone's place in a crew. Rows stay after they leave |
 | **JamEntry** | projectId (unique), userId, withdrawnAt, airtableRecId, airtableSyncedAt | A project entered into the game jam (`docs/game-jam.md`) |
 | **JamVote** | entryId + voterId (unique), fun, art, theme (1–5 each) | One participant's rating of another entry, changeable until voting ends |
 | **JamTeamMember** | entryId, userId, projectId (unique), accepted, acceptedAt | Someone else on a jam team, with their own copy of the game; pending until a teammate accepts |

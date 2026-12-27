@@ -19,7 +19,6 @@ import {
   tierByKey,
   type CrewMemberStatus,
   type CrewStatus,
-  type CrewStay,
   type FlameMember,
 } from './crew-rules';
 
@@ -222,19 +221,8 @@ describe('canLeave', () => {
 });
 
 describe('owesFine', () => {
-  const stay = (
-    leftAt: string | null = null,
-    leftReason: string | null = leftAt && 'left',
-  ): CrewStay => ({
-    joinedAt: new Date('2026-12-27T12:00:00Z'),
-    leftAt: leftAt ? new Date(leftAt) : null,
-    leftReason,
-  });
-  const owes = (status: CrewStatus, me: CrewStay, ...others: CrewStay[]) =>
-    owesFine({ tier: hard, status, stay: me, others });
-  const signupOpen = '2027-01-02T12:00:00Z';
-  const signupClosed = '2027-01-04T12:00:00Z';
-  const afterDate = '2027-01-06T12:00:00Z';
+  const owes = (status: CrewStatus, size = 2, left = false) =>
+    owesFine({ status, size, left });
 
   // a promise to players, like the discounts
   it('is 2 hours', () => {
@@ -242,38 +230,17 @@ describe('owesFine', () => {
   });
 
   it('is owed by everyone in a crew that missed, and nobody else', () => {
-    expect(owes('missed', stay(), stay())).toBe(true);
+    expect(owes('missed')).toBe(true);
     for (const status of ['forming', 'unformed', 'active', 'made_it'] as const)
-      expect(owes(status, stay(), stay())).toBe(false);
+      expect(owes(status)).toBe(false);
   });
 
   it('is never owed by someone who left', () => {
-    expect(owes('missed', stay(signupOpen), stay())).toBe(false);
-    expect(owes('missed', stay(signupClosed), stay())).toBe(false);
-  });
-
-  it("isn't escaped by being removed once signup has closed", () => {
-    const removed = (at: string) => stay(at, 'removed');
-    expect(owes('missed', removed(signupOpen), stay())).toBe(false);
-    expect(owes('missed', removed('2027-01-03T04:59:59.999Z'), stay())).toBe(
-      false,
-    );
-    expect(owes('active', removed('2027-01-03T05:00:00Z'), stay())).toBe(true);
-    // however the others do
-    expect(owes('made_it', removed(signupClosed), stay())).toBe(true);
+    expect(owes('missed', 2, true)).toBe(false);
   });
 
   it('lets off whoever is the last one left', () => {
-    expect(owes('missed', stay(), stay(signupClosed))).toBe(false);
-    // their crewmate was removed, and still owes it
-    const removed = stay(signupClosed, 'removed');
-    expect(owes('missed', stay(), removed)).toBe(false);
-    expect(owes('missed', removed, stay())).toBe(true);
-  });
-
-  it('lets off someone an organizer took out, but not their crewmates', () => {
-    expect(owes('missed', stay(afterDate, 'admin'), stay())).toBe(false);
-    expect(owes('missed', stay(), stay(afterDate, 'admin'))).toBe(true);
+    expect(owes('missed', 1)).toBe(false);
   });
 });
 

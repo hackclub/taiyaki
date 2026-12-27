@@ -9,7 +9,6 @@
 		list,
 		moment,
 		nameOf,
-		removalCosts,
 		type Crew,
 		type CrewMe,
 		type Member,
@@ -31,7 +30,6 @@
 		crew,
 		busy,
 		onrename,
-		onremove,
 		onleave,
 		onbuy,
 		onover,
@@ -43,7 +41,6 @@
 		busy: boolean;
 		/** answers whether it worked */
 		onrename: (name: string) => Promise<boolean>;
-		onremove: (memberId: number) => void;
 		onleave: () => void;
 		onbuy: (e: MouseEvent) => void;
 		/** the crew's date has just passed */
@@ -122,9 +119,6 @@
 		if (m.isYou && buyable) return 'ready to buy!';
 		return STATUS[m.status];
 	}
-
-	// Someone whose hours are done or in review isn't idle, just waiting.
-	const canRemove = (m: Member) => m.removable && m.status !== 'approved' && m.status !== 'awaiting_review';
 
 	async function rename(e: SubmitEvent) {
 		e.preventDefault();
@@ -277,24 +271,7 @@
 					</div>
 					<p class="hours"><strong>{hours(m.approvedHours)}</strong> / {me.targetHours} hours approved</p>
 					<p class="small">{hours(m.shippedHours)} shipped</p>
-					{#if canRemove(m)}
-						{@const asked = confirming === `remove-${m.memberId}`}
-						<p class="small">
-							{#if !asked}
-								hasn't coded in a week.
-							{:else}
-								they can't come back{removalCosts(crew) ? `, and they still get the ${fine}` : ''}.
-							{/if}
-							<button
-								type="button"
-								class="tk-plain link"
-								disabled={busy}
-								onkeydown={noRepeat}
-								onclick={(e) => sure(e, `remove-${m.memberId}`, () => onremove(m.memberId))}
-								>{asked ? 'yes, remove them' : 'remove them?'}</button
-							>
-						</p>
-					{:else if m.status !== 'has_ticket' && !tooSmall}
+					{#if m.status !== 'has_ticket' && !tooSmall}
 						<p class="small coded"><Flame lit={m.codedToday} /> {m.codedToday ? 'coded today' : 'not yet today'}</p>
 					{/if}
 				</div>

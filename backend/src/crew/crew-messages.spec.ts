@@ -5,7 +5,6 @@ import {
   madeItText,
   missedText,
   nudgeText,
-  removedDmText,
   unformedText,
   welcomeText,
   type CheckinMember,
@@ -53,15 +52,13 @@ describe('crew messages', () => {
     const texts = [
       welcomeText({ ...base, slackIds: ['U1', 'U2'] }),
       welcomeText({ ...base, slackIds: ['U1', 'U2'], joinedSlackId: 'U2' }),
-      departureText({ ...departure, removed: false }),
-      departureText({ ...departure, removed: true }),
+      departureText(departure),
       checkinText({
         ...base,
         now: new Date('2026-12-21T15:00:00Z'),
         flameStreak: 0,
         members: [member({})],
       }),
-      removedDmText(raw, true),
       nudgeText(raw),
       madeItText(raw, hard),
       missedText(raw, hard, 2),
@@ -73,7 +70,6 @@ describe('crew messages', () => {
     }
     // the crew's name and the person's
     expect(texts[2]).toContain(`${shown} left *${shown}*`);
-    expect(texts[3]).toContain(`${shown} was removed from *${shown}*`);
     // real mentions still work
     expect(texts[0]).toContain('<@U1>, <@U2>');
   });
@@ -111,11 +107,6 @@ describe('crew messages', () => {
     expect(alone).toContain('no fine');
   });
 
-  it('tells someone removed about the fine only if they get it', () => {
-    expect(removedDmText('Toasty Guppies', true)).toContain('2-hour fine');
-    expect(removedDmText('Toasty Guppies', false)).not.toContain('fine');
-  });
-
   it('tells each member what is left for them', () => {
     const text = checkin('2027-01-04T15:00:00Z', [
       member({ slackId: 'U1', status: 'has_ticket' }),
@@ -143,7 +134,6 @@ describe('crew messages', () => {
       crewName: 'Toasty Guppies',
       tier: hard,
       name: 'Koi',
-      removed: false,
       remaining: 1,
       canInvite: false,
       madeIt: false,
