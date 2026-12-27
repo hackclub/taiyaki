@@ -22,7 +22,6 @@ interface Member {
   userId: number;
   joinedAt: Date;
   leftAt: Date | null;
-  lastNudgedAt: Date | null;
   discountGivenAt: Date | null;
   discountGivenById: number | null;
   fineTakenAt: Date | null;
@@ -37,16 +36,12 @@ type Data = { data: Record<string, unknown> };
 /** Whether a row fits a Prisma filter, for the operators the service uses. */
 function fits(row: object, where: Record<string, unknown>): boolean {
   return Object.entries(where).every(([key, want]) => {
-    if (key === 'OR') {
-      return (want as Record<string, unknown>[]).some((w) => fits(row, w));
-    }
     const have = (row as Record<string, unknown>)[key];
     if (want instanceof Date) {
       return have instanceof Date && have.getTime() === want.getTime();
     }
     if (want === null || typeof want !== 'object') return have === want;
-    const { in: oneOf, lt } = want as { in?: unknown[]; lt?: Date };
-    return oneOf ? oneOf.includes(have) : have instanceof Date && have < lt;
+    return (want as { in: unknown[] }).in.includes(have);
   });
 }
 
@@ -79,16 +74,12 @@ const crewOf = (userIds: number[]) => ({
   formedAt: userIds.length > 1 ? new Date('2026-12-19T12:00:00Z') : null,
   createdAt: new Date('2026-12-19T12:00:00Z'),
   slackChannelId: null,
-  lastCheckinAt: null,
-  resultPostedAt: null,
-  madeItPostedAt: null,
   members: userIds.map((userId): Member => ({
     id: userId * 10,
     crewId: 1,
     userId,
     joinedAt: new Date('2026-12-19T12:00:00Z'),
     leftAt: null,
-    lastNudgedAt: null,
     discountGivenAt: null,
     discountGivenById: null,
     fineTakenAt: null,
@@ -101,7 +92,6 @@ describe('CrewService', () => {
   let crew: ReturnType<typeof crewOf>;
   let tickets: Ticket[];
   let posts: string[];
-  let dms: string[];
   let activity: { userId: number; localDate: Date; seconds: number }[];
   let locks: string[];
   let warn: jest.SpiedFunction<Logger['warn']>;
@@ -113,7 +103,6 @@ describe('CrewService', () => {
     /** False: Slack refuses everything. */
     up: boolean;
     postToGroup: (ids: string[], text: string) => Promise<string | null>;
-    dm: (slackId: string) => Promise<boolean>;
   };
 
   const buy = (userId: number, createdAt = new Date('2026-12-28T12:00:00Z')) =>
@@ -134,7 +123,6 @@ describe('CrewService', () => {
     jest.useFakeTimers({ now: BEFORE });
     tickets = [];
     posts = [];
-    dms = [];
     activity = [];
     locks = [];
     beforeTransaction = () => {};
@@ -172,7 +160,6 @@ describe('CrewService', () => {
             members: snapshot().members.filter((m) => !m.leftAt),
           }),
         update: ({ data }: Data) => Promise.resolve(Object.assign(crew, data)),
-        updateMany: (args: Where & Data) => updateMany([crew], args),
       },
       crewMember: {
         findUnique: ({ where }: ById) => {
@@ -225,10 +212,6 @@ describe('CrewService', () => {
       postToGroup: (_ids, text) => {
         if (fih.up) posts.push(text);
         return Promise.resolve(fih.up ? 'G1' : null);
-      },
-      dm: (slackId) => {
-        if (fih.up) dms.push(slackId);
-        return Promise.resolve(fih.up);
       },
     };
     crew = crewOf([1, 2]);
@@ -346,13 +329,13 @@ describe('CrewService', () => {
   });
 
   describe('leaving', () => {
-    it('posts once when someone clicks leave twice', async () => {
+    it('takes two clicks at once, and posts nothing', async () => {
       crew = crewOf([1, 2, 3]);
       justJoined(3);
       await Promise.all([service.leave(3), service.leave(3)]);
       await service.announcementsSent();
-      expect(posts).toHaveLength(1);
-      expect(posts[0]).toContain('player3 left');
+      expect(memberOf(3).leftAt).toEqual(BEFORE);
+      expect(posts).toEqual([]);
     });
 
     it('lets someone leave in their first 24 hours, and not after', async () => {
@@ -406,42 +389,41 @@ describe('CrewService', () => {
 
   describe('announcements', () => {
     it("don't hold up the player, and go out in order", async () => {
+      crew = crewOf([1]);
       let answer: (channel: string) => void;
       const post = fih.postToGroup;
       fih.postToGroup = async (ids, text) => {
         await new Promise((r) => (answer = r));
         return post(ids, text);
       };
-      const me = await service.join(3, {
+      const me = await service.join(2, {
         code: 'abcd2345',
         agreeToShare: true,
       });
-      expect(me.crew.members).toHaveLength(3);
+      expect(me.crew.members).toHaveLength(2);
       expect(posts).toHaveLength(0);
 
       fih.postToGroup = post;
-      justJoined(2);
-      await service.leave(2);
+      await service.join(3, { code: 'abcd2345', agreeToShare: true });
       expect(posts).toHaveLength(0);
 
       answer('G1');
       await service.announcementsSent();
-      expect(posts.map((p) => p.includes('just joined'))).toEqual([
-        true,
-        false,
-      ]);
-      expect(posts[1]).toContain('player2 left');
+      expect(posts).toHaveLength(2);
+      expect(posts[0]).toContain("you're a crew now");
+      expect(posts[1]).toContain('<@U3> just joined');
     });
 
     it('only log a failure, and the next one still goes out', async () => {
+      crew = crewOf([1]);
       const post = fih.postToGroup;
       fih.postToGroup = () => Promise.reject(new Error('boom'));
-      await service.join(3, { code: 'abcd2345', agreeToShare: true });
+      await service.join(2, { code: 'abcd2345', agreeToShare: true });
       await service.announcementsSent();
       expect(warn).toHaveBeenCalledWith('Crew 1 announcement failed: boom');
 
       fih.postToGroup = post;
-      await service.leave(3);
+      await service.join(3, { code: 'abcd2345', agreeToShare: true });
       await service.announcementsSent();
       expect(posts).toHaveLength(1);
     });
@@ -462,136 +444,6 @@ describe('CrewService', () => {
     expect(flame).toMatchObject({ streak: 1, litToday: true });
     expect(flame.days[6]).toEqual({ date: '2026-12-26', lit: true });
     expect(flame.days[5].lit).toBe(false);
-  });
-
-  describe('results', () => {
-    it('waits for the Fih to be set up, then posts', async () => {
-      buy(1);
-      buy(2);
-      fih.enabled = false;
-      await service.postResults(BEFORE);
-      expect(crew.madeItPostedAt).toBeNull();
-
-      fih.enabled = true;
-      await service.postResults(BEFORE);
-      expect(posts).toHaveLength(1);
-    });
-
-    it('tries again next time if Slack refuses the post', async () => {
-      buy(1);
-      fih.up = false;
-      await service.postResults(AFTER);
-      expect(crew.resultPostedAt).toBeNull();
-
-      fih.up = true;
-      await service.postResults(AFTER);
-      await service.postResults(AFTER);
-      expect(posts).toHaveLength(1);
-      expect(posts[0]).toContain("Time's up");
-    });
-
-    it('tries the DM to a crew that never formed again too', async () => {
-      crew = crewOf([1]);
-      fih.up = false;
-      await service.postResults(CLOSED);
-      fih.up = true;
-      await service.postResults(CLOSED);
-      await service.postResults(CLOSED);
-      expect(dms).toEqual(['U1']);
-    });
-
-    it('posts once when two replicas run together', async () => {
-      buy(1);
-      buy(2);
-      await Promise.all([
-        service.postResults(BEFORE),
-        service.postResults(BEFORE),
-      ]);
-      expect(posts).toHaveLength(1);
-    });
-
-    it('posts "made it" once, before the date', async () => {
-      buy(1);
-      await service.postResults(BEFORE);
-      expect(posts).toHaveLength(0);
-
-      buy(2);
-      await service.postResults(BEFORE);
-      await service.postResults(BEFORE);
-      await service.postResults(AFTER);
-      expect(posts).toHaveLength(1);
-      expect(posts[0]).toContain('made it!');
-    });
-
-    it('posts a miss once, only after the date', async () => {
-      buy(1);
-      buy(2, new Date(hard.deadline.getTime() + 1000));
-      await service.postResults(hard.deadline);
-      expect(posts).toHaveLength(0);
-
-      await service.postResults(AFTER);
-      await service.postResults(AFTER);
-      expect(posts).toHaveLength(1);
-      expect(posts[0]).toContain("Time's up");
-    });
-
-    it('never tells a crew it missed after telling it that it made it', async () => {
-      buy(1);
-      buy(2);
-      await service.postResults(BEFORE);
-      tickets[0].refundedAt = CLOSED;
-      await service.postResults(AFTER);
-      expect(posts).toHaveLength(1);
-    });
-
-    it('DMs the one person in a crew that never formed', async () => {
-      crew = crewOf([1]);
-      await service.postResults(BEFORE);
-      expect(dms).toEqual([]);
-      await service.postResults(CLOSED);
-      await service.postResults(CLOSED);
-      expect(dms).toEqual(['U1']);
-      expect(posts).toHaveLength(0);
-    });
-  });
-
-  it('nudges only people who still need a ticket', async () => {
-    buy(1);
-    await service.sendNudges(BEFORE);
-    expect(dms).toEqual(['U2']);
-  });
-
-  it('gives a nudge or check-in back if Slack refuses it', async () => {
-    const lastWeek = new Date('2026-12-22T12:00:00Z');
-    crew.lastCheckinAt = lastWeek;
-    memberOf(1).lastNudgedAt = lastWeek;
-    fih.up = false;
-    expect(await service.sendNudges(BEFORE)).toBe(0);
-    expect(await service.postCheckins(BEFORE)).toBe(0);
-    expect(crew.lastCheckinAt).toEqual(lastWeek);
-    expect(memberOf(1).lastNudgedAt).toEqual(lastWeek);
-    expect(memberOf(2).lastNudgedAt).toBeNull();
-
-    fih.up = true;
-    expect(await service.sendNudges(BEFORE)).toBe(2);
-    expect(await service.sendNudges(BEFORE)).toBe(0);
-    expect(await service.postCheckins(BEFORE)).toBe(1);
-    expect(await service.postCheckins(BEFORE)).toBe(0);
-  });
-
-  it('skips check-ins for a crew that made it or has one person left', async () => {
-    await service.postCheckins(BEFORE);
-    expect(posts).toHaveLength(1);
-
-    crew.lastCheckinAt = null;
-    buy(1);
-    buy(2);
-    expect(await service.postCheckins(BEFORE)).toBe(0);
-
-    tickets = [];
-    memberOf(2).leftAt = CLOSED;
-    expect(await service.postCheckins(CLOSED)).toBe(0);
-    expect(posts).toHaveLength(1);
   });
 
   describe('the fine', () => {

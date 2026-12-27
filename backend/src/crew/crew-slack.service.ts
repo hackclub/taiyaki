@@ -45,13 +45,6 @@ export class CrewSlackService {
     return (await this.post(channel, text)) ? channel : null;
   }
 
-  /** A private DM from the Fih to one person. */
-  async dm(slackUserId: string, text: string): Promise<boolean> {
-    if (!this.token || !slackUserId) return false;
-    const channel = await this.open([slackUserId]);
-    return channel ? this.post(channel, text) : false;
-  }
-
   private async open(slackUserIds: string[]): Promise<string | null> {
     const data = await this.call('conversations.open', {
       users: slackUserIds.join(','),

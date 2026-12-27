@@ -32,7 +32,7 @@ Signup closes 3 days before each date. After that, nobody can start or join a cr
 
 Buying the ticket is what qualifies someone for Taiyaki, so that's what a crew promises. It's also one clear moment, a shop purchase with a time on it. The first version counted 75 shipped hours instead, which left crews waiting on review after their date without knowing how it had ended.
 
-The ticket costs 75 approved hours, so hours are still shown as progress toward it. Hours spent on other things in the shop can't buy it, so "buy your ticket" only shows when your shop balance covers it. Otherwise you're told how many more hours you need. Only you see that. Hours can't be spent until they're reviewed and approved, so anyone who ships on the last day is likely to miss it. The Fih tells people to ship a few days early.
+The ticket costs 75 approved hours, so hours are still shown as progress toward it. Hours spent on other things in the shop can't buy it, so "buy your ticket" only shows when your shop balance covers it. Otherwise you're told how many more hours you need. Only you see that. Hours can't be spent until they're reviewed and approved, so anyone who ships on the last day is likely to miss it. "How this works" tells people to ship a few days early.
 
 ### What counts as a ticket (`crew-tickets.ts`)
 
@@ -75,7 +75,7 @@ A crew makes it as soon as its last member buys their ticket, which can be weeks
 
 A third person can still join while signup is open and someone in the crew needs a ticket, even if another member already has one. The discount then depends on all three.
 
-A crew that drops back to 1 person before signup closes goes back to `forming`. If that happens after signup closes, the crew can't make it any more. The Fih says so, and the person left can leave and join a crew with a later date.
+A crew that drops back to 1 person before signup closes goes back to `forming`. If that happens after signup closes, the crew can't make it any more. The person left can leave and join a crew with a later date.
 
 ### Changing who's in a crew
 
@@ -111,36 +111,30 @@ The flame needs per-day coding time. `UserDailyActivity` used to save only days 
 
 The streak is the number of days in a row the flame was lit, ending today. While today isn't lit yet, the streak ends yesterday instead, so there's still time to keep it going. It never counts back past the day the crew formed, by its members' local dates (the earliest, if they differ), so a crew that forms in the evening can light its flame that day. Someone who joined later isn't needed for the days before they joined.
 
-Someone who has their ticket isn't needed from the day they bought it. They've done their part, and it wouldn't be fair for the flame to go out because they stopped. The Fih doesn't nudge them either. Once everyone has a ticket, nobody is left to keep the flame going, so it goes out.
+Someone who has their ticket isn't needed from the day they bought it. They've done their part, and it wouldn't be fair for the flame to go out because they stopped. Once everyone has a ticket, nobody is left to keep the flame going, so it goes out.
 
 ## The Fih (Slack)
 
-The Fih is a real Slack user (made with taiyaki@hackclub.com), not a bot. It runs each crew's group DM. It posts with that user's own token, `SLACK_CREW_USER_TOKEN` (an `xoxp-…` user token from a Slack app installed by the Fih, with the **user** scopes `chat:write`, `im:write` and `mpim:write`). If the token isn't set, nothing posts and everything else works the same. The admin page shows a warning when it's missing.
+The Fih is a real Slack user (made with taiyaki@hackclub.com, named shuon in Slack), not a bot. Its messages are in `crew-messages.ts`, in shuon's voice: lowercase, short lines, excited. It runs each crew's group DM. It posts with that user's own token, `SLACK_CREW_USER_TOKEN` (an `xoxp-…` user token from a Slack app installed by the Fih, with the **user** scopes `chat:write`, `im:write` and `mpim:write`). If the token isn't set, nothing posts and everything else works the same. The admin page shows a warning when it's missing.
 
 `conversations.open` with the members' Slack IDs gives the same group DM for the same people every time, and a new one when the members change. `Crew.slackChannelId` keeps the latest.
 
 | When | What the Fih says | Where |
 |---|---|---|
-| A crew forms (2nd member joins) | Welcome: the tier, the date to have tickets by, the discount, the fine, that you can only leave in your first 24 hours, the flame, and to ship a few days early | Group DM |
+| A crew forms (2nd member joins) | Welcome: the tier, the date to have tickets by and the discount | Group DM |
 | A 3rd member joins | Welcome to the new group | The new group DM |
-| Someone leaves | Who left, and whether there's room to invite | Group DM, to whoever's left |
-| Mondays 10:00 New York (tried again at 11:00 and 12:00 for any that failed) | Check-in: days left, the flame, and a line for each member. That's their ticket if they have it, a reminder to buy it if their hours are approved, or else their hours and pace. Skipped for a crew that made it or has one person left | Group DM |
-| Daily 14:00 New York | A nudge for anyone without a ticket who has no 30-minute day in the last 3 days, at most once every 3 days | Their own DM, never the group |
-| Hourly, as soon as everyone has a ticket | "Made it", and that an organizer gives the discount by hand | Group DM |
-| Hourly, after a tier's date | That the crew missed it, why, and that each of them gets the fine (or that there isn't one, if only one person is left) | Group DM |
-| After signup closes on a crew that never formed | That it won't count, and what to do instead | The lone member's DM |
+
+That's all it says. It doesn't check in on anyone, or post when someone leaves, when a crew makes it or misses, or when signup closes on a crew nobody joined. People see those on the crew page.
 
 People choose crew names and their own display names, so `crew-messages.ts` puts every name through `plain()`. It escapes `&`, `<` and `>` (`escapeMrkdwn` in `backend/src/slack/mrkdwn.ts`), so a name can't ping a channel or hide a link, and swaps `*`, `_`, `~` and `` ` `` for look-alikes, so it can't break the bold. Any new message has to do the same.
 
-Join and leave messages go out in the background, one at a time per crew and in order, so nobody's click waits for Slack. If one fails it's logged and not retried. One that's still going out when the backend restarts is lost.
+Welcomes go out in the background, one at a time per crew and in order, so nobody's click waits for Slack. If one fails it's logged and not retried. One that's still going out when the backend restarts is lost.
 
 Each request to Slack gets 5 seconds. If Slack answers 429, the Fih waits as long as `Retry-After` says and tries again, twice at most.
 
-Each scheduled post (check-ins, nudges, results) is claimed with a timestamp on the row before it goes out (`lastCheckinAt`, `resultPostedAt`, `madeItPostedAt` on `Crew`, `lastNudgedAt` on `CrewMember`), so restarts and extra replicas don't post twice. If Slack doesn't take it, the timestamp is put back and the next run tries again. Every claim covers one message, so a retry never repeats one that got through. The one way to get a duplicate is Slack posting a message but taking more than 5 seconds to say so. Without a token nothing is claimed, so results still go out once it's set.
+Slack won't open a group DM with a deactivated account in it, so a crew with one gets no welcome (a warning in the logs). Its crew page still works.
 
-Slack won't open a group DM with a deactivated account in it, so a crew with one gets no posts at all, and its result is retried every hour (a warning in the logs each time) for as long as that account stays deactivated. Its crew page still works.
-
-`madeItPostedAt` is the "made it" post. `resultPostedAt` is the miss, or the DM to a crew that never formed. A crew that was told it made it is never told that it missed.
+`lastCheckinAt`, `resultPostedAt` and `madeItPostedAt` on `Crew` and `lastNudgedAt` on `CrewMember` are left over from messages the Fih no longer sends. Nothing reads or writes them.
 
 ## The discount (by hand)
 
@@ -167,7 +161,7 @@ Who owes it is worked out each time, never stored (`owesFine` in `crew-rules.ts`
 
 They show under **Fines to take** on `/admin/crews`. An organizer takes the hours (a superadmin can adjust someone's hours on the Users page), then clicks **Mark taken**, which saves `fineTakenAt` and `fineTakenById`. **Undo** clears the mark and doesn't give any hours back. As with discounts, a second admin marking the same person gets a 409.
 
-The fine is shown wherever someone agrees to a crew: under the start and join buttons, in "how this works" and in the Fih's welcome. So are the 24 hours to leave.
+The fine is shown wherever someone agrees to a crew: under the start and join buttons and in "how this works". So are the 24 hours to leave. The Fih's welcome mentions neither.
 
 ## The dashboard
 
@@ -203,7 +197,7 @@ Admin endpoints (admins only):
 ## Data
 
 - `Crew`: name, tier key, invite code, `formedAt` (when it first had 2 people, cleared if it drops to 1 before signup closes), `slackChannelId`, and the Fih's post timestamps.
-- `CrewMember`: one row per person per crew. Rows stay after someone leaves (`leftAt`). Also holds `lastNudgedAt`, the discount mark and the fine mark (`fineTakenAt`, `fineTakenById`).
+- `CrewMember`: one row per person per crew. Rows stay after someone leaves (`leftAt`). Also holds the discount mark and the fine mark (`fineTakenAt`, `fineTakenById`).
 
 ## Setting it up
 

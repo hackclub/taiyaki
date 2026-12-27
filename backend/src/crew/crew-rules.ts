@@ -11,8 +11,6 @@ export const CREW_MIN_SIZE = 2;
 export const CREW_MAX_SIZE = 3;
 /** Coding a member needs on a day for the crew flame (UserDailyActivity rows start here). */
 export const CREW_FLAME_SECONDS = 30 * 60;
-/** The Fih privately nudges a member after this many days without a 30-minute day. */
-export const CREW_NUDGE_AFTER_DAYS = 3;
 export const CREW_NAME_MAX_LENGTH = 40;
 /** Hours each person is fined if their crew doesn't make it (see owesFine). */
 export const CREW_FINE_HOURS = 2;

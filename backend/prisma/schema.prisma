@@ -142,10 +142,8 @@ model Crew {
   // The Slack group DM the Fih last posted in (members + the Fih). A new set
   // of members is a new group DM, so this changes when members do.
   slackChannelId String?      @map("slack_channel_id")
-  // So each of the Fih's posts goes out once, even across restarts. Set before
-  // the post, and set back if Slack didn't take it.
-  // resultPostedAt is the "time's up" post after a miss, or the DM to a crew
-  // that never formed; madeItPostedAt is the "made it" post.
+  // Unused, all three: the Fih only posts a welcome now, not check-ins or
+  // results.
   lastCheckinAt  DateTime?    @map("last_checkin_at")
   resultPostedAt DateTime?    @map("result_posted_at")
   madeItPostedAt DateTime?    @map("made_it_posted_at")
@@ -165,7 +163,7 @@ model CrewMember {
   userId            Int       @map("user_id")
   joinedAt          DateTime  @default(now()) @map("joined_at")
   leftAt            DateTime? @map("left_at")
-  // The last private "haven't seen you code" DM from the Fih.
+  // Unused: the Fih doesn't send nudges any more.
   lastNudgedAt      DateTime? @map("last_nudged_at")
   // Set by an admin once they've given the member's discount by hand. From then
   // on they count as having a ticket, even if it's refunded.
