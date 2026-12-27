@@ -6,9 +6,10 @@
 		day,
 		hours,
 		isStuck,
-		leavingCosts,
 		list,
+		moment,
 		nameOf,
+		removalCosts,
 		type Crew,
 		type CrewMe,
 		type Member,
@@ -34,6 +35,7 @@
 		onleave,
 		onbuy,
 		onover,
+		onlocked,
 		onclear,
 	}: {
 		me: CrewMe;
@@ -46,6 +48,8 @@
 		onbuy: (e: MouseEvent) => void;
 		/** the crew's date has just passed */
 		onover: () => void;
+		/** your first day in it has just ended, so you can't leave any more */
+		onlocked: () => void;
 		/** clears the last message */
 		onclear: () => void;
 	} = $props();
@@ -77,7 +81,22 @@
 	const short = $derived(hours(me.targetHours - me.you.hoursToSpend));
 	const discount = $derived(`${crew.tier.discountHours}-hour discount`);
 	const fine = $derived(`${me.fineHours}-hour fine`);
-	const costs = $derived(leavingCosts(me, crew));
+
+	// You can only leave in your first day, or while you're on your own.
+	const early = $derived(Date.parse(crew.leaveBy) > Date.now());
+	const leaving = $derived.by(() => {
+		if (stuck) return null;
+		if (tooSmall) return `once a friend joins, you can${early ? ` only leave in your first ${me.leaveHours} hours` : "'t leave"}`;
+		if (crew.canLeave) return `you can leave until ${moment(crew.leaveBy)}, then you're in this until ${by}`;
+		return `you can only leave a crew in your first ${me.leaveHours} hours, so you're in this until ${by}`;
+	});
+
+	$effect(() => {
+		const left = Date.parse(crew.leaveBy) - Date.now();
+		if (left <= 0) return;
+		const timer = setTimeout(onlocked, left + 1000);
+		return () => clearTimeout(timer);
+	});
 
 	const anyTicket = $derived(crew.members.some((m) => m.status === 'has_ticket'));
 	const others = $derived(crew.members.filter((m) => !m.isYou && m.status !== 'has_ticket').map(nameOf));
@@ -264,7 +283,7 @@
 							{#if !asked}
 								hasn't coded in a week.
 							{:else}
-								they can't come back{costs ? `, and they still get the ${fine}` : ''}.
+								they can't come back{removalCosts(crew) ? `, and they still get the ${fine}` : ''}.
 							{/if}
 							<button
 								type="button"
@@ -356,24 +375,27 @@
 	{#if !madeIt && !startAnother}
 		<div class="foot">
 			{#if crew.groupDm && !tooSmall}<p>the Fih checks in on your Slack group DM every monday</p>{/if}
-			<p class="leave">
-				<button
-					type="button"
-					class="tk-plain link"
-					disabled={busy}
-					onkeydown={noRepeat}
-					onclick={(e) => sure(e, 'leave', onleave)}
-					>{confirming === 'leave' ? 'yes, leave the crew' : 'leave crew'}</button
-				>
-				{#if confirming === 'leave'}
-					<button type="button" class="tk-plain link" onclick={() => (confirming = null)}>stay</button>
-				{/if}
-			</p>
-			<p role="status">
+			{#if crew.canLeave}
+				<p class="leave">
+					<button
+						type="button"
+						class="tk-plain link"
+						disabled={busy}
+						onkeydown={noRepeat}
+						onclick={(e) => sure(e, 'leave', onleave)}
+						>{confirming === 'leave' ? 'yes, leave the crew' : 'leave crew'}</button
+					>
+					{#if confirming === 'leave'}
+						<button type="button" class="tk-plain link" onclick={() => (confirming = null)}>stay</button>
+					{/if}
+				</p>
+			{/if}
+			{#if leaving}<p class="line">{leaving}</p>{/if}
+			<p class="line" role="status">
 				{#if confirming === 'leave' && !crew.tier.signupOpen}
 					<!-- it shows up at the very bottom, which can be out of sight -->
-					<span class="cost" {@attach (el) => el.scrollIntoView({ block: 'nearest' })}
-						>signup has closed, so you can't come back{costs ? `, and you still get the ${fine}` : ''}</span
+					<span class="no-return" {@attach (el) => el.scrollIntoView({ block: 'nearest' })}
+						>signup has closed, so you can't come back</span
 					>
 				{/if}
 			</p>
@@ -698,13 +720,14 @@
 		gap: 28px;
 	}
 
-	/* on its own line under the two buttons */
-	.foot [role='status'] {
+	/* on its own line under the buttons */
+	.line {
 		flex-basis: 100%;
+		text-wrap: balance;
 	}
 
 	/* above where the window fades out */
-	.cost {
+	.no-return {
 		display: block;
 		scroll-margin-bottom: 40px;
 	}

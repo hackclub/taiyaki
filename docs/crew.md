@@ -22,7 +22,7 @@ There are three tiers. All dates end at 23:59 New York time (EST, since every da
 | Fine | 2 hours each, on every tier (`CREW_FINE_HOURS`), if the crew misses its date. See [The fine](#the-fine-by-hand) |
 | Crew size | 2 to 3. A crew with 1 person never makes it, even if that person has a ticket |
 | Joining | A linked Hackatime account, a linked Slack account, and no ticket yet. One running crew at a time |
-| Leaving | Anytime until the crew makes it. It costs nothing while signup is open; after that, whoever leaves still gets the fine. Once it has made it, the crew can't change. Someone who left can come back with the invite link while there's room |
+| Leaving | Only in your first 24 hours in the crew (`CREW_LEAVE_HOURS`), at no cost. Someone who's the only one in it can leave any time. Once it has made it, the crew can't change. Someone who left can come back with the invite link while there's room, and gets a new 24 hours |
 | Removing someone | Crewmates can remove someone who hasn't coded 30 minutes on any of the last 7 days, unless they have their ticket. Someone removed by crewmates or an admin can't rejoin that crew, though they can start or join another |
 | Crew flame | Lit on each day that everyone still working toward their ticket codes 30 minutes or more, each by their own local date |
 
@@ -83,9 +83,15 @@ Joining, leaving and removing each run in one transaction that locks the crew's 
 
 If two people click at once (two crewmates removing the same person, or a double click on leave), the second one does nothing and nothing is posted twice.
 
-### Leaving before the date
+### Leaving
 
-Someone without a ticket can leave right up to the date, and the result is worked out from whoever is still in. So if the only person without a ticket leaves a crew of 3, the other two have made it. Leaving after signup has closed doesn't get anyone out of the fine, though.
+Each person has 24 hours from when they joined (or started) the crew to back out. After that they're in it until the date, so nobody can drop their crew when it gets hard, or to dodge the fine. The 24 hours are each person's own: someone who started a crew two days ago can't leave once a friend joins, though the friend still can.
+
+Someone on their own can always leave (`canLeave` in `crew-rules.ts`). They have no crewmates to back out on, and since people can only be in one running crew, they'd be stuck in one that can't make it.
+
+After the 24 hours, there are two ways out: crewmates can remove someone who has stopped coding, and an organizer can take anyone out from `/admin/crews`.
+
+The result is worked out from whoever is still in. So if the only person without a ticket goes from a crew of 3, the other two have made it.
 
 ### How hours count (`crew-hours.ts`)
 
@@ -115,7 +121,7 @@ The Fih is a real Slack user (made with taiyaki@hackclub.com), not a bot. It run
 
 | When | What the Fih says | Where |
 |---|---|---|
-| A crew forms (2nd member joins) | Welcome: the tier, the date to have tickets by, the discount, the fine, the flame, and to ship a few days early | Group DM |
+| A crew forms (2nd member joins) | Welcome: the tier, the date to have tickets by, the discount, the fine, that you can only leave in your first 24 hours, the flame, and to ship a few days early | Group DM |
 | A 3rd member joins | Welcome to the new group | The new group DM |
 | Someone leaves or is removed | Who left, and whether there's room to invite | Group DM, to whoever's left |
 | Someone is removed by crewmates | That they were removed, whether they still get the fine, and that they can still get their ticket alone | Their own DM |
@@ -156,15 +162,16 @@ Who owes it is worked out each time, never stored (`owesFine` in `crew-rules.ts`
 | Someone who… | Fine? |
 |---|---|
 | Was still in a crew that missed its date | Yes, even if they had their own ticket. It's everyone or no one, like the discount |
-| Left while signup was open | No |
-| Left after signup closed, or was removed by crewmates for not coding | Yes, however the crew does. Nobody can take their place by then, and otherwise leaving the day before the date would get anyone out of it |
-| Was the only one left, because their crewmates left | No. They couldn't have made it alone |
+| Left | No. They can only do that in their first 24 hours |
+| Was removed by crewmates for not coding, while signup was open | No |
+| Was removed by crewmates for not coding, after signup closed | Yes, however the crew does. Nobody can take their place by then, and otherwise not coding would get anyone out of it |
+| Was the only one left, because their crewmates left or were removed | No. They couldn't have made it alone |
 | Was in a crew that never got a second person | No |
 | Was taken out by an organizer | No. That's how to let someone off |
 
 They show under **Fines to take** on `/admin/crews`, with why each of them owes it. An organizer takes the hours (a superadmin can adjust someone's hours on the Users page), then clicks **Mark taken**, which saves `fineTakenAt` and `fineTakenById`. **Undo** clears the mark and doesn't give any hours back. As with discounts, a second admin marking the same person gets a 409.
 
-The fine is shown wherever someone agrees to a crew: under the start and join buttons, in "how this works" and in the Fih's welcome. Leaving after signup closes says it costs the fine before you confirm.
+The fine is shown wherever someone agrees to a crew: under the start and join buttons, in "how this works" and in the Fih's welcome. So are the 24 hours to leave. Removing someone after signup closes says they still get the fine before you confirm.
 
 ## The dashboard
 
@@ -180,11 +187,11 @@ Player endpoints (signed in):
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/crew/me` | Tiers, the ticket's shop item, your hours, what you can spend in the shop, whether you have a ticket, why you can't join (if you can't), your running crew and past crews (with whether you owe the fine, and whether it's been taken) |
+| GET | `/api/crew/me` | Tiers, the ticket's shop item, your hours, what you can spend in the shop, whether you have a ticket, why you can't join (if you can't), your running crew (with whether you can still leave it, and until when) and past crews (with whether you owe the fine, and whether it's been taken) |
 | GET | `/api/crew/invite/:code` | Preview of the crew a link invites you to |
 | POST | `/api/crew` | Start a crew `{ tier, name?, agreeToShare }` |
 | POST | `/api/crew/join` | Join by code `{ code, agreeToShare }`. Refused (403) for someone who was removed from that crew |
-| POST | `/api/crew/leave` | Leave your crew. Refused once it has made it |
+| POST | `/api/crew/leave` | Leave your crew. Refused (400) after your first 24 hours in it, unless you're the only one, and once it has made it |
 | PATCH | `/api/crew/name` | Rename your crew `{ name }` |
 | POST | `/api/crew/members/:memberId/remove` | Remove a crewmate who has no ticket and hasn't coded 30 minutes on any of the last 7 days |
 

@@ -114,7 +114,7 @@
 			<button type="button" class="cta" disabled={busy} onclick={() => onstart(picked.key)}>start a crew</button>
 			<p class="fine">
 				if you don't all have tickets by {day(picked.deadline)}, you each get a {me.fineHours}-hour fine
-				<span>your crew can see your hours and your ticket</span>
+				<span>you can only leave in your first {me.leaveHours} hours. your crew can see your hours and your ticket</span>
 			</p>
 			<button type="button" class="tk-plain link" aria-expanded={codeOpen} onclick={() => (codeOpen = !codeOpen)}
 				>have an invite code?</button

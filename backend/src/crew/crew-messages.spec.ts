@@ -88,6 +88,7 @@ describe('crew messages', () => {
     expect(text).toContain('Tue, Jan 5');
     expect(text).toContain('5-hour discount');
     expect(text).toContain('2-hour fine');
+    expect(text).toContain('only leave in your first 24 hours');
     expect(text).toContain('ship a few days early');
   });
 

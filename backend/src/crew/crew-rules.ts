@@ -18,6 +18,8 @@ export const CREW_NUDGE_AFTER_DAYS = 3;
 export const CREW_NAME_MAX_LENGTH = 40;
 /** Hours each person is fined if their crew doesn't make it (see owesFine). */
 export const CREW_FINE_HOURS = 2;
+/** You can leave a crew for this long after joining it, then you're in it for good. */
+export const CREW_LEAVE_HOURS = 24;
 
 /** The Taiyaki Ticket's shop item in production. */
 export const CREW_TICKET_ITEM_ID = 190;
@@ -178,17 +180,37 @@ export interface CrewStay {
   leftReason: string | null;
 }
 
+/** The last moment someone can leave the crew they joined then. */
+export function leaveBy(joinedAt: Date): Date {
+  return new Date(joinedAt.getTime() + CREW_LEAVE_HOURS * 3_600_000);
+}
+
+/**
+ * Whether someone can still leave their crew. After their first
+ * CREW_LEAVE_HOURS nobody can back out on their crewmates. Someone on their own
+ * has nobody to back out on, and would be stuck in a crew that can't make it.
+ */
+export function canLeave(args: {
+  joinedAt: Date;
+  /** How many people are in the crew now, them included. */
+  size: number;
+  now: Date;
+}): boolean {
+  return args.size < CREW_MIN_SIZE || args.now <= leaveBy(args.joinedAt);
+}
+
 /**
  * Whether someone owes the fine (CREW_FINE_HOURS):
  * - they were in a crew that missed its date, ticket or not: like the
  *   discount, it's everyone or no one
- * - or they left it, or were removed for being idle, after signup closed, when
- *   nobody could take their place. Otherwise leaving the day before the date
- *   would get anyone out of it
+ * - or their crewmates removed them for being idle after signup closed, when
+ *   nobody could take their place. Otherwise not coding would get anyone out
+ *   of it
  *
- * Never if they were the only one left: a crew nobody else is in can't make
- * it, and that isn't their doing. Nor if an organizer took them out, which is
- * how to let someone off.
+ * Never if they left, which they can only do early on (see canLeave), or if
+ * they were the only one left: a crew nobody else is in can't make it, and that
+ * isn't their doing. Nor if an organizer took them out, which is how to let
+ * someone off.
  */
 export function owesFine(args: {
   tier: CrewTier;
@@ -199,7 +221,7 @@ export function owesFine(args: {
 }): boolean {
   const { tier, status, stay, others } = args;
   if (stay.leftAt) {
-    if (stay.leftReason === 'admin') return false;
+    if (stay.leftReason !== 'removed') return false;
     if (isSignupOpen(tier, stay.leftAt)) return false;
   } else if (status !== 'missed') {
     return false;

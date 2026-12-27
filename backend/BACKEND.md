@@ -641,11 +641,11 @@ Crews of 2 or 3 people who all try to buy the Taiyaki Ticket from the shop by a 
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| GET | `/api/crew/me` | Signed in | Tiers, the ticket's shop item, your hours, what you can spend in the shop, whether you have a ticket, why you can't join (if you can't), your running crew (members' hours and status, the flame, the invite code), past crews and whether you owe the fine for them |
+| GET | `/api/crew/me` | Signed in | Tiers, the ticket's shop item, your hours, what you can spend in the shop, whether you have a ticket, why you can't join (if you can't), your running crew (members' hours and status, the flame, the invite code, whether you can still leave it), past crews and whether you owe the fine for them |
 | GET | `/api/crew/invite/:code` | Signed in | Preview of the crew an invite link is for: name, tier, members, whether it's full |
 | POST | `/api/crew` | Signed in | Start a crew `{ tier, name?, agreeToShare }` |
 | POST | `/api/crew/join` | Signed in | Join by invite code `{ code, agreeToShare }`. Refused for someone who was removed from that crew |
-| POST | `/api/crew/leave` | Signed in | Leave your crew. Refused once it has made it |
+| POST | `/api/crew/leave` | Signed in | Leave your crew. Refused after your first 24 hours in it (`CREW_LEAVE_HOURS`), unless you're the only one, and once it has made it |
 | PATCH | `/api/crew/name` | Signed in | Rename your crew `{ name }` |
 | POST | `/api/crew/members/:memberId/remove` | Signed in | Remove a crewmate with no ticket and no 30-minute coding day in the last 7 |
 | GET | `/api/admin/crews` | Admin | Every crew and member (with email, Slack ID, fraud/sus flags, silent rejects and when they bought their ticket), who owes the fine, per-tier totals, and discount and fine hours still to do and done |

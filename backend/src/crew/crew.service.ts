@@ -24,6 +24,7 @@ import {
   CREW_FINE_HOURS,
   CREW_FLAME_SECONDS,
   CREW_IDLE_DAYS,
+  CREW_LEAVE_HOURS,
   CREW_MAX_SIZE,
   CREW_MIN_SIZE,
   CREW_NAME_MAX_LENGTH,
@@ -35,11 +36,13 @@ import {
   CrewTier,
   FlameMember,
   addDaysYmd,
+  canLeave,
   crewStatus,
   flameStreak,
   isOngoing,
   isPastDeadline,
   isSignupOpen,
+  leaveBy,
   litOn,
   memberStatus,
   owesFine,
@@ -202,6 +205,7 @@ export class CrewService {
     return {
       targetHours: CREW_TARGET_HOURS,
       fineHours: CREW_FINE_HOURS,
+      leaveHours: CREW_LEAVE_HOURS,
       minSize: CREW_MIN_SIZE,
       maxSize: CREW_MAX_SIZE,
       flameMinutes: CREW_FLAME_SECONDS / 60,
@@ -216,7 +220,7 @@ export class CrewService {
         hasTicket,
       },
       crew: currentView
-        ? this.crewResponse(currentView, userId, names, now)
+        ? this.crewResponse(currentView, current, names, now)
         : null,
       // in the order they joined them, latest first
       pastCrews: pastIds
@@ -330,7 +334,7 @@ export class CrewService {
     const now = new Date();
     const membership = await this.currentMembership(userId, now);
     if (!membership) throw new NotFoundException("You're not in a crew.");
-    const { id, crewId } = membership;
+    const { id, crewId, joinedAt } = membership;
     const tier = this.requireTier(membership.crew.tier);
 
     const left = await this.prisma.$transaction(async (tx) => {
@@ -342,6 +346,11 @@ export class CrewService {
       if (crew.madeIt) {
         throw new BadRequestException(
           "Your crew already made it, so it can't change now.",
+        );
+      }
+      if (!canLeave({ joinedAt, size: crew.members.length, now })) {
+        throw new BadRequestException(
+          `You can only leave a crew in your first ${CREW_LEAVE_HOURS} hours in it.`,
         );
       }
       if (!(await takeOut(tx, id, 'left', now))) return false;
@@ -1054,10 +1063,11 @@ export class CrewService {
 
   private crewResponse(
     view: CrewView,
-    viewerId: number,
+    viewer: { userId: number; joinedAt: Date },
     names: (u: MemberRow['user']) => string | null,
     now: Date,
   ): CrewResponse {
+    const { userId, joinedAt } = viewer;
     return {
       crewId: view.crew.crewId,
       name: view.crew.name,
@@ -1065,11 +1075,15 @@ export class CrewService {
       status: view.status,
       inviteCode: view.crew.inviteCode,
       canInvite: canInvite(view, now),
+      canLeave:
+        view.status !== 'made_it' &&
+        canLeave({ joinedAt, size: view.active.length, now }),
+      leaveBy: leaveBy(joinedAt).toISOString(),
       members: view.active.map((m) => ({
         memberId: m.member.id,
         displayName: names(m.member.user),
         avatarUrl: slackAvatarUrl(m.member.user.slackUserId),
-        isYou: m.member.userId === viewerId,
+        isYou: m.member.userId === userId,
         joinedAt: m.member.joinedAt.toISOString(),
         trackedHours: m.hours.tracked,
         shippedHours: m.hours.shipped,
@@ -1077,7 +1091,7 @@ export class CrewService {
         status: m.status,
         codedToday: m.codedToday,
         daysCodedThisWeek: m.daysCodedThisWeek,
-        removable: m.removable && m.member.userId !== viewerId,
+        removable: m.removable && m.member.userId !== userId,
       })),
       flame: view.flame,
       groupDm: this.fih.enabled,

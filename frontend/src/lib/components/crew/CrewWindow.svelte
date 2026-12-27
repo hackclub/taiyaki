@@ -8,7 +8,7 @@
 	import CrewInvite from './CrewInvite.svelte';
 	import CrewStart from './CrewStart.svelte';
 	import HopText from './HopText.svelte';
-	import { crewServer, leavingCosts, saidNo, type CrewMe, type Result } from './crew.ts';
+	import { crewServer, saidNo, type CrewMe, type Result } from './crew.ts';
 	import { CODE, CREW_DEMO, demoBuy, demoLink, demoServer, pickDemo, SCENARIOS } from './crew-demo.ts';
 
 	// Everything about crews: starting one (CrewStart), an invite before you
@@ -37,11 +37,14 @@
 	let invite = $state(code);
 	const invitedTo = (crewCode: string) => invite?.toLowerCase() === crewCode.toLowerCase();
 
-	// an invite to another crew has to wait until you've left this one
+	// an invite to another crew only works once you've left this one, if you still can
 	const waiting = $derived(!!invite && !!me?.crew && me.crew.status !== 'made_it' && !invitedTo(me.crew.inviteCode));
-	const message = $derived(
-		note ?? (waiting && !DEMO ? "you're already in a crew. leave it first to join a different one" : null),
-	);
+	const message = $derived.by(() => {
+		if (note || !waiting || DEMO) return note;
+		return me?.crew?.canLeave
+			? "you're already in a crew. leave it first to join a different one"
+			: "you're already in a crew, so you can't join a different one";
+	});
 
 	const view = $derived(me?.crew ? 'home' : invite ? 'invite' : 'start');
 
@@ -120,9 +123,8 @@
 
 	async function leave() {
 		const left = me!.crew!.inviteCode;
-		const fine = leavingCosts(me!, me!.crew!) ? `. an organizer takes the ${me!.fineHours}-hour fine by hand` : '';
 		// back to the opening page, or to another crew's invite if you have one
-		if ((await act(() => server.leave(), `you left the crew${fine}`)) && invitedTo(left)) invite = null;
+		if ((await act(() => server.leave(), 'you left the crew')) && invitedTo(left)) invite = null;
 	}
 
 	// the shop's ticket, over this window, so going back returns here
@@ -181,6 +183,7 @@
 						onleave={leave}
 						onbuy={buy}
 						onover={() => crewStore.load(true)}
+						onlocked={() => crewStore.load(true)}
 						onclear={clear}
 					/>
 				{:else if invite}

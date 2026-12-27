@@ -108,7 +108,9 @@
 				<p class="problem">{me.you.blockedReason}</p>
 			{:else}
 				<button type="button" class="cta" disabled={busy} onclick={onjoin}>join the crew</button>
-				<p class="fine">your crew can see your hours and your ticket</p>
+				<p class="fine">
+					you can only leave in your first {me.leaveHours} hours. your crew can see your hours and your ticket
+				</p>
 			{/if}
 		{/if}
 	{:else if error}

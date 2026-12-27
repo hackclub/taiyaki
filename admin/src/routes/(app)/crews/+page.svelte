@@ -126,7 +126,7 @@
 	/** Why someone owes the fine. */
 	function fineReason(m: Member): string {
 		if (!m.leftAt) return m.status === 'has_ticket' ? 'Crew missed (they had a ticket)' : 'Crew missed';
-		return `${m.leftReason === 'removed' ? 'Removed by crewmates' : 'Left'} ${date(m.leftAt)}, after signup closed`;
+		return `Removed by crewmates ${date(m.leftAt)}, after signup closed`;
 	}
 
 	/** Bought by the crew's date and not refunded, so it counts without the discount mark. */
@@ -266,8 +266,8 @@
 			<p class="mt-1 max-w-3xl text-sm text-ds-text-secondary">
 				Groups of 2 or 3 who try to all buy the Taiyaki Ticket ({TARGET_HOURS} approved hours) by a date.
 				If every one of them does, each gets the discount. If not, each gets a fine, and so does anyone
-				who left after signup closed. Nothing happens on its own: give discounts and take fines by hand,
-				then mark them here.
+				their crewmates removed after signup closed. People can only leave in their first 24 hours in a
+				crew. Nothing happens on its own: give discounts and take fines by hand, then mark them here.
 			</p>
 		</div>
 		<Button onclick={load} disabled={loading}>
@@ -389,8 +389,8 @@
 				<div class="border-b border-ds-border px-4 py-3">
 					<h2 class="text-sm font-semibold text-ds-text">Fines to take ({toFine.length})</h2>
 					<p class="text-xs text-ds-text-secondary">
-						Their crew didn't all have a ticket in time, or they left it after signup closed. Take {fineHours}h
-						from each by hand (a superadmin can on the Users page), then mark it taken.
+						Their crew didn't all have a ticket in time, or removed them after signup closed for not coding.
+						Take {fineHours}h from each by hand (a superadmin can on the Users page), then mark it taken.
 					</p>
 				</div>
 				<div class="overflow-x-auto">

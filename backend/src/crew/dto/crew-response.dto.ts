@@ -114,6 +114,17 @@ export class CrewResponse {
   @ApiProperty({ description: 'Room for more and signup still open' })
   canInvite: boolean;
 
+  @ApiProperty({
+    description:
+      "You can leave: you joined less than `leaveHours` ago, or you're the only one in it",
+  })
+  canLeave: boolean;
+
+  @ApiProperty({
+    description: 'ISO time your first `leaveHours` in it are over',
+  })
+  leaveBy: string;
+
   @ApiProperty({ type: [CrewMemberResponse] })
   members: CrewMemberResponse[];
 
@@ -185,6 +196,11 @@ export class CrewMeResponse {
     description: "Hours each person is fined if their crew doesn't make it",
   })
   fineHours: number;
+
+  @ApiProperty({
+    description: 'Hours after joining a crew that you can still leave it',
+  })
+  leaveHours: number;
 
   @ApiProperty()
   minSize: number;

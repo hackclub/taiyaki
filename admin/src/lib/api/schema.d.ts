@@ -6155,6 +6155,10 @@ export interface components {
             inviteCode: string;
             /** @description Room for more and signup still open */
             canInvite: boolean;
+            /** @description You can leave: you joined less than `leaveHours` ago, or you're the only one in it */
+            canLeave: boolean;
+            /** @description ISO time your first `leaveHours` in it are over */
+            leaveBy: string;
             members: components["schemas"]["CrewMemberResponse"][];
             flame: components["schemas"]["CrewFlameResponse"];
             /** @description The Fih is set up, so the crew has a Slack group DM */
@@ -6177,6 +6181,8 @@ export interface components {
             targetHours: number;
             /** @description Hours each person is fined if their crew doesn't make it */
             fineHours: number;
+            /** @description Hours after joining a crew that you can still leave it */
+            leaveHours: number;
             minSize: number;
             maxSize: number;
             /** @description Minutes each member codes for the flame */

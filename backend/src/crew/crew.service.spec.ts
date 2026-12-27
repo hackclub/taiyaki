@@ -122,6 +122,10 @@ describe('CrewService', () => {
     tickets.push({ userId, createdAt, refundedAt: null });
   const memberOf = (userId: number) =>
     crew.members.find((m) => m.userId === userId);
+  /** They joined an hour ago, so they can still leave. */
+  const justJoined = (userId: number) => {
+    memberOf(userId).joinedAt = new Date(Date.now() - 3_600_000);
+  };
   /** A read returns a copy, as Prisma's does: later writes don't show in it. */
   const snapshot = () => ({
     ...crew,
@@ -188,7 +192,8 @@ describe('CrewService', () => {
         count: () =>
           Promise.resolve(crew.members.filter((m) => !m.leftAt).length),
         create: ({ data }: { data: { userId: number } }) => {
-          crew.members.push(...crewOf([data.userId]).members);
+          const [joiner] = crewOf([data.userId]).members;
+          crew.members.push({ ...joiner, joinedAt: new Date() });
           return Promise.resolve();
         },
         update: ({ where, data }: ById & Data) =>
@@ -356,6 +361,7 @@ describe('CrewService', () => {
     expect(locks).toEqual(['crews 1', 'users 2,3,5']);
 
     locks = [];
+    justJoined(5);
     await service.leave(5);
     expect(locks).toEqual(['crews 1', 'users 2,3,5']);
   });
@@ -375,6 +381,7 @@ describe('CrewService', () => {
 
     it('posts once when someone clicks leave twice', async () => {
       crew = crewOf([1, 2, 3]);
+      justJoined(3);
       await Promise.all([service.leave(3), service.leave(3)]);
       await service.announcementsSent();
       expect(posts).toHaveLength(1);
@@ -391,15 +398,42 @@ describe('CrewService', () => {
       expect(memberOf(2).leftAt).toBeNull();
     });
 
-    it('lets someone leave until the crew has made it', async () => {
-      buy(1);
-      buy(2);
-      await expect(service.leave(1)).rejects.toThrow('already made it');
+    it('lets someone leave in their first 24 hours, and not after', async () => {
+      justJoined(2);
+      const { crew: mine } = await service.getMe(2);
+      expect(mine).toMatchObject({
+        canLeave: true,
+        leaveBy: '2026-12-30T11:00:00.000Z',
+      });
+      // each person's own 24 hours
+      expect((await service.getMe(1)).crew.canLeave).toBe(false);
+      await expect(service.leave(1)).rejects.toThrow('your first 24 hours');
       expect(memberOf(1).leftAt).toBeNull();
 
-      tickets.pop();
+      jest.setSystemTime(new Date('2026-12-30T11:00:01Z'));
+      expect((await service.getMe(2)).crew.canLeave).toBe(false);
+      await expect(service.leave(2)).rejects.toThrow('your first 24 hours');
+
+      jest.setSystemTime(new Date('2026-12-30T11:00:00Z'));
       await service.leave(2);
       expect(memberOf(2).leftReason).toBe('left');
+    });
+
+    it('lets someone on their own leave any time', async () => {
+      justJoined(2);
+      await service.leave(2);
+      expect((await service.getMe(1)).crew.canLeave).toBe(true);
+      await service.leave(1);
+      expect(memberOf(1).leftReason).toBe('left');
+    });
+
+    it("doesn't let anyone leave a crew that has made it", async () => {
+      buy(1);
+      buy(2);
+      justJoined(1);
+      expect((await service.getMe(1)).crew.canLeave).toBe(false);
+      await expect(service.leave(1)).rejects.toThrow('already made it');
+      expect(memberOf(1).leftAt).toBeNull();
     });
 
     it("can't remove an idle crewmate who has their ticket", async () => {
@@ -442,6 +476,7 @@ describe('CrewService', () => {
       expect(posts).toHaveLength(0);
 
       fih.postToGroup = post;
+      justJoined(2);
       await service.leave(2);
       expect(posts).toHaveLength(0);
 
@@ -663,9 +698,9 @@ describe('CrewService', () => {
       });
     });
 
-    it('is owed by whoever leaves after signup closes, not the one left', async () => {
+    it('is owed by whoever is removed after signup closes, not the one left', async () => {
       jest.setSystemTime(CLOSED);
-      await service.leave(2);
+      await service.removeMember(1, 20);
       expect((await fines()).owing).toEqual([2]);
       jest.advanceTimersByTime(60_000);
       await service.leave(1);
@@ -674,8 +709,10 @@ describe('CrewService', () => {
       expect((await fines()).owing).toEqual([2]);
     });
 
-    it("isn't owed by someone who left while signup was open", async () => {
+    it("isn't owed by someone who left, even once signup had closed", async () => {
       crew = crewOf([1, 2, 3]);
+      jest.setSystemTime(CLOSED);
+      justJoined(3);
       await service.leave(3);
       jest.setSystemTime(AFTER);
       expect((await fines()).owing).toEqual([1, 2]);

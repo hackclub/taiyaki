@@ -3,6 +3,7 @@ import {
   CREW_FINE_HOURS,
   CREW_FLAME_SECONDS,
   CREW_IDLE_DAYS,
+  CREW_LEAVE_HOURS,
   CREW_MIN_SIZE,
   CREW_TARGET_HOURS,
   CrewMemberStatus,
@@ -65,7 +66,7 @@ export function welcomeText(args: {
     : `:fish: Hi ${slackIds.map(mention).join(', ')}! I'm the Fih, and this is your crew, *${plain(crewName)}*.`;
   return [
     hello,
-    `You're on *${tier.name}* mode: everyone buys their Taiyaki Ticket (${CREW_TARGET_HOURS} approved hours) by *${formatCrewDate(tier.deadline)}*. If you all do, you each get a *${tier.discountHours}-hour discount*. If you don't, you each get a *${CREW_FINE_HOURS}-hour fine*. ${SHIP_EARLY}`,
+    `You're on *${tier.name}* mode: everyone buys their Taiyaki Ticket (${CREW_TARGET_HOURS} approved hours) by *${formatCrewDate(tier.deadline)}*. If you all do, you each get a *${tier.discountHours}-hour discount*. If you don't, you each get a *${CREW_FINE_HOURS}-hour fine*. You can only leave in your first ${CREW_LEAVE_HOURS} hours. ${SHIP_EARLY}`,
     `Keep the crew flame lit :fire: It burns on every day you *all* code ${FLAME_MINUTES} minutes or more. Once you have your ticket, it stops waiting on you.`,
     `I'll check in here every Monday. Your crew page: ${crewLink()}`,
   ].join('\n\n');

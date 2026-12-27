@@ -72,6 +72,9 @@ function person(
 const you = (hours: [number, number, number], status: Member['status'], extra: Partial<Member> = {}) =>
 	person('Ava', hours, status, { isYou: true, ...extra });
 
+/** Joined an hour ago, so you can still leave. */
+const justNow = () => ({ joinedAt: new Date(Date.now() - 36e5).toISOString() });
+
 function flame(streak: number, litToday: boolean): Crew['flame'] {
 	const days = Array.from({ length: 7 }, (_, i) => ({
 		date: new Date(Date.now() - (6 - i) * 864e5).toISOString().slice(0, 10),
@@ -88,20 +91,25 @@ function crew(name: string, tier: Tier, members: Member[], fire = flame(0, false
 		status: 'active',
 		inviteCode: CODE,
 		canInvite: true,
+		canLeave: true,
+		leaveBy: '',
 		members,
 		flame: fire,
 		groupDm: true,
 	});
 }
 
-/** Works out the crew's status and whether it has room, like the server. */
+/** Works out the crew's status, and whether it has room and you can leave, like the server. */
 function refresh(c: Crew): Crew {
 	const size = c.members.length;
 	const madeIt = size >= 2 && c.members.every((m) => m.status === 'has_ticket');
+	const leaveBy = Date.parse(c.members.find((m) => m.isYou)!.joinedAt) + 864e5;
 	return {
 		...c,
 		status: madeIt ? 'made_it' : size < 2 && c.tier.signupOpen ? 'forming' : 'active',
 		canInvite: !madeIt && size < 3 && c.tier.signupOpen,
+		canLeave: !madeIt && (size < 2 || Date.now() <= leaveBy),
+		leaveBy: new Date(leaveBy).toISOString(),
 	};
 }
 
@@ -119,6 +127,7 @@ function me(changes: Partial<CrewMe> = {}): CrewMe {
 	return {
 		targetHours: 75,
 		fineHours: 2,
+		leaveHours: 24,
 		minSize: 2,
 		maxSize: 3,
 		flameMinutes: 30,
@@ -217,7 +226,41 @@ export const SCENARIOS: Scenario[] = [
 		id: 'alone',
 		group: 'in a crew',
 		label: 'just you so far',
+		me: () => me({ crew: crew('Crispy Koi', MEDIUM, [you([31.4, 18, 12.5], 'in_progress', justNow())]) }),
+	},
+	{
+		id: 'alone-late',
+		group: 'in a crew',
+		label: 'just you, for over a day',
 		me: () => me({ crew: crew('Crispy Koi', MEDIUM, [you([31.4, 18, 12.5], 'in_progress')]) }),
+	},
+	{
+		id: 'just-joined',
+		group: 'in a crew',
+		label: 'just joined, can still leave',
+		me: () =>
+			me({
+				crew: crew(
+					'Crispy Koi',
+					HARD,
+					[you([61.4, 48, 42.5], 'in_progress', justNow()), person('Hana', [58.2, 40, 40], 'in_progress')],
+					flame(1, true),
+				),
+			}),
+	},
+	{
+		id: 'just-joined-closed',
+		group: 'in a crew',
+		label: 'just joined, signup closed since',
+		me: () =>
+			me({
+				crew: crew(
+					'Crispy Koi',
+					closed(HARD),
+					[you([61.4, 48, 42.5], 'in_progress', justNow()), person('Hana', [58.2, 40, 40], 'in_progress')],
+					flame(1, true),
+				),
+			}),
 	},
 	{
 		id: 'duo',
@@ -403,7 +446,10 @@ export const SCENARIOS: Scenario[] = [
 let picked: Scenario | null = null;
 let shown: CrewMe | null = null;
 
-export const demoMe = () => (shown ??= me());
+export function demoMe(): CrewMe {
+	const now = shown ?? me();
+	return (shown = { ...now, crew: now.crew && refresh(now.crew) });
+}
 
 export function pickDemo(id: string): Scenario {
 	picked = SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0];
@@ -429,7 +475,7 @@ export const demoServer: CrewServer = {
 	},
 	start: (key) => {
 		const tier = demoMe().tiers.find((t) => t.key === key) ?? MEDIUM;
-		return answer({ ...demoMe(), crew: crew('Fluffy Pufferfish', tier, [you([31.4, 18, 12.5], 'in_progress')]) });
+		return answer({ ...demoMe(), crew: crew('Fluffy Pufferfish', tier, [you([31.4, 18, 12.5], 'in_progress', justNow())]) });
 	},
 	join: async () => {
 		if (picked?.refuse) return { error: { error: picked.refuse }, response: { status: 403 } };
@@ -440,7 +486,7 @@ export const demoServer: CrewServer = {
 			crew: crew(
 				name,
 				tier,
-				[you([31.4, 18, 12.5], 'in_progress', { codedToday: false }), ...mates],
+				[you([31.4, 18, 12.5], 'in_progress', { codedToday: false, ...justNow() }), ...mates],
 				flame(4, false),
 			),
 		});

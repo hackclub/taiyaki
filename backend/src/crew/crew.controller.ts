@@ -65,7 +65,7 @@ export class CrewController {
     return this.crewService.join(req.user.userId, dto);
   }
 
-  /** Leaves your crew. Not once it has made it. */
+  /** Leaves your crew: in your first 24 hours, or if you're the only one in it. */
   @Post('leave')
   @HttpCode(200)
   @ApiOkResponse({ type: CrewMeResponse })

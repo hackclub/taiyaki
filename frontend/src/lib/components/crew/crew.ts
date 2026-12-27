@@ -49,6 +49,12 @@ export function day(iso: string) {
 		.replace(' ', '\u00a0');
 }
 
+/** "Sunday 5:32 PM" where you are, with the time kept on one line */
+export const moment = (iso: string) =>
+	new Date(iso)
+		.toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' })
+		.replace(/\s(?=[AP]M)/, '\u00a0');
+
 /** Hours to one decimal: "42.5", "40" */
 export const hours = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 });
 
@@ -68,11 +74,8 @@ export const needsHackatime = (me: CrewMe) => !!me.you.blockedReason?.includes('
 /** Alone in a crew nobody can join any more, so it can't get the discount. */
 export const isStuck = (me: CrewMe, crew: Crew) => crew.members.length < me.minSize && !crew.canInvite;
 
-/**
- * Whether leaving (or being removed) now still means the fine: signup has
- * closed, so nobody can take the place. Not for someone left on their own.
- */
-export const leavingCosts = (me: CrewMe, crew: Crew) => !crew.tier.signupOpen && !isStuck(me, crew);
+/** Whether being removed now still means the fine: signup has closed, so nobody can take the place. */
+export const removalCosts = (crew: Crew) => !crew.tier.signupOpen;
 
 /**
  * Whether you can buy the ticket right now. That's your shop balance, not your

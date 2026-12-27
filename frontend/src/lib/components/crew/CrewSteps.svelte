@@ -108,7 +108,7 @@
 			<p class="all-head">everyone or no one!</p>
 			<p>
 				if one of you has no ticket by the date, nobody gets the discount, and an organizer takes a {me.fineHours}-hour
-				fine from each of you. leaving after signup closes won't get you out of it
+				fine from each of you. you can only leave a crew in your first {me.leaveHours} hours
 			</p>
 		</div>
 	</div>
