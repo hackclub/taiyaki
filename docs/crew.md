@@ -1,27 +1,28 @@
 # Crews
 
-A crew is 2 or 3 people who promise to all buy their Taiyaki Ticket by a date. If every one of them does, each of them gets a discount. Crews give people a reason to code every day: teammates can see each other's hours, and a shared crew flame stays lit only on days when the whole crew codes.
+A crew is 2 or 3 people who promise to all buy their Taiyaki Ticket by a date. If every one of them does, each of them gets a discount. If not, each of them gets a 2-hour fine. Crews give people a reason to code every day: teammates can see each other's hours, and a shared crew flame stays lit only on days when the whole crew codes.
 
 Code: `backend/src/crew/` (rules in `crew-rules.ts`), the dashboard's crew tile and window in `frontend/src/lib/components/crew/`, and the admin page at `/admin/crews`.
 
 ## The rules
 
-The rules live in code (`crew-rules.ts`). To change a date or a discount, edit it there and redeploy.
+The rules live in code (`crew-rules.ts`). To change a date, a discount or the fine, edit it there and redeploy.
 
 There are three tiers. All dates end at 23:59 New York time (EST, since every date is in January).
 
 | Tier | Everyone has their ticket by | Signup closes | Discount for each member |
 |---|---|---|---|
-| Easy | Jan 25, 2027 | Jan 22 | 2 hours |
-| Medium | Jan 15, 2027 | Jan 12 | 3 hours |
+| Easy | Jan 14, 2027 | Jan 11 | 2 hours |
+| Medium | Jan 10, 2027 | Jan 7 | 3 hours |
 | Hard | Jan 5, 2027 | Jan 2 | 5 hours |
 
 | Rule | Value |
 |---|---|
 | Goal | Every member buys the Taiyaki Ticket from the shop by the date. It's everyone or no one: one person without a ticket means no discount for anybody |
+| Fine | 2 hours each, on every tier (`CREW_FINE_HOURS`), if the crew misses its date. See [The fine](#the-fine-by-hand) |
 | Crew size | 2 to 3. A crew with 1 person never makes it, even if that person has a ticket |
 | Joining | A linked Hackatime account, a linked Slack account, and no ticket yet. One running crew at a time |
-| Leaving | Anytime until the crew makes it, with no penalty. After that the crew can't change. Someone who left can come back with the invite link while there's room |
+| Leaving | Anytime until the crew makes it. It costs nothing while signup is open; after that, whoever leaves still gets the fine. Once it has made it, the crew can't change. Someone who left can come back with the invite link while there's room |
 | Removing someone | Crewmates can remove someone who hasn't coded 30 minutes on any of the last 7 days, unless they have their ticket. Someone removed by crewmates or an admin can't rejoin that crew, though they can start or join another |
 | Crew flame | Lit on each day that everyone still working toward their ticket codes 30 minutes or more, each by their own local date |
 
@@ -60,7 +61,7 @@ The start and join buttons sit right next to a line saying what your crew will s
 | `unformed` | Signup closed before it reached 2. It doesn't count |
 | `active` | The date hasn't passed, and someone still needs their ticket (or only one person is left) |
 | `made_it` | At least 2 people, and all of them bought a ticket by the date. Everyone in the crew is owed the discount |
-| `missed` | The date passed and someone had no ticket, or only one person was left, so nobody gets the discount |
+| `missed` | The date passed and someone had no ticket, or only one person was left, so nobody gets the discount. Everyone still in it gets the fine, unless only one person was left |
 
 | Member status | Meaning |
 |---|---|
@@ -84,7 +85,7 @@ If two people click at once (two crewmates removing the same person, or a double
 
 ### Leaving before the date
 
-Someone without a ticket can leave right up to the date, and the result is worked out from whoever is still in. So if the only person without a ticket leaves a crew of 3, the other two have made it.
+Someone without a ticket can leave right up to the date, and the result is worked out from whoever is still in. So if the only person without a ticket leaves a crew of 3, the other two have made it. Leaving after signup has closed doesn't get anyone out of the fine, though.
 
 ### How hours count (`crew-hours.ts`)
 
@@ -114,14 +115,14 @@ The Fih is a real Slack user (made with taiyaki@hackclub.com), not a bot. It run
 
 | When | What the Fih says | Where |
 |---|---|---|
-| A crew forms (2nd member joins) | Welcome: the tier, the date to have tickets by, the discount, the flame, and to ship a few days early | Group DM |
+| A crew forms (2nd member joins) | Welcome: the tier, the date to have tickets by, the discount, the fine, the flame, and to ship a few days early | Group DM |
 | A 3rd member joins | Welcome to the new group | The new group DM |
 | Someone leaves or is removed | Who left, and whether there's room to invite | Group DM, to whoever's left |
-| Someone is removed by crewmates | That they were removed, and that they can still get their ticket alone | Their own DM |
+| Someone is removed by crewmates | That they were removed, whether they still get the fine, and that they can still get their ticket alone | Their own DM |
 | Mondays 10:00 New York (tried again at 11:00 and 12:00 for any that failed) | Check-in: days left, the flame, and a line for each member. That's their ticket if they have it, a reminder to buy it if their hours are approved, or else their hours and pace. Skipped for a crew that made it or has one person left | Group DM |
 | Daily 14:00 New York | A nudge for anyone without a ticket who has no 30-minute day in the last 3 days, at most once every 3 days | Their own DM, never the group |
 | Hourly, as soon as everyone has a ticket | "Made it", and that an organizer gives the discount by hand | Group DM |
-| Hourly, after a tier's date | That the crew missed it, and why | Group DM |
+| Hourly, after a tier's date | That the crew missed it, why, and that each of them gets the fine (or that there isn't one, if only one person is left) | Group DM |
 | After signup closes on a crew that never formed | That it won't count, and what to do instead | The lone member's DM |
 
 People choose crew names and their own display names, so `crew-messages.ts` puts every name through `plain()`. It escapes `&`, `<` and `>` (`escapeMrkdwn` in `backend/src/slack/mrkdwn.ts`), so a name can't ping a channel or hide a link, and swaps `*`, `_`, `~` and `` ` `` for look-alikes, so it can't break the bold. Any new message has to do the same.
@@ -146,13 +147,32 @@ If you give a discount by refunding someone's ticket so they can buy it again fo
 
 **Undo** clears the mark, and they go back to counting only if they have a ticket bought by the date. If theirs was refunded, the crew stops being `made_it` and they can't be marked again, so the page warns about that first.
 
+## The fine (by hand)
+
+When a crew misses its date, everyone in it gets a 2-hour fine (`CREW_FINE_HOURS`), whichever tier it was on. Like the discount, an organizer takes it by hand and no code touches anyone's balance.
+
+Who owes it is worked out each time, never stored (`owesFine` in `crew-rules.ts`):
+
+| Someone who… | Fine? |
+|---|---|
+| Was still in a crew that missed its date | Yes, even if they had their own ticket. It's everyone or no one, like the discount |
+| Left while signup was open | No |
+| Left after signup closed, or was removed by crewmates for not coding | Yes, however the crew does. Nobody can take their place by then, and otherwise leaving the day before the date would get anyone out of it |
+| Was the only one left, because their crewmates left | No. They couldn't have made it alone |
+| Was in a crew that never got a second person | No |
+| Was taken out by an organizer | No. That's how to let someone off |
+
+They show under **Fines to take** on `/admin/crews`, with why each of them owes it. An organizer takes the hours (a superadmin can adjust someone's hours on the Users page), then clicks **Mark taken**, which saves `fineTakenAt` and `fineTakenById`. **Undo** clears the mark and doesn't give any hours back. As with discounts, a second admin marking the same person gets a 409.
+
+The fine is shown wherever someone agrees to a crew: under the start and join buttons, in "how this works" and in the Fih's welcome. Leaving after signup closes says it costs the fine before you confirm.
+
 ## The dashboard
 
 The crew tile on the dashboard opens the crew window (`/app?window=crew`), where people pick a tier, start or join a crew, and follow it. The first time someone could start a crew, a spotlight points the tile out. See `frontend/FRONTEND.md` for how they're built.
 
 ## Privacy
 
-Crewmates see each other's display name, avatar, hours, status (including whether they have their ticket), whether they coded today and how many days they coded this week. They never see when someone bought a ticket, their balance or other purchases, emails, Slack IDs, fraud or sus flags, or silent rejects. The admin page (admins only) shows emails, Slack IDs, flags, silent rejects and when each ticket was bought, so admins can act on them. See `docs/data-scoping.md`.
+Crewmates see each other's display name, avatar, hours, status (including whether they have their ticket), whether they coded today and how many days they coded this week. They never see when someone bought a ticket, their balance or other purchases, whether their fine has been taken, emails, Slack IDs, fraud or sus flags, or silent rejects. The admin page (admins only) shows emails, Slack IDs, flags, silent rejects and when each ticket was bought, so admins can act on them. See `docs/data-scoping.md`.
 
 ## API
 
@@ -160,7 +180,7 @@ Player endpoints (signed in):
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/crew/me` | Tiers, the ticket's shop item, your hours, what you can spend in the shop, whether you have a ticket, why you can't join (if you can't), your running crew and past crews |
+| GET | `/api/crew/me` | Tiers, the ticket's shop item, your hours, what you can spend in the shop, whether you have a ticket, why you can't join (if you can't), your running crew and past crews (with whether you owe the fine, and whether it's been taken) |
 | GET | `/api/crew/invite/:code` | Preview of the crew a link invites you to |
 | POST | `/api/crew` | Start a crew `{ tier, name?, agreeToShare }` |
 | POST | `/api/crew/join` | Join by code `{ code, agreeToShare }`. Refused (403) for someone who was removed from that crew |
@@ -175,15 +195,17 @@ Admin endpoints (admins only):
 | GET | `/api/admin/crews` | Every crew with every member (including people who left) and when they bought their ticket, and totals per tier |
 | POST | `/api/admin/crews/members/:memberId/discount` | Mark a member's discount given. 409 if it already is |
 | DELETE | `/api/admin/crews/members/:memberId/discount` | Undo that |
-| POST | `/api/admin/crews/members/:memberId/remove` | Remove someone from a crew. Nobody is told about the removal |
+| POST | `/api/admin/crews/members/:memberId/fine` | Mark a member's fine taken. 400 if they don't owe one, 409 if it already is |
+| DELETE | `/api/admin/crews/members/:memberId/fine` | Undo that |
+| POST | `/api/admin/crews/members/:memberId/remove` | Remove someone from a crew, which also lets them off the fine. Nobody is told about the removal |
 
 ## Data
 
 - `Crew`: name, tier key, invite code, `formedAt` (when it first had 2 people, cleared if it drops to 1 before signup closes), `slackChannelId`, and the Fih's post timestamps.
-- `CrewMember`: one row per person per crew. Rows stay after someone leaves (`leftAt`, `leftReason`: `left`, `removed` or `admin`). Also holds `lastNudgedAt` and the discount mark.
+- `CrewMember`: one row per person per crew. Rows stay after someone leaves (`leftAt`, `leftReason`: `left`, `removed` or `admin`). Also holds `lastNudgedAt`, the discount mark and the fine mark (`fineTakenAt`, `fineTakenById`).
 
 ## Setting it up
 
-1. Apply the migration (`add_crews`) with the Prisma CLI.
+1. Apply the migrations (`add_crews`, `add_crew_fines`) with the Prisma CLI.
 2. Set `SLACK_CREW_USER_TOKEN` to the Fih's user token (see above).
 3. Set `CREW_TICKET_ITEM_ID` if the ticket isn't shop item 190 in this database. Production doesn't need it.

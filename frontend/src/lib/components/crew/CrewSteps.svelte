@@ -106,7 +106,10 @@
 		>
 		<div>
 			<p class="all-head">everyone or no one!</p>
-			<p>if one of you has no ticket by the date, nobody gets the discount</p>
+			<p>
+				if one of you has no ticket by the date, nobody gets the discount, and an organizer takes a {me.fineHours}-hour
+				fine from each of you. leaving after signup closes won't get you out of it
+			</p>
 		</div>
 	</div>
 </section>
@@ -263,6 +266,25 @@
 		.path,
 		.doodle {
 			display: none;
+		}
+
+		/* the words get the whole width, under the doodle and heading */
+		.all {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr);
+			gap: 10px 14px;
+		}
+
+		.all > div {
+			display: contents;
+		}
+
+		.all .all-head {
+			font-size: 26px;
+		}
+
+		.all p + p {
+			grid-column: 1 / -1;
 		}
 	}
 

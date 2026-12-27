@@ -99,7 +99,7 @@
 		{:else}
 			<p class="deal">
 				it's on {invite.tier.name} mode: if everyone has a ticket by {day(invite.tier.deadline)}, you each get a
-				{invite.tier.discountHours}-hour discount
+				{invite.tier.discountHours}-hour discount. if not, you each get a {me.fineHours}-hour fine
 				<span class="zone">(that's midnight, New York time)</span>
 			</p>
 			{#if linkFirst}

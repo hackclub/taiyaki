@@ -8,7 +8,7 @@
 	import CrewInvite from './CrewInvite.svelte';
 	import CrewStart from './CrewStart.svelte';
 	import HopText from './HopText.svelte';
-	import { crewServer, saidNo, type CrewMe, type Result } from './crew.ts';
+	import { crewServer, leavingCosts, saidNo, type CrewMe, type Result } from './crew.ts';
 	import { CODE, CREW_DEMO, demoBuy, demoLink, demoServer, pickDemo, SCENARIOS } from './crew-demo.ts';
 
 	// Everything about crews: starting one (CrewStart), an invite before you
@@ -120,8 +120,9 @@
 
 	async function leave() {
 		const left = me!.crew!.inviteCode;
+		const fine = leavingCosts(me!, me!.crew!) ? `. an organizer takes the ${me!.fineHours}-hour fine by hand` : '';
 		// back to the opening page, or to another crew's invite if you have one
-		if ((await act(() => server.leave(), 'you left the crew')) && invitedTo(left)) invite = null;
+		if ((await act(() => server.leave(), `you left the crew${fine}`)) && invitedTo(left)) invite = null;
 	}
 
 	// the shop's ticket, over this window, so going back returns here

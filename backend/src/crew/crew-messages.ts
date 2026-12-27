@@ -1,5 +1,6 @@
 import { escapeMrkdwn } from '../slack/mrkdwn';
 import {
+  CREW_FINE_HOURS,
   CREW_FLAME_SECONDS,
   CREW_IDLE_DAYS,
   CREW_MIN_SIZE,
@@ -64,7 +65,7 @@ export function welcomeText(args: {
     : `:fish: Hi ${slackIds.map(mention).join(', ')}! I'm the Fih, and this is your crew, *${plain(crewName)}*.`;
   return [
     hello,
-    `You're on *${tier.name}* mode: everyone buys their Taiyaki Ticket (${CREW_TARGET_HOURS} approved hours) by *${formatCrewDate(tier.deadline)}*. If you all do, you each get a *${tier.discountHours}-hour discount*. ${SHIP_EARLY}`,
+    `You're on *${tier.name}* mode: everyone buys their Taiyaki Ticket (${CREW_TARGET_HOURS} approved hours) by *${formatCrewDate(tier.deadline)}*. If you all do, you each get a *${tier.discountHours}-hour discount*. If you don't, you each get a *${CREW_FINE_HOURS}-hour fine*. ${SHIP_EARLY}`,
     `Keep the crew flame lit :fire: It burns on every day you *all* code ${FLAME_MINUTES} minutes or more. Once you have your ticket, it stops waiting on you.`,
     `I'll check in here every Monday. Your crew page: ${crewLink()}`,
   ].join('\n\n');
@@ -90,7 +91,7 @@ export function departureText(args: {
     remaining === 1
       ? canInvite
         ? `You need at least one crewmate before signup closes, so send your invite link to a friend: ${crewLink()}`
-        : `Signup has closed and a crew needs two people, so this one can't get the discount any more. You can leave it and join a crew with a later date if one's open: ${crewLink()}`
+        : `Signup has closed and a crew needs two people, so this one can't get the discount any more. There's no fine for you either: you can leave it and join a crew with a later date if one's open: ${crewLink()}`
       : canInvite
         ? `There's room for one more if you want to invite someone: ${crewLink()}`
         : `You two are still on for ${formatCrewDate(tier.deadline)}. Keep the flame lit!`;
@@ -98,8 +99,11 @@ export function departureText(args: {
 }
 
 /** A private DM to someone removed by their crewmates. */
-export function removedDmText(crewName: string): string {
-  return `Your crewmates removed you from *${plain(crewName)}* after ${CREW_IDLE_DAYS} days without coding. No hard feelings! You can still get your Taiyaki Ticket on your own, or join another crew if signup's open: ${crewLink()}`;
+export function removedDmText(crewName: string, fined: boolean): string {
+  const fine = fined
+    ? ` Signup had already closed, so you still get the ${CREW_FINE_HOURS}-hour fine, which an organizer takes by hand.`
+    : ' No hard feelings!';
+  return `Your crewmates removed you from *${plain(crewName)}* after ${CREW_IDLE_DAYS} days without coding.${fine} You can still get your Taiyaki Ticket on your own, or join another crew if signup's open: ${crewLink()}`;
 }
 
 /** A private nudge to one member who hasn't coded in a few days. */
@@ -176,9 +180,9 @@ export function missedText(
 ): string {
   const why =
     members < CREW_MIN_SIZE
-      ? "There's only one of you left, and a crew needs two"
-      : `Not everyone had their Taiyaki Ticket by ${formatCrewDate(tier.deadline)}`;
-  return `:alarm_clock: Time's up for *${plain(crewName)}*. ${why}, so there's no crew discount this time. Anyone still without one can buy it at ${CREW_TARGET_HOURS} approved hours, or join a crew with a later date if one's open: ${crewLink()}`;
+      ? "There's only one of you left, and a crew needs two, so there's no crew discount this time, and no fine either"
+      : `Not everyone had their Taiyaki Ticket by ${formatCrewDate(tier.deadline)}, so there's no crew discount this time, and each of you gets a *${CREW_FINE_HOURS}-hour fine*. An organizer takes it by hand`;
+  return `:alarm_clock: Time's up for *${plain(crewName)}*. ${why}. Anyone still without one can buy it at ${CREW_TARGET_HOURS} approved hours, or join a crew with a later date if one's open: ${crewLink()}`;
 }
 
 /** A DM to someone whose crew never got a second member before signup closed. */

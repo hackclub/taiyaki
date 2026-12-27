@@ -89,6 +89,22 @@ export class AdminCrewMemberResponse {
     description: 'Who marked it given',
   })
   discountGivenBy: string | null;
+
+  @ApiProperty({
+    description:
+      'They owe the fine, taken or not: their crew missed its date, or they left it after signup closed',
+  })
+  fined: boolean;
+
+  @ApiProperty({ type: String, nullable: true })
+  fineTakenAt: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Who marked it taken',
+  })
+  fineTakenBy: string | null;
 }
 
 export class AdminCrewResponse {
@@ -169,6 +185,15 @@ export class AdminCrewSummaryResponse {
 
   @ApiProperty({ description: 'Discount hours marked given' })
   discountHoursGiven: number;
+
+  @ApiProperty({ description: 'The fine for each person, in hours' })
+  fineHours: number;
+
+  @ApiProperty({ description: 'Fine hours owed and not yet marked taken' })
+  fineHoursOwed: number;
+
+  @ApiProperty({ description: 'Fine hours marked taken' })
+  fineHoursTaken: number;
 
   @ApiProperty({ description: 'The Fih (SLACK_CREW_USER_TOKEN) is set up' })
   fihEnabled: boolean;

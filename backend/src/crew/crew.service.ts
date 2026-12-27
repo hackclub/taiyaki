@@ -21,6 +21,7 @@ import { CrewSlackService } from './crew-slack.service';
 import { CrewHours, crewHoursFor } from './crew-hours';
 import { ticketsFor } from './crew-tickets';
 import {
+  CREW_FINE_HOURS,
   CREW_FLAME_SECONDS,
   CREW_IDLE_DAYS,
   CREW_MAX_SIZE,
@@ -41,6 +42,7 @@ import {
   isSignupOpen,
   litOn,
   memberStatus,
+  owesFine,
   randomCrewName,
   randomInviteCode,
   ticketCounts,
@@ -111,6 +113,8 @@ interface MemberView {
   days: Set<string>;
   todayYmd: string;
   removable: boolean;
+  /** They owe the fine, whether or not it's been taken (see owesFine). */
+  fined: boolean;
 }
 
 interface CrewView {
@@ -130,8 +134,9 @@ interface CrewView {
 
 /**
  * Crews: 2–3 people commit to buying the Taiyaki Ticket by a tier's date, and
- * if all of them do, each gets that tier's discount. An organizer gives the
- * discount by hand: nothing here touches prices, balances or transactions.
+ * if all of them do, each gets that tier's discount; if not, each gets a fine.
+ * An organizer gives discounts and takes fines by hand: nothing here touches
+ * prices, balances or transactions.
  * Rules are in crew-rules.ts, the Fih's messages in crew-messages.ts, and the
  * whole flow in docs/crew.md.
  */
@@ -196,6 +201,7 @@ export class CrewService {
 
     return {
       targetHours: CREW_TARGET_HOURS,
+      fineHours: CREW_FINE_HOURS,
       minSize: CREW_MIN_SIZE,
       maxSize: CREW_MAX_SIZE,
       flameMinutes: CREW_FLAME_SECONDS / 60,
@@ -223,6 +229,8 @@ export class CrewService {
             tier: this.tierResponse(v.tier, now),
             status: v.status,
             discountGiven: !!mine?.member.discountGivenAt,
+            fined: !!mine?.fined,
+            fineTaken: !!mine?.member.fineTakenAt,
           };
         }),
     };
@@ -413,7 +421,7 @@ export class CrewService {
       this.announce(crewId, async () => {
         await this.fih.dm(
           target.user.slackUserId,
-          removedDmText(target.crew.name),
+          removedDmText(target.crew.name, !isSignupOpen(tier, now)),
         );
         await this.postDeparture(crewId, target.userId, true);
       });
@@ -632,26 +640,34 @@ export class CrewService {
       views.flatMap((v) => v.all.map((m) => m.member.user)),
     );
 
-    const giverIds = [
+    // who marked each discount given and each fine taken
+    const adminIds = [
       ...new Set(
         views.flatMap((v) =>
           v.all
-            .map((m) => m.member.discountGivenById)
+            .flatMap((m) => [
+              m.member.discountGivenById,
+              m.member.fineTakenById,
+            ])
             .filter((id): id is number => !!id),
         ),
       ),
     ];
-    const givers = new Map(
+    const admins = new Map(
       (
         await this.prisma.user.findMany({
-          where: { userId: { in: giverIds } },
+          where: { userId: { in: adminIds } },
           select: { userId: true, firstName: true, lastName: true },
         })
       ).map((u) => [u.userId, `${u.firstName} ${u.lastName}`.trim()]),
     );
+    const adminName = (id: number | null) =>
+      id ? (admins.get(id) ?? `user ${id}`) : null;
 
     let owed = 0;
     let given = 0;
+    let finesOwed = 0;
+    let finesTaken = 0;
     const crews = views.map((v) => {
       const members = v.all.map((m): AdminCrewMemberResponse => {
         const isActive = !m.member.leftAt;
@@ -659,6 +675,8 @@ export class CrewService {
         if (discountOwed && !m.member.discountGivenAt)
           owed += v.tier.discountHours;
         if (m.member.discountGivenAt) given += v.tier.discountHours;
+        if (m.member.fineTakenAt) finesTaken += CREW_FINE_HOURS;
+        else if (m.fined) finesOwed += CREW_FINE_HOURS;
         return {
           memberId: m.member.id,
           userId: m.member.userId,
@@ -681,10 +699,10 @@ export class CrewService {
           ticketBoughtAt: m.ticketBoughtAt?.toISOString() ?? null,
           discountOwed,
           discountGivenAt: m.member.discountGivenAt?.toISOString() ?? null,
-          discountGivenBy: m.member.discountGivenById
-            ? (givers.get(m.member.discountGivenById) ??
-              `user ${m.member.discountGivenById}`)
-            : null,
+          discountGivenBy: adminName(m.member.discountGivenById),
+          fined: m.fined,
+          fineTakenAt: m.member.fineTakenAt?.toISOString() ?? null,
+          fineTakenBy: adminName(m.member.fineTakenById),
         };
       });
       return {
@@ -722,6 +740,9 @@ export class CrewService {
         }),
         discountHoursOwed: owed,
         discountHoursGiven: given,
+        fineHours: CREW_FINE_HOURS,
+        fineHoursOwed: finesOwed,
+        fineHoursTaken: finesTaken,
         fihEnabled: this.fih.enabled,
       },
       crews,
@@ -766,6 +787,44 @@ export class CrewService {
     if (marked.count === 0) {
       throw new ConflictException(
         "Someone already marked this discount given. Check they didn't get it twice.",
+      );
+    }
+  }
+
+  /**
+   * Records that an organizer took a member's fine by hand, or takes the mark
+   * back. Only a record, like the discount's: it changes no balance.
+   */
+  async adminSetFineTaken(
+    adminUserId: number,
+    memberId: number,
+    taken: boolean,
+  ): Promise<void> {
+    const member = await this.prisma.crewMember.findUnique({
+      where: { id: memberId },
+    });
+    if (!member) throw new NotFoundException('Crew member not found');
+    if (!taken) {
+      await this.prisma.crewMember.update({
+        where: { id: memberId },
+        data: { fineTakenAt: null, fineTakenById: null },
+      });
+      return;
+    }
+    const [view] = await this.buildViews(
+      await this.loadCrews([member.crewId]),
+      new Date(),
+    );
+    if (!view.all.find((m) => m.member.id === memberId)?.fined) {
+      throw new BadRequestException("This member doesn't owe a fine.");
+    }
+    const marked = await this.prisma.crewMember.updateMany({
+      where: { id: memberId, fineTakenAt: null },
+      data: { fineTakenAt: new Date(), fineTakenById: adminUserId },
+    });
+    if (marked.count === 0) {
+      throw new ConflictException(
+        "Someone already marked this fine taken. Check it wasn't taken twice.",
       );
     }
   }
@@ -859,7 +918,7 @@ export class CrewService {
     return withTier.map(({ crew, tier }) => {
       const past = isPastDeadline(tier, now);
       const cutoff = cutoffOf(tier).getTime();
-      const all = crew.members.map((member): MemberView => {
+      const everyone = crew.members.map((member) => {
         const tz = member.user.timezone || 'UTC';
         const todayYmd = localDateOf(now.getTime() / 1000, tz);
         const dayMap =
@@ -909,13 +968,24 @@ export class CrewService {
               CREW_IDLE_DAYS * DAY_MS,
         };
       });
-      const active = all.filter((m) => !m.member.leftAt);
       const status = crewStatus({
         tier,
         formed: !!crew.formedAt,
         now,
-        memberStatuses: active.map((m) => m.status),
+        memberStatuses: everyone
+          .filter((m) => !m.member.leftAt)
+          .map((m) => m.status),
       });
+      const all = everyone.map((m): MemberView => ({
+        ...m,
+        fined: owesFine({
+          tier,
+          status,
+          stay: m.member,
+          others: crew.members.filter((o) => o.userId !== m.member.userId),
+        }),
+      }));
+      const active = all.filter((m) => !m.member.leftAt);
       return {
         crew,
         tier,

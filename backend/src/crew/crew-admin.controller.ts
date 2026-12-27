@@ -18,9 +18,9 @@ import { CrewService } from './crew.service';
 import { AdminCrewsResponse } from './dto/crew-admin-response.dto';
 
 /**
- * /admin/crews: every crew, its members' hours and tickets, and who's owed a
- * discount. An organizer gives discounts by hand, then records it here. The
- * mark is only a record: it changes no price or balance.
+ * /admin/crews: every crew, its members' hours and tickets, who's owed a
+ * discount and who owes a fine. An organizer gives and takes both by hand, then
+ * records it here. The marks are only records: they change no price or balance.
  */
 @Controller('api/admin/crews')
 @UseGuards(RolesGuard)
@@ -59,6 +59,25 @@ export class CrewAdminController {
       memberId,
       false,
     );
+  }
+
+  /** Marks a member's fine as taken, once an organizer has taken it. */
+  @Post('members/:memberId/fine')
+  @HttpCode(204)
+  async markFineTaken(
+    @Req() req: Request,
+    @Param('memberId', ParseIntPipe) memberId: number,
+  ): Promise<void> {
+    await this.crewService.adminSetFineTaken(req.user.userId, memberId, true);
+  }
+
+  @Delete('members/:memberId/fine')
+  @HttpCode(204)
+  async unmarkFineTaken(
+    @Req() req: Request,
+    @Param('memberId', ParseIntPipe) memberId: number,
+  ): Promise<void> {
+    await this.crewService.adminSetFineTaken(req.user.userId, memberId, false);
   }
 
   @Post('members/:memberId/remove')

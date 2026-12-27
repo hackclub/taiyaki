@@ -141,6 +141,12 @@ export class PastCrewResponse {
 
   @ApiProperty({ description: 'An organizer has marked your discount given' })
   discountGiven: boolean;
+
+  @ApiProperty({ description: 'You owe the fine, or have paid it' })
+  fined: boolean;
+
+  @ApiProperty({ description: 'An organizer has marked your fine taken' })
+  fineTaken: boolean;
 }
 
 export class CrewYouResponse {
@@ -174,6 +180,11 @@ export class CrewYouResponse {
 export class CrewMeResponse {
   @ApiProperty()
   targetHours: number;
+
+  @ApiProperty({
+    description: "Hours each person is fined if their crew doesn't make it",
+  })
+  fineHours: number;
 
   @ApiProperty()
   minSize: number;

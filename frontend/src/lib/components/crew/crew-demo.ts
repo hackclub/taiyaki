@@ -18,16 +18,16 @@ const EASY: Tier = {
 	key: 'easy',
 	name: 'Easy',
 	discountHours: 2,
-	deadline: '2027-01-26T04:59:59.999Z',
-	signupClosesAt: '2027-01-23T04:59:59.999Z',
+	deadline: '2027-01-15T04:59:59.999Z',
+	signupClosesAt: '2027-01-12T04:59:59.999Z',
 	signupOpen: true,
 };
 const MEDIUM: Tier = {
 	key: 'medium',
 	name: 'Medium',
 	discountHours: 3,
-	deadline: '2027-01-16T04:59:59.999Z',
-	signupClosesAt: '2027-01-13T04:59:59.999Z',
+	deadline: '2027-01-11T04:59:59.999Z',
+	signupClosesAt: '2027-01-08T04:59:59.999Z',
 	signupOpen: true,
 };
 const HARD: Tier = {
@@ -118,6 +118,7 @@ function me(changes: Partial<CrewMe> = {}): CrewMe {
 	const mine = changes.crew?.members.find((m) => m.isYou);
 	return {
 		targetHours: 75,
+		fineHours: 2,
 		minSize: 2,
 		maxSize: 3,
 		flameMinutes: 30,
@@ -136,8 +137,17 @@ const blocked = (blockedReason: string, hasTicket = false): Partial<CrewMe> => (
 const NO_HACKATIME = 'Link Hackatime first, so your crew can see your hours.';
 const HAVE_TICKET = "You already have your Taiyaki Ticket, so you don't need a crew. See you in Osaka!";
 
-const past = (status: PastCrew['status'], discountGiven = false): PastCrew[] => [
-	{ crewId: 9, name: 'Golden Guppies', tier: closed(HARD), status, discountGiven },
+const past = (status: PastCrew['status'], changes: Partial<PastCrew> = {}): PastCrew[] => [
+	{
+		crewId: 9,
+		name: 'Golden Guppies',
+		tier: closed(HARD),
+		status,
+		discountGiven: false,
+		fined: status === 'missed',
+		fineTaken: false,
+		...changes,
+	},
 ];
 
 const friends = (...names: string[]) => names.map((displayName) => ({ displayName, avatarUrl: null }));
@@ -360,13 +370,25 @@ export const SCENARIOS: Scenario[] = [
 		id: 'past-given',
 		group: 'after the date',
 		label: 'made it, discount given',
-		me: () => me({ ...blocked(HAVE_TICKET, true), tiers: hardClosed(), pastCrews: past('made_it', true) }),
+		me: () => me({ ...blocked(HAVE_TICKET, true), tiers: hardClosed(), pastCrews: past('made_it', { discountGiven: true }) }),
 	},
 	{
 		id: 'past-missed',
 		group: 'after the date',
-		label: "didn't make it",
+		label: "didn't make it, fine to come",
 		me: () => me({ tiers: hardClosed(), pastCrews: past('missed') }),
+	},
+	{
+		id: 'past-fined',
+		group: 'after the date',
+		label: "didn't make it, fine taken",
+		me: () => me({ tiers: hardClosed(), pastCrews: past('missed', { fineTaken: true }) }),
+	},
+	{
+		id: 'past-alone',
+		group: 'after the date',
+		label: 'left alone, no fine',
+		me: () => me({ tiers: hardClosed(), pastCrews: past('missed', { fined: false }) }),
 	},
 	{
 		id: 'past-unformed',

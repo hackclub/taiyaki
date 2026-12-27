@@ -127,8 +127,9 @@ model UserDailyActivity {
 
 // A crew: 2 or 3 people who commit to buying the Taiyaki Ticket by one tier's
 // date (the tiers are constants in backend/src/crew/crew-rules.ts). If
-// everyone does, each member gets the tier's discount. An organizer gives it
-// by hand and marks it on the member. See docs/crew.md.
+// everyone does, each member gets the tier's discount; if not, each gets a
+// fine. An organizer gives or takes both by hand and marks it on the member.
+// See docs/crew.md.
 model Crew {
   crewId         Int          @id @default(autoincrement()) @map("crew_id")
   name           String       @db.VarChar(40)
@@ -172,6 +173,9 @@ model CrewMember {
   // on they count as having a ticket, even if it's refunded.
   discountGivenAt   DateTime? @map("discount_given_at")
   discountGivenById Int?      @map("discount_given_by_id")
+  // Set by an admin once they've taken the member's fine by hand.
+  fineTakenAt       DateTime? @map("fine_taken_at")
+  fineTakenById     Int?      @map("fine_taken_by_id")
   crew              Crew      @relation(fields: [crewId], references: [crewId], onDelete: Cascade)
   user              User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
 

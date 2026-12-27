@@ -1,6 +1,18 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { anyModeOpen, canBuy, day, hours, isStuck, list, nameOf, type Crew, type CrewMe, type Member } from './crew.ts';
+	import {
+		anyModeOpen,
+		canBuy,
+		day,
+		hours,
+		isStuck,
+		leavingCosts,
+		list,
+		nameOf,
+		type Crew,
+		type CrewMe,
+		type Member,
+	} from './crew.ts';
 	import CrewBackdrop from './CrewBackdrop.svelte';
 	import CrewCountdown from './CrewCountdown.svelte';
 	import CrewPhoto from './CrewPhoto.svelte';
@@ -64,6 +76,8 @@
 	const buyable = $derived(!stuck && canBuy(me, crew));
 	const short = $derived(hours(me.targetHours - me.you.hoursToSpend));
 	const discount = $derived(`${crew.tier.discountHours}-hour discount`);
+	const fine = $derived(`${me.fineHours}-hour fine`);
+	const costs = $derived(leavingCosts(me, crew));
 
 	const anyTicket = $derived(crew.members.some((m) => m.status === 'has_ticket'));
 	const others = $derived(crew.members.filter((m) => !m.isYou && m.status !== 'has_ticket').map(nameOf));
@@ -247,7 +261,11 @@
 					{#if canRemove(m)}
 						{@const asked = confirming === `remove-${m.memberId}`}
 						<p class="small">
-							{asked ? "they can't come back." : "hasn't coded in a week."}
+							{#if !asked}
+								hasn't coded in a week.
+							{:else}
+								they can't come back{costs ? `, and they still get the ${fine}` : ''}.
+							{/if}
 							<button
 								type="button"
 								class="tk-plain link"
@@ -304,13 +322,13 @@
 					{#if madeIt}
 						an organizer gives it to each of you by hand
 					{:else if stuck && me.you.hasTicket}
-						you've got your ticket. it's just you in this crew, so there's no discount
+						you've got your ticket. it's just you in this crew, so there's no discount, and no fine
 					{:else if stuck}
-						signup closed and a crew needs {me.minSize} people
+						signup closed and a crew needs {me.minSize} people, so there's no discount, and no fine
 					{:else if tooSmall}
 						your crew needs at least {me.minSize} people by {day(crew.tier.signupClosesAt)}
 					{:else}
-						if you all have a ticket by {by}. everyone or no one!
+						if you all have a ticket by {by}. if not, it's a {fine} each
 					{/if}
 				</p>
 				{#if startAnother}
@@ -352,7 +370,12 @@
 				{/if}
 			</p>
 			<p role="status">
-				{#if confirming === 'leave' && !crew.tier.signupOpen}signup has closed, so you can't come back{/if}
+				{#if confirming === 'leave' && !crew.tier.signupOpen}
+					<!-- it shows up at the very bottom, which can be out of sight -->
+					<span class="cost" {@attach (el) => el.scrollIntoView({ block: 'nearest' })}
+						>signup has closed, so you can't come back{costs ? `, and you still get the ${fine}` : ''}</span
+					>
+				{/if}
 			</p>
 		</div>
 	{/if}
@@ -678,6 +701,12 @@
 	/* on its own line under the two buttons */
 	.foot [role='status'] {
 		flex-basis: 100%;
+	}
+
+	/* above where the window fades out */
+	.cost {
+		display: block;
+		scroll-margin-bottom: 40px;
 	}
 
 	.sr-only {

@@ -52,8 +52,8 @@
 		new Map((data?.summary.tiers ?? []).map((t) => [t.tier, `${t.name} (${date(t.deadline)})`])),
 	);
 
-	// Members whose crew made it and who haven't had their discount yet: the
-	// one list admins have to act on.
+	// The two lists admins have to act on: members whose crew made it and who
+	// haven't had their discount yet, and people who still owe the fine.
 	const toGive = $derived(
 		(data?.crews ?? []).flatMap((crew) =>
 			crew.members
@@ -61,6 +61,13 @@
 				.map((member) => ({ crew, member })),
 		),
 	);
+
+	const toFine = $derived(
+		(data?.crews ?? []).flatMap((crew) =>
+			crew.members.filter((m) => m.fined && !m.fineTakenAt).map((member) => ({ crew, member })),
+		),
+	);
+	const fineHours = $derived(data?.summary.fineHours ?? 0);
 
 	const crews = $derived.by(() => {
 		const q = search.trim().toLowerCase();
@@ -116,6 +123,12 @@
 		return Math.min(100, (n / TARGET_HOURS) * 100);
 	}
 
+	/** Why someone owes the fine. */
+	function fineReason(m: Member): string {
+		if (!m.leftAt) return m.status === 'has_ticket' ? 'Crew missed (they had a ticket)' : 'Crew missed';
+		return `${m.leftReason === 'removed' ? 'Removed by crewmates' : 'Left'} ${date(m.leftAt)}, after signup closed`;
+	}
+
 	/** Bought by the crew's date and not refunded, so it counts without the discount mark. */
 	function hasTicket(crew: Crew, m: Member): boolean {
 		return !!m.ticketBoughtAt && m.ticketBoughtAt <= crew.deadline;
@@ -155,8 +168,27 @@
 		await load();
 	}
 
+	async function setFined(member: Member, taken: boolean) {
+		if (!taken && !confirm(`Take back the mark for ${name(member)}? Do this only if their ${fineHours}h fine wasn't taken.`)) {
+			return;
+		}
+		busy = `fine-${member.memberId}`;
+		const params = { params: { path: { memberId: member.memberId } } };
+		const { error } = taken
+			? await api.POST('/api/admin/crews/members/{memberId}/fine', params)
+			: await api.DELETE('/api/admin/crews/members/{memberId}/fine', params);
+		busy = null;
+		if (error) {
+			toast.error(errorMessage(error, "Couldn't save that"));
+		} else {
+			toast.success(taken ? `Marked ${fineHours}h fine taken from ${name(member)}` : 'Mark taken back');
+		}
+		await load();
+	}
+
 	async function remove(crew: Crew, member: Member) {
 		const warnings: string[] = [];
+		if (member.fined && !member.fineTakenAt) warnings.push('This also lets them off the fine.');
 		if (crew.status === 'made_it') warnings.push('Their crew made it, so they lose the discount.');
 		if (crew.members.filter((m) => !m.leftAt).length <= 2) {
 			warnings.push("That leaves one person, and a crew needs two, so they can't get the discount either.");
@@ -233,8 +265,9 @@
 			</h1>
 			<p class="mt-1 max-w-3xl text-sm text-ds-text-secondary">
 				Groups of 2 or 3 who try to all buy the Taiyaki Ticket ({TARGET_HOURS} approved hours) by a date.
-				If every one of them does, each gets the discount. Nothing pays out on its own: give the
-				discounts by hand, then mark them given here.
+				If every one of them does, each gets the discount. If not, each gets a fine, and so does anyone
+				who left after signup closed. Nothing happens on its own: give discounts and take fines by hand,
+				then mark them here.
 			</p>
 		</div>
 		<Button onclick={load} disabled={loading}>
@@ -255,7 +288,7 @@
 	{:else if loading && !data}
 		<Card class="p-8 text-center text-sm text-ds-text-secondary">Loading crews…</Card>
 	{:else if data}
-		<div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+		<div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
 			{#each data.summary.tiers as t (t.tier)}
 				<Card class="p-4">
 					<div class="flex items-baseline justify-between gap-2">
@@ -283,6 +316,14 @@
 					<strong class="text-ds-text">{data.summary.discountHoursGiven}h</strong> given so far
 				</p>
 			</Card>
+			<Card class="p-4">
+				<p class="text-xs font-semibold uppercase tracking-wide text-ds-text-secondary">Fine hours</p>
+				<p class="mt-1 text-2xl font-bold tabular-nums text-ds-text">{data.summary.fineHoursOwed}h</p>
+				<p class="text-xs text-ds-text-tertiary">still to take</p>
+				<p class="mt-2 text-sm tabular-nums text-ds-text-secondary">
+					<strong class="text-ds-text">{data.summary.fineHoursTaken}h</strong> taken so far
+				</p>
+			</Card>
 		</div>
 
 		{#if toGive.length > 0}
@@ -292,7 +333,7 @@
 					<p class="text-xs text-ds-text-secondary">
 						Everyone in their crew bought a ticket in time. Give each of them the discount by hand, then
 						mark it given. If you give it by refunding their ticket, mark them given first: until then, a
-						refunded ticket stops counting and the whole crew drops off this list.
+						refunded ticket stops counting, and after the date the whole crew moves to the fines.
 					</p>
 				</div>
 				<div class="overflow-x-auto">
@@ -334,6 +375,57 @@
 										>
 											Mark given
 										</Button>
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</Card>
+		{/if}
+
+		{#if toFine.length > 0}
+			<Card class="overflow-hidden border-ds-red/40">
+				<div class="border-b border-ds-border px-4 py-3">
+					<h2 class="text-sm font-semibold text-ds-text">Fines to take ({toFine.length})</h2>
+					<p class="text-xs text-ds-text-secondary">
+						Their crew didn't all have a ticket in time, or they left it after signup closed. Take {fineHours}h
+						from each by hand (a superadmin can on the Users page), then mark it taken.
+					</p>
+				</div>
+				<div class="overflow-x-auto">
+					<table class="w-full text-sm">
+						<thead>
+							<tr
+								class="border-b border-ds-border bg-ds-surface2/50 text-left text-[11px] uppercase tracking-wide text-ds-text-secondary"
+							>
+								<th class="px-3 py-2 font-semibold">Person</th>
+								<th class="px-3 py-2 font-semibold">Crew</th>
+								<th class="px-3 py-2 font-semibold">Why</th>
+								<th class="px-3 py-2 text-right font-semibold">Fine</th>
+								<th class="px-3 py-2"></th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each toFine as { crew, member } (member.memberId)}
+								<tr class="border-b border-ds-border-divider last:border-b-0">
+									<td class="px-3 py-2">
+										<div class="flex flex-wrap items-center gap-1.5">
+											<span class="font-medium text-ds-text">{name(member)}</span>
+											{@render flags(member)}
+										</div>
+										<div class="text-xs text-ds-text-secondary">
+											{member.email} · user #{member.userId}
+										</div>
+									</td>
+									<td class="px-3 py-2">
+										<div class="text-ds-text">{crew.name}</div>
+										<div class="text-xs text-ds-text-secondary">{crew.tierName}</div>
+									</td>
+									<td class="px-3 py-2 text-ds-text-secondary">{fineReason(member)}</td>
+									<td class="px-3 py-2 text-right font-semibold tabular-nums">{fineHours}h</td>
+									<td class="px-3 py-2 text-right">
+										<Button disabled={busy !== null} onclick={() => setFined(member, true)}>Mark taken</Button>
 									</td>
 								</tr>
 							{/each}
@@ -409,7 +501,7 @@
 								<th class="min-w-48 px-3 py-2 font-semibold">Hours (tracked · shipped · approved)</th>
 								<th class="px-3 py-2 font-semibold">Ticket bought</th>
 								<th class="px-3 py-2 font-semibold">Status</th>
-								<th class="px-3 py-2 font-semibold">Discount</th>
+								<th class="px-3 py-2 font-semibold">Discount or fine</th>
 								<th class="px-3 py-2"></th>
 							</tr>
 						</thead>
@@ -475,8 +567,25 @@
 											>
 												Mark {crew.discountHours}h given
 											</Button>
-										{:else}
+										{:else if !m.fined && !m.fineTakenAt}
 											<span class="text-ds-text-tertiary">—</span>
+										{/if}
+										{#if m.fineTakenAt}
+											<div class="text-xs text-ds-red">{fineHours}h fine taken {dateTime(m.fineTakenAt)}</div>
+											{#if m.fineTakenBy}
+												<div class="text-xs text-ds-text-tertiary">by {m.fineTakenBy}</div>
+											{/if}
+											<button
+												class="mt-0.5 text-xs text-ds-text-secondary underline hover:text-ds-text disabled:opacity-50"
+												disabled={busy !== null}
+												onclick={() => setFined(m, false)}
+											>
+												Undo
+											</button>
+										{:else if m.fined}
+											<Button disabled={busy !== null} onclick={() => setFined(m, true)}>
+												Mark {fineHours}h fine taken
+											</Button>
 										{/if}
 									</td>
 									<td class="px-3 py-2 text-right align-top">

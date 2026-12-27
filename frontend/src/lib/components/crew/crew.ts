@@ -23,8 +23,8 @@ export type CrewServer = {
 	rename(name: string): Result<CrewMe>;
 };
 
-// Starting and joining sit right beside the line saying what your crew sees,
-// so pressing the button is the agreement (agreeToShare).
+// Starting and joining sit right beside the lines saying what your crew sees
+// and what missing costs, so pressing the button is the agreement (agreeToShare).
 export const crewServer: CrewServer = {
 	invite: (code) => api.GET('/api/crew/invite/{code}', { params: { path: { code } } }),
 	start: (tier) => api.POST('/api/crew', { body: { tier, agreeToShare: true } }),
@@ -67,6 +67,12 @@ export const needsHackatime = (me: CrewMe) => !!me.you.blockedReason?.includes('
 
 /** Alone in a crew nobody can join any more, so it can't get the discount. */
 export const isStuck = (me: CrewMe, crew: Crew) => crew.members.length < me.minSize && !crew.canInvite;
+
+/**
+ * Whether leaving (or being removed) now still means the fine: signup has
+ * closed, so nobody can take the place. Not for someone left on their own.
+ */
+export const leavingCosts = (me: CrewMe, crew: Crew) => !crew.tier.signupOpen && !isStuck(me, crew);
 
 /**
  * Whether you can buy the ticket right now. That's your shop balance, not your

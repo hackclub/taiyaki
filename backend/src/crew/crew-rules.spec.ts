@@ -1,4 +1,5 @@
 import {
+  CREW_FINE_HOURS,
   CREW_TICKET_ITEM_ID,
   CREW_TIERS,
   addDaysYmd,
@@ -9,11 +10,14 @@ import {
   isSignupOpen,
   litOn,
   memberStatus,
+  owesFine,
   randomInviteCode,
   ticketCounts,
   ticketItemId,
   tierByKey,
   type CrewMemberStatus,
+  type CrewStatus,
+  type CrewStay,
   type FlameMember,
 } from './crew-rules';
 
@@ -23,13 +27,13 @@ const hard = tierByKey('hard');
 describe('crew tiers', () => {
   // The dates and discounts are promises to players, so they're spelled out.
   it.each([
-    ['easy', 'Easy', 2, '2027-01-26T04:59:59.999Z', '2027-01-23T04:59:59.999Z'],
+    ['easy', 'Easy', 2, '2027-01-15T04:59:59.999Z', '2027-01-12T04:59:59.999Z'],
     [
       'medium',
       'Medium',
       3,
-      '2027-01-16T04:59:59.999Z',
-      '2027-01-13T04:59:59.999Z',
+      '2027-01-11T04:59:59.999Z',
+      '2027-01-08T04:59:59.999Z',
     ],
     ['hard', 'Hard', 5, '2027-01-06T04:59:59.999Z', '2027-01-03T04:59:59.999Z'],
   ])(
@@ -192,6 +196,62 @@ describe('crewStatus', () => {
     expect(status(signupClosed, ['has_ticket'])).toBe('active');
     expect(status(afterDate, ['has_ticket'])).toBe('missed');
     expect(status(afterDate, [])).toBe('missed');
+  });
+});
+
+describe('owesFine', () => {
+  const stay = (
+    leftAt: string | null = null,
+    leftReason: string | null = leftAt && 'left',
+  ): CrewStay => ({
+    joinedAt: new Date('2026-12-27T12:00:00Z'),
+    leftAt: leftAt ? new Date(leftAt) : null,
+    leftReason,
+  });
+  const owes = (status: CrewStatus, me: CrewStay, ...others: CrewStay[]) =>
+    owesFine({ tier: hard, status, stay: me, others });
+  const signupOpen = '2027-01-02T12:00:00Z';
+  const signupClosed = '2027-01-04T12:00:00Z';
+  const afterDate = '2027-01-06T12:00:00Z';
+
+  // a promise to players, like the discounts
+  it('is 2 hours', () => {
+    expect(CREW_FINE_HOURS).toBe(2);
+  });
+
+  it('is owed by everyone in a crew that missed, and nobody else', () => {
+    expect(owes('missed', stay(), stay())).toBe(true);
+    for (const status of ['forming', 'unformed', 'active', 'made_it'] as const)
+      expect(owes(status, stay(), stay())).toBe(false);
+  });
+
+  it('costs nothing to leave while signup is open', () => {
+    expect(owes('missed', stay(signupOpen), stay())).toBe(false);
+    expect(owes('missed', stay('2027-01-03T04:59:59.999Z'), stay())).toBe(
+      false,
+    );
+  });
+
+  it("isn't escaped by leaving once signup has closed", () => {
+    expect(owes('active', stay('2027-01-03T05:00:00Z'), stay())).toBe(true);
+    // however the others do
+    expect(owes('made_it', stay(signupClosed), stay())).toBe(true);
+    expect(owes('active', stay(signupClosed, 'removed'), stay())).toBe(true);
+  });
+
+  it('lets off whoever is the last one left', () => {
+    // their crewmate left first
+    expect(owes('missed', stay(), stay(signupClosed))).toBe(false);
+    expect(
+      owes('missed', stay('2027-01-05T12:00:00Z'), stay(signupClosed)),
+    ).toBe(false);
+    // the one who left still owes it
+    expect(owes('missed', stay(signupClosed), stay())).toBe(true);
+  });
+
+  it('lets off someone an organizer took out, but not their crewmates', () => {
+    expect(owes('missed', stay(afterDate, 'admin'), stay())).toBe(false);
+    expect(owes('missed', stay(), stay(afterDate, 'admin'))).toBe(true);
   });
 });
 

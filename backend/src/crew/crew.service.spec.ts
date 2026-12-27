@@ -26,6 +26,8 @@ interface Member {
   lastNudgedAt: Date | null;
   discountGivenAt: Date | null;
   discountGivenById: number | null;
+  fineTakenAt: Date | null;
+  fineTakenById: number | null;
   user: ReturnType<typeof user>;
 }
 type ById = { where: { id: number } };
@@ -91,6 +93,8 @@ const crewOf = (userIds: number[]) => ({
     lastNudgedAt: null,
     discountGivenAt: null,
     discountGivenById: null,
+    fineTakenAt: null,
+    fineTakenById: null,
     user: user(userId),
   })),
 });
@@ -621,6 +625,78 @@ describe('CrewService', () => {
     memberOf(2).leftAt = CLOSED;
     expect(await service.postCheckins(CLOSED)).toBe(0);
     expect(posts).toHaveLength(1);
+  });
+
+  describe('the fine', () => {
+    const fines = async () => {
+      const { crews, summary } = await service.adminList();
+      return {
+        owing: crews[0].members.filter((m) => m.fined).map((m) => m.userId),
+        owed: summary.fineHoursOwed,
+        taken: summary.fineHoursTaken,
+      };
+    };
+
+    it('is owed by the whole crew once it misses its date', async () => {
+      buy(1);
+      expect(await fines()).toEqual({ owing: [], owed: 0, taken: 0 });
+      jest.setSystemTime(AFTER);
+      expect(await fines()).toEqual({ owing: [1, 2], owed: 4, taken: 0 });
+      expect((await service.getMe(2)).pastCrews[0]).toMatchObject({
+        status: 'missed',
+        fined: true,
+        fineTaken: false,
+      });
+    });
+
+    it("isn't owed by a crew that made it or never formed", async () => {
+      buy(1);
+      buy(2);
+      jest.setSystemTime(AFTER);
+      expect((await fines()).owing).toEqual([]);
+
+      crew = crewOf([3]);
+      expect((await fines()).owing).toEqual([]);
+      expect((await service.getMe(3)).pastCrews[0]).toMatchObject({
+        status: 'unformed',
+        fined: false,
+      });
+    });
+
+    it('is owed by whoever leaves after signup closes, not the one left', async () => {
+      jest.setSystemTime(CLOSED);
+      await service.leave(2);
+      expect((await fines()).owing).toEqual([2]);
+      jest.advanceTimersByTime(60_000);
+      await service.leave(1);
+      expect((await fines()).owing).toEqual([2]);
+      jest.setSystemTime(AFTER);
+      expect((await fines()).owing).toEqual([2]);
+    });
+
+    it("isn't owed by someone who left while signup was open", async () => {
+      crew = crewOf([1, 2, 3]);
+      await service.leave(3);
+      jest.setSystemTime(AFTER);
+      expect((await fines()).owing).toEqual([1, 2]);
+    });
+
+    it('can be marked taken once, and taken back', async () => {
+      await expect(service.adminSetFineTaken(99, 10, true)).rejects.toThrow(
+        "doesn't owe a fine",
+      );
+      jest.setSystemTime(AFTER);
+      await service.adminSetFineTaken(99, 10, true);
+      await expect(
+        service.adminSetFineTaken(98, 10, true),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(memberOf(1).fineTakenById).toBe(99);
+      expect(await fines()).toMatchObject({ owed: 2, taken: 2 });
+      expect((await service.getMe(1)).pastCrews[0].fineTaken).toBe(true);
+
+      await service.adminSetFineTaken(99, 10, false);
+      expect(await fines()).toMatchObject({ owed: 4, taken: 0 });
+    });
   });
 
   describe('the admin page', () => {

@@ -16,6 +16,8 @@ export const CREW_IDLE_DAYS = 7;
 /** The Fih privately nudges a member after this many days without a 30-minute day. */
 export const CREW_NUDGE_AFTER_DAYS = 3;
 export const CREW_NAME_MAX_LENGTH = 40;
+/** Hours each person is fined if their crew doesn't make it (see owesFine). */
+export const CREW_FINE_HOURS = 2;
 
 /** The Taiyaki Ticket's shop item in production. */
 export const CREW_TICKET_ITEM_ID = 190;
@@ -59,15 +61,15 @@ export const CREW_TIERS: readonly CrewTier[] = [
     key: 'easy',
     name: 'Easy',
     discountHours: 2,
-    deadline: endOfDayInNewYork('2027-01-25'),
-    signupClosesAt: endOfDayInNewYork('2027-01-22'),
+    deadline: endOfDayInNewYork('2027-01-14'),
+    signupClosesAt: endOfDayInNewYork('2027-01-11'),
   },
   {
     key: 'medium',
     name: 'Medium',
     discountHours: 3,
-    deadline: endOfDayInNewYork('2027-01-15'),
-    signupClosesAt: endOfDayInNewYork('2027-01-12'),
+    deadline: endOfDayInNewYork('2027-01-10'),
+    signupClosesAt: endOfDayInNewYork('2027-01-07'),
   },
   {
     key: 'hard',
@@ -166,6 +168,44 @@ export function crewStatus(args: {
     return 'made_it';
   }
   return isPastDeadline(tier, now) ? 'missed' : 'active';
+}
+
+/** Someone's time in a crew. */
+export interface CrewStay {
+  joinedAt: Date;
+  leftAt: Date | null;
+  /** 'left' (their choice), 'removed' (idle, by a crewmate) or 'admin' */
+  leftReason: string | null;
+}
+
+/**
+ * Whether someone owes the fine (CREW_FINE_HOURS):
+ * - they were in a crew that missed its date, ticket or not: like the
+ *   discount, it's everyone or no one
+ * - or they left it, or were removed for being idle, after signup closed, when
+ *   nobody could take their place. Otherwise leaving the day before the date
+ *   would get anyone out of it
+ *
+ * Never if they were the only one left: a crew nobody else is in can't make
+ * it, and that isn't their doing. Nor if an organizer took them out, which is
+ * how to let someone off.
+ */
+export function owesFine(args: {
+  tier: CrewTier;
+  status: CrewStatus;
+  stay: CrewStay;
+  /** Everyone else who has ever been in the crew. */
+  others: CrewStay[];
+}): boolean {
+  const { tier, status, stay, others } = args;
+  if (stay.leftAt) {
+    if (stay.leftReason === 'admin') return false;
+    if (isSignupOpen(tier, stay.leftAt)) return false;
+  } else if (status !== 'missed') {
+    return false;
+  }
+  const end = stay.leftAt ?? tier.deadline;
+  return others.some((o) => o.joinedAt <= end && (!o.leftAt || o.leftAt > end));
 }
 
 /**

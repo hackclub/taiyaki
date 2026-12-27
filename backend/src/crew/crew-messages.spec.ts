@@ -61,7 +61,7 @@ describe('crew messages', () => {
         flameStreak: 0,
         members: [member({})],
       }),
-      removedDmText(raw),
+      removedDmText(raw, true),
       nudgeText(raw),
       madeItText(raw, hard),
       missedText(raw, hard, 2),
@@ -87,6 +87,7 @@ describe('crew messages', () => {
     expect(text).toContain('everyone buys their Taiyaki Ticket');
     expect(text).toContain('Tue, Jan 5');
     expect(text).toContain('5-hour discount');
+    expect(text).toContain('2-hour fine');
     expect(text).toContain('ship a few days early');
   });
 
@@ -96,14 +97,22 @@ describe('crew messages', () => {
     );
   });
 
-  it('says why a crew missed', () => {
-    expect(missedText('Toasty Guppies', easy, 2)).toContain(
-      'Not everyone had their Taiyaki Ticket by Mon, Jan 25',
+  it('says why a crew missed, and what it costs them', () => {
+    const missed = missedText('Toasty Guppies', easy, 2);
+    expect(missed).toContain(
+      'Not everyone had their Taiyaki Ticket by Thu, Jan 14',
     );
+    expect(missed).toContain('each of you gets a *2-hour fine*');
+    expect(missed).toContain('by hand');
     // the one left may well have a ticket
-    expect(missedText('Toasty Guppies', easy, 1)).toContain(
-      'only one of you left',
-    );
+    const alone = missedText('Toasty Guppies', easy, 1);
+    expect(alone).toContain('only one of you left');
+    expect(alone).toContain('no fine');
+  });
+
+  it('tells someone removed about the fine only if they get it', () => {
+    expect(removedDmText('Toasty Guppies', true)).toContain('2-hour fine');
+    expect(removedDmText('Toasty Guppies', false)).not.toContain('fine');
   });
 
   it('tells each member what is left for them', () => {
@@ -113,7 +122,7 @@ describe('crew messages', () => {
       member({ slackId: 'U3', status: 'awaiting_review', shippedHours: 80 }),
     ]);
     expect(text).toContain('<@U1>: has their ticket!');
-    expect(text).toMatch(/<@U2>.*now buy your ticket by Mon, Jan 25/);
+    expect(text).toMatch(/<@U2>.*now buy your ticket by Thu, Jan 14/);
     expect(text).toMatch(/<@U3>.*waiting on review/);
     // nobody has anything left to ship
     expect(text).not.toContain('ship a few days early');
@@ -139,5 +148,6 @@ describe('crew messages', () => {
       madeIt: false,
     });
     expect(text).toContain("can't get the discount any more");
+    expect(text).toContain('no fine for you');
   });
 });

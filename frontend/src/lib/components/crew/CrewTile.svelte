@@ -47,6 +47,9 @@
 		!seen && !openWindow && !!me && !crew && me.pastCrews.length === 0 && anyOpen && !done,
 	);
 
+	// the biggest discount you can still sign up for
+	const mostOff = $derived(Math.max(0, ...(me?.tiers ?? []).filter((t) => t.signupOpen).map((t) => t.discountHours)));
+
 	// how many fish to draw filled in: everyone in the crew, or all three
 	// when there's no crew yet (it's an invitation)
 	const filled = $derived(crew ? crew.members.length : 3);
@@ -115,8 +118,11 @@
 <div class="crew-tile" class:lit={spotlight}>
 	{#if spotlight}
 		<div class="callout" role="status">
-			<p class="callout-head">come to Japan with your crew</p>
-			<p>team up with 1 or 2 friends. if you all get your tickets in time, you each get a discount</p>
+			<p class="callout-head">get a discount on the ticket to Japan</p>
+			<p>
+				team up with 1 or 2 friends. if you all get your tickets in time, you each get up to {mostOff} hours off. if
+				not, you each get a <span class="keep">{me?.fineHours}-hour fine</span>
+			</p>
 			<div class="callout-actions">
 				<a href="/app?window=crew" class="tk-button show-me" onclick={open}>show me</a>
 				<button type="button" class="tk-plain" onclick={dismiss}>not now</button>
@@ -156,6 +162,9 @@
 	   to leave room for the callout under it), above the dimming. */
 	.crew-tile.lit {
 		--tile: clamp(130px, 15vw, 190px);
+		--callout: min(520px, calc(100vw - 24px));
+		/* the callout's padding and border, left and right */
+		--callout-edge: 52px;
 		position: fixed;
 		top: 40%;
 		left: 50%;
@@ -291,8 +300,9 @@
 		top: calc(100% + 22px);
 		left: 50%;
 		translate: -50% 0;
-		width: min(360px, calc(100vw - 24px));
-		padding: 18px 22px 16px;
+		width: var(--callout);
+		box-sizing: border-box;
+		padding: 18px calc(var(--callout-edge) / 2 - 4px) 16px;
 		font: 20px / 1.25 var(--font-taiyaki), var(--font-judson), Georgia, serif;
 		animation: pop-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
 	}
@@ -306,13 +316,21 @@
 
 	:global(.tk) .callout p {
 		margin: 0 0 8px;
+		text-wrap: pretty;
 	}
 
+	/* "2-hour" doesn't break at its hyphen */
+	.keep {
+		white-space: nowrap;
+	}
+
+	/* Always on one line, as big as the box has room for: its words are just
+	   under 16 times as wide as their font size. */
 	:global(.tk) .callout .callout-head {
 		margin-bottom: 8px;
-		font-size: 29px;
+		font-size: calc((var(--callout) - var(--callout-edge)) / 16.1);
 		line-height: 1.05;
-		text-wrap: balance;
+		white-space: nowrap;
 	}
 
 	.callout-actions {
@@ -407,12 +425,26 @@
 		}
 	}
 
+	/* nearly the whole width, so the heading's one line is as big as it can be */
+	@media (max-width: 560px) {
+		.crew-tile.lit {
+			--callout: calc(100vw - 16px);
+			--callout-edge: 38px;
+		}
+
+		.callout {
+			font-size: min(18px, 4.6vw);
+		}
+	}
+
 	/* No room for the callout under the tile on a short, wide screen (a phone
 	   held sideways), so it goes beside it. */
 	@media (max-height: 600px) and (min-width: 600px) {
 		.crew-tile.lit {
+			--callout: min(520px, calc(100vw - var(--tile) - 50px));
 			top: 50%;
-			left: calc(50% - 200px);
+			/* the two of them centred together */
+			left: calc(50% - (var(--callout) + 26px) / 2);
 		}
 
 		.crew-tile.lit .callout {

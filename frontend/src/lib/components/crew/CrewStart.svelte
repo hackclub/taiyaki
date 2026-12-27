@@ -37,7 +37,7 @@
 	const blocked = $derived(me.you.blockedReason);
 	const going = $derived(me.you.hasTicket);
 	const won = $derived(me.pastCrews.some((p) => p.status === 'made_it'));
-	const another = $derived(open.length && !blocked ? ', but you can start another one' : '');
+	const another = $derived(open.length && !blocked ? '. you can start another one' : '');
 
 	function pick(key: TierKey) {
 		choice = key;
@@ -49,14 +49,14 @@
 </script>
 
 <div class="hero">
-	<div>
+	<div class="words">
 		<h1 aria-label="Crew"><HopText text="Crew" /></h1>
 		{#if going}
 			<p class="lead">you're going to Japan!</p>
 			<p class="sub">{won ? 'see you in Osaka' : "you already have your ticket, so you don't need a crew"}</p>
 		{:else}
-			<p class="lead">come to Japan with your crew</p>
-			<p class="sub">code with friends, get discounts</p>
+			<p class="lead offer">get a discount on the ticket to Japan</p>
+			<p class="sub">code with 1 or 2 friends</p>
 		{/if}
 	</div>
 	{#if going && !won}
@@ -79,9 +79,14 @@
 			{:else if made}
 				an organizer gives each of you the {p.tier.discountHours}-hour discount by hand
 			{:else if p.status === 'unformed'}
-				nobody else joined before signup closed{another}
+				nobody else joined before signup closed, so there's no fine{another}
+			{:else if p.fineTaken}
+				not everyone had a ticket by {day(p.tier.deadline)}. an organizer has taken your {me.fineHours}-hour fine{another}
+			{:else if p.fined}
+				not everyone had a ticket by {day(p.tier.deadline)}, so an organizer takes a {me.fineHours}-hour fine from each of
+				you by hand{another}
 			{:else}
-				not everyone had a ticket by {day(p.tier.deadline)}{another}
+				it was just you left by {day(p.tier.deadline)}, so there's no discount, and no fine{another}
 			{/if}
 		</p>
 	</div>
@@ -107,7 +112,10 @@
 			<p class="big-note">{blocked}</p>
 		{:else}
 			<button type="button" class="cta" disabled={busy} onclick={() => onstart(picked.key)}>start a crew</button>
-			<p class="fine">your crew can see your hours and your ticket</p>
+			<p class="fine">
+				if you don't all have tickets by {day(picked.deadline)}, you each get a {me.fineHours}-hour fine
+				<span>your crew can see your hours and your ticket</span>
+			</p>
 			<button type="button" class="tk-plain link" aria-expanded={codeOpen} onclick={() => (codeOpen = !codeOpen)}
 				>have an invite code?</button
 			>
@@ -144,6 +152,26 @@
 		text-wrap: balance;
 	}
 
+	.words {
+		container-type: inline-size;
+	}
+
+	/* Always on one line, as big as its column has room for: its words are just
+	   under 16 times as wide as their font size. */
+	.offer {
+		font-size: min(38px, 100cqi / 16.1);
+		white-space: nowrap;
+	}
+
+	.offer + .sub {
+		font-size: min(26px, 100cqi / 18);
+	}
+
+	/* clear of the window's x, which stays put while the window narrows */
+	.pitch {
+		margin-right: clamp(20px, 96px - 5.3vw, 38px);
+	}
+
 	.sub {
 		margin: 6px 0 0;
 		font-size: clamp(20px, 1.9vw, 26px);
@@ -176,6 +204,10 @@
 		align-items: center;
 		margin-top: clamp(24px, 2.6vw, 36px);
 		text-align: center;
+	}
+
+	.fine span {
+		display: block;
 	}
 
 	.go .link {
@@ -247,6 +279,13 @@
 		margin: 28px clamp(76px, 9vw, 130px) 26px auto;
 	}
 
+	/* beside the drawing, the headline would get too small to read */
+	@media (max-width: 1100px) {
+		.pitch {
+			display: none;
+		}
+	}
+
 	@media (max-width: 900px) {
 		.modes {
 			grid-template-columns: minmax(0, 1fr);
@@ -261,8 +300,9 @@
 
 	/* a phone fits all three modes and the button on one screen */
 	@media (max-width: 560px) {
-		.pitch {
-			display: none;
+		.offer + .sub {
+			margin-top: 2px;
+			font-size: 17px;
 		}
 
 		.pick {

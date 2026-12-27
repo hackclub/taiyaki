@@ -3113,6 +3113,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/crews/members/{memberId}/fine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CrewAdminController_markFineTaken"];
+        delete: operations["CrewAdminController_unmarkFineTaken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/crews/members/{memberId}/remove": {
         parameters: {
             query?: never;
@@ -4226,13 +4242,9 @@ export interface components {
             /** @enum {string} */
             projectType?: "windows_playable" | "mac_playable" | "linux_playable" | "web_playable" | "cross_platform_playable" | "hardware" | "mobile_app";
             description?: string | null;
-            /** Format: uri */
             playableUrl?: string | null;
-            /** Format: uri */
             repoUrl?: string | null;
-            /** Format: uri */
             readmeUrl?: string | null;
-            /** Format: uri */
             journalUrl?: string | null;
             /** @description Hack Club CDN URL only */
             screenshotUrl?: string | null;
@@ -5335,9 +5347,7 @@ export interface components {
             description?: string | null;
             /** @description Hack Club CDN URL only */
             screenshotUrl?: string | null;
-            /** Format: uri */
             playableUrl?: string | null;
-            /** Format: uri */
             repoUrl?: string | null;
         };
         ProjectDetailsResponse: {
@@ -6158,9 +6168,15 @@ export interface components {
             status: "forming" | "unformed" | "active" | "made_it" | "missed";
             /** @description An organizer has marked your discount given */
             discountGiven: boolean;
+            /** @description You owe the fine, or have paid it */
+            fined: boolean;
+            /** @description An organizer has marked your fine taken */
+            fineTaken: boolean;
         };
         CrewMeResponse: {
             targetHours: number;
+            /** @description Hours each person is fined if their crew doesn't make it */
+            fineHours: number;
             minSize: number;
             maxSize: number;
             /** @description Minutes each member codes for the flame */
@@ -6220,6 +6236,12 @@ export interface components {
             discountHoursOwed: number;
             /** @description Discount hours marked given */
             discountHoursGiven: number;
+            /** @description The fine for each person, in hours */
+            fineHours: number;
+            /** @description Fine hours owed and not yet marked taken */
+            fineHoursOwed: number;
+            /** @description Fine hours marked taken */
+            fineHoursTaken: number;
             /** @description The Fih (SLACK_CREW_USER_TOKEN) is set up */
             fihEnabled: boolean;
         };
@@ -6253,6 +6275,11 @@ export interface components {
             discountGivenAt: string | null;
             /** @description Who marked it given */
             discountGivenBy: string | null;
+            /** @description They owe the fine, taken or not: their crew missed its date, or they left it after signup closed */
+            fined: boolean;
+            fineTakenAt: string | null;
+            /** @description Who marked it taken */
+            fineTakenBy: string | null;
         };
         AdminCrewResponse: {
             crewId: number;
@@ -11342,6 +11369,44 @@ export interface operations {
         };
     };
     CrewAdminController_unmarkDiscountGiven: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CrewAdminController_markFineTaken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CrewAdminController_unmarkFineTaken: {
         parameters: {
             query?: never;
             header?: never;
