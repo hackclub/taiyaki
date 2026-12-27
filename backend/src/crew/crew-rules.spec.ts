@@ -17,21 +17,21 @@ import {
   type FlameMember,
 } from './crew-rules';
 
-// Everyone buys by the end of Dec 31 in New York; signup closes Dec 28.
+// Everyone buys by the end of Jan 5 in New York; signup closes Jan 2.
 const hard = tierByKey('hard');
 
 describe('crew tiers', () => {
   // The dates and discounts are promises to players, so they're spelled out.
   it.each([
-    ['easy', 'Easy', 2, '2027-01-21T04:59:59.999Z', '2027-01-18T04:59:59.999Z'],
+    ['easy', 'Easy', 2, '2027-01-26T04:59:59.999Z', '2027-01-23T04:59:59.999Z'],
     [
       'medium',
       'Medium',
       3,
-      '2027-01-11T04:59:59.999Z',
-      '2027-01-08T04:59:59.999Z',
+      '2027-01-16T04:59:59.999Z',
+      '2027-01-13T04:59:59.999Z',
     ],
-    ['hard', 'Hard', 5, '2027-01-01T04:59:59.999Z', '2026-12-29T04:59:59.999Z'],
+    ['hard', 'Hard', 5, '2027-01-06T04:59:59.999Z', '2027-01-03T04:59:59.999Z'],
   ])(
     '%s has its discount, its date and its signup, ending at midnight in New York',
     (key, name, discountHours, deadline, signupClosesAt) => {
@@ -48,8 +48,8 @@ describe('crew tiers', () => {
   });
 
   it('is open up to the last millisecond of the closing day', () => {
-    expect(isSignupOpen(hard, new Date('2026-12-29T04:59:59.999Z'))).toBe(true);
-    expect(isSignupOpen(hard, new Date('2026-12-29T05:00:00.000Z'))).toBe(
+    expect(isSignupOpen(hard, new Date('2027-01-03T04:59:59.999Z'))).toBe(true);
+    expect(isSignupOpen(hard, new Date('2027-01-03T05:00:00.000Z'))).toBe(
       false,
     );
   });
@@ -79,7 +79,7 @@ describe('ticketItemId', () => {
 
 describe('boughtInTime', () => {
   it('counts a ticket up to the last millisecond of the date', () => {
-    expect(boughtInTime(hard, new Date('2026-12-22T12:00:00Z'))).toBe(true);
+    expect(boughtInTime(hard, new Date('2026-12-27T12:00:00Z'))).toBe(true);
     expect(boughtInTime(hard, hard.deadline)).toBe(true);
   });
 
@@ -94,7 +94,7 @@ describe('boughtInTime', () => {
 });
 
 describe('ticketCounts', () => {
-  const given = new Date('2026-12-27T12:00:00Z');
+  const given = new Date('2027-01-01T12:00:00Z');
   const late = new Date(hard.deadline.getTime() + 1000);
 
   it('needs a ticket bought in time until the discount is marked given', () => {
@@ -149,9 +149,9 @@ describe('memberStatus', () => {
 });
 
 describe('crewStatus', () => {
-  const signupOpen = new Date('2026-12-22T12:00:00Z');
-  const signupClosed = new Date('2026-12-30T12:00:00Z');
-  const afterDate = new Date('2027-01-02T12:00:00Z');
+  const signupOpen = new Date('2026-12-27T12:00:00Z');
+  const signupClosed = new Date('2027-01-04T12:00:00Z');
+  const afterDate = new Date('2027-01-07T12:00:00Z');
 
   const status = (
     now: Date,
@@ -198,12 +198,12 @@ describe('crewStatus', () => {
 describe('isOngoing', () => {
   it('runs to the date once formed', () => {
     expect(isOngoing(hard, true, hard.deadline)).toBe(true);
-    expect(isOngoing(hard, true, new Date('2027-01-01T05:00:00Z'))).toBe(false);
+    expect(isOngoing(hard, true, new Date('2027-01-06T05:00:00Z'))).toBe(false);
   });
 
   it('ends when signup closes if it never formed', () => {
     expect(isOngoing(hard, false, hard.signupClosesAt)).toBe(true);
-    expect(isOngoing(hard, false, new Date('2026-12-29T05:00:00Z'))).toBe(
+    expect(isOngoing(hard, false, new Date('2027-01-03T05:00:00Z'))).toBe(
       false,
     );
   });

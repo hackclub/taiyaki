@@ -637,7 +637,7 @@ Live huddle status and huddle time tracking for one channel (`SLACK_HUDDLE_CHANN
 
 ### Crew (`/api/crew`, `/api/admin/crews`)
 
-Crews of 2 or 3 people who all try to buy the Taiyaki Ticket from the shop by a tier's date (easy Jan 20, medium Jan 10, hard Dec 31). If every one of them does, each is owed a discount of 2, 3 or 5 hours, which an organizer gives by hand and marks given. Nothing here changes a price, a balance or a transaction. The rules are constants in `crew/crew-rules.ts`. Group DMs come from the Fih, a real Slack user posting with `SLACK_CREW_USER_TOKEN` (`crew-slack.service.ts`). Without the token, nothing posts. Full write-up: [`docs/crew.md`](../docs/crew.md).
+Crews of 2 or 3 people who all try to buy the Taiyaki Ticket from the shop by a tier's date (easy Jan 25, medium Jan 15, hard Jan 5). If every one of them does, each is owed a discount of 2, 3 or 5 hours, which an organizer gives by hand and marks given. Nothing here changes a price, a balance or a transaction. The rules are constants in `crew/crew-rules.ts`. Group DMs come from the Fih, a real Slack user posting with `SLACK_CREW_USER_TOKEN` (`crew-slack.service.ts`). Without the token, nothing posts. Full write-up: [`docs/crew.md`](../docs/crew.md).
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|

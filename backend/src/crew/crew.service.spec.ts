@@ -7,9 +7,9 @@ import { CrewService, cleanCrewName } from './crew.service';
 import { tierByKey } from './crew-rules';
 
 const hard = tierByKey('hard');
-const BEFORE = new Date('2026-12-24T12:00:00Z');
-const CLOSED = new Date('2026-12-30T12:00:00Z');
-const AFTER = new Date('2027-01-01T05:05:00Z');
+const BEFORE = new Date('2026-12-29T12:00:00Z');
+const CLOSED = new Date('2027-01-04T12:00:00Z');
+const AFTER = new Date('2027-01-06T05:05:00Z');
 
 interface Ticket {
   userId: number;
@@ -69,14 +69,14 @@ const user = (userId: number) => ({
   hackatimeAccount: `h${userId}`,
 });
 
-/** A crew of these user IDs on Hard, joined 10 days before Christmas Eve. */
+/** A crew of these user IDs on Hard, joined 10 days before the tests' usual now (BEFORE). */
 const crewOf = (userIds: number[]) => ({
   crewId: 1,
   name: 'Toasty Guppies',
   tier: 'hard',
   inviteCode: 'abcd2345',
-  formedAt: userIds.length > 1 ? new Date('2026-12-14T12:00:00Z') : null,
-  createdAt: new Date('2026-12-14T12:00:00Z'),
+  formedAt: userIds.length > 1 ? new Date('2026-12-19T12:00:00Z') : null,
+  createdAt: new Date('2026-12-19T12:00:00Z'),
   slackChannelId: null,
   lastCheckinAt: null,
   resultPostedAt: null,
@@ -85,7 +85,7 @@ const crewOf = (userIds: number[]) => ({
     id: userId * 10,
     crewId: 1,
     userId,
-    joinedAt: new Date('2026-12-14T12:00:00Z'),
+    joinedAt: new Date('2026-12-19T12:00:00Z'),
     leftAt: null,
     leftReason: null,
     lastNudgedAt: null,
@@ -114,7 +114,7 @@ describe('CrewService', () => {
     dm: (slackId: string) => Promise<boolean>;
   };
 
-  const buy = (userId: number, createdAt = new Date('2026-12-23T12:00:00Z')) =>
+  const buy = (userId: number, createdAt = new Date('2026-12-28T12:00:00Z')) =>
     tickets.push({ userId, createdAt, refundedAt: null });
   const memberOf = (userId: number) =>
     crew.members.find((m) => m.userId === userId);
@@ -413,7 +413,7 @@ describe('CrewService', () => {
   });
 
   it('shows crewmates that someone has a ticket, but not when they got it', async () => {
-    buy(2, new Date('2026-12-23T12:34:56Z'));
+    buy(2, new Date('2026-12-28T12:34:56Z'));
     const { crew: mine } = await service.getMe(1);
     expect(mine.members[1].status).toBe('has_ticket');
     const json = JSON.stringify(mine);
@@ -465,19 +465,19 @@ describe('CrewService', () => {
   });
 
   it('lights the flame on the evening a crew forms', async () => {
-    // 9pm on Dec 21 in New York, already Dec 22 in UTC
-    const formed = new Date('2026-12-22T02:00:00Z');
+    // 9pm on Dec 26 in New York, already Dec 27 in UTC
+    const formed = new Date('2026-12-27T02:00:00Z');
     crew.formedAt = formed;
     for (const m of crew.members) m.joinedAt = formed;
     activity = [1, 2].map((userId) => ({
       userId,
-      localDate: new Date('2026-12-21T00:00:00Z'),
+      localDate: new Date('2026-12-26T00:00:00Z'),
       seconds: 3600,
     }));
-    jest.setSystemTime(new Date('2026-12-22T03:00:00Z'));
+    jest.setSystemTime(new Date('2026-12-27T03:00:00Z'));
     const { flame } = (await service.getMe(1)).crew;
     expect(flame).toMatchObject({ streak: 1, litToday: true });
-    expect(flame.days[6]).toEqual({ date: '2026-12-21', lit: true });
+    expect(flame.days[6]).toEqual({ date: '2026-12-26', lit: true });
     expect(flame.days[5].lit).toBe(false);
   });
 
@@ -591,7 +591,7 @@ describe('CrewService', () => {
   });
 
   it('gives a nudge or check-in back if Slack refuses it', async () => {
-    const lastWeek = new Date('2026-12-17T12:00:00Z');
+    const lastWeek = new Date('2026-12-22T12:00:00Z');
     crew.lastCheckinAt = lastWeek;
     memberOf(1).lastNudgedAt = lastWeek;
     fih.up = false;

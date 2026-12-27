@@ -18,24 +18,24 @@ const EASY: Tier = {
 	key: 'easy',
 	name: 'Easy',
 	discountHours: 2,
-	deadline: '2027-01-21T04:59:59.999Z',
-	signupClosesAt: '2027-01-18T04:59:59.999Z',
+	deadline: '2027-01-26T04:59:59.999Z',
+	signupClosesAt: '2027-01-23T04:59:59.999Z',
 	signupOpen: true,
 };
 const MEDIUM: Tier = {
 	key: 'medium',
 	name: 'Medium',
 	discountHours: 3,
-	deadline: '2027-01-11T04:59:59.999Z',
-	signupClosesAt: '2027-01-08T04:59:59.999Z',
+	deadline: '2027-01-16T04:59:59.999Z',
+	signupClosesAt: '2027-01-13T04:59:59.999Z',
 	signupOpen: true,
 };
 const HARD: Tier = {
 	key: 'hard',
 	name: 'Hard',
 	discountHours: 5,
-	deadline: '2027-01-01T04:59:59.999Z',
-	signupClosesAt: '2026-12-29T04:59:59.999Z',
+	deadline: '2027-01-06T04:59:59.999Z',
+	signupClosesAt: '2027-01-03T04:59:59.999Z',
 	signupOpen: true,
 };
 const TIERS = [EASY, MEDIUM, HARD];
@@ -57,7 +57,7 @@ function person(
 		displayName,
 		avatarUrl: null,
 		isYou: false,
-		joinedAt: '2026-12-15T17:00:00.000Z',
+		joinedAt: '2026-12-20T17:00:00.000Z',
 		trackedHours,
 		shippedHours,
 		approvedHours,

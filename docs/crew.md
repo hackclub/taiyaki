@@ -8,13 +8,13 @@ Code: `backend/src/crew/` (rules in `crew-rules.ts`), the dashboard's crew tile 
 
 The rules live in code (`crew-rules.ts`). To change a date or a discount, edit it there and redeploy.
 
-There are three tiers. All dates end at 23:59 New York time (EST, since every date is in December or January).
+There are three tiers. All dates end at 23:59 New York time (EST, since every date is in January).
 
 | Tier | Everyone has their ticket by | Signup closes | Discount for each member |
 |---|---|---|---|
-| Easy | Jan 20, 2027 | Jan 17 | 2 hours |
-| Medium | Jan 10, 2027 | Jan 7 | 3 hours |
-| Hard | Dec 31, 2026 | Dec 28 | 5 hours |
+| Easy | Jan 25, 2027 | Jan 22 | 2 hours |
+| Medium | Jan 15, 2027 | Jan 12 | 3 hours |
+| Hard | Jan 5, 2027 | Jan 2 | 5 hours |
 
 | Rule | Value |
 |---|---|

@@ -85,7 +85,7 @@ describe('crew messages', () => {
       slackIds: ['U1', 'U2'],
     });
     expect(text).toContain('everyone buys their Taiyaki Ticket');
-    expect(text).toContain('Thu, Dec 31');
+    expect(text).toContain('Tue, Jan 5');
     expect(text).toContain('5-hour discount');
     expect(text).toContain('ship a few days early');
   });
@@ -98,7 +98,7 @@ describe('crew messages', () => {
 
   it('says why a crew missed', () => {
     expect(missedText('Toasty Guppies', easy, 2)).toContain(
-      'Not everyone had their Taiyaki Ticket by Wed, Jan 20',
+      'Not everyone had their Taiyaki Ticket by Mon, Jan 25',
     );
     // the one left may well have a ticket
     expect(missedText('Toasty Guppies', easy, 1)).toContain(
@@ -113,7 +113,7 @@ describe('crew messages', () => {
       member({ slackId: 'U3', status: 'awaiting_review', shippedHours: 80 }),
     ]);
     expect(text).toContain('<@U1>: has their ticket!');
-    expect(text).toMatch(/<@U2>.*now buy your ticket by Wed, Jan 20/);
+    expect(text).toMatch(/<@U2>.*now buy your ticket by Mon, Jan 25/);
     expect(text).toMatch(/<@U3>.*waiting on review/);
     // nobody has anything left to ship
     expect(text).not.toContain('ship a few days early');
@@ -123,7 +123,7 @@ describe('crew messages', () => {
     expect(checkin('2027-01-04T15:00:00Z', [member({})])).toMatch(
       /needs ~\d.*h a week/,
     );
-    const lastWeek = checkin('2026-12-28T15:00:00Z', [member({})], hard);
+    const lastWeek = checkin('2027-01-04T15:00:00Z', [member({})], hard);
     expect(lastWeek).toContain('35h to go');
     expect(lastWeek).not.toContain('a week');
   });

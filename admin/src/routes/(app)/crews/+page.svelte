@@ -47,7 +47,7 @@
 	let statusFilter = $state('live');
 	let search = $state('');
 
-	// "Hard (Dec 31)", so nobody has to remember which name is which date
+	// "Hard (Jan 5)", so nobody has to remember which name is which date
 	const tierLabels = $derived(
 		new Map((data?.summary.tiers ?? []).map((t) => [t.tier, `${t.name} (${date(t.deadline)})`])),
 	);

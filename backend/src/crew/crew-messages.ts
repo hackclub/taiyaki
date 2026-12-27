@@ -31,7 +31,7 @@ export function crewLink(): string {
 
 const FLAME_MINUTES = CREW_FLAME_SECONDS / 60;
 
-/** "Thu, Dec 31", in New York time like the dates themselves. */
+/** "Tue, Jan 5", in New York time like the dates themselves. */
 export function formatCrewDate(d: Date): string {
   return new Intl.DateTimeFormat('en-US', {
     weekday: 'short',

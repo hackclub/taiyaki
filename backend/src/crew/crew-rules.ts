@@ -47,7 +47,7 @@ export interface CrewTier {
 
 /**
  * The end of a day in New York, where Hack Club is. Every crew date falls in
- * December or January, when New York is on EST (UTC-5).
+ * January, when New York is on EST (UTC-5).
  */
 function endOfDayInNewYork(ymd: string): Date {
   return new Date(`${ymd}T23:59:59.999-05:00`);
@@ -59,22 +59,22 @@ export const CREW_TIERS: readonly CrewTier[] = [
     key: 'easy',
     name: 'Easy',
     discountHours: 2,
-    deadline: endOfDayInNewYork('2027-01-20'),
-    signupClosesAt: endOfDayInNewYork('2027-01-17'),
+    deadline: endOfDayInNewYork('2027-01-25'),
+    signupClosesAt: endOfDayInNewYork('2027-01-22'),
   },
   {
     key: 'medium',
     name: 'Medium',
     discountHours: 3,
-    deadline: endOfDayInNewYork('2027-01-10'),
-    signupClosesAt: endOfDayInNewYork('2027-01-07'),
+    deadline: endOfDayInNewYork('2027-01-15'),
+    signupClosesAt: endOfDayInNewYork('2027-01-12'),
   },
   {
     key: 'hard',
     name: 'Hard',
     discountHours: 5,
-    deadline: endOfDayInNewYork('2026-12-31'),
-    signupClosesAt: endOfDayInNewYork('2026-12-28'),
+    deadline: endOfDayInNewYork('2027-01-05'),
+    signupClosesAt: endOfDayInNewYork('2027-01-02'),
   },
 ];
 
