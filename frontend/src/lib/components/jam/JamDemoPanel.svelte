@@ -5,19 +5,30 @@
 	// for jumping the jam window to any moment of the jam (jam-demo.ts). The
 	// window is a modal dialog, which makes the rest of the page unclickable,
 	// so the panel moves itself into that dialog; position: fixed still pins
-	// it to the screen's edge.
-	let { current, onpick }: { current: string; onpick: (id: string) => void } = $props();
+	// it to the screen's edge. The crew window's ?crewdemo uses it too, with
+	// its own scenarios.
+	let {
+		current,
+		onpick,
+		scenarios = SCENARIOS,
+		label = 'Sample jam states',
+	}: {
+		current: string;
+		onpick: (id: string) => void;
+		scenarios?: { id: string; group: string; label: string }[];
+		label?: string;
+	} = $props();
 
 	let open = $state(true);
 
-	const groups = [...new Set(SCENARIOS.map((s) => s.group))];
+	const groups = $derived([...new Set(scenarios.map((s) => s.group))]);
 
 	function intoDialog(node: HTMLElement) {
 		node.closest('dialog')?.append(node);
 	}
 </script>
 
-<aside class="demo-panel" class:closed={!open} use:intoDialog aria-label="Sample jam states">
+<aside class="demo-panel" class:closed={!open} use:intoDialog aria-label={label}>
 	<button type="button" class="toggle tk-plain" aria-expanded={open} onclick={() => (open = !open)}>
 		{open ? 'sample states ›' : '‹ samples'}
 	</button>
@@ -25,7 +36,7 @@
 		{#each groups as group (group)}
 			<p class="group">{group}</p>
 			<ul>
-				{#each SCENARIOS.filter((s) => s.group === group) as s (s.id)}
+				{#each scenarios.filter((s) => s.group === group) as s (s.id)}
 					<li>
 						<button
 							type="button"

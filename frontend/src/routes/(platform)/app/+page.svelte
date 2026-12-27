@@ -5,6 +5,7 @@
 	import { api } from '#lib/api/index.ts';
 	import { userStore } from '#lib/store/userCache.ts';
 	import { projectsStore, fetchProjects } from '#lib/store/projectCache.ts';
+	import { takeCrewInvite } from '#lib/store/crewCache.ts';
 	import Window from '#lib/components/Window.svelte';
 	import FAQ from '#lib/components/FAQ.svelte';
 	import Guides from '#lib/components/Guides.svelte';
@@ -27,6 +28,8 @@
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
 	import SongOfTheDay from '#lib/components/SongOfTheDay.svelte';
+	import CrewTile from '#lib/components/crew/CrewTile.svelte';
+	import CrewWindow from '#lib/components/crew/CrewWindow.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import JamWindow from '#lib/components/jam/JamWindow.svelte';
 	import JamTag from '#lib/components/jam/JamTag.svelte';
@@ -53,6 +56,7 @@
 		'ship',
 		'profile',
 		'community',
+		'crew',
 		'jam',
 	];
 	// windows that are about one project and need its id (view-project is
@@ -124,7 +128,7 @@
 	function openFromAddress() {
 		const params = page.url.searchParams;
 		const name = params.get('window') as WindowName | null;
-		if (!name || !WINDOWS.includes(name)) return;
+		if (!name || !WINDOWS.includes(name)) return openKeptInvite();
 		const id = Number(params.get('project')) || undefined;
 		if (PROJECT_WINDOWS.includes(name) && !id) return;
 		const itemId = Number(params.get('item')) || undefined;
@@ -135,8 +139,20 @@
 		const rawStep = params.get('step');
 		const stepParam = (rawStep === 'integrity' ? 'finish' : rawStep) as ShipStep | null;
 		const step = name === 'ship' ? (stepParam && SHIP_STEPS.includes(stepParam) ? stepParam : 'presubmit') : undefined;
+		// a crew invite link: the crew to show before joining. The layout kept
+		// its code in case of a redirect; it's here, so that copy isn't needed.
+		const crewCode = name === 'crew' ? params.get('code')?.trim() || undefined : undefined;
+		if (name === 'crew') takeCrewInvite();
 		replaceState('/app', {});
-		pushState('', { window: name, projectId: id, itemId, guideId, step });
+		pushState('', { window: name, projectId: id, itemId, guideId, step, crewCode });
+	}
+
+	// A crew invite link opened before signing in or finishing onboarding
+	// lost its address in the redirect; the layout kept the code, so the crew
+	// window opens with it once the dashboard shows.
+	function openKeptInvite() {
+		const crewCode = takeCrewInvite();
+		if (crewCode) pushState('', { window: 'crew', crewCode });
 	}
 
 	function open(e: MouseEvent, name: WindowName) {
@@ -253,8 +269,13 @@
 		{/each}
 	</nav>
 
-	<!-- today's song, a mini CD player in the top-right corner -->
-	<SongOfTheDay />
+	<!-- The top-right corner: today's song (a mini CD player) with the crew
+	     tile under it. A column, so the tile moves down when the song has a
+	     long title or its player is open. -->
+	<div class="corner">
+		<SongOfTheDay />
+		<CrewTile onopen={(e) => open(e, 'crew')} {openWindow} />
+	</div>
 
 	<!-- Taiyaki's Jam to Japan, in the bottom-right corner; opens the jam window -->
 	<JamTag onclick={() => pushState('', { window: 'jam' })} />
@@ -344,6 +365,8 @@
 	<Window label="Taiyaki's Jam to Japan" onclose={close}><JamWindow /></Window>
 {:else if openWindow === 'community'}
 	<Window label="Community events" narrow onclose={close}><CommunityEvents /></Window>
+{:else if openWindow === 'crew'}
+	<Window label="Crew" onclose={close}><CrewWindow code={page.state.crewCode ?? null} /></Window>
 {:else if openWindow === 'profile'}
 	<Window label="Profile" narrow onclose={close}>
 		<!-- the picture comes after the name in the page but shows first, so the
@@ -597,6 +620,24 @@
 	.icon:focus-visible .label {
 		opacity: 1;
 		transform: translate(0, -50%);
+	}
+
+	/* The top-right column (song CD, crew tile). It has no z-index of its own,
+	   so the crew tile can still rise above the spotlight's dimming, and it
+	   lets clicks through the gaps between its pieces. */
+	.corner {
+		position: absolute;
+		top: clamp(12px, 2.2vw, 32px);
+		right: clamp(12px, 2.2vw, 32px);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: clamp(16px, 2.2vw, 28px);
+		pointer-events: none;
+	}
+
+	.corner > :global(*) {
+		pointer-events: auto;
 	}
 
 	/* The notes ("link Hackatime", jam team requests), stacked top centre over

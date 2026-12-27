@@ -9,6 +9,8 @@
 		label?: string;
 		linkedLabel?: string;
 		inline?: boolean;
+		// the button's class, to look like something other than a text link
+		buttonClass?: string;
 	}
 
 	let {
@@ -17,6 +19,7 @@
 		// "account", so it doesn't read as this project being linked
 		linkedLabel = 'Hackatime account linked',
 		inline = false,
+		buttonClass = 'tk-plain link',
 	}: Props = $props();
 
 	let status = $state<'loading' | 'unlinked' | 'linked' | 'invalid'>('loading');
@@ -95,7 +98,7 @@
 {:else}
 	<button
 		type="button"
-		class="tk-plain link"
+		class={buttonClass}
 		class:inline
 		onclick={handleClick}
 		disabled={status === 'loading'}

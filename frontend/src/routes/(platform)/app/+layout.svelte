@@ -7,6 +7,7 @@
 	import LoadingScene from '#lib/components/LoadingScene.svelte';
 	import { preloadProjects } from '#lib/store/projectCache.ts';
 	import { userStore } from '#lib/store/userCache.ts';
+	import { rememberCrewInvite } from '#lib/store/crewCache.ts';
 	import { requireAuth } from '#lib/auth.ts';
 	import { api } from '#lib/api/index.ts';
 	import * as env from '$app/env/public';
@@ -66,6 +67,8 @@
 	onMount(async () => {
 		setTimeout(() => (minLoadingDone = true), MIN_LOADING_MS);
 		loadAssets();
+		// a crew invite link survives the sign-in and onboarding redirects
+		rememberCrewInvite(page.url);
 
 		// Check auth and onboarding in parallel
 		const [authResult, onboardingRes] = await Promise.all([
