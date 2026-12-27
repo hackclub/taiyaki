@@ -40,7 +40,7 @@ export class AdminCrewMemberResponse {
   @ApiProperty()
   shippedHours: number;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Hours approved so far on those ships' })
   approvedHours: number;
 
   @ApiProperty({ description: 'Some shipped hours are still in review' })
@@ -50,13 +50,7 @@ export class AdminCrewMemberResponse {
   hiddenReject: boolean;
 
   @ApiProperty({
-    enum: [
-      'in_progress',
-      'awaiting_review',
-      'approved',
-      'has_ticket',
-      'missed',
-    ],
+    enum: ['in_progress', 'awaiting_review', 'approved', 'missed'],
   })
   status: string;
 
@@ -64,7 +58,7 @@ export class AdminCrewMemberResponse {
     type: String,
     nullable: true,
     description:
-      'When they bought the Taiyaki Ticket (not refunded), even if it was after the date',
+      'When they bought the Taiyaki Ticket, if they have (not refunded)',
   })
   ticketBoughtAt: string | null;
 
@@ -84,8 +78,7 @@ export class AdminCrewMemberResponse {
   discountGivenBy: string | null;
 
   @ApiProperty({
-    description:
-      'They owe the fine, taken or not: their crew missed its date, or they left it after signup closed',
+    description: 'They owe the fine, taken or not: their crew missed its date',
   })
   fined: boolean;
 
@@ -116,11 +109,14 @@ export class AdminCrewResponse {
   @ApiProperty()
   deadline: string;
 
+  @ApiProperty({ description: 'Hours each member has to ship by then' })
+  targetHours: number;
+
   @ApiProperty()
   discountHours: number;
 
   @ApiProperty({
-    enum: ['forming', 'unformed', 'active', 'made_it', 'missed'],
+    enum: ['forming', 'unformed', 'active', 'in_review', 'made_it', 'missed'],
   })
   status: string;
 
@@ -158,6 +154,9 @@ export class AdminCrewTierSummaryResponse {
 
   @ApiProperty()
   signupClosesAt: string;
+
+  @ApiProperty({ description: 'Hours each member has to ship by then' })
+  targetHours: number;
 
   @ApiProperty()
   discountHours: number;

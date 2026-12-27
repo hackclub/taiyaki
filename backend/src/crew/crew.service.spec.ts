@@ -16,6 +16,17 @@ interface Ticket {
   createdAt: Date;
   refundedAt: Date | null;
 }
+interface Ship {
+  projectId: number;
+  approvalStatus: 'pending' | 'approved' | 'rejected';
+  silentReject: boolean;
+  approvedHours: number | null;
+  hackatimeHours: number;
+  createdAt: Date;
+  /** When it was approved. */
+  finalizedAt: Date | null;
+  project: { userId: number };
+}
 interface Member {
   id: number;
   crewId: number;
@@ -91,6 +102,7 @@ const crewOf = (userIds: number[]) => ({
 describe('CrewService', () => {
   let crew: ReturnType<typeof crewOf>;
   let tickets: Ticket[];
+  let ships: Ship[];
   let posts: string[];
   let activity: { userId: number; localDate: Date; seconds: number }[];
   let locks: string[];
@@ -107,6 +119,40 @@ describe('CrewService', () => {
 
   const buy = (userId: number, createdAt = new Date('2026-12-28T12:00:00Z')) =>
     tickets.push({ userId, createdAt, refundedAt: null });
+  /** They ship a project of its own, and it waits for a review. */
+  const ship = (
+    userId: number,
+    hackatimeHours = hard.targetHours,
+    createdAt = new Date('2026-12-27T12:00:00Z'),
+  ) => {
+    const made: Ship = {
+      projectId: ships.length + 1,
+      approvalStatus: 'pending',
+      silentReject: false,
+      approvedHours: null,
+      hackatimeHours,
+      createdAt,
+      finalizedAt: null,
+      project: { userId },
+    };
+    ships.push(made);
+    return made;
+  };
+  /** A review passes a ship, for all its hours unless told otherwise. */
+  const pass = (s: Ship, approvedHours = s.hackatimeHours) =>
+    Object.assign(s, {
+      approvalStatus: 'approved',
+      approvedHours,
+      finalizedAt: new Date(),
+    });
+  /** They ship a project, and it's approved. */
+  const approve = (userId: number, hours?: number) => pass(ship(userId, hours));
+  /** An organizer turns down everything of theirs. */
+  const reject = (userId: number) => {
+    for (const s of ships) {
+      if (s.project.userId === userId) s.approvalStatus = 'rejected';
+    }
+  };
   const memberOf = (userId: number) =>
     crew.members.find((m) => m.userId === userId);
   /** They joined an hour ago, so they can still leave. */
@@ -122,6 +168,7 @@ describe('CrewService', () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: BEFORE });
     tickets = [];
+    ships = [];
     posts = [];
     activity = [];
     locks = [];
@@ -149,6 +196,25 @@ describe('CrewService', () => {
             ),
           ),
       },
+      submission: {
+        findMany: ({
+          where,
+        }: {
+          where: {
+            createdAt: { lte: Date };
+            project: { userId: { in: number[] } };
+          };
+        }) =>
+          Promise.resolve(
+            ships.filter(
+              (s) =>
+                (s.approvalStatus !== 'rejected' || s.silentReject) &&
+                s.createdAt <= where.createdAt.lte &&
+                where.project.userId.in.includes(s.project.userId),
+            ),
+          ),
+      },
+      project: { groupBy: () => Promise.resolve([]) },
       userDailyActivity: { findMany: () => Promise.resolve(activity) },
       crew: {
         findMany: () => Promise.resolve([snapshot()]),
@@ -190,13 +256,11 @@ describe('CrewService', () => {
           ),
         updateMany: (args: Where & Data) => updateMany(crew.members, args),
       },
-      // no hours for anyone, and row locks are only written down
+      // row locks are only written down
       $queryRaw: (sql: readonly string[], ...values: unknown[]) => {
         const [, table] = /FROM (\w+) WHERE .*/.exec(sql.join('?')) ?? [];
         if (sql.join('').includes('FOR UPDATE')) {
-          const [id] = values as [number | { values: number[] }];
-          const ids = typeof id === 'number' ? [id] : id.values;
-          locks.push(`${table} ${ids.join(',')}`);
+          locks.push(`${table} ${(values as number[]).join(',')}`);
         }
         return Promise.resolve([]);
       },
@@ -255,8 +319,8 @@ describe('CrewService', () => {
       ).rejects.toThrow('already have your Taiyaki Ticket');
     });
 
-    it('takes a third person while someone still needs a ticket', async () => {
-      buy(1);
+    it('takes a third person while someone still needs hours', async () => {
+      approve(1);
       expect((await service.getMe(1)).crew.canInvite).toBe(true);
       const me = await service.join(3, {
         code: 'abcd2345',
@@ -267,8 +331,8 @@ describe('CrewService', () => {
     });
 
     it('takes nobody once the crew has made it', async () => {
-      buy(1);
-      buy(2);
+      approve(1);
+      approve(2);
       expect((await service.getMe(1)).crew).toMatchObject({
         status: 'made_it',
         canInvite: false,
@@ -289,43 +353,99 @@ describe('CrewService', () => {
     });
   });
 
-  // Checked again inside the transaction, once nobody can buy one.
-  describe('a ticket bought while someone is joining or leaving', () => {
-    beforeEach(() => {
+  // Checked again inside the transaction, once they can't buy one.
+  it('stops someone who buys a ticket while joining', async () => {
+    beforeTransaction = () => buy(3);
+    await expect(
+      service.join(3, { code: 'abcd2345', agreeToShare: true }),
+    ).rejects.toThrow('already have your Taiyaki Ticket');
+    expect(crew.members).toHaveLength(2);
+  });
+
+  describe('getting there', () => {
+    const status = async () => (await service.getMe(1)).crew.status;
+
+    it("takes the tier's hours from everyone, added up", async () => {
+      approve(1);
+      approve(2, 40);
+      expect(await status()).toBe('active');
+      approve(2, 29.9);
+      expect(await status()).toBe('active');
+      approve(2, 0.1);
+      expect(await status()).toBe('made_it');
+    });
+
+    it('is in review once everyone has shipped, until the last approval', async () => {
+      approve(1);
+      approve(2, 40);
+      const last = ship(2, 30);
+      const { crew: mine } = await service.getMe(1);
+      expect(mine.status).toBe('in_review');
+      expect(mine.members).toMatchObject([
+        { status: 'approved', shippedHours: 70, approvedHours: 70 },
+        { status: 'awaiting_review', shippedHours: 70, approvedHours: 40 },
+      ]);
+      expect((await service.adminList()).summary.discountHoursOwed).toBe(0);
+      pass(last);
+      expect(await status()).toBe('made_it');
+    });
+
+    it("doesn't take a ticket, or count one", async () => {
       buy(1);
-      beforeTransaction = () => buy(2);
+      buy(2);
+      expect(await status()).toBe('active');
     });
 
-    it('stops the join', async () => {
+    it('says when your own discount has been given', async () => {
+      approve(1);
+      approve(2);
+      expect((await service.getMe(1)).crew.discountGiven).toBe(false);
+      await service.adminSetDiscountGiven(99, 10, true);
+      expect((await service.getMe(1)).crew.discountGiven).toBe(true);
+      expect((await service.getMe(2)).crew.discountGiven).toBe(false);
+    });
+
+    it('only wins you one discount', async () => {
+      approve(1);
+      approve(2);
+      jest.setSystemTime(AFTER);
+      const { crew: mine, you } = await service.getMe(1);
+      expect(mine).toBeNull();
+      expect(you.blockedReason).toContain('already have a discount');
       await expect(
-        service.join(3, { code: 'abcd2345', agreeToShare: true }),
-      ).rejects.toThrow('already made it');
-      expect(crew.members).toHaveLength(2);
+        service.create(1, { tier: 'medium', agreeToShare: true }),
+      ).rejects.toThrow('already have a discount');
     });
 
-    it('stops the joiner, if it was theirs', async () => {
-      beforeTransaction = () => buy(3);
+    it('keeps you out of another crew while the last one is in review', async () => {
+      approve(1);
+      const last = ship(2);
+      jest.setSystemTime(AFTER);
+      const { crew: mine, you, pastCrews } = await service.getMe(1);
+      expect(mine).toBeNull();
+      expect(pastCrews).toMatchObject([{ status: 'in_review', fined: false }]);
+      expect(you.blockedReason).toContain('still in review');
       await expect(
-        service.join(3, { code: 'abcd2345', agreeToShare: true }),
-      ).rejects.toThrow('already have your Taiyaki Ticket');
-      expect(crew.members).toHaveLength(2);
+        service.create(1, { tier: 'medium', agreeToShare: true }),
+      ).rejects.toThrow('still in review');
+      last.approvalStatus = 'rejected';
+      expect((await service.getMe(1)).you.blockedReason).toBeNull();
     });
 
-    it('stops the leaver', async () => {
-      await expect(service.leave(2)).rejects.toThrow('already made it');
-      expect(memberOf(2).leftAt).toBeNull();
+    it('lets you try again on a later date after missing one', async () => {
+      approve(1);
+      jest.setSystemTime(AFTER);
+      expect((await service.getMe(1)).you.blockedReason).toBeNull();
     });
   });
 
-  it('locks the crew, then its people and the joiner, lowest ID first', async () => {
-    crew = crewOf([5, 2]);
+  it('locks the crew, then whoever is joining', async () => {
     await service.join(3, { code: 'abcd2345', agreeToShare: true });
-    expect(locks).toEqual(['crews 1', 'users 2,3,5']);
+    expect(locks).toEqual(['crews 1', 'users 3']);
 
     locks = [];
-    justJoined(5);
-    await service.leave(5);
-    expect(locks).toEqual(['crews 1', 'users 2,3,5']);
+    await service.leave(3);
+    expect(locks).toEqual(['crews 1']);
   });
 
   describe('leaving', () => {
@@ -368,8 +488,8 @@ describe('CrewService', () => {
     });
 
     it("doesn't let anyone leave a crew that has made it", async () => {
-      buy(1);
-      buy(2);
+      approve(1);
+      approve(2);
       justJoined(1);
       expect((await service.getMe(1)).crew.canLeave).toBe(false);
       await expect(service.leave(1)).rejects.toThrow('already made it');
@@ -377,12 +497,18 @@ describe('CrewService', () => {
     });
   });
 
-  it('shows crewmates that someone has a ticket, but not when they got it', async () => {
-    buy(2, new Date('2026-12-28T12:34:56Z'));
+  it('shows crewmates that someone has their hours, and nothing private', async () => {
+    approve(2).finalizedAt = new Date('2026-12-28T12:34:56Z');
+    buy(2, new Date('2026-12-28T12:43:21Z'));
     const { crew: mine } = await service.getMe(1);
-    expect(mine.members[1].status).toBe('has_ticket');
+    expect(mine.members[1]).toMatchObject({
+      status: 'approved',
+      approvedHours: 70,
+    });
     const json = JSON.stringify(mine);
     expect(json).not.toContain('12:34:56');
+    expect(json).not.toContain('12:43:21');
+    expect(json).not.toContain('icket');
     expect(json).not.toContain('@example.com');
     expect(json).not.toContain('Real');
   });
@@ -457,7 +583,7 @@ describe('CrewService', () => {
     };
 
     it('is owed by the whole crew once it misses its date', async () => {
-      buy(1);
+      approve(1);
       expect(await fines()).toEqual({ owing: [], owed: 0, taken: 0 });
       jest.setSystemTime(AFTER);
       expect(await fines()).toEqual({ owing: [1, 2], owed: 4, taken: 0 });
@@ -469,8 +595,8 @@ describe('CrewService', () => {
     });
 
     it("isn't owed by a crew that made it or never formed", async () => {
-      buy(1);
-      buy(2);
+      approve(1);
+      approve(2);
       jest.setSystemTime(AFTER);
       expect((await fines()).owing).toEqual([]);
 
@@ -520,8 +646,8 @@ describe('CrewService', () => {
 
   describe('the admin page', () => {
     it('owes the discount to everyone in a crew that made it', async () => {
-      buy(1);
-      buy(2);
+      approve(1);
+      approve(2);
       const { crews, summary } = await service.adminList();
       expect(crews[0].status).toBe('made_it');
       expect(crews[0].members.map((m) => m.discountOwed)).toEqual([true, true]);
@@ -530,9 +656,16 @@ describe('CrewService', () => {
       expect(memberOf(1)).toMatchObject({ discountGivenById: 99 });
     });
 
-    it('refuses to mark the same discount twice', async () => {
+    it('shows when someone bought their ticket', async () => {
       buy(1);
-      buy(2);
+      const [mine, theirs] = (await service.adminList()).crews[0].members;
+      expect(mine.ticketBoughtAt).toBe('2026-12-28T12:00:00.000Z');
+      expect(theirs.ticketBoughtAt).toBeNull();
+    });
+
+    it('refuses to mark the same discount twice', async () => {
+      approve(1);
+      approve(2);
       await service.adminSetDiscountGiven(99, 10, true);
       await expect(
         service.adminSetDiscountGiven(98, 10, true),
@@ -540,17 +673,15 @@ describe('CrewService', () => {
       expect(memberOf(1).discountGivenById).toBe(99);
     });
 
-    it('keeps the result when a ticket is refunded after its discount is given', async () => {
-      buy(1);
-      buy(2);
+    it('keeps the result when a ship is rejected after its discount is given', async () => {
+      approve(1);
+      approve(2);
       await service.adminSetDiscountGiven(99, 10, true);
-      tickets[0].refundedAt = BEFORE;
+      reject(1);
       expect((await service.adminList()).crews[0].status).toBe('made_it');
-      // the other one can still be given theirs, and bought again late is fine
+      // the other one can still be given theirs
       await service.adminSetDiscountGiven(99, 20, true);
-      tickets[1].refundedAt = BEFORE;
-      buy(1, AFTER);
-      buy(2, AFTER);
+      reject(2);
       jest.setSystemTime(AFTER);
       const { crews, summary } = await service.adminList();
       expect(crews[0].status).toBe('made_it');
@@ -578,9 +709,9 @@ describe('CrewService', () => {
       ]);
     });
 
-    it('goes by the real ticket again after an undo', async () => {
-      buy(1);
-      buy(2);
+    it('goes by the real hours again after an undo', async () => {
+      approve(1);
+      approve(2);
       await service.adminSetDiscountGiven(99, 10, true);
       await service.adminSetDiscountGiven(99, 10, false);
       let list = await service.adminList();
@@ -588,29 +719,80 @@ describe('CrewService', () => {
       expect(list.summary.discountHoursOwed).toBe(10);
 
       await service.adminSetDiscountGiven(99, 10, true);
-      tickets[0].refundedAt = BEFORE;
+      reject(1);
       await service.adminSetDiscountGiven(99, 10, false);
       list = await service.adminList();
       expect(list.crews[0].status).toBe('active');
       expect(list.summary.discountHoursOwed).toBe(0);
     });
 
-    it('shows a late ticket, without owing anything for it', async () => {
-      const late = new Date(hard.deadline.getTime() + 1000);
-      buy(1);
-      buy(2, late);
+    it('owes it whenever the approval comes, for hours shipped in time', async () => {
+      approve(1);
+      const last = ship(2);
       jest.setSystemTime(AFTER);
-      const { crews, summary } = await service.adminList();
-      expect(crews[0].status).toBe('missed');
-      expect(crews[0].members[1]).toMatchObject({
-        status: 'missed',
-        ticketBoughtAt: late.toISOString(),
-        discountOwed: false,
+      let list = await service.adminList();
+      expect(list.crews[0].status).toBe('in_review');
+      expect(list.summary).toMatchObject({
+        discountHoursOwed: 0,
+        fineHoursOwed: 0,
       });
-      expect(summary.discountHoursOwed).toBe(0);
       await expect(service.adminSetDiscountGiven(99, 10, true)).rejects.toThrow(
         "hasn't made it",
       );
+      jest.setSystemTime(new Date('2027-02-01T12:00:00Z'));
+      pass(last);
+      list = await service.adminList();
+      expect(list.crews[0].status).toBe('made_it');
+      expect(list.summary.discountHoursOwed).toBe(10);
+    });
+
+    it("doesn't count hours shipped late", async () => {
+      approve(1);
+      pass(ship(2, 70, new Date(hard.deadline.getTime() + 1)));
+      jest.setSystemTime(AFTER);
+      const { crews, summary } = await service.adminList();
+      expect(crews[0]).toMatchObject({ status: 'missed', targetHours: 70 });
+      expect(crews[0].members[1]).toMatchObject({
+        status: 'missed',
+        shippedHours: 0,
+        approvedHours: 0,
+      });
+      expect(summary.discountHoursOwed).toBe(0);
+    });
+
+    it('is missed if a review after the date leaves someone short', async () => {
+      approve(1);
+      const last = ship(2);
+      jest.setSystemTime(AFTER);
+      pass(last, 69.9);
+      const [mine] = (await service.adminList()).crews;
+      expect(mine.status).toBe('missed');
+      expect(mine.members.map((m) => m.status)).toEqual(['approved', 'missed']);
+    });
+
+    // see docs/data-scoping.md
+    it('shows a silent reject to admins only, until a fine is taken', async () => {
+      approve(1);
+      Object.assign(ship(2), {
+        approvalStatus: 'rejected',
+        silentReject: true,
+      });
+      jest.setSystemTime(AFTER);
+      const seen = async () => (await service.getMe(2)).pastCrews[0];
+      expect(await seen()).toMatchObject({ status: 'in_review', fined: false });
+      const { crews } = await service.adminList();
+      expect(crews[0].status).toBe('missed');
+      expect(crews[0].members[1]).toMatchObject({
+        status: 'missed',
+        hiddenReject: true,
+        fined: true,
+      });
+      await service.adminSetFineTaken(99, 20, true);
+      expect(await seen()).toMatchObject({
+        status: 'missed',
+        fined: true,
+        fineTaken: true,
+      });
     });
   });
 });

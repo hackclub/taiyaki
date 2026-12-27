@@ -3,9 +3,10 @@ import { ticketItemId } from './crew-rules';
 
 /**
  * When each of these people bought their Taiyaki Ticket, for those who have
- * one: the first purchase that wasn't refunded, whichever crew or date it was
- * for. Only reads the shop's transactions; crews never write to them. Takes
- * the client, so a crew change can ask again inside its own transaction.
+ * one: the first purchase that wasn't refunded. It doesn't decide whether a
+ * crew makes it (crew-hours.ts does), only that someone who has one can't
+ * join. Only reads the shop's transactions; crews never write to them. Takes
+ * the client, so a join can ask again inside its own transaction.
  */
 export async function ticketsFor(
   prisma: Prisma.TransactionClient,

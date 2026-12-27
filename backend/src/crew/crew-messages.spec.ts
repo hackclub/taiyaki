@@ -30,16 +30,16 @@ describe('crew messages', () => {
     expect(texts[1]).toContain('<@U3> just joined');
   });
 
-  it('welcomes a crew with the ticket, the date and the discount', () => {
+  it('welcomes a crew with the hours, the date and the discount', () => {
     const text = welcomeText({
       crewName: 'Toasty Guppies',
       tier: hard,
       slackIds: ['U1', 'U2'],
     });
     expect(text).toContain('*hard mode*');
-    expect(text).toContain('everyone buys their taiyaki ticket');
-    expect(text).toContain('tue, jan 5');
-    expect(text).toContain('*5 hours off*');
+    expect(text).toContain('everyone ships *70 hours* by *tue, jan 5*');
+    expect(text).toContain("once they're all approved");
+    expect(text).toContain('cost *70 hours* each instead of 75');
     expect(text).toContain('LOCK IN GUYS!!');
   });
 });

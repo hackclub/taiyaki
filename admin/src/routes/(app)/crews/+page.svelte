@@ -11,23 +11,21 @@
 	type Member = components['schemas']['AdminCrewMemberResponse'];
 	type CrewStatus = Crew['status'];
 
-	// matches CREW_TARGET_HOURS in the backend's crew-rules.ts
-	const TARGET_HOURS = 75;
 	const TZ = 'America/New_York';
 
 	const CREW_STATUS: Record<CrewStatus, { label: string; tone: string; order: number }> = {
 		made_it: { label: 'Made it', tone: 'bg-ds-green-bg text-ds-green', order: 0 },
-		active: { label: 'Active', tone: 'bg-ds-accent-bg text-ds-accent', order: 1 },
-		forming: { label: 'Forming', tone: 'bg-ds-surface2 text-ds-text', order: 2 },
-		missed: { label: 'Missed', tone: 'bg-ds-red-bg text-ds-red', order: 3 },
-		unformed: { label: 'Broke up', tone: 'bg-ds-surface2 text-ds-text-tertiary', order: 4 },
+		in_review: { label: 'In review', tone: 'bg-amber-500/15 text-amber-600 dark:text-amber-300', order: 1 },
+		active: { label: 'Active', tone: 'bg-ds-accent-bg text-ds-accent', order: 2 },
+		forming: { label: 'Forming', tone: 'bg-ds-surface2 text-ds-text', order: 3 },
+		missed: { label: 'Missed', tone: 'bg-ds-red-bg text-ds-red', order: 4 },
+		unformed: { label: 'Broke up', tone: 'bg-ds-surface2 text-ds-text-tertiary', order: 5 },
 	};
 
 	const MEMBER_STATUS: Record<Member['status'], string> = {
 		in_progress: 'In progress',
-		awaiting_review: 'Shipped 75h, in review',
-		approved: '75h approved, can buy',
-		has_ticket: 'Has ticket',
+		awaiting_review: 'Shipped enough, in review',
+		approved: 'Approved',
 		missed: 'Missed',
 	};
 
@@ -113,18 +111,13 @@
 		return n >= 100 ? n.toFixed(0) : n.toFixed(1);
 	}
 
-	function pct(n: number): number {
-		return Math.min(100, (n / TARGET_HOURS) * 100);
+	function pct(n: number, target: number): number {
+		return Math.min(100, (n / target) * 100);
 	}
 
 	/** Why someone owes the fine. */
 	function fineReason(m: Member): string {
-		return m.status === 'has_ticket' ? 'Crew missed (they had a ticket)' : 'Crew missed';
-	}
-
-	/** Bought by the crew's date and not refunded, so it counts without the discount mark. */
-	function hasTicket(crew: Crew, m: Member): boolean {
-		return !!m.ticketBoughtAt && m.ticketBoughtAt <= crew.deadline;
+		return m.status === 'missed' ? 'Crew missed' : 'Crew missed (they shipped enough)';
 	}
 
 	async function load() {
@@ -139,9 +132,9 @@
 	async function setGiven(crew: Crew, member: Member, given: boolean) {
 		if (!given) {
 			const warnings = [`Do this only if they didn't get the ${crew.discountHours}h discount.`];
-			if (!member.leftAt && !hasTicket(crew, member)) {
+			if (!member.leftAt && member.approvedHours < crew.targetHours) {
 				warnings.push(
-					"Their ticket from before the date was refunded, so their crew will stop counting as made it, and you can't mark them given again.",
+					`They're down to ${hours(member.approvedHours)} approved hours, so their crew will stop counting as made it, and you can't mark them given again.`,
 				);
 			}
 			if (!confirm(`Take back the mark for ${name(member)}? ${warnings.join(' ')}`)) return;
@@ -192,16 +185,11 @@
 	</span>
 {/snippet}
 
-{#snippet ticket(crew: Crew, m: Member)}
-	{#if !m.ticketBoughtAt}
-		<span class="text-ds-text-tertiary">{m.discountGivenAt ? 'Refunded' : 'None'}</span>
+{#snippet ticket(m: Member)}
+	{#if m.ticketBoughtAt}
+		<span class="text-ds-text">{dateTime(m.ticketBoughtAt)}</span>
 	{:else}
-		<div class="text-ds-text">{dateTime(m.ticketBoughtAt)}</div>
-	{/if}
-	{#if m.discountGivenAt && !hasTicket(crew, m)}
-		<div class="text-xs text-ds-text-tertiary">still counts: discount given</div>
-	{:else if m.ticketBoughtAt && !hasTicket(crew, m)}
-		<div class="text-xs text-ds-red">after the date</div>
+		<span class="text-ds-text-tertiary">Not yet</span>
 	{/if}
 {/snippet}
 
@@ -232,10 +220,11 @@
 				Crews
 			</h1>
 			<p class="mt-1 max-w-3xl text-sm text-ds-text-secondary">
-				Groups of 2 or 3 who try to all buy the Taiyaki Ticket ({TARGET_HOURS} approved hours) by a date.
-				If every one of them does, each gets the discount. If not, each gets a fine. People can
-				only leave in their first 24 hours in a crew, and nobody can be removed from one. Nothing happens on
-				its own: give discounts and take fines by hand, then mark them here.
+				Groups of 2 or 3 who try to all ship a few hours less than the Taiyaki Ticket costs, by a date. If
+				every one of them does, each gets the rest as a discount once the hours are approved, however long
+				that takes. If not, each gets a fine. People can only leave in their first 24 hours in a crew, and
+				nobody can be removed from one. Nothing happens on its own: give discounts and take fines by hand,
+				then mark them here.
 			</p>
 		</div>
 		<Button onclick={load} disabled={loading}>
@@ -264,7 +253,7 @@
 						<p class="text-xs font-semibold text-ds-green">{t.discountHours}h off</p>
 					</div>
 					<p class="mt-1 text-sm text-ds-text">
-						Ticket by <strong>{date(t.deadline)}</strong>
+						<strong>{t.targetHours}h</strong> shipped by <strong>{date(t.deadline)}</strong>
 					</p>
 					<p class="text-xs text-ds-text-tertiary">
 						{new Date(t.signupClosesAt).getTime() > Date.now() ? 'Signup closes' : 'Signup closed'}
@@ -299,9 +288,9 @@
 				<div class="border-b border-ds-border px-4 py-3">
 					<h2 class="text-sm font-semibold text-ds-text">Discounts to give ({toGive.length})</h2>
 					<p class="text-xs text-ds-text-secondary">
-						Everyone in their crew bought a ticket in time. Give each of them the discount by hand, then
-						mark it given. If you give it by refunding their ticket, mark them given first: until then, a
-						refunded ticket stops counting, and after the date the whole crew moves to the fines.
+						Everyone in their crew shipped their hours in time, and they've all been approved. Most of them need
+						the discount before they can buy their ticket, so give it soon: add the hours by hand (a superadmin
+						can on the Users page), then mark it given.
 					</p>
 				</div>
 				<div class="overflow-x-auto">
@@ -333,7 +322,7 @@
 										<div class="text-ds-text">{crew.name}</div>
 										<div class="text-xs text-ds-text-secondary">{crew.tierName}</div>
 									</td>
-									<td class="px-3 py-2 tabular-nums">{@render ticket(crew, member)}</td>
+									<td class="px-3 py-2 tabular-nums">{@render ticket(member)}</td>
 									<td class="px-3 py-2 text-right font-semibold tabular-nums">{crew.discountHours}h</td>
 									<td class="px-3 py-2 text-right">
 										<Button
@@ -357,8 +346,9 @@
 				<div class="border-b border-ds-border px-4 py-3">
 					<h2 class="text-sm font-semibold text-ds-text">Fines to take ({toFine.length})</h2>
 					<p class="text-xs text-ds-text-secondary">
-						Their crew didn't all have a ticket in time. Take {fineHours}h from each by hand (a superadmin can
-						on the Users page), then mark it taken.
+						Someone in their crew didn't ship enough in time, or a review left them short. Take {fineHours}h from
+						each by hand (a superadmin can on the Users page), then mark it taken. A crew with a silent reject
+						sees itself as in review until you do.
 					</p>
 				</div>
 				<div class="overflow-x-auto">
@@ -450,7 +440,7 @@
 							{/if}
 						</div>
 						<p class="mt-0.5 text-xs text-ds-text-secondary">
-							#{crew.crewId} · {crew.tierName}, ticket by {date(crew.deadline)} ·
+							#{crew.crewId} · {crew.tierName}, {crew.targetHours}h by {date(crew.deadline)} ·
 							{crew.discountHours}h off ·
 							{crew.formedAt ? `formed ${date(crew.formedAt)}` : `started ${date(crew.createdAt)}`} · code
 							<code>{crew.inviteCode}</code>
@@ -493,23 +483,23 @@
 										<div class="tabular-nums text-ds-text">
 											{hours(m.trackedHours)} · {hours(m.shippedHours)} ·
 											<strong>{hours(m.approvedHours)}</strong>
-											<span class="text-ds-text-tertiary">/ {TARGET_HOURS}h</span>
+											<span class="text-ds-text-tertiary">/ {crew.targetHours}h</span>
 										</div>
 										<div class="relative mt-1 h-1.5 w-full overflow-hidden rounded-full bg-ds-surface2">
 											<div
 												class="absolute inset-y-0 left-0 rounded-full bg-amber-400/70"
-												style="width: {pct(m.shippedHours)}%"
+												style="width: {pct(m.shippedHours, crew.targetHours)}%"
 											></div>
 											<div
 												class="absolute inset-y-0 left-0 rounded-full bg-ds-green"
-												style="width: {pct(m.approvedHours)}%"
+												style="width: {pct(m.approvedHours, crew.targetHours)}%"
 											></div>
 										</div>
 										{#if m.pending}
 											<div class="mt-0.5 text-[11px] text-ds-text-tertiary">some ships still in review</div>
 										{/if}
 									</td>
-									<td class="px-3 py-2 align-top tabular-nums">{@render ticket(crew, m)}</td>
+									<td class="px-3 py-2 align-top tabular-nums">{@render ticket(m)}</td>
 									<td class="px-3 py-2 align-top text-ds-text-secondary">{MEMBER_STATUS[m.status]}</td>
 									<td class="px-3 py-2 align-top">
 										{#if m.discountGivenAt}

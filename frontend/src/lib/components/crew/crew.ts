@@ -72,12 +72,29 @@ export const needsHackatime = (me: CrewMe) => !!me.you.blockedReason?.includes('
 /** Alone in a crew nobody can join any more, so it can't get the discount. */
 export const isStuck = (me: CrewMe, crew: Crew) => crew.members.length < me.minSize && !crew.canInvite;
 
+/** Whether a crew of yours made it, the one you're in or one before it. */
+export const hasWon = (me: CrewMe) =>
+	me.crew?.status === 'made_it' || me.pastCrews.some((p) => p.status === 'made_it');
+
+/** What a crew sees once everyone has shipped, until the last approval. An organizer's exact words. */
+export const IN_REVIEW = "yay! your hours are in-review, after they're approved - you'll get the discount :)";
+
+/** Whether a crew of yours is waiting on reviews, the one you're in or one before it. */
+export const inReview = (me: CrewMe) =>
+	me.crew?.status === 'in_review' || me.pastCrews.some((p) => p.status === 'in_review');
+
 /**
- * Whether you can buy the ticket right now. That's your shop balance, not your
- * approved hours: hours spent on other things can't buy it.
+ * Whether to send you to the shop for your ticket: your crew made it, and your
+ * shop balance covers it. That's not the same as your approved hours, which
+ * don't have your discount in them, or what you've spent on other things.
  */
-export const canBuy = (me: CrewMe, crew: Crew) =>
-	me.you.hoursToSpend >= me.targetHours && crew.members.some((m) => m.isYou && m.status !== 'has_ticket');
+export const canBuy = (me: CrewMe) => hasWon(me) && !me.you.hasTicket && me.you.hoursToSpend >= me.ticketHours;
+
+/** "5 more hours": what's missing from your shop balance for the ticket */
+export function moreHours(me: CrewMe) {
+	const short = hours(me.ticketHours - me.you.hoursToSpend);
+	return `${short} more ${short === '1' ? 'hour' : 'hours'}`;
+}
 
 /** The invite code in whatever was typed or pasted: the code, or a whole invite link. */
 export function codeFrom(text: string) {

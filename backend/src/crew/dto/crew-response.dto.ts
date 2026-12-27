@@ -4,10 +4,16 @@ const MEMBER_STATUSES = [
   'in_progress',
   'awaiting_review',
   'approved',
-  'has_ticket',
   'missed',
 ];
-const CREW_STATUSES = ['forming', 'unformed', 'active', 'made_it', 'missed'];
+const CREW_STATUSES = [
+  'forming',
+  'unformed',
+  'active',
+  'in_review',
+  'made_it',
+  'missed',
+];
 
 export class CrewTierResponse {
   @ApiProperty({ enum: ['easy', 'medium', 'hard'] })
@@ -16,12 +22,17 @@ export class CrewTierResponse {
   @ApiProperty()
   name: string;
 
+  @ApiProperty({
+    description: 'Hours everyone in the crew has to ship by the date',
+  })
+  targetHours: number;
+
   @ApiProperty({ description: 'Hours off the ticket for every member' })
   discountHours: number;
 
   @ApiProperty({
     description:
-      'ISO time everyone in the crew must have bought the Taiyaki Ticket by',
+      'ISO time everyone must have shipped their `targetHours` by. They can be approved later',
   })
   deadline: string;
 
@@ -54,7 +65,7 @@ export class CrewMemberResponse {
   @ApiProperty({ description: 'Hours on ships made by the date (or so far)' })
   shippedHours: number;
 
-  @ApiProperty({ description: 'Approved hours on those ships' })
+  @ApiProperty({ description: 'Hours approved so far on those ships' })
   approvedHours: number;
 
   @ApiProperty({ enum: MEMBER_STATUSES })
@@ -122,6 +133,9 @@ export class CrewResponse {
   @ApiProperty({ type: [CrewMemberResponse] })
   members: CrewMemberResponse[];
 
+  @ApiProperty({ description: 'An organizer has marked your discount given' })
+  discountGiven: boolean;
+
   @ApiProperty({ type: CrewFlameResponse })
   flame: CrewFlameResponse;
 
@@ -166,7 +180,7 @@ export class CrewYouResponse {
 
   @ApiProperty({
     description:
-      'Your shop balance: approved hours minus what you have spent, so 75 approved is not always enough for the ticket',
+      'Your shop balance: approved hours minus what you have spent, plus or minus what organizers have given and taken',
   })
   hoursToSpend: number;
 
@@ -174,7 +188,7 @@ export class CrewYouResponse {
     type: String,
     nullable: true,
     description:
-      "Why you can't start or join a crew right now (no Hackatime, no Slack, already have a ticket); null if you can",
+      "Why you can't start or join a crew right now (no Hackatime, no Slack, already have a ticket, or your last crew made it or is still in review); null if you can",
   })
   blockedReason: string | null;
 
@@ -183,8 +197,8 @@ export class CrewYouResponse {
 }
 
 export class CrewMeResponse {
-  @ApiProperty()
-  targetHours: number;
+  @ApiProperty({ description: 'What the ticket costs in the shop' })
+  ticketHours: number;
 
   @ApiProperty({
     description: "Hours each person is fined if their crew doesn't make it",

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import {
+		IN_REVIEW,
 		anyModeOpen,
 		canBuy,
 		day,
@@ -8,6 +9,7 @@
 		isStuck,
 		list,
 		moment,
+		moreHours,
 		nameOf,
 		type Crew,
 		type CrewMe,
@@ -66,16 +68,15 @@
 
 	const by = $derived(day(crew.tier.deadline));
 	const madeIt = $derived(crew.status === 'made_it');
+	const waiting = $derived(crew.status === 'in_review');
 	const mine = $derived(crew.members.find((m) => m.isYou));
 	const seats = $derived(crew.canInvite ? me.maxSize - crew.members.length : 0);
 	const tooSmall = $derived(crew.members.length < me.minSize);
 	// Alone, with signup closed: nobody can join, so it can't make it. Then the
-	// one thing to do is start another (never buy a ticket first, since people
-	// with a ticket can't be in a new crew).
+	// one thing to do is start another, which someone with a ticket can't.
 	const stuck = $derived(isStuck(me, crew));
 	const startAnother = $derived(stuck && anyModeOpen(me) && !me.you.hasTicket);
-	const buyable = $derived(!stuck && canBuy(me, crew));
-	const short = $derived(hours(me.targetHours - me.you.hoursToSpend));
+	const target = $derived(crew.tier.targetHours);
 	const discount = $derived(`${crew.tier.discountHours}-hour discount`);
 	const fine = $derived(`${me.fineHours}-hour fine`);
 
@@ -95,30 +96,25 @@
 		return () => clearTimeout(timer);
 	});
 
-	const anyTicket = $derived(crew.members.some((m) => m.status === 'has_ticket'));
-	const others = $derived(crew.members.filter((m) => !m.isYou && m.status !== 'has_ticket').map(nameOf));
+	const coding = $derived(crew.members.filter((m) => m.status === 'in_progress'));
+	const anyDone = $derived(coding.length < crew.members.length);
+	const others = $derived(coding.filter((m) => !m.isYou).map(nameOf));
 
-	// who today's flame is waiting on; people with a ticket are done with it
+	// who today's flame is waiting on; people who have shipped their hours are done with it
 	const flameToday = $derived.by(() => {
 		if (crew.flame.litToday) return 'lit today!';
-		const waiting = crew.members.filter((m) => !m.codedToday && m.status !== 'has_ticket');
+		const late = coding.filter((m) => !m.codedToday);
 		// "today" is each person's own, so some may be a date ahead of the rest
-		if (!waiting.length) return "you've all coded today, just not on the same date yet (time zones!)";
-		return `today it's waiting on ${list(waiting.map((m) => (m.isYou ? 'you' : nameOf(m))))}`;
+		if (!late.length) return "you've all coded today, just not on the same date yet (time zones!)";
+		return `today it's waiting on ${list(late.map((m) => (m.isYou ? 'you' : nameOf(m))))}`;
 	});
 
 	const STATUS: Record<Member['status'], string> = {
 		in_progress: 'still coding',
 		awaiting_review: 'in review',
-		approved: 'hours approved!',
-		has_ticket: 'got their ticket!',
-		missed: 'no ticket in time',
+		approved: 'approved!',
+		missed: 'not enough in time',
 	};
-	function statusOf(m: Member) {
-		if (m.isYou && m.status === 'has_ticket') return 'got your ticket!';
-		if (m.isYou && buyable) return 'ready to buy!';
-		return STATUS[m.status];
-	}
 
 	async function rename(e: SubmitEvent) {
 		e.preventDefault();
@@ -214,39 +210,37 @@
 		</div>
 		{#if madeIt}
 			<div class="japan"><JapanArt cheer /></div>
+		{:else if waiting}
+			<div class="japan"><JapanArt /></div>
 		{:else if !stuck}
-			<CrewCountdown until={crew.tier.deadline} label="tickets by {by}" {onover} />
+			<CrewCountdown until={crew.tier.deadline} label="{target} hours by {by}" {onover} />
 		{/if}
 	</div>
 
-	{#if stuck}
-		<!-- nothing to buy or wait for here, see below -->
-	{:else if buyable}
+	{#if madeIt}
 		<div class="tk-card news">
 			<enhanced:img src={thumbs} sizes="92px" alt="" />
-			<p>
-				<strong>you've got enough hours!</strong> buy your ticket, your crew needs you to have it by {by}
-			</p>
-			<a class="tk-button cta" href="/app?window=shop-item&item={me.ticketItemId}" onclick={onbuy}>buy your ticket</a>
+			{#if me.you.hasTicket}
+				<p><strong>you're going to Japan!</strong> you all made it, and you've got your ticket</p>
+			{:else if canBuy(me)}
+				<p><strong>you all made it!</strong> you've got enough hours, so go get your ticket</p>
+				<a class="tk-button cta" href="/app?window=shop-item&item={me.ticketItemId}" onclick={onbuy}>buy your ticket</a>
+			{:else if crew.discountGiven}
+				<!-- some went on other things in the shop -->
+				<p><strong>you all made it!</strong> you need {moreHours(me)} to buy your ticket</p>
+			{:else}
+				<p><strong>you all made it!</strong> once you have your discount, you can buy your ticket</p>
+			{/if}
 		</div>
-	{:else if mine?.status === 'approved'}
-		<!-- enough hours approved, but some went on other things in the shop -->
+	{:else if waiting}
 		<div class="tk-card news">
 			<enhanced:img src={bear} sizes="92px" alt="" />
-			<p>
-				<strong>you need {short} more {short === '1' ? 'hour' : 'hours'}</strong> you've spent some in the shop, and your
-				crew needs you to have your ticket by {by}
-			</p>
+			<p><strong>{IN_REVIEW}</strong></p>
 		</div>
-	{:else if madeIt}
-		<div class="tk-card news">
-			<enhanced:img src={thumbs} sizes="92px" alt="" />
-			<p><strong>you all got your tickets!</strong> everyone in your crew is going</p>
-		</div>
-	{:else if mine?.status === 'has_ticket' && others.length > 0}
+	{:else if !stuck && mine && mine.status !== 'in_progress' && others.length > 0}
 		<div class="tk-card news">
 			<enhanced:img src={bear} sizes="92px" alt="" />
-			<p><strong>you've got your ticket!</strong> now cheer {list(others)} on, they have until {by}</p>
+			<p><strong>you've shipped your hours!</strong> now cheer {list(others)} on, they have until {by}</p>
 		</div>
 	{/if}
 
@@ -254,7 +248,7 @@
 		{#each crew.members as m (m.memberId)}
 			<li>
 				<div class="tk-card member">
-					{#if m.status === 'has_ticket'}
+					{#if m.status === 'approved'}
 						<svg class="ticket" viewBox="0 0 86 52" aria-hidden="true">
 							<path
 								d="M9 6 C32 4 56 4 77 6 L78 18 C70 19 70 32 78 33 L77 46 C54 48 31 48 9 46 L8 33 C16 32 16 19 8 18 Z"
@@ -266,12 +260,12 @@
 						<CrewPhoto name={nameOf(m)} src={m.avatarUrl} size="clamp(60px, 5.6vw, 76px)" />
 						<div>
 							<p class="name">{nameOf(m)} {#if m.isYou}<span class="you">(you)</span>{/if}</p>
-							<p class="status {m.status}">{statusOf(m)}</p>
+							<p class="status {m.status}">{STATUS[m.status]}</p>
 						</div>
 					</div>
-					<p class="hours"><strong>{hours(m.approvedHours)}</strong> / {me.targetHours} hours approved</p>
-					<p class="small">{hours(m.shippedHours)} shipped</p>
-					{#if m.status !== 'has_ticket' && !tooSmall}
+					<p class="hours"><strong>{hours(m.shippedHours)}</strong> / {target} hours shipped</p>
+					<p class="small">{hours(m.approvedHours)} approved</p>
+					{#if m.status === 'in_progress' && !tooSmall}
 						<p class="small coded"><Flame lit={m.codedToday} /> {m.codedToday ? 'coded today' : 'not yet today'}</p>
 					{/if}
 				</div>
@@ -315,8 +309,12 @@
 					{#if !stuck}{discount} each{:else if me.you.hasTicket}you're going to Japan!{:else}it's just you now{/if}
 				</p>
 				<p>
-					{#if madeIt}
+					{#if madeIt && crew.discountGiven}
+						an organizer has given you yours
+					{:else if madeIt}
 						an organizer gives it to each of you by hand
+					{:else if waiting}
+						once everyone's hours are approved
 					{:else if stuck && me.you.hasTicket}
 						you've got your ticket. it's just you in this crew, so there's no discount, and no fine
 					{:else if stuck}
@@ -324,7 +322,7 @@
 					{:else if tooSmall}
 						your crew needs at least {me.minSize} people by {day(crew.tier.signupClosesAt)}
 					{:else}
-						if you all have a ticket by {by}. if not, it's a {fine} each
+						if you all ship {target} hours by {by}. if not, it's a {fine} each
 					{/if}
 				</p>
 				{#if startAnother}
@@ -333,14 +331,14 @@
 			</div>
 		</div>
 
-		<!-- it needs two people, and once everyone has a ticket nobody has to keep it lit -->
+		<!-- it needs two people, and once everyone has shipped their hours nobody has to keep it lit -->
 		{#if crew.status === 'active' && !tooSmall}
 			<section class="fire" aria-label="Crew flame">
 				<Flame lit={crew.flame.litToday} size="clamp(62px, 6vw, 80px)" face />
 				<div>
 					<p class="fire-head">{crew.flame.streak ? `${crew.flame.streak}-day crew flame` : 'your crew flame'}</p>
 					<p>
-						it burns on days {anyTicket ? 'everyone without a ticket codes' : 'you all code'}
+						it burns on days {anyDone ? 'everyone who needs more hours codes' : 'you all code'}
 						{me.flameMinutes} minutes. {flameToday}
 					</p>
 				</div>
@@ -476,7 +474,7 @@
 		transform: translateY(-50%);
 	}
 
-	/* a drawn ticket stuck on the corner of whoever has theirs */
+	/* a drawn ticket stuck on the corner of whoever's hours are approved */
 	.ticket {
 		position: absolute;
 		top: -20px;
@@ -530,8 +528,7 @@
 		font-size: clamp(18px, 1.5vw, 21px);
 	}
 
-	.approved,
-	.has_ticket {
+	.approved {
 		color: var(--mode-deep);
 	}
 
@@ -757,7 +754,7 @@
 			right: -8px;
 		}
 
-		/* "12.5 / 75 hours approved" on one line */
+		/* "12.5 / 72 hours shipped" on one line */
 		.hours {
 			font-size: 18px;
 		}

@@ -1,6 +1,17 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { codeFrom, day, needsHackatime, type CrewMe, type TierKey } from './crew.ts';
+	import {
+		IN_REVIEW,
+		canBuy,
+		codeFrom,
+		day,
+		hasWon,
+		inReview,
+		moreHours,
+		needsHackatime,
+		type CrewMe,
+		type TierKey,
+	} from './crew.ts';
 	import CrewBackdrop from './CrewBackdrop.svelte';
 	import CrewEquation from './CrewEquation.svelte';
 	import CrewModeCard from './CrewModeCard.svelte';
@@ -11,13 +22,16 @@
 	// The crew window before you're in a crew: what a crew is, pick a mode,
 	// start one (or open an invite with its code), and how it works. Crews whose
 	// date has passed show at the top, saying how they did. Someone who has
-	// their ticket gets a "you're going" page instead: they have nothing to win.
+	// their ticket, or whose crew made it, has nothing left to win, so they get
+	// a "you're going" or "buy your ticket" page instead. While a crew's hours
+	// are in review they can only wait.
 	let {
 		me,
 		busy,
 		hackatime,
 		onstart,
 		oncode,
+		onbuy,
 		onclear,
 	}: {
 		me: CrewMe;
@@ -26,6 +40,7 @@
 		hackatime: Snippet;
 		onstart: (mode: TierKey) => void;
 		oncode: (code: string) => void;
+		onbuy: (e: MouseEvent) => void;
 		/** clears the last message */
 		onclear: () => void;
 	} = $props();
@@ -36,7 +51,11 @@
 	const picked = $derived(open.find((t) => t.key === choice) ?? open[0] ?? null);
 	const blocked = $derived(me.you.blockedReason);
 	const going = $derived(me.you.hasTicket);
-	const won = $derived(me.pastCrews.some((p) => p.status === 'made_it'));
+	const won = $derived(hasWon(me));
+	const waiting = $derived(!won && inReview(me));
+	// nothing left to win from another crew, or not yet
+	const settled = $derived(going || won || waiting);
+	const discountGiven = $derived(me.pastCrews.some((p) => p.discountGiven));
 	const another = $derived(open.length && !blocked ? '. you can start another one' : '');
 
 	function pick(key: TierKey) {
@@ -53,7 +72,23 @@
 		<h1 aria-label="Crew"><HopText text="Crew" /></h1>
 		{#if going}
 			<p class="lead">you're going to Japan!</p>
-			<p class="sub">{won ? 'see you in Osaka' : "you already have your ticket, so you don't need a crew"}</p>
+			<p class="sub">
+				{won || waiting ? 'see you in Osaka' : "you already have your ticket, so you don't need a crew"}
+			</p>
+		{:else if won}
+			<p class="lead">your crew made it!</p>
+			{#if canBuy(me)}
+				<p class="sub">now go get your ticket to Japan</p>
+				<a class="tk-button cta buy" href="/app?window=shop-item&item={me.ticketItemId}" onclick={onbuy}
+					>buy your ticket</a
+				>
+			{:else if discountGiven}
+				<p class="sub">you need {moreHours(me)} to buy your ticket</p>
+			{:else}
+				<p class="sub">once you have your discount, you can buy your ticket</p>
+			{/if}
+		{:else if waiting}
+			<p class="lead">{IN_REVIEW}</p>
 		{:else}
 			<p class="lead offer">get a discount on the ticket to Japan</p>
 			<p class="sub">code with 1 or 2 friends</p>
@@ -62,29 +97,35 @@
 	{#if going && !won}
 		<div class="japan"><JapanArt cheer /></div>
 	{:else}
-		<div class:pitch={!going}><CrewEquation /></div>
+		<div class:pitch={!settled}><CrewEquation /></div>
 	{/if}
 </div>
 
 {#each me.pastCrews as p (p.crewId)}
 	{@const made = p.status === 'made_it'}
+	{@const reviewing = p.status === 'in_review'}
 	<div class="tk-card past" data-mode={p.tier.key}>
 		<p class="past-head">
 			{p.name}
-			{made ? 'made it!' : p.status === 'unformed' ? "didn't get going" : "didn't make it"}
+			{#if made}made it!{:else if reviewing}is in review{:else if p.status === 'unformed'}didn't get going{:else}didn't
+				make it{/if}
 		</p>
 		<p>
 			{#if made && p.discountGiven}
 				an organizer has given you your {p.tier.discountHours}-hour discount
 			{:else if made}
 				an organizer gives each of you the {p.tier.discountHours}-hour discount by hand
+			{:else if reviewing}
+				you all shipped {p.tier.targetHours} hours by {day(p.tier.deadline)}, so you each get the
+				{p.tier.discountHours}-hour discount once they're approved
 			{:else if p.status === 'unformed'}
 				nobody else joined before signup closed, so there's no fine{another}
 			{:else if p.fineTaken}
-				not everyone had a ticket by {day(p.tier.deadline)}. an organizer has taken your {me.fineHours}-hour fine{another}
+				not everyone got to {p.tier.targetHours} hours by {day(p.tier.deadline)}. an organizer has taken your
+				{me.fineHours}-hour fine{another}
 			{:else if p.fined}
-				not everyone had a ticket by {day(p.tier.deadline)}, so an organizer takes a {me.fineHours}-hour fine from each of
-				you by hand{another}
+				not everyone got to {p.tier.targetHours} hours by {day(p.tier.deadline)}, so an organizer takes a
+				{me.fineHours}-hour fine from each of you by hand{another}
 			{:else}
 				it was just you left by {day(p.tier.deadline)}, so there's no discount, and no fine{another}
 			{/if}
@@ -92,7 +133,7 @@
 	</div>
 {/each}
 
-{#if !going}
+{#if !settled}
 	<fieldset class="pick">
 		<legend>{picked ? 'pick a mode' : 'the modes'}</legend>
 		<div class="modes">
@@ -113,8 +154,9 @@
 		{:else}
 			<button type="button" class="cta" disabled={busy} onclick={() => onstart(picked.key)}>start a crew</button>
 			<p class="fine">
-				if you don't all have tickets by {day(picked.deadline)}, you each get a {me.fineHours}-hour fine
-				<span>you can only leave in your first {me.leaveHours} hours. your crew can see your hours and your ticket</span>
+				if you don't all ship {picked.targetHours} hours by {day(picked.deadline)}, you each get a
+				{me.fineHours}-hour fine
+				<span>you can only leave in your first {me.leaveHours} hours. your crew can see your hours</span>
 			</p>
 			<button type="button" class="tk-plain link" aria-expanded={codeOpen} onclick={() => (codeOpen = !codeOpen)}
 				>have an invite code?</button
@@ -141,7 +183,7 @@
 		{/if}
 	</div>
 
-	{#if picked}<CrewSteps {me} />{/if}
+	{#if picked}<CrewSteps {me} tier={picked} />{/if}
 {/if}
 
 <style>
@@ -176,6 +218,11 @@
 		margin: 6px 0 0;
 		font-size: clamp(20px, 1.9vw, 26px);
 		line-height: 1.2;
+	}
+
+	/* long enough to win over .cta's margin in CrewWindow */
+	.hero .words .buy {
+		margin-top: 18px;
 	}
 
 	/* room above the cards for the cat */

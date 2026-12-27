@@ -125,10 +125,10 @@ model UserDailyActivity {
   @@map("user_daily_activity")
 }
 
-// A crew: 2 or 3 people who commit to buying the Taiyaki Ticket by one tier's
-// date (the tiers are constants in backend/src/crew/crew-rules.ts). If
-// everyone does, each member gets the tier's discount; if not, each gets a
-// fine. An organizer gives or takes both by hand and marks it on the member.
+// A crew: 2 or 3 people who commit to shipping one tier's hours by its date
+// (the tiers are constants in backend/src/crew/crew-rules.ts). If everyone
+// does, each member gets the tier's discount once those hours are approved; if
+// not, each gets a fine. An organizer gives or takes both by hand and marks it on the member.
 // See docs/crew.md.
 model Crew {
   crewId         Int          @id @default(autoincrement()) @map("crew_id")
@@ -166,7 +166,7 @@ model CrewMember {
   // Unused: the Fih doesn't send nudges any more.
   lastNudgedAt      DateTime? @map("last_nudged_at")
   // Set by an admin once they've given the member's discount by hand. From then
-  // on they count as having a ticket, even if it's refunded.
+  // on they count as done, even if a ship of theirs is rejected later.
   discountGivenAt   DateTime? @map("discount_given_at")
   discountGivenById Int?      @map("discount_given_by_id")
   // Set by an admin once they've taken the member's fine by hand.
