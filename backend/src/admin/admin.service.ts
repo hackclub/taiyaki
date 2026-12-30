@@ -2725,7 +2725,8 @@ export class AdminService {
     );
 
     // Per-user hour buckets — same definitions as
-    // MetricsService.computeReviewHours so totals reconcile with the dashboard:
+    // MetricsService.computeReviewHours so totals reconcile with the dashboard,
+    // except approvedHours, which the dashboard reads from Airtable:
     //   approvedHours      — approved_hours from the latest approved submission
     //                        per fraud-passed project.
     //   hoursInReview      — now_hackatime_hours for projects whose latest
