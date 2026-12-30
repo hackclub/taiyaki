@@ -84,7 +84,7 @@ frontend/src/
 │   │   │   ├── Announcements.svelte # Announcements list (<details> per item)
 │   │   │   └── Markdown.svelte     # Markdown body (marked + DOMPurify, loaded on first use)
 │   │   ├── FAQ.svelte              # FAQ list (GET /api/help/faq; also on the landing page)
-│   │   ├── Guides.svelte           # Guides list (GET /api/help/guides); each opens a guide window
+│   │   ├── Guides.svelte           # Guides list (GET /api/help/guides); links to /guides/:id
 │   │   ├── GuideView.svelte        # One guide's markdown (GET /api/help/guides/:id); Slides/Figma links on their own line embed (lib/embeds.ts)
 │   │   ├── crew/
 │   │   │   ├── CrewTile.svelte     # Dashboard's crew tile, its speech bubble and the first-visit spotlight
