@@ -75,7 +75,7 @@ The threshold was `> 0` seconds until 2026-11-24. That day every stored `dau` ro
 
 ## Review Stats — Hours
 
-All computed live from current project state.
+Computed live from current project state, except Approved Hours, which is read from Airtable.
 
 | Metric | Calculation |
 |--------|-------------|
@@ -83,8 +83,10 @@ All computed live from current project state.
 | Unshipped Hours | `SUM(project.nowHackatimeHours)` for projects with **no** submissions |
 | Shipped Hours | `SUM(project.nowHackatimeHours)` for projects with **at least 1** submission |
 | Hours in Review | `SUM(project.now_hackatime_hours)` for projects whose **latest** submission has `approval_status = 'pending'` (raw SQL with correlated subquery to find the max `created_at` submission) |
-| Approved Hours | `SUM(project.approvedHours)` across all projects |
+| Approved Hours | Sum of `Optional - Override Hours Spent` across the Airtable **Approved Projects** table (`AirtableService.fetchApprovedProjectHours()`) |
 | Weighted Grants | `approvedHours / 10` |
+
+**Approved Hours and Unified:** each Approved Projects row holds only the hours that ship added, so the sum is the total ever approved. It matches Taiyaki's weighted total in Unified, apart from rows that haven't been submitted there yet. A project keeps its approved hours while an update to it is pending or after one is rejected, so it can count under Approved Hours and under Hours in Review or Rejected Hours at once. If Airtable isn't configured or the read fails, the card uses `SUM(project.approvedHours)` from the database. Daily snapshots only count rows whose `Approved At` is on or before the snapshot day.
 
 **Hours in Review SQL:**
 ```sql

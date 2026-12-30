@@ -4,6 +4,8 @@ import { normaliseEmail } from '../utils/email';
 import { resolveAttachmentUrl } from './resolve-cdn-url';
 import {
   ADMIN_LINK_FIELD,
+  APPROVED_AT_FIELD,
+  HOURS_FIELD,
   JUSTIFICATION_FIELD,
   buildApprovedProjectFields,
   type ApprovedProjectData,
@@ -919,7 +921,7 @@ export class AirtableService {
       }
 
       if (data.approvedHours !== undefined) {
-        fields['Optional - Override Hours Spent'] = data.approvedHours;
+        fields[HOURS_FIELD] = data.approvedHours;
       }
 
       if (data.hoursJustification !== undefined) {
@@ -1051,6 +1053,70 @@ export class AirtableService {
     } while (offset);
 
     return result;
+  }
+
+  /**
+   * Total hours across the Approved Projects table. Each row holds only the
+   * hours that ship added, so a plain sum doesn't double count reships. Pass
+   * `asOf` to leave out rows approved after that day (UTC).
+   *
+   * Returns null when Airtable isn't configured and throws when a read fails,
+   * so the caller can fall back instead of showing a partial total.
+   */
+  async fetchApprovedProjectHours(asOf?: Date): Promise<number | null> {
+    if (
+      !this.AIRTABLE_API_KEY ||
+      !this.YSWS_BASE_ID ||
+      !this.APPROVED_PROJECTS_TABLE_ID
+    ) {
+      return null;
+    }
+
+    const lastDay = asOf?.toISOString().split('T')[0];
+    let total = 0;
+    let offset: string | undefined;
+    do {
+      const params = new URLSearchParams();
+      params.append('fields[]', HOURS_FIELD);
+      params.append('fields[]', APPROVED_AT_FIELD);
+      params.set('pageSize', '100');
+      if (offset) params.set('offset', offset);
+
+      const response = await fetch(
+        `https://api.airtable.com/v0/${this.YSWS_BASE_ID}/${this.APPROVED_PROJECTS_TABLE_ID}?${params.toString()}`,
+        {
+          headers: { Authorization: `Bearer ${this.AIRTABLE_API_KEY}` },
+          // The admin stats pages wait on this, so give up quickly.
+          signal: AbortSignal.timeout(5000),
+        },
+      );
+      if (!response.ok) {
+        throw new Error(
+          `Airtable approved hours read failed (${response.status})`,
+        );
+      }
+
+      const page = (await response.json()) as {
+        records: { fields: Record<string, unknown> }[];
+        offset?: string;
+      };
+      for (const { fields } of page.records) {
+        const approvedAt = fields[APPROVED_AT_FIELD];
+        if (
+          lastDay &&
+          !(typeof approvedAt === 'string' && approvedAt <= lastDay)
+        ) {
+          continue;
+        }
+        total += Number(fields[HOURS_FIELD] ?? 0);
+      }
+      offset = page.offset;
+
+      // Same pacing as fetchApprovedProjectJustifications.
+      if (offset) await new Promise((resolve) => setTimeout(resolve, 250));
+    } while (offset);
+
+    return total;
   }
 
   /**

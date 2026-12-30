@@ -142,6 +142,8 @@ const delta = Math.max(0, currentApprovedHours - previousHours);
 
 `Math.max(0, ...)` ensures delta is never negative (e.g., if an admin reduces hours).
 
+The admin Approved Hours and weighted grants cards sum this column live, so editing or deleting a row in Airtable changes them. See [`admin-stats.md`](admin-stats.md#review-stats--hours).
+
 ## Transactions Table
 
 Mirrors every `Transaction` row (both kinds: `ShopItem`, `AdminAdjustment`) — one Airtable record per transaction. Field config in [`airtable/SCHEMA.md`](../airtable/SCHEMA.md#transactions). Identity fields are limited to email, name, and Slack ID — no address PII.

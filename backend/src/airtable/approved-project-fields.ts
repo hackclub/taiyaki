@@ -9,6 +9,12 @@
 export const JUSTIFICATION_FIELD =
   'Optional - Override Hours Spent Justification';
 
+/** Hours the record pays: only the new hours when a ship updates an approved project. */
+export const HOURS_FIELD = 'Optional - Override Hours Spent';
+
+/** Date field (YYYY-MM-DD, UTC) for when the ship was approved. */
+export const APPROVED_AT_FIELD = 'Approved At';
+
 /** URL field linking the Airtable row back to the project in the admin app. */
 export const ADMIN_LINK_FIELD = 'Admin Project Link';
 
@@ -83,9 +89,9 @@ export function buildApprovedProjectFields(
     Screenshot: [
       { url: opts.screenshotUrl, filename: opts.screenshotFilename },
     ],
-    'Optional - Override Hours Spent': data.project.approvedHours,
+    [HOURS_FIELD]: data.project.approvedHours,
     [JUSTIFICATION_FIELD]: data.project.hoursJustification,
-    'Approved At': opts.approvedAt.toISOString().split('T')[0],
+    [APPROVED_AT_FIELD]: opts.approvedAt.toISOString().split('T')[0],
   };
 
   const githubUsername = githubUsernameFrom(data.project.repoUrl);
