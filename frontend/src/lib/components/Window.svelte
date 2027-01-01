@@ -168,6 +168,13 @@
 		color: #e1b779;
 	}
 
+	/* Labels (field group titles and plain tags) stay brown like the text, not
+	   the window's blue accent. Coloured tags keep their own colour. */
+	.tk-window :global(legend),
+	.tk-window :global(.tk-tag:not(.tk-tag--grass, .tk-tag--warn, .tk-tag--danger, .tk-tag--blue)) {
+		color: var(--ink);
+	}
+
 	/* The theme greys disabled buttons by fading them, which left pale text on
 	   a pale box. Here they're a flat blue-grey with dark text: clearly not
 	   ready, still readable (4.9:1). */
