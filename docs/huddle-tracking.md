@@ -109,4 +109,4 @@ Endpoints: `GET /api/admin/huddles?days=` and `GET /api/admin/huddles/users/:sla
 
 ## Fish
 
-Each newly counted message in the yap channel has a 1 in 500 chance (`FISH_CATCH_ODDS`) of catching its sender a fish, announced in that channel. Backfilled history never catches. Fish are just for fun: they are not shop hours. Code: `backend/src/yap/fish.service.ts`.
+Each newly counted message in the yap channel has a 1 in 150 chance (`FISH_CATCH_ODDS`) of catching its sender a fish, announced in that channel. Backfilled history never catches. Fish are just for fun: they are not shop hours. Code: `backend/src/yap/fish.service.ts`.

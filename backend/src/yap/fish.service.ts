@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma.service';
 import { SlackService } from '../slack/slack.service';
 
 /** On average, one counted message in this many catches a fish. */
-export const FISH_CATCH_ODDS = 500;
+export const FISH_CATCH_ODDS = 150;
 
 export interface GambleResult {
   /** The die, 1–6. 4 and up wins the bet. */
