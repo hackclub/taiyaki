@@ -36,7 +36,7 @@
 	// of the page (see the styles below). Its headings also come out a level
 	// down (# is an h2), since they sit under the window's own h1 title and
 	// the window and theme style every h1 as a page title.
-	// embeds: a Google Slides or Figma link on a line of its own shows as the
+	// embeds: a Google Slides, Figma or Canva link on its own line shows as the
 	// slides or design itself (see #lib/embeds.ts). Only for guides, which
 	// admins write; devlogs and announcements leave it off.
 	let {

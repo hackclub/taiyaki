@@ -46,7 +46,7 @@
 		border-radius: 12px;
 	}
 
-	/* Google Slides and Figma links on their own line (see #lib/embeds.ts) */
+	/* Google Slides, Figma and Canva links on their own line (see #lib/embeds.ts) */
 	.guide-body :global(.embed) {
 		margin: 0 0 1em;
 	}
