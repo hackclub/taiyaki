@@ -722,6 +722,7 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | **HuddleSession** | slackUserId, channelId, callId, joinedAt, lastSeenAt, leftAt (null = still in), lockedIn | One stretch of time someone spent in the tracked huddle, locked in or not. Only `lockedIn` rows count on leaderboards. Keyed by Slack ID (no FK) so people without accounts are counted |
 | **HuddleLockIn** | callId + slackUserId (unique), channelId, status (asked / locked / chilling / paused), askedAt, confirmedAt, checkSentAt, lastSeenAt | Someone's opt-in for one huddle: only `locked` time is counted, with a public check-in every 2 hours (`huddles/huddle-lock-in.service.ts`, see `docs/huddle-tracking.md`) |
 | **SlackMessage** | channelId + ts (primary key), slackUserId, postedAt | One message in the yap channel, for `/taiyaki yap` counts. Keyed by Slack's own ids so retried events never double count |
+| **OneOffPost** | key (primary key), postedAt | A message the bot sends exactly once, such as the lock-in weekend report |
 | **FishBalance** | slackUserId (primary key), fish, goldFish | Just-for-fun fish for `/taiyaki fish` and `/taiyaki gamble`; gold fish are a separate collectible count |
 | **UserDailyActivity** | userId + localDate (unique), seconds, qualified | Coding time per local day. Saved from 30 minutes (the crew flame); `qualified` (an hour or more) marks the days streaks count |
 | **Crew** | name, tier, inviteCode, formedAt (null while under 2 people), slackChannelId, lastCheckinAt / resultPostedAt / madeItPostedAt | A crew (`docs/crew.md`) |
