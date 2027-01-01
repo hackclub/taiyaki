@@ -152,13 +152,13 @@
 		/* Colours tuned for the cream frame (about #e8dbb0). Tan on cream was
 		   1.4:1 and unreadable, so: a darker body brown (7.4:1), deep sky blue
 		   for headings, accents and buttons (3.8:1 as large text, and about 5:1
-		   for the cream button text on it), and the light sky blue for button
-		   shadows and finished steps. */
+		   for the cream button text on it). Edges, shadows and finished steps
+		   stay tan. */
 		--ink: #5a3a14;
 		--ink-soft: #7a5a30;
 		--text-accent: #0a6fb8;
 		--sky-deep: #0a6fb8;
-		--sky: #6dc0f5;
+		--sky: #c4a06a;
 		--sky-pale: #fff8ec;
 		--sky-link: #8a7656;
 	}
@@ -191,7 +191,7 @@
 	.tk-window :global(input:not([type='checkbox']):not([type='radio']):not([type='file']):focus),
 	.tk-window :global(textarea:focus),
 	.tk-window :global(select:focus) {
-		box-shadow: inset 0 0 0 3px var(--sky-deep);
+		box-shadow: inset 0 0 0 3px #c4a06a;
 	}
 
 	/* With no close button the dialog focuses itself, and Chrome rings it */
@@ -287,6 +287,28 @@
 	}
 
 	.tk-window :global(.tk-tile--new) {
+		outline-color: var(--ink-soft);
+	}
+
+	/* boxes keep the frame's tan edge, not the accent blue */
+	.tk-window :global(.tk-tile),
+	.tk-window :global(.tk-card),
+	.tk-window :global(.tk-paper) {
+		--box-shadow: -9px 6px 0 #e1b779;
+	}
+
+	.tk-window :global(.tk-stat),
+	.tk-window :global(.tk-button--ghost) {
+		--box-shadow: -6px 5px 0 #e1b779;
+	}
+
+	.tk-window :global(.tk-steps li.current) {
+		background: #e1b779;
+	}
+
+	/* keyboard focus ring: brown, so it still shows on the cream */
+	.tk-window :global(button:focus-visible),
+	.tk-window :global(a:focus-visible) {
 		outline-color: var(--ink-soft);
 	}
 </style>

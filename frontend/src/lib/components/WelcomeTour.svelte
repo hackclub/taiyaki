@@ -272,7 +272,7 @@
 	}
 
 	.box {
-		--box-shadow: -9px 6px 0 #0a6fb8;
+		--box-shadow: -9px 6px 0 #e1b779;
 		padding: 24px 28px 14px;
 	}
 
@@ -319,7 +319,7 @@
 
 	button.ok {
 		--box-fill: #0a6fb8;
-		--box-shadow: -6px 5px 0 #6dc0f5;
+		--box-shadow: -6px 5px 0 #c4a06a;
 		color: #fff;
 		margin: 0 0 6px 10px;
 	}
