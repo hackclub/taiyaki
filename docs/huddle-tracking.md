@@ -74,6 +74,8 @@ Replies are all lowercase and ephemeral (only the person who ran the command see
 | `/taiyaki track` / `track off` / `track on` | Turns shoku!'s lock-in messages off or on for you (with no argument, flips the setting) |
 | `/taiyaki yap` | Your message count in the channel (all time, rank, last 7 days) and a 6-week heatmap |
 | `/taiyaki yap @someone` | The same for someone else |
+| `/taiyaki fish` | How many fish you have |
+| `/taiyaki gamble <fish>` | Bets that many fish on a die: 4–6 wins the same amount, 1–3 loses it |
 | `/taiyaki all yap` / `/taiyaki week yap` | Top 10 message senders, all time / last 7 days |
 
 ## Message counts (`yap/`)
@@ -104,3 +106,7 @@ Endpoints: `GET /api/admin/huddles?days=` and `GET /api/admin/huddles/users/:sla
 - **Multiple replicas.** Every replica runs every cron (there's no lock), so two replicas could both open a session for the same person in the same minute and double-count them. Run the backend as one replica, or add a lock, before trusting the numbers.
 - **One channel.** Sessions store `channelId`, but only `SLACK_HUDDLE_CHANNEL` is polled, and stats sum every stored session.
 - **Room format.** Slack documents the `huddle_thread` message and its `room`, but doesn't spell out how quickly `participants` updates. Times are only as fresh as that list.
+
+## Fish
+
+Each newly counted message in the yap channel has a 1 in 500 chance (`FISH_CATCH_ODDS`) of catching its sender a fish, announced in that channel. Backfilled history never catches. Fish are just for fun: they are not shop hours. Code: `backend/src/yap/fish.service.ts`.

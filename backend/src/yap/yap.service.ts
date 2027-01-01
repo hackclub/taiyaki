@@ -6,6 +6,7 @@ import {
   ignoredHuddleUsers,
 } from '../huddles/huddle-time';
 import { isSlackBot } from '../huddles/slack-bots';
+import { FishService } from './fish.service';
 
 /** A Slack `message` event, or a message from conversations.history/replies. */
 export interface SlackMessageEvent {
@@ -65,7 +66,10 @@ function tsToDate(ts: string): Date {
 export class YapService implements OnApplicationBootstrap {
   private readonly logger = new Logger(YapService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private fish: FishService,
+  ) {}
 
   onApplicationBootstrap() {
     // Not awaited: the backfill can take a while and shouldn't hold up boot.
@@ -86,7 +90,7 @@ export class YapService implements OnApplicationBootstrap {
       return;
     }
     if (!(await countable(event))) return;
-    await this.prisma.slackMessage.createMany({
+    const { count } = await this.prisma.slackMessage.createMany({
       data: [
         {
           channelId,
@@ -97,6 +101,11 @@ export class YapService implements OnApplicationBootstrap {
       ],
       skipDuplicates: true,
     });
+    // Only for a message seen for the first time, so Slack's retries don't
+    // roll again.
+    if (count && !ignoredHuddleUsers().includes(event.user)) {
+      await this.fish.maybeCatch(event.user, channelId);
+    }
   }
 
   /** Messages per person since `since` (null = all time), most first. */
