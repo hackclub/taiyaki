@@ -59,7 +59,7 @@ shoku!'s daily 11:00 ET post in `SLACK_QOTD_CHANNEL` also shouts out the top 3 h
    - Usage hint: `time [@someone] | leaderboard [week]`
    - Turn on **Escape channels, users, and links sent to your app**, so `@someone` arrives as a user ID.
 
-   Then reinstall the app if Slack asks.
+   Create `/lock` the same way, with the same Request URL, short description `Are you locked in?` and usage hint `in`. Then reinstall the app if Slack asks.
 
 ## `/taiyaki`
 
@@ -72,6 +72,7 @@ Replies are all lowercase and ephemeral (only the person who ran the command see
 | `/taiyaki all` | All-time top 10, plus your rank if you're further down |
 | `/taiyaki week` | Top 10 for the last 7 days |
 | `/taiyaki track` / `track off` / `track on` | Turns shoku!'s lock-in messages off or on for you (with no argument, flips the setting) |
+| `/lock in` (or `/taiyaki lock in`) | Whether you're locked in. If you are, a **lock out** button; if not, a **lock in** button. Outside the huddle it says to hop in first. Always private, even in the commands channel. |
 | `/taiyaki yap` | Your message count in the channel (all time, rank, last 7 days) and a 6-week heatmap |
 | `/taiyaki yap @someone` | The same for someone else |
 | `/taiyaki all yap` / `/taiyaki week yap` | Top 10 message senders, all time / last 7 days |

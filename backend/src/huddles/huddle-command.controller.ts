@@ -46,7 +46,9 @@ const GRID_WEEKS = 6;
  *   /taiyaki all | week          huddle leaderboards
  *   /taiyaki yap [@someone]      messages sent in the channel + heatmap
  *   /taiyaki all yap | week yap  message leaderboards
+ *   /lock in                     are you locked in? with a button to change it
  * (`/taiyaki leaderboard [week]`, the old spelling, still works.)
+ * `/lock` is a second slash command registered with the same URL.
  */
 @ApiExcludeController()
 @Controller('api/huddles/slack-command')
@@ -65,6 +67,16 @@ export class HuddleCommandController {
     verifySlackSignature(req);
 
     const body = (req.body ?? {}) as SlashCommandBody;
+    // Lock-in status has a button, so it's private even in the commands
+    // channel.
+    if (isLockCommand(body)) {
+      return {
+        response_type: 'ephemeral',
+        ...(huddleChannel()
+          ? await this.lockIns.status(body.user_id ?? '')
+          : { text: OFF }),
+      };
+    }
     const text = await this.answer(body);
     if (body.channel_id && body.channel_id === publicCommandsChannel()) {
       // Everyone in the commands channel sees it. Other people become plain
@@ -153,6 +165,7 @@ export class HuddleCommandController {
       '`/taiyaki yap @someone` their message count',
       '`/taiyaki all yap` / `/taiyaki week yap` yap leaderboards',
       "`/taiyaki track` turn shoku!'s lock-in messages off (or back on)",
+      '`/lock in` see whether you are locked in, and change it',
     ].join('\n');
   }
 
@@ -269,6 +282,12 @@ export class HuddleCommandController {
 }
 
 const OFF = "that isn't switched on yet.";
+
+/** `/lock in` (a `/lock` command in Slack), or `/taiyaki lock in`. */
+function isLockCommand({ command, text }: SlashCommandBody) {
+  const first = (text ?? '').trim().split(/\s+/)[0].toLowerCase();
+  return command === '/lock' || first === 'lock';
+}
 
 function medal(i: number) {
   return [':blorb-thumb:', ':blorb-stand:', ':blorb-hi:'][i] ?? `${i + 1}.`;

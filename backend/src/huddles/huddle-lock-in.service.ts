@@ -14,6 +14,7 @@ const REJOIN_GRACE_MS = 10 * 60 * 1000;
 export const LOCK_IN_ACTION = 'huddle_lock_in';
 export const CHILL_ACTION = 'huddle_chill';
 export const STILL_HERE_ACTION = 'huddle_still_here';
+export const LOCK_OUT_ACTION = 'huddle_lock_out';
 
 type Status = 'asked' | 'locked' | 'chilling' | 'paused';
 
@@ -185,15 +186,47 @@ export class HuddleLockInService {
     return plan;
   }
 
+  /**
+   * `/lock in`: whether you're locked in right now, with the button to change
+   * it. Only people in the huddle have anything to change.
+   */
+  async status(userId: string) {
+    const row = await this.prisma.huddleLockIn.findFirst({
+      where: {
+        slackUserId: userId,
+        lastSeenAt: { gte: new Date(Date.now() - STALE_MS) },
+      },
+      orderBy: { lastSeenAt: 'desc' },
+    });
+    if (!row) {
+      return {
+        text: "you're not locked in. hop in the huddle first (if you just did, give me a minute) and then try again :D",
+      };
+    }
+
+    const locked = row.status === 'locked';
+    const text = locked
+      ? "you're locked in! i'm tracking your time :thumbsup-dino:"
+      : "you're not locked in, so i'm not counting your time. want me to?";
+    const button = locked
+      ? this.button('lock out', LOCK_OUT_ACTION, row.callId)
+      : this.button('lock in', LOCK_IN_ACTION, row.callId, 'primary');
+    return { text, blocks: this.blocks(text, [button]) };
+  }
+
   /** A lock-in button press. Returns the text for the person who pressed it. */
   async onAction(
     actionId: string,
     callId: string,
     userId: string,
   ): Promise<string | null> {
-    if (![LOCK_IN_ACTION, CHILL_ACTION, STILL_HERE_ACTION].includes(actionId)) {
-      return null;
-    }
+    const actions = [
+      LOCK_IN_ACTION,
+      CHILL_ACTION,
+      STILL_HERE_ACTION,
+      LOCK_OUT_ACTION,
+    ];
+    if (!actions.includes(actionId)) return null;
     const row = await this.prisma.huddleLockIn.findUnique({
       where: { callId_slackUserId: { callId, slackUserId: userId } },
     });
@@ -203,6 +236,10 @@ export class HuddleLockInService {
     if (actionId === CHILL_ACTION) {
       await this.setStatus(row.id, 'chilling');
       return "no worries, enjoy chilling! i won't count this one :D";
+    }
+    if (actionId === LOCK_OUT_ACTION) {
+      await this.setStatus(row.id, 'chilling');
+      return "locked out! i've stopped counting, and your time so far is saved :D";
     }
     if (actionId === STILL_HERE_ACTION && row.status === 'locked') {
       await this.confirm(row.id);
