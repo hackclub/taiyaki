@@ -298,7 +298,7 @@
 				</select>
 			</div>
 			<div>
-				<label for="description">Description</label>
+				<label for="description">Description (markdown works)</label>
 				<textarea id="description" rows={4} bind:value={description}></textarea>
 			</div>
 			<FileUpload bind:mediaUrl bind:mediaPreview onerror={(msg) => (errorMsg = msg)} />

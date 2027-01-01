@@ -287,7 +287,7 @@
 						<div class="tk-tile-body">
 							<h3>{project.projectTitle}</h3>
 							{#if project.description}
-								<p class="tk-muted">{project.description}</p>
+								<div class="tk-muted"><Markdown source={project.description} devlog card /></div>
 							{/if}
 							<p class="tk-row tags">
 								{#if project.author.displayName}

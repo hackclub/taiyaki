@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { components } from '#lib/api/index.ts';
+	import Markdown from './announcements/Markdown.svelte';
 
 	interface Props {
 		project: components['schemas']['ProjectResponse'];
@@ -35,7 +36,7 @@
 		<div class="tk-tile-body body">
 			<h3>{project.projectTitle}</h3>
 			{#if project.description}
-				<p class="tk-muted">{project.description}</p>
+				<div class="tk-muted"><Markdown source={project.description} devlog card /></div>
 			{/if}
 			<p class="tk-row tags">
 				{#if !linked}

@@ -266,7 +266,7 @@
 					</div>
 
 					<label>
-						Description
+						Description (markdown works)
 						<textarea
 							rows="3"
 							bind:value={description}

@@ -3,6 +3,7 @@
 	import { api, type components } from '#lib/api/index.ts';
 	import { hasRole } from '#lib/roles.ts';
 	import DevlogTimeline from '#lib/components/devlogs/DevlogTimeline.svelte';
+	import Markdown from '#lib/components/announcements/Markdown.svelte';
 
 	type PublicProject = components['schemas']['PublicProjectResponse'];
 	type Devlog = components['schemas']['DevlogResponse'];
@@ -109,7 +110,7 @@
 	</dl>
 
 	{#if project.description}
-		<p>{project.description}</p>
+		<Markdown source={project.description} devlog />
 	{/if}
 
 	{#if project.playableUrl || project.repoUrl || project.readmeUrl || project.journalUrl}

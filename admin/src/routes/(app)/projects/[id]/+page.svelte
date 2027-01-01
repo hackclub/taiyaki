@@ -14,6 +14,7 @@
     import { Skeleton } from '#lib/components/index.ts';
     import { Pencil, Timer, Send, CircleCheck, CircleX, Hourglass, ExternalLink, History, ChevronsRight } from 'lucide-svelte';
     import NoteCard from './NoteCard.svelte';
+    import DescriptionMarkdown from '#lib/components/DescriptionMarkdown.svelte';
     import { timeAgo } from '../../review/utils';
 
     type AdminProject = components['schemas']['AdminProjectResponse'];
@@ -1060,7 +1061,7 @@
                         </div>
                     {/if}
                     {#if project.description}
-                        <p class="m-0 text-[12px] leading-relaxed text-rv-text/90 break-words">{project.description}</p>
+                        <DescriptionMarkdown source={project.description} class="text-[12px] leading-relaxed text-rv-text/90" />
                     {:else}
                         <p class="m-0 text-[12px] text-rv-dim italic">No description.</p>
                     {/if}
@@ -1614,7 +1615,7 @@
                                 {#if sub.description}
                                     <div>
                                         <h3 class="{sectionTitle} mb-1">Description (at submission)</h3>
-                                        <p class="m-0 text-[13px] leading-relaxed text-rv-text/90 break-words">{sub.description}</p>
+                                        <DescriptionMarkdown source={sub.description} class="text-[13px] leading-relaxed text-rv-text/90" />
                                     </div>
                                 {/if}
 

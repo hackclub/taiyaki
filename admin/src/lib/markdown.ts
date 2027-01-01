@@ -16,20 +16,23 @@ export const UNTRUSTED_MARKDOWN_PURIFY = {
 	FORBID_ATTR: ['style'],
 };
 
-export function renderMarkdown(markdown: string): string {
+// breaks: keep single newlines, for text typed into a plain textarea. READMEs
+// leave it off, like GitHub does.
+export function renderMarkdown(markdown: string, { breaks = false } = {}): string {
 	if (!markdown) return '';
-	const hit = cache.get(markdown);
+	const key = `${breaks}:${markdown}`;
+	const hit = cache.get(key);
 	if (hit !== undefined) {
 		// Refresh recency so hot entries survive eviction.
-		cache.delete(markdown);
-		cache.set(markdown, hit);
+		cache.delete(key);
+		cache.set(key, hit);
 		return hit;
 	}
 	const html = DOMPurify.sanitize(
-		marked.parse(markdown) as string,
+		marked.parse(markdown, { breaks }) as string,
 		UNTRUSTED_MARKDOWN_PURIFY,
 	);
-	cache.set(markdown, html);
+	cache.set(key, html);
 	if (cache.size > MAX_ENTRIES) {
 		// Map iterates in insertion order — the first key is the least recent.
 		cache.delete(cache.keys().next().value as string);

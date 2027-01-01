@@ -9,7 +9,14 @@
 	// marked and DOMPurify are about 24KB gzipped, so they load the first time
 	// something is rendered instead of with every page of the app. Shared by
 	// every instance, so they're only fetched once.
-	type Render = (source: string, opts: { demoteHeadings: boolean }) => string;
+	// For text inside a card that is itself a link: links can't nest, so keep
+	// their words and drop the tags, and leave images out.
+	const CARD_PURIFY_CONFIG = {
+		...PURIFY_CONFIG,
+		FORBID_TAGS: [...PURIFY_CONFIG.FORBID_TAGS, 'a', 'area', 'img', 'video', 'audio'],
+	};
+
+	type Render = (source: string, opts: { demoteHeadings: boolean; card: boolean }) => string;
 	let renderer: Promise<Render> | undefined;
 
 	// marked only ever writes plain <h1>…<h6> tags, and any < in the text is
@@ -20,9 +27,12 @@
 	function loadRenderer() {
 		renderer ??= Promise.all([import('marked'), import('dompurify')]).then(
 			([{ marked }, { default: DOMPurify }]): Render =>
-				(source, { demoteHeadings }) => {
+				(source, { demoteHeadings, card }) => {
 					const html = marked.parse(source, { breaks: true, gfm: true }) as string;
-					return DOMPurify.sanitize(demoteHeadings ? demote(html) : html, PURIFY_CONFIG);
+					return DOMPurify.sanitize(
+						demoteHeadings ? demote(html) : html,
+						card ? CARD_PURIFY_CONFIG : PURIFY_CONFIG,
+					);
 				},
 		);
 		return renderer;
@@ -39,11 +49,13 @@
 	// embeds: a Google Slides, Figma or Canva link on its own line shows as the
 	// slides or design itself (see #lib/embeds.ts). Only for guides, which
 	// admins write; devlogs and announcements leave it off.
+	// card: for previews inside a link (no links or media).
 	let {
 		source = '',
 		devlog = false,
 		embeds = false,
-	}: { source?: string; devlog?: boolean; embeds?: boolean } = $props();
+		card = false,
+	}: { source?: string; devlog?: boolean; embeds?: boolean; card?: boolean } = $props();
 
 	let render = $state<Render | undefined>();
 
@@ -56,7 +68,7 @@
 
 	const html = $derived.by(() => {
 		if (!render || !source) return '';
-		const clean = render(source, { demoteHeadings: devlog });
+		const clean = render(source, { demoteHeadings: devlog, card });
 		return embeds ? embedLinks(clean) : clean;
 	});
 </script>

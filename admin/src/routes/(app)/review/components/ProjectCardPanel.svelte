@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DescriptionMarkdown from '#lib/components/DescriptionMarkdown.svelte';
 	import { api, type components } from '#lib/api/index.ts';
 	import { errorMessage } from '#lib/errors.ts';
 	import { toast } from '#lib/toastStore.ts';
@@ -215,9 +216,7 @@
 			</div>
 
 			{#if projectDescription}
-				<p class="text-base text-rv-dim m-0 leading-relaxed whitespace-pre-wrap">
-					{projectDescription}
-				</p>
+				<DescriptionMarkdown source={projectDescription} class="text-base text-rv-dim leading-relaxed" />
 			{:else}
 				<p class="text-base text-rv-dim italic m-0">No description provided.</p>
 			{/if}

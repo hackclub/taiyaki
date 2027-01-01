@@ -83,7 +83,7 @@ frontend/src/
 │   │   │   └── HackatimeSelect.svelte  # Hackatime project picker
 │   │   ├── announcements/
 │   │   │   ├── Announcements.svelte # Announcements list (<details> per item)
-│   │   │   └── Markdown.svelte     # Markdown body (marked + DOMPurify, loaded on first use)
+│   │   │   └── Markdown.svelte     # Markdown body (marked + DOMPurify, loaded on first use); also project descriptions
 │   │   ├── FAQ.svelte              # FAQ list (GET /api/help/faq; also on the landing page)
 │   │   ├── Guides.svelte           # Guides list (GET /api/help/guides); each opens a guide window
 │   │   ├── GuideView.svelte        # One guide's markdown (GET /api/help/guides/:id); Slides/Figma/Canva links on their own line embed (lib/embeds.ts)
@@ -148,6 +148,10 @@ Windows use `lib/components/Window.svelte`, a modal `<dialog>` framed with `lib/
 `/app/onboarding` and `/app/onboarding/tutorial` show `SceneBackdrop` (the sky and grass) with a window that can't be closed. Returning builders ("yep!") link Hackatime and create a project; first-timers go through the tutorial (editor, Hackatime, brainstorm, first project). Hackatime is linked with `HackatimeLinkButton asButton` (a full button that turns into a green "linked" tag), and continue stays locked, with a hint beside it, until it's linked. The project form asks only for a project name and description. Both end by linking the new project to its Hackatime project(s) (`LinkHackatimeStep`: a `HackatimeSelect` over `GET /api/hackatime/projects/unlinked`, with nothing ticked to start). It can be skipped, since a brand-new Hackatime account has no projects until the editor sends a heartbeat; the dashboard's link note picks it up from there. Getting to that step replaces the project form's history entry, so back can't create a second project. Someone who already has a project just sees "let's go!", which completes onboarding. Each step is its own history entry (a shallow `goto` setting `page.state.onboardingStep`), so the browser's back button goes back a step instead of leaving onboarding. The layout's redirect into onboarding replaces the history entry, so going back can't land on a dashboard that skipped the check.
 
 Onboarding ends at `/app?post-onboarding`. The dashboard drops the flag from the address (so a reload doesn't replay it) and shows `lib/components/WelcomeTour.svelte`: a few lines of typed-out dialogue in a box (start working on your newest project and ask in #taiyaki-help, how many weeks until Taiyaki, lock in for Osaka, beans and the shop, beans on your sign). Everything else dims and goes inert; the thing a line is about stays lit through a hole in the dim layer. Targets are marked with `data-tour="…"` (the sidebar's `projects` and `shop` icons and the `sign`), and the page lights them up as if hovered while they're pointed at. The week count comes from `TAIYAKI_START` in `lib/event.ts` (28 January 2027), rounded up; if it's `null` or has passed, the line says Taiyaki is coming up soon. The tour waits while a window is open (a crew invite opens one), and the crew spotlight waits for the tour to end.
+
+### Project descriptions
+
+Descriptions are markdown with single newlines kept, rendered by `announcements/Markdown.svelte` on the project window, the public project view and the project cards. Cards pass `card`, which drops links and media because the whole card is a link.
 
 ### Devlogs
 

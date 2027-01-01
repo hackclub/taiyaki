@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { components } from '#lib/api/index.ts';
 	import { makers, paper } from './jam-game.ts';
+	import Markdown from '../announcements/Markdown.svelte';
 
 	type Entry = components['schemas']['JamGalleryEntry'];
 
@@ -66,7 +67,7 @@
 				{#if entry.mine}<span class="tk-tag tk-tag--grass">your game</span>{/if}
 			</p>
 			{#if entry.project.description}
-				<p class="desc">{entry.project.description}</p>
+				<div class="desc"><Markdown source={entry.project.description} devlog /></div>
 			{/if}
 
 			<p class="links">

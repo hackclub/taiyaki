@@ -11,6 +11,7 @@
 	import { fetchProjects, projectsStore } from '#lib/store/projectCache.ts';
 	import DevlogComposer from '#lib/components/devlogs/DevlogComposer.svelte';
 	import DevlogTimeline from '#lib/components/devlogs/DevlogTimeline.svelte';
+	import Markdown from '#lib/components/announcements/Markdown.svelte';
 	import HackatimeLinkButton from '#lib/components/HackatimeLinkButton.svelte';
 	import type { components } from '#lib/api/index.ts';
 
@@ -234,9 +235,9 @@
 						<img src={project.screenshotUrl} alt={project.projectTitle} class="cover" />
 					{/if}
 					{#if project.description}
-						<p class="description" style:margin-top={project.screenshotUrl ? '20px' : undefined}>
-							{project.description}
-						</p>
+						<div style:margin-top={project.screenshotUrl ? '20px' : undefined}>
+							<Markdown source={project.description} devlog />
+						</div>
 					{/if}
 				</section>
 			{/if}
@@ -434,10 +435,6 @@
 	.about {
 		padding-top: 20px;
 		padding-bottom: 18px;
-	}
-
-	.description {
-		margin-bottom: 0;
 	}
 
 	.share-row {
