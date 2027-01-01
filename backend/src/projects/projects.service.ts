@@ -517,6 +517,8 @@ export class ProjectsService {
         screenshotUrl: project.screenshotUrl,
         description: project.description,
         repoUrl: project.repoUrl,
+        noteForReviewer:
+          createSubmissionDto.noteForReviewer?.trim() || null,
         hackatimeHours: recalculatedHours,
         ...(preDeterminedFraud && {
           approvalStatus: 'rejected' as const,

@@ -3569,6 +3569,8 @@ export interface components {
         CreateSubmissionDto: {
             /** @description ID of the project to submit */
             projectId: number;
+            /** @description Anything the reviewer should know about this ship */
+            noteForReviewer?: string;
         };
         ShipAlertsResponse: {
             /** @description True if Manifest reports this project was submitted to a non-Horizons YSWS */
@@ -5284,6 +5286,8 @@ export interface components {
             aiReductionApplied: boolean | null;
             userFeedback: string | null;
             reviewerAnalysis: string | null;
+            /** @description Note the shipper left for the reviewer */
+            noteForReviewer: string | null;
             description: string | null;
             playableUrl: string | null;
             repoUrl: string | null;

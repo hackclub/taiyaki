@@ -917,6 +917,7 @@
 							submissionId={currentSubmission.submissionId}
 							projectTitle={currentSubmission.project.projectTitle}
 							projectDescription={currentSubmission.project.description}
+							noteForReviewer={currentSubmission.noteForReviewer}
 							screenshotUrl={currentSubmission.screenshotUrl ?? currentSubmission.project.screenshotUrl ?? null}
 							projectType={currentSubmission.project.projectType}
 							demoUrl={currentSubmission.playableUrl ?? currentSubmission.project.playableUrl}
