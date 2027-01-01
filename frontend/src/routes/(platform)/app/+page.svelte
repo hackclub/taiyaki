@@ -312,8 +312,9 @@
 	<JamTag onclick={() => pushState('', { window: 'jam' })} />
 
 	<!-- notes at the top of the scene, stacked: link Hackatime, then any
-	     requests to join your jam team -->
-	<div class="notes">
+	     requests to join your jam team. Held back during the welcome tour, or
+	     they'd show through its highlight. -->
+	<div class="notes" style:display={touring ? 'none' : null}>
 		{#if unlinked.length > 0}
 			<div class="tk-card link-note" role="status">
 				<p>
