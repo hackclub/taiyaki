@@ -73,7 +73,7 @@ export function parseFaqText(text: string): ParsedFaq {
   const problems: string[] = [];
   for (const raw of (text || '').replace(/\r/g, '').split('\n')) {
     const line = raw.trim();
-    const question = /^>\s+(.+)$/.exec(line)?.[1];
+    const question = /^>\s/.test(line) ? line.slice(1).trim() : '';
     if (question) {
       entries.push({
         question: question.replace(HIDDEN, '').trim(),
