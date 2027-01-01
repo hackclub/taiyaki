@@ -98,11 +98,16 @@ export class HuddlesAdminController {
     const heat = this.stats.heatmaps(mine, since);
     const person = (await this.stats.people([slackUserId])).get(slackUserId);
     const staleBefore = Date.now() - STALE_MS;
+    const everything = await this.stats.sessions(since, slackUserId, {
+      total: true,
+    });
+    const inHuddle = this.stats.leaderboard(everything, since)[0]?.seconds ?? 0;
 
     return {
       ...person,
       days: days > 0 ? days : null,
       totalSeconds: heat.totalSeconds,
+      inHuddleSeconds: inHuddle,
       sessionCount: mine.length,
       rank: rankIndex === -1 ? null : rankIndex + 1,
       daily: heat.daily,

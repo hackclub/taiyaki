@@ -2509,24 +2509,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["HelpAdminController_listFaq"];
-        put?: never;
-        post: operations["HelpAdminController_createFaq"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/help/admin/faq/canvas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["HelpAdminController_faqCanvasStatus"];
-        put?: never;
+        get: operations["HelpAdminController_getFaq"];
+        put: operations["HelpAdminController_saveFaq"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2534,7 +2518,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/help/admin/faq/canvas/push": {
+    "/api/help/admin/faq/sync": {
         parameters: {
             query?: never;
             header?: never;
@@ -2543,7 +2527,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["HelpAdminController_pushFaqCanvas"];
+        post: operations["HelpAdminController_syncFaq"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2593,38 +2577,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["HelpAdminController_removeFaqEditor"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/help/admin/faq/order": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["HelpAdminController_reorderFaq"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/help/admin/faq/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["HelpAdminController_updateFaq"];
-        post?: never;
-        delete: operations["HelpAdminController_removeFaq"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3401,7 +3353,10 @@ export interface components {
             /** @description First and last name from the Taiyaki account */
             fullName: string | null;
             days: number | null;
+            /** @description Locked-in seconds in the window */
             totalSeconds: number;
+            /** @description Every second in the huddle in the window, locked in or not (plain huddle time is only recorded from when this was added) */
+            inHuddleSeconds: number;
             sessionCount: number;
             /** @description Rank in the same window; null if no time */
             rank: number | null;
@@ -5788,34 +5743,31 @@ export interface components {
             success: boolean;
             isRead: boolean;
         };
-        AdminFaqItemResponse: {
-            faqItemId: number;
-            question: string;
-            answer: string;
-            sortOrder: number;
-            isActive: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
         FaqCanvasStatusResponse: {
-            /** @description null when nothing is copied to Slack */
+            /** @description null when there is no canvas to sync with */
             canvasId: string | null;
             /**
              * Format: date-time
-             * @description last time the canvas was rewritten from the website
+             * @description last time both sides were seen to match
              */
-            lastPushedAt: string | null;
-            /**
-             * Format: date-time
-             * @description last time the canvas was checked or written
-             */
-            lastCheckedAt: string | null;
-            /** @description why the last write failed; the canvas was left as it was */
+            lastSyncedAt: string | null;
+            /** @description why they don't match right now; neither side was changed */
             lastError: string | null;
-            /** @description a change is waiting to be written */
-            pending: boolean;
+            /** @description the canvas's text when both sides were changed and one has to be picked */
+            conflictText: string | null;
+        };
+        FaqDocResponse: {
+            /** @description "> question" lines, each with its answer underneath */
+            text: string;
+            canvas: components["schemas"]["FaqCanvasStatusResponse"];
+        };
+        SaveFaqDto: {
+            text: string;
+            baseText: string;
+        };
+        SyncFaqDto: {
+            /** @enum {string} */
+            keep?: "website" | "canvas";
         };
         FaqEditorResponse: {
             userId: number;
@@ -5832,20 +5784,6 @@ export interface components {
         };
         HelpSuccessResponse: {
             success: boolean;
-        };
-        CreateFaqItemDto: {
-            question: string;
-            answer: string;
-            isActive?: boolean;
-            atStart?: boolean;
-        };
-        ReorderDto: {
-            ids: number[];
-        };
-        UpdateFaqItemDto: {
-            question?: string;
-            answer?: string;
-            isActive?: boolean;
         };
         AdminGuideResponse: {
             guideId: number;
@@ -5864,6 +5802,9 @@ export interface components {
             summary?: string;
             body: string;
             isActive?: boolean;
+        };
+        ReorderDto: {
+            ids: number[];
         };
         UpdateGuideDto: {
             title?: string;
@@ -10371,7 +10312,7 @@ export interface operations {
             };
         };
     };
-    HelpAdminController_listFaq: {
+    HelpAdminController_getFaq: {
         parameters: {
             query?: never;
             header?: never;
@@ -10385,12 +10326,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AdminFaqItemResponse"][];
+                    "application/json": components["schemas"]["FaqDocResponse"];
                 };
             };
         };
     };
-    HelpAdminController_createFaq: {
+    HelpAdminController_saveFaq: {
         parameters: {
             query?: never;
             header?: never;
@@ -10399,54 +10340,39 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateFaqItemDto"];
+                "application/json": components["schemas"]["SaveFaqDto"];
             };
         };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminFaqItemResponse"];
-                };
-            };
-        };
-    };
-    HelpAdminController_faqCanvasStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FaqCanvasStatusResponse"];
+                    "application/json": components["schemas"]["FaqDocResponse"];
                 };
             };
         };
     };
-    HelpAdminController_pushFaqCanvas: {
+    HelpAdminController_syncFaq: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncFaqDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FaqCanvasStatusResponse"];
+                    "application/json": components["schemas"]["FaqDocResponse"];
                 };
             };
         };
@@ -10520,75 +10446,6 @@ export interface operations {
             header?: never;
             path: {
                 userId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HelpSuccessResponse"];
-                };
-            };
-        };
-    };
-    HelpAdminController_reorderFaq: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReorderDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HelpSuccessResponse"];
-                };
-            };
-        };
-    };
-    HelpAdminController_updateFaq: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateFaqItemDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminFaqItemResponse"];
-                };
-            };
-        };
-    };
-    HelpAdminController_removeFaq: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
             };
             cookie?: never;
         };

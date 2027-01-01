@@ -12,7 +12,16 @@
 	// time someone sees it while they could start a crew, everything else dims
 	// and the tile sits big in the middle of the screen with a callout under
 	// it. Dismissing that slides it back to its corner.
-	let { onopen, openWindow }: { onopen: (e: MouseEvent) => void; openWindow: string | null | undefined } = $props();
+	let {
+		onopen,
+		openWindow,
+		hold = false,
+	}: {
+		onopen: (e: MouseEvent) => void;
+		openWindow: string | null | undefined;
+		// the welcome tour is on: keep the spotlight for after it
+		hold?: boolean;
+	} = $props();
 
 	const POLL_MS = 5 * 60_000;
 	const SEEN_KEY = 'crew.spotlightSeen';
@@ -43,7 +52,7 @@
 	});
 
 	const spotlight = $derived(
-		!seen && !openWindow && !!me && !crew && me.pastCrews.length === 0 && anyOpen && !done,
+		!seen && !hold && !openWindow && !!me && !crew && me.pastCrews.length === 0 && anyOpen && !done,
 	);
 
 	// the biggest discount you can still sign up for

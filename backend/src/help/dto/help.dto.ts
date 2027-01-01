@@ -2,6 +2,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -9,43 +10,23 @@ import {
   MinLength,
 } from 'class-validator';
 
-export class CreateFaqItemDto {
+export class SaveFaqDto {
+  /** the whole FAQ: "> question" lines, each with its answer underneath */
   @IsString()
-  @MinLength(1)
-  @MaxLength(300)
-  question: string;
+  @MaxLength(200000)
+  text: string;
 
+  /** the text the editor was opened with, so newer changes aren't lost */
   @IsString()
-  @MinLength(1)
-  @MaxLength(5000)
-  answer: string;
-
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
-
-  /** put it first instead of last */
-  @IsOptional()
-  @IsBoolean()
-  atStart?: boolean;
+  @MaxLength(200000)
+  baseText: string;
 }
 
-export class UpdateFaqItemDto {
+export class SyncFaqDto {
+  /** when both sides changed, the one to copy over the other */
   @IsOptional()
-  @IsString()
-  @MinLength(1)
-  @MaxLength(300)
-  question?: string;
-
-  @IsOptional()
-  @IsString()
-  @MinLength(1)
-  @MaxLength(5000)
-  answer?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
+  @IsIn(['website', 'canvas'])
+  keep?: 'website' | 'canvas';
 }
 
 export class CreateGuideDto {

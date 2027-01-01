@@ -788,6 +788,9 @@ model HuddleSession {
   joinedAt    DateTime  @map("joined_at") @db.Timestamptz(6)
   lastSeenAt  DateTime  @map("last_seen_at") @db.Timestamptz(6)
   leftAt      DateTime? @map("left_at") @db.Timestamptz(6)
+  /// Locked in (counts for leaderboards) or just in the huddle (counts only
+  /// toward total huddle time). Rows from before this existed are all true.
+  lockedIn    Boolean   @default(true) @map("locked_in")
 
   @@index([slackUserId, joinedAt])
   @@index([joinedAt])
@@ -914,4 +917,15 @@ model JamVote {
   @@unique([entryId, voterId])
   @@index([voterId])
   @@map("jam_votes")
+}
+
+/// What the website FAQ and the Slack FAQ canvas held when they last matched,
+/// so a sync can tell which side was edited since. One row, "faq".
+model FaqCanvasSync {
+  id         String   @id @default("faq")
+  siteText   String   @map("site_text") @db.Text
+  canvasText String   @map("canvas_text") @db.Text
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("faq_canvas_sync")
 }

@@ -1,8 +1,22 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { SlackService } from '../slack/slack.service';
-import { STALE_MS } from './huddle-time';
+import { STALE_MS, huddleChannel } from './huddle-time';
 import type { ChannelHuddle } from './huddle-room.service';
+
+/** Message subtypes that still count as someone being active. */
+const ACTIVE_SUBTYPES = ['file_share', 'thread_broadcast'];
+
+/**
+ * Channels (besides the huddle channel) where a message keeps a lock-in
+ * going: SLACK_LOCK_IN_ACTIVITY_CHANNELS, comma-separated channel IDs.
+ */
+function activityChannels(): string[] {
+  return (process.env.SLACK_LOCK_IN_ACTIVITY_CHANNELS ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+}
 
 /** How long someone counts before the public "still here?" check. */
 export const CHECK_AFTER_MS = 2 * 60 * 60 * 1000;
@@ -14,6 +28,7 @@ const REJOIN_GRACE_MS = 10 * 60 * 1000;
 export const LOCK_IN_ACTION = 'huddle_lock_in';
 export const CHILL_ACTION = 'huddle_chill';
 export const STILL_HERE_ACTION = 'huddle_still_here';
+export const LOCK_OUT_ACTION = 'huddle_lock_out';
 
 type Status = 'asked' | 'locked' | 'chilling' | 'paused';
 
@@ -30,7 +45,9 @@ interface Plan {
  * people who press "lock in" are counted. Every 2 hours a public thread
  * message checks on everyone due; anyone who doesn't answer within 15 minutes
  * is paused from the check, and can start again with the button or by
- * mentioning shoku! in #taiyaki. State lives in HuddleLockIn, one row per
+ * mentioning shoku! in #taiyaki. Messages in the huddle channel (or the
+ * activity channels) count as being there, so busy people aren't asked. State
+ * lives in HuddleLockIn, one row per
  * person per huddle. See docs/huddle-tracking.md.
  */
 @Injectable()
@@ -185,15 +202,47 @@ export class HuddleLockInService {
     return plan;
   }
 
+  /**
+   * `/lock in`: whether you're locked in right now, with the button to change
+   * it. Only people in the huddle have anything to change.
+   */
+  async status(userId: string) {
+    const row = await this.prisma.huddleLockIn.findFirst({
+      where: {
+        slackUserId: userId,
+        lastSeenAt: { gte: new Date(Date.now() - STALE_MS) },
+      },
+      orderBy: { lastSeenAt: 'desc' },
+    });
+    if (!row) {
+      return {
+        text: "you're not locked in. hop in the huddle first (if you just did, give me a minute) and then try again :D",
+      };
+    }
+
+    const locked = row.status === 'locked';
+    const text = locked
+      ? "you're locked in! i'm tracking your time :thumbsup-dino:"
+      : "you're not locked in, so i'm not counting your time. want me to?";
+    const button = locked
+      ? this.button('lock out', LOCK_OUT_ACTION, row.callId)
+      : this.button('lock in', LOCK_IN_ACTION, row.callId, 'primary');
+    return { text, blocks: this.blocks(text, [button]) };
+  }
+
   /** A lock-in button press. Returns the text for the person who pressed it. */
   async onAction(
     actionId: string,
     callId: string,
     userId: string,
   ): Promise<string | null> {
-    if (![LOCK_IN_ACTION, CHILL_ACTION, STILL_HERE_ACTION].includes(actionId)) {
-      return null;
-    }
+    const actions = [
+      LOCK_IN_ACTION,
+      CHILL_ACTION,
+      STILL_HERE_ACTION,
+      LOCK_OUT_ACTION,
+    ];
+    if (!actions.includes(actionId)) return null;
     const row = await this.prisma.huddleLockIn.findUnique({
       where: { callId_slackUserId: { callId, slackUserId: userId } },
     });
@@ -204,6 +253,10 @@ export class HuddleLockInService {
       await this.setStatus(row.id, 'chilling');
       return "no worries, enjoy chilling! i won't count this one :D";
     }
+    if (actionId === LOCK_OUT_ACTION) {
+      await this.setStatus(row.id, 'chilling');
+      return "locked out! i've stopped counting, and your time so far is saved :D";
+    }
     if (actionId === STILL_HERE_ACTION && row.status === 'locked') {
       await this.confirm(row.id);
       return 'yay, still counting! see you in 2 hours :thumbsup-dino:';
@@ -213,8 +266,12 @@ export class HuddleLockInService {
   }
 
   /**
-   * A message in the huddle channel. Mentioning shoku! while in the huddle
-   * starts (or keeps) counting, so nobody has to rejoin after a pause.
+   * Any Slack message the bot can see. In the huddle channel, mentioning
+   * shoku! while in the huddle starts (or keeps) counting, so nobody has to
+   * rejoin after a pause. Any other message from someone locked in, in the
+   * huddle channel (threads too, so a reply under the check-in counts) or in
+   * a SLACK_LOCK_IN_ACTIVITY_CHANNELS channel, quietly counts as "still here":
+   * it answers an open check-in and the next one comes 2 hours later.
    */
   async onMessage(event: {
     channel?: string;
@@ -225,10 +282,40 @@ export class HuddleLockInService {
     subtype?: string;
     bot_id?: string;
   }): Promise<void> {
-    if (!event.user || !event.text || event.subtype || event.bot_id) return;
-    const botId = await this.slack.getBotUserId();
-    if (!botId || !event.text.includes(`<@${botId}>`)) return;
+    if (!event.user || !event.channel || event.bot_id) return;
+    // Plain messages, plus ones with files and thread replies sent to the
+    // channel too; not joins, edits or deletions.
+    if (event.subtype && !ACTIVE_SUBTYPES.includes(event.subtype)) return;
 
+    const inHuddleChannel = event.channel === huddleChannel();
+    if (!inHuddleChannel && !activityChannels().includes(event.channel)) {
+      return;
+    }
+
+    const botId = inHuddleChannel ? await this.slack.getBotUserId() : null;
+    if (!event.subtype && botId && event.text?.includes(`<@${botId}>`)) {
+      await this.onMention(event);
+      return;
+    }
+
+    // Only someone already locked in and still in the huddle.
+    await this.prisma.huddleLockIn.updateMany({
+      where: {
+        slackUserId: event.user,
+        status: 'locked',
+        lastSeenAt: { gte: new Date(Date.now() - STALE_MS) },
+      },
+      data: { confirmedAt: new Date(), checkSentAt: null },
+    });
+  }
+
+  /** "@shoku i'm back!" in the huddle channel. */
+  private async onMention(event: {
+    channel?: string;
+    user?: string;
+    ts?: string;
+    thread_ts?: string;
+  }): Promise<void> {
     const row = await this.prisma.huddleLockIn.findFirst({
       where: {
         channelId: event.channel,
