@@ -140,7 +140,8 @@ export class HuddleCommandController {
       case 'fish':
         if (!arg) {
           const fish = await this.fish.balance(callerId);
-          return `<@${callerId}> you have *${fishCount(fish)}* :fish:`;
+          const gold = await this.fish.goldBalance(callerId);
+          return `<@${callerId}> you have *${fishCount(fish)}* :fish: and *${gold.toLocaleString('en-US')} gold fish* :tropical_fish:`;
         }
         break;
       case 'gamble':
@@ -180,7 +181,7 @@ export class HuddleCommandController {
       '`/taiyaki yap @someone` their message count',
       '`/taiyaki all yap` / `/taiyaki week yap` yap leaderboards',
       "`/taiyaki track` turn shoku!'s lock-in messages off (or back on)",
-      '`/taiyaki fish` how many fish you have',
+      '`/taiyaki fish` how many fish and gold fish you have',
       '`/taiyaki gamble 3` bet fish on a die: 4, 5 or 6 wins that many, 1, 2 or 3 loses them',
       '`/lock in` see whether you are locked in, and change it',
     ].join('\n');

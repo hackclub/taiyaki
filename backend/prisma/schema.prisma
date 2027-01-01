@@ -847,6 +847,7 @@ model SlackMessage {
 model FishBalance {
   slackUserId String @id @map("slack_user_id")
   fish        Int    @default(0)
+  goldFish    Int    @default(0) @map("gold_fish")
 
   @@map("fish_balances")
 }

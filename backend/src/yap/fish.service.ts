@@ -5,9 +5,8 @@ import { SlackService } from '../slack/slack.service';
 
 /** On average, one counted message in this many catches a fish. */
 export const FISH_CATCH_ODDS = 50;
-/** The same for a gold fish, which is worth GOLD_FISH_VALUE fish. */
+/** The same for a gold fish. Gold fish are counted apart and can't be bet. */
 export const GOLD_FISH_CATCH_ODDS = 500;
-export const GOLD_FISH_VALUE = 10;
 
 export interface GambleResult {
   /** The die, 1–6. 4 and up wins the bet. */
@@ -31,19 +30,23 @@ export class FishService {
   async maybeCatch(slackUserId: string, channelId: string): Promise<void> {
     const gold = randomInt(GOLD_FISH_CATCH_ODDS) === 0;
     if (!gold && randomInt(FISH_CATCH_ODDS) !== 0) return;
-    const caught = gold ? GOLD_FISH_VALUE : 1;
-    const { fish } = await this.prisma.fishBalance.upsert({
+    const column = gold ? 'goldFish' : 'fish';
+    const row = await this.prisma.fishBalance.upsert({
       where: { slackUserId },
-      create: { slackUserId, fish: caught },
-      update: { fish: { increment: caught } },
+      create: { slackUserId, [column]: 1 },
+      update: { [column]: { increment: 1 } },
     });
     const news = gold
-      ? `:sparkles: you caught a *gold fish*! :tropical_fish: it's worth ${GOLD_FISH_VALUE} fish.`
-      : 'you caught a fish! :fishing_pole_and_fish:';
-    await this.slack.postToChannel(
-      channelId,
-      `<@${slackUserId}> ${news} you have ${fish} now.`,
-    );
+      ? `:sparkles: you caught a *gold fish*! :tropical_fish: you have ${row.goldFish} gold fish now.`
+      : `you caught a fish! :fishing_pole_and_fish: you have ${row.fish} now.`;
+    await this.slack.postToChannel(channelId, `<@${slackUserId}> ${news}`);
+  }
+
+  async goldBalance(slackUserId: string): Promise<number> {
+    const row = await this.prisma.fishBalance.findUnique({
+      where: { slackUserId },
+    });
+    return row?.goldFish ?? 0;
   }
 
   async balance(slackUserId: string): Promise<number> {
