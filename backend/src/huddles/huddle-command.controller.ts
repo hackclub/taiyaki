@@ -10,6 +10,7 @@ import { Request } from 'express';
 import { Public } from '../auth/public.decorator';
 import { verifySlackSignature } from '../slack-channels/slack-signature';
 import { YapService, yapChannel } from '../yap/yap.service';
+import { FishService } from '../yap/fish.service';
 import { SlackService } from '../slack/slack.service';
 import { HuddleStatsService, sinceFromDays } from './huddle-stats.service';
 import { HuddleLockInService } from './huddle-lock-in.service';
@@ -46,6 +47,8 @@ const GRID_WEEKS = 6;
  *   /taiyaki all | week          huddle leaderboards
  *   /taiyaki yap [@someone]      messages sent in the channel + heatmap
  *   /taiyaki all yap | week yap  message leaderboards
+ *   /taiyaki fish                your fish
+ *   /taiyaki gamble <fish>       bet fish on a die roll (4–6 wins)
  *   /lock in                     are you locked in? with a button to change it
  * (`/taiyaki leaderboard [week]`, the old spelling, still works.)
  * `/lock` is a second slash command registered with the same URL.
@@ -59,6 +62,7 @@ export class HuddleCommandController {
     private yap: YapService,
     private slack: SlackService,
     private lockIns: HuddleLockInService,
+    private fish: FishService,
   ) {}
 
   @Post()
@@ -133,6 +137,17 @@ export class HuddleCommandController {
         if (!arg) return await this.yapText(callerId, callerId);
         if (target) return await this.yapText(target, callerId);
         break;
+      case 'fish':
+        if (!arg) {
+          const fish = await this.fish.balance(callerId);
+          return `<@${callerId}> you have *${fishCount(fish)}* :fish:`;
+        }
+        break;
+      case 'gamble':
+        if (/^[1-9]\d{0,8}$/.test(arg)) {
+          return await this.gambleText(callerId, Number(arg));
+        }
+        break;
       case 'all':
       case 'week': {
         const days = sub.toLowerCase() === 'week' ? 7 : null;
@@ -165,8 +180,22 @@ export class HuddleCommandController {
       '`/taiyaki yap @someone` their message count',
       '`/taiyaki all yap` / `/taiyaki week yap` yap leaderboards',
       "`/taiyaki track` turn shoku!'s lock-in messages off (or back on)",
+      '`/taiyaki fish` how many fish you have',
+      '`/taiyaki gamble 3` bet fish on a die: 4, 5 or 6 wins that many, 1, 2 or 3 loses them',
       '`/lock in` see whether you are locked in, and change it',
     ].join('\n');
+  }
+
+  private async gambleText(callerId: string, bet: number) {
+    const result = await this.fish.gamble(callerId, bet);
+    if (!result) {
+      const fish = await this.fish.balance(callerId);
+      return `<@${callerId}> you only have ${fishCount(fish)}, so you can't bet ${bet}.`;
+    }
+    const outcome = result.won
+      ? `you won ${fishCount(bet)}!`
+      : `you lost ${fishCount(bet)}.`;
+    return `<@${callerId}> :game_die: rolled a *${result.roll}*. ${outcome} you have ${fishCount(result.balance)} now.`;
   }
 
   private async leaderboardText(callerId: string, days: number | null) {
@@ -308,6 +337,10 @@ function medal(i: number) {
 
 function messages(n: number) {
   return `${n.toLocaleString('en-US')} message${n === 1 ? '' : 's'}`;
+}
+
+function fishCount(n: number) {
+  return `${n.toLocaleString('en-US')} fish`;
 }
 
 /** The Monday the heatmap starts on, GRID_WEEKS weeks back (Eastern). */

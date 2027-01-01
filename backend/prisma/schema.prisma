@@ -842,6 +842,15 @@ model SlackMessage {
   @@map("slack_messages")
 }
 
+/// Fish someone has: the /taiyaki fish and gamble currency. See
+/// backend/src/yap/fish.service.ts.
+model FishBalance {
+  slackUserId String @id @map("slack_user_id")
+  fish        Int    @default(0)
+
+  @@map("fish_balances")
+}
+
 /// A project entered into Taiyaki's Jam to Japan (Dec 13-18 2026), one per
 /// project. Only the owner's projects created during the jam and shipped (at
 /// least one submission) can be entered, and only before submissions close.
