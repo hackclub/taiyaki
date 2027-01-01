@@ -906,3 +906,14 @@ model JamVote {
   @@index([voterId])
   @@map("jam_votes")
 }
+
+/// What the website FAQ and the Slack FAQ canvas held when they last matched,
+/// so a sync can tell which side was edited since. One row, "faq".
+model FaqCanvasSync {
+  id         String   @id @default("faq")
+  siteText   String   @map("site_text") @db.Text
+  canvasText String   @map("canvas_text") @db.Text
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("faq_canvas_sync")
+}

@@ -488,7 +488,9 @@ The FAQ (landing page and the dashboard's faq window) and the guides (the dashbo
 
 **FAQ collaborators.** Admins can give specific people access to the FAQ and guides, from the Collaborators box on the admin FAQ page. That adds the `faq_editor` role (`FaqEditorsService`), which passes the FAQ and guide routes below (marked "+FaqEditor") and nothing else: not announcements, not the collaborator list. Removing someone takes the role off and leaves their other roles alone; if it was their only role they go back to `user`. Admins and event viewers can already edit, so they can't be added.
 
-**FAQ copied to the Slack canvas.** The website FAQ is the source. When `SLACK_FAQ_CANVAS_ID` is set, `FaqCanvasSyncService` rewrites that Slack canvas from it: 3 seconds after any FAQ change (quick edits in a row become one write), at startup, and from the admin page's "update canvas now". It writes the shown questions in the website's order, in the canvas's own format (`faq-canvas.ts`): each question as a bold line starting with a plain `>` character (written as `\> **question**` so Slack doesn't turn it into an indented quote) with each line of its answer as a paragraph underneath, and an empty paragraph (a non-breaking space) between questions. The title isn't written: Slack keeps a canvas's top heading on a whole-canvas replace, so writing it would show it twice. Answer lines that would turn into headings, quotes or lists are escaped. The canvas is read first (`canvases.getContent`) to skip the write when nothing below the title changed (it still writes once if the title shows twice, which cleans it up), then replaced whole with `canvases.edit`. The bot needs the `canvases:read` and `canvases:write` scopes and edit access to the canvas. If Slack refuses, the canvas is left as it was and the reason shows on the admin FAQ page; the next change or "update canvas now" tries again. Nothing is read back from the canvas, so edits made directly on it are overwritten by the next website change.
+**FAQ synced with the Slack canvas.** When `SLACK_FAQ_CANVAS_ID` is set, `FaqCanvasSyncService` keeps the website FAQ and that canvas the same, whichever is edited. What both held when they last matched is stored in `FaqCanvasSync`, so a sync can tell which side changed since and copies it over the other. Website saves are written to the canvas straight away. The canvas is read every 20 seconds, and an edit is taken once it reads the same twice in a row. If both changed (say Slack was down during a save), neither is touched until someone picks one on the admin FAQ page; the same happens if they differ on the very first sync. An emptied canvas or a question with no answer is never copied to the website; the reason shows on the admin page. Anyone who can edit the canvas can change the public FAQ.
+
+The formats are in `faq-canvas.ts`. On the canvas, each question is a bold line starting with a plain `>` (written as `\> **question**` so Slack doesn't turn it into an indented quote), each answer line is a paragraph, and an empty paragraph sits between questions; lines starting with `>` in any of Slack's spellings are read as questions. Headings aren't synced: Slack keeps the canvas's title when it's replaced, but other headings, and text above the first question, go the next time the website writes to it. Questions untouched on the canvas keep the website's exact text, and hidden ones keep their place. The bot needs `canvases:read`, `canvases:write` and edit access to the canvas.
 
 **Endpoints:**
 
@@ -497,13 +499,9 @@ The FAQ (landing page and the dashboard's faq window) and the guides (the dashbo
 | GET | `/faq` | Public | Shown FAQ questions and answers, in order |
 | GET | `/guides` | Public | Shown guides (id, title, summary), in order |
 | GET | `/guides/:id` | Public | One shown guide with its body |
-| GET | `/admin/faq` | Admin/EventViewer/+FaqEditor | Every FAQ item, hidden ones too |
-| POST | `/admin/faq` | Admin/EventViewer/+FaqEditor | Add a question (at the bottom, or the top with `atStart: true`) |
-| GET | `/admin/faq/canvas` | Admin/EventViewer/+FaqEditor | Slack canvas status: `canvasId` (null = not copied), last update, last check, last error, `pending` |
-| POST | `/admin/faq/canvas/push` | Admin/EventViewer/+FaqEditor | Rewrite the Slack canvas from the website now (6 a minute) |
-| PUT | `/admin/faq/order` | Admin/EventViewer/+FaqEditor | Save a new order: `{ ids }`, every id once |
-| PUT | `/admin/faq/:id` | Admin/EventViewer/+FaqEditor | Edit question, answer or shown |
-| DELETE | `/admin/faq/:id` | Admin/EventViewer/+FaqEditor | Delete |
+| GET | `/admin/faq` | Admin/EventViewer/+FaqEditor | The whole FAQ as `text`, and its `canvas` status: `canvasId` (null = not synced), `lastSyncedAt`, `lastError`, `conflictText` (the canvas's version when both sides changed) |
+| PUT | `/admin/faq` | Admin/EventViewer/+FaqEditor | `{ text, baseText }`: save the whole FAQ. 400 says what's wrong with the text; 409 if the FAQ changed since `baseText` (12 a minute) |
+| POST | `/admin/faq/sync` | Admin/EventViewer/+FaqEditor | Sync with the canvas now; `{ keep: 'website' \| 'canvas' }` settles a conflict (6 a minute) |
 | GET | `/admin/faq/editors` | Admin | FAQ collaborators (people with `faq_editor`): `userId`, `name`, `email`, `slackUserId` |
 | GET | `/admin/faq/editors/search?q=` | Admin | Up to 10 people matching a name, email, Slack username or Slack ID, flagged `isEditor` / `canEditAlready` |
 | POST | `/admin/faq/editors` | Admin | `{ userId }`: add the `faq_editor` role. 400 for admins and event viewers, who can already edit |
@@ -712,7 +710,8 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | Model | Key Fields | Purpose |
 |-------|------------|---------|
 | **Announcement** | title, previewText, body (markdown), showOnOpen, showAsTag, isActive | Admin-authored announcements, all global |
-| **FaqItem** | question, answer (inline markdown), sortOrder, isActive | The FAQ, edited in the admin dashboard |
+| **FaqItem** | question, answer (inline markdown), sortOrder, isActive | The FAQ, edited in the admin dashboard or on the Slack canvas |
+| **FaqCanvasSync** | siteText, canvasText | One row: what the FAQ and its Slack canvas held when they last matched |
 | **Guide** | title, summary, body (markdown), sortOrder, isActive | Guides in the dashboard's guides window |
 | **AnnouncementRead** | userId, announcementId | Per-user read state |
 | **UserSession** | userId, expiresAt | Auth sessions (21-day TTL) |
