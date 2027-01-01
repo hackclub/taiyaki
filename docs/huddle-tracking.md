@@ -80,7 +80,7 @@ Replies are all lowercase and ephemeral (only the person who ran the command see
 | `/lock in` (or `/taiyaki lock in`) | Whether you're locked in. If you are, a **lock out** button; if not, a **lock in** button. Outside the huddle it says to hop in first. Always private, even in the commands channel. |
 | `/taiyaki yap` | Your message count in the channel (all time, rank, last 7 days) and a 6-week heatmap |
 | `/taiyaki yap @someone` | The same for someone else |
-| `/taiyaki fish` | How many fish you have |
+| `/taiyaki fish` | How many fish and gold fish you have |
 | `/taiyaki gamble <fish>` | Bets that many fish on a die: 4–6 wins the same amount, 1–3 loses it |
 | `/taiyaki all yap` / `/taiyaki week yap` | Top 10 message senders, all time / last 7 days |
 
@@ -115,4 +115,4 @@ Endpoints: `GET /api/admin/huddles?days=` and `GET /api/admin/huddles/users/:sla
 
 ## Fish
 
-Each newly counted message in the yap channel has a 1 in 50 chance (`FISH_CATCH_ODDS`) of catching its sender a fish, and a 1 in 500 chance (`GOLD_FISH_CATCH_ODDS`) of a gold fish, which is worth 10 fish (`GOLD_FISH_VALUE`). Both are announced in that channel. Backfilled history never catches. Fish are just for fun: they are not shop hours. Code: `backend/src/yap/fish.service.ts`.
+Each newly counted message in the yap channel has a 1 in 50 chance (`FISH_CATCH_ODDS`) of catching its sender a fish, and a 1 in 500 chance (`GOLD_FISH_CATCH_ODDS`) of a gold fish. Gold fish are counted separately: they aren't worth any fish and can't be gambled. Both catches are announced in that channel. Backfilled history never catches. Fish are just for fun: they are not shop hours. Code: `backend/src/yap/fish.service.ts`.
