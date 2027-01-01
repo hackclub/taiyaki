@@ -3,15 +3,20 @@
 	import { page } from '$app/state';
 	import { api } from '#lib/api/index.ts';
 	import HackatimeLinkButton from '#lib/components/HackatimeLinkButton.svelte';
+	import LinkHackatimeStep from '#lib/components/LinkHackatimeStep.svelte';
 	import { invalidateAllProjectCaches } from '#lib/store/projectDetailCache.ts';
 	import SceneBackdrop from '#lib/components/SceneBackdrop.svelte';
 	import Window from '#lib/components/Window.svelte';
 
 	// Each step gets its own history entry, so the browser's back button goes
 	// back a step instead of leaving the tutorial.
-	const STEP_COUNT = 3;
+	// the last step links the new project to Hackatime
+	const STEP_COUNT = 4;
+	const LINK_STEP = 3;
 	const step = $derived(Math.min(page.state.onboardingStep ?? 0, STEP_COUNT - 1));
 	let hackatimeLinked = $state(false);
+	// set once the project exists; the link step needs it
+	let createdProjectId = $state<number | null>(null);
 
 	function nextStep() {
 		goto('', { shallow: true, state: { onboardingStep: step + 1 } });
@@ -43,7 +48,9 @@
 
 		if (data) {
 			invalidateAllProjectCaches();
-			goto('/app?post-onboarding');
+			createdProjectId = data.projectId;
+			// replaces the form's history entry, so back can't make a second project
+			goto('', { shallow: true, replace: true, state: { onboardingStep: LINK_STEP } });
 		} else {
 			let message = response.statusText || 'An unknown error occurred';
 			try {
@@ -77,20 +84,12 @@
 			<ul class="tasks">
 				<li>
 					<div>
-						<p class="task">Get an editor <span class="tk-tag">recommended</span></p>
-						<p class="hint">Godot for making the game, VS Code for code. Both free.</p>
+						<p class="task">Install a game engine <span class="tk-tag">recommended</span></p>
+						<p class="hint">Godot is free, and it's what we recommend.</p>
 					</div>
-					<div class="links">
-						<a class="tk-button tk-button--ghost" href="https://godotengine.org/download" target="_blank" rel="noopener"
-							>Godot</a
-						>
-						<a
-							class="tk-button tk-button--ghost"
-							href="https://code.visualstudio.com/download"
-							target="_blank"
-							rel="noopener">VS Code</a
-						>
-					</div>
+					<a class="tk-button tk-button--ghost" href="https://godotengine.org/download/" target="_blank" rel="noopener"
+						>Godot</a
+					>
 				</li>
 				<li>
 					<div>
@@ -118,6 +117,8 @@
 				to brainstorm !!
 			</p>
 			<button type="button" onclick={nextStep}>i've got my idea!</button>
+		{:else if step === LINK_STEP && createdProjectId !== null}
+			<LinkHackatimeStep projectId={createdProjectId} onDone={() => goto('/app?post-onboarding')} />
 		{:else}
 			<h2>Create your project</h2>
 			<p>You'll be able to change this later! Just write down anything you've got now.</p>
@@ -197,11 +198,5 @@
 	/* the theme's margins are for buttons in a row; these sit in a card */
 	.tasks :global(.tk-button) {
 		margin: 0 0 4px 6px;
-	}
-
-	.links {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 10px 14px;
 	}
 </style>

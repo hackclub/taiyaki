@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ReviewerController } from './reviewer.controller';
 import { ReviewerService } from './reviewer.service';
+import { Tier2Service } from './tier2.service';
 import { ReviewerLeaderboardCronService } from './reviewer-leaderboard-cron.service';
 import { PrismaService } from '../prisma.service';
 import { FraudReviewModule } from '../fraud-review/fraud-review.module';
@@ -24,6 +25,7 @@ import { BalanceModule } from '../balance/balance.module';
   controllers: [ReviewerController],
   providers: [
     ReviewerService,
+    Tier2Service,
     ReviewerLeaderboardCronService,
     PrismaService,
   ],

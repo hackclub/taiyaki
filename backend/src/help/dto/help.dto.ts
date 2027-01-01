@@ -99,3 +99,8 @@ export class ReorderDto {
   @IsInt({ each: true })
   ids: number[];
 }
+
+export class AddFaqEditorDto {
+  @IsInt()
+  userId: number;
+}

@@ -290,6 +290,7 @@ export class AdminService {
         permReject: true,
         joeProjectId: true,
         joeFraudPassed: true,
+        joeReviewResult: true,
         joeTrustScore: true,
         createdAt: true,
         updatedAt: true,
@@ -2120,7 +2121,15 @@ export class AdminService {
     return this.prisma.user.findMany({
       where: {
         NOT: {
-          roles: { hasSome: ['admin', 'reviewer', 'event_viewer', 'superadmin'] },
+          roles: {
+            hasSome: [
+              'admin',
+              'reviewer',
+              'tier2_reviewer',
+              'event_viewer',
+              'superadmin',
+            ],
+          },
         },
         OR: [
           { email: { contains: searchTerm, mode: 'insensitive' } },
@@ -2144,7 +2153,15 @@ export class AdminService {
   async getElevatedUsers() {
     return this.prisma.user.findMany({
       where: {
-        roles: { hasSome: ['admin', 'reviewer', 'event_viewer', 'superadmin'] },
+        roles: {
+            hasSome: [
+              'admin',
+              'reviewer',
+              'tier2_reviewer',
+              'event_viewer',
+              'superadmin',
+            ],
+          },
       },
       select: {
         userId: true,
@@ -2169,7 +2186,14 @@ export class AdminService {
 
     // Normalize: dedupe and enforce the assignable set. Superadmin is never
     // assignable via this endpoint (it's all-encompassing and set out-of-band).
-    const assignable = ['user', 'admin', 'reviewer', 'event_viewer'];
+    const assignable = [
+      'user',
+      'admin',
+      'reviewer',
+      'tier2_reviewer',
+      'event_viewer',
+      'faq_editor',
+    ];
     const nextRoles = [...new Set(roles)];
 
     if (nextRoles.length === 0) {
@@ -2701,7 +2725,8 @@ export class AdminService {
     );
 
     // Per-user hour buckets — same definitions as
-    // MetricsService.computeReviewHours so totals reconcile with the dashboard:
+    // MetricsService.computeReviewHours so totals reconcile with the dashboard,
+    // except approvedHours, which the dashboard reads from Airtable:
     //   approvedHours      — approved_hours from the latest approved submission
     //                        per fraud-passed project.
     //   hoursInReview      — now_hackatime_hours for projects whose latest
@@ -2912,6 +2937,7 @@ export class AdminService {
         joeProjectId: p.joeProjectId,
         joeFraudPassed: p.joeFraudPassed,
         joeFraudReviewedAt: p.joeFraudReviewedAt,
+        joeReviewResult: p.joeReviewResult,
         joeTrustScore: p.joeTrustScore,
         joeJustification: p.joeJustification,
         joeOutcomeStatus: p.joeOutcomeStatus,
@@ -2963,13 +2989,6 @@ export class AdminService {
       ? (inQueue[0].fraudQueueWaitMs ?? null)
       : null;
 
-    const trustScores = shaped
-      .map((p) => p.joeTrustScore)
-      .filter((s): s is number => s !== null);
-    const avgTrustScore = trustScores.length
-      ? trustScores.reduce((s, n) => s + n, 0) / trustScores.length
-      : null;
-
     return {
       stats: {
         enabled: this.fraudReviewService.isEnabled(),
@@ -2981,7 +3000,6 @@ export class AdminService {
         avgResolvedFraudWaitMs,
         medianResolvedFraudWaitMs,
         longestPendingFraudWaitMs,
-        avgTrustScore,
       },
       inQueue,
       notInQueue,
@@ -3401,6 +3419,7 @@ export class AdminService {
     createdAt: true,
     updatedAt: true,
     joeFraudReviewedAt: true,
+    joeReviewResult: true,
     joeTrustScore: true,
     joeJustification: true,
     joeOutcomeStatus: true,
@@ -3445,6 +3464,7 @@ export class AdminService {
     latestSubmissionCreatedAt: Date | null;
     submissionCount: number;
     joeFraudReviewedAt: Date | null;
+    joeReviewResult: string | null;
     joeTrustScore: number | null;
     joeJustification: string | null;
     joeOutcomeStatus: string | null;
@@ -3479,6 +3499,7 @@ export class AdminService {
       latestSubmissionCreatedAt: latest?.createdAt ?? null,
       submissionCount: p.submissions.length,
       joeFraudReviewedAt: p.joeFraudReviewedAt,
+      joeReviewResult: p.joeReviewResult,
       joeTrustScore: p.joeTrustScore,
       joeJustification: p.joeJustification,
       joeOutcomeStatus: p.joeOutcomeStatus,
@@ -3735,8 +3756,12 @@ export class AdminService {
         joeProjectId: true,
         joeFraudPassed: true,
         joeFraudReviewedAt: true,
+        joeReviewResult: true,
         joeTrustScore: true,
         joeJustification: true,
+        joeCreditedHours: true,
+        joeDeflateHours: true,
+        joeHackatimeRanges: true,
         joeOutcomeStatus: true,
         joeOutcomeReason: true,
         joeOutcomeRecordedAt: true,
@@ -3767,8 +3792,12 @@ export class AdminService {
       joeProjectId: project.joeProjectId,
       joeFraudPassed: project.joeFraudPassed,
       joeFraudReviewedAt: project.joeFraudReviewedAt,
+      joeReviewResult: project.joeReviewResult,
       joeTrustScore: project.joeTrustScore,
       joeJustification: project.joeJustification,
+      joeCreditedHours: project.joeCreditedHours,
+      joeDeflateHours: project.joeDeflateHours,
+      joeHackatimeRanges: project.joeHackatimeRanges,
       joeOutcomeStatus: project.joeOutcomeStatus,
       joeOutcomeReason: project.joeOutcomeReason,
       joeOutcomeRecordedAt: project.joeOutcomeRecordedAt,
@@ -3788,8 +3817,12 @@ export class AdminService {
           joeProjectId: null,
           joeFraudPassed: null,
           joeFraudReviewedAt: null,
+          joeReviewResult: null,
           joeTrustScore: null,
           joeJustification: null,
+          joeCreditedHours: null,
+          joeDeflateHours: null,
+          joeHackatimeRanges: Prisma.DbNull,
           joeOutcomeStatus: null,
           joeOutcomeReason: null,
           joeOutcomeRecordedAt: null,
@@ -3822,10 +3855,12 @@ export class AdminService {
 
     await this.prisma.$transaction(ops);
 
-    // Resubmit to Joe immediately with a fresh dedup suffix. Without it, Joe's
-    // dedup-by-organizerPlatformId would return the cached prior decision
-    // (which is what we're trying to overturn). Fire-and-forget —
-    // submitAndPersist swallows errors and audits its own outcome.
+    // Resubmit to Robert with a fresh dedup suffix. Without it, Robert's
+    // dedup-by-externalId would return the existing project and its prior
+    // decision (which is what we're trying to overturn). It only goes now if
+    // the latest submission is reviewer-approved (e.g. a silent reject);
+    // otherwise the next reviewer approval sends it. Fire-and-forget —
+    // submitAndPersist never throws and audits its own outcome.
     void this.fraudReviewService.submitAndPersist(projectId, {
       dedupSuffix: `requeue-${Date.now()}`,
     });

@@ -98,11 +98,18 @@ model User {
   reviewerPayouts    ReviewerPayout[]
   devlogReactions    DevlogReaction[]
   devlogComments     DevlogComment[]
+  crewMemberships    CrewMember[]
+  jamEntries         JamEntry[]
+  jamVotes           JamVote[]
+  jamTeamMembers     JamTeamMember[]
 
   @@index([currentStreak(sort: Desc), lastActiveDate(sort: Desc), userId], name: "users_streak_leaderboard_idx")
   @@map("users")
 }
 
+// One row per user per local day with 30 minutes or more of coding (the crew
+// flame's bar). `qualified` marks the days with an hour or more, which are the
+// ones that count for streaks.
 model UserDailyActivity {
   id        Int      @id @default(autoincrement())
   userId    Int      @map("user_id")
@@ -116,6 +123,61 @@ model UserDailyActivity {
   @@unique([userId, localDate])
   @@index([userId, localDate(sort: Desc)])
   @@map("user_daily_activity")
+}
+
+// A crew: 2 or 3 people who commit to shipping one tier's hours by its date
+// (the tiers are constants in backend/src/crew/crew-rules.ts). If everyone
+// does, each member gets the tier's discount once those hours are approved; if
+// not, each gets a fine. An organizer gives or takes both by hand and marks it on the member.
+// See docs/crew.md.
+model Crew {
+  crewId         Int          @id @default(autoincrement()) @map("crew_id")
+  name           String       @db.VarChar(40)
+  // A tier key from CREW_TIERS ('easy', 'medium', 'hard'). Fixed once made.
+  tier           String       @db.VarChar(20)
+  inviteCode     String       @unique @map("invite_code") @db.VarChar(16)
+  // When it first had 2 members. Reset if it drops back to 1 before signup
+  // closes; a crew still unformed when signup closes never counts.
+  formedAt       DateTime?    @map("formed_at")
+  // The Slack group DM the Fih last posted in (members + the Fih). A new set
+  // of members is a new group DM, so this changes when members do.
+  slackChannelId String?      @map("slack_channel_id")
+  // Unused, all three: the Fih only posts a welcome now, not check-ins or
+  // results.
+  lastCheckinAt  DateTime?    @map("last_checkin_at")
+  resultPostedAt DateTime?    @map("result_posted_at")
+  madeItPostedAt DateTime?    @map("made_it_posted_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+  members        CrewMember[]
+
+  @@index([tier])
+  @@map("crews")
+}
+
+// A person's place in a crew. Rows stay after someone leaves (leftAt set), so
+// the crew's history and the admin page keep them.
+model CrewMember {
+  id                Int       @id @default(autoincrement())
+  crewId            Int       @map("crew_id")
+  userId            Int       @map("user_id")
+  joinedAt          DateTime  @default(now()) @map("joined_at")
+  leftAt            DateTime? @map("left_at")
+  // Unused: the Fih doesn't send nudges any more.
+  lastNudgedAt      DateTime? @map("last_nudged_at")
+  // Set by an admin once they've given the member's discount by hand. From then
+  // on they count as done, even if a ship of theirs is rejected later.
+  discountGivenAt   DateTime? @map("discount_given_at")
+  discountGivenById Int?      @map("discount_given_by_id")
+  // Set by an admin once they've taken the member's fine by hand.
+  fineTakenAt       DateTime? @map("fine_taken_at")
+  fineTakenById     Int?      @map("fine_taken_by_id")
+  crew              Crew      @relation(fields: [crewId], references: [crewId], onDelete: Cascade)
+  user              User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([crewId])
+  @@index([userId])
+  @@map("crew_members")
 }
 
 model Project {
@@ -142,8 +204,22 @@ model Project {
   // null = not yet reviewed; true = passed; false = auto-rejected
   joeFraudPassed       Boolean?     @map("joe_fraud_passed")
   joeFraudReviewedAt   DateTime?    @map("joe_fraud_reviewed_at")
+  // What Robert's fraud review concluded: pass, pass_with_deduction, fraud or
+  // could_not_review (FRAUD_REVIEW_RESULTS). Null on ships reviewed before
+  // December 2026, which have the 1-10 joeTrustScore instead; Robert no longer
+  // gives scores.
+  joeReviewResult      String?      @map("joe_review_result")
   joeTrustScore        Float?       @map("joe_trust_score")
   joeJustification     String?      @map("joe_justification") @db.Text
+  // Robert's own hour count for the ship it reviewed (its window: last approved
+  // ship → this ship), kept for comparison, and the hours its fraud reviewer
+  // asked to remove (the `deflateHours` review field), which come off the
+  // ship's Hackatime hours to cap what tier 2 can pay.
+  joeCreditedHours     Float?       @map("joe_credited_hours")
+  joeDeflateHours      Float?       @map("joe_deflate_hours")
+  // Per Hackatime project, the first and last credited heartbeat Robert saw
+  // in that window: [{ name, start, end }] (ISO). Goes into the justification.
+  joeHackatimeRanges   Json?        @map("joe_hackatime_ranges")
   joeOutcomeStatus     String?      @map("joe_outcome_status")
   joeOutcomeReason     String?      @map("joe_outcome_reason") @db.Text
   joeOutcomeRecordedAt DateTime?    @map("joe_outcome_recorded_at")
@@ -160,6 +236,8 @@ model Project {
   user                 User         @relation(fields: [userId], references: [userId], onDelete: Cascade)
   submissions          Submission[]
   devlogs              Devlog[]
+  jamEntry             JamEntry?
+  jamTeamMember        JamTeamMember?
 
   @@index([userId])
   @@index([deletedAt])
@@ -267,6 +345,17 @@ model Submission {
   sentToAdminAt      DateTime?            @map("sent_to_admin_at")
   sentToAdminById    Int?                 @map("sent_to_admin_by_id")
   sentToAdminNote    String?              @map("sent_to_admin_note") @db.Text
+  // Tier 2 review: the last check before payout, after the reviewer approved
+  // and Robert passed the ship. reviewerApprovedHours keeps the tier 1 figure;
+  // approvedHours becomes what tier 2 approved (never more than Robert
+  // verified, except by a superadmin with a note).
+  reviewerApprovedHours Float?          @map("reviewer_approved_hours")
+  tier2ReviewedAt    DateTime?            @map("tier2_reviewed_at")
+  tier2ReviewedById  Int?                 @map("tier2_reviewed_by_id")
+  tier2Note          String?              @map("tier2_note") @db.Text
+  // The justification as a tier 2 reviewer edited it before approving; sent
+  // to Airtable instead of the generated one. Null when they didn't edit it.
+  tier2Justification String?              @map("tier2_justification") @db.Text
   // When approvalStatus transitioned from pending to approved/rejected.
   finalizedAt        DateTime?            @map("finalized_at")
   airtableRecId      String?              @map("airtable_rec_id")
@@ -455,6 +544,9 @@ model ShopItem {
   isActive     Boolean           @default(true) @map("is_active")
   // Drafts are admin-only: hidden from the public shop, item pages, pins and purchases.
   isDraft      Boolean           @default(false) @map("is_draft")
+  // Set by an admin to list the item first in the public shop (newest pin
+  // first); null means unpinned. Unrelated to PinnedItem, a user's goal item.
+  pinnedAt     DateTime?         @map("pinned_at")
   createdAt    DateTime          @default(now()) @map("created_at")
   updatedAt    DateTime          @updatedAt @map("updated_at")
   shop         Shop              @relation(fields: [shopId], references: [shopId], onDelete: Cascade)
@@ -722,6 +814,15 @@ model HuddleLockIn {
   @@map("huddle_lock_ins")
 }
 
+/// Someone who turned off shoku!'s lock-in messages with `/taiyaki track off`:
+/// no join prompt and no check-ins. They can still lock in by mentioning shoku!.
+model HuddleOptOut {
+  slackUserId String   @id @map("slack_user_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("huddle_opt_outs")
+}
+
 /// One Slack message in a tracked channel, for the /taiyaki yap counts.
 /// Keyed by Slack's own (channel, ts), so retried events never double count.
 model SlackMessage {
@@ -734,4 +835,72 @@ model SlackMessage {
   @@index([channelId, postedAt])
   @@index([slackUserId, postedAt])
   @@map("slack_messages")
+}
+
+/// A project entered into Taiyaki's Jam to Japan (Dec 13-18 2026), one per
+/// project. Only the owner's projects created during the jam and shipped (at
+/// least one submission) can be entered, and only before submissions close.
+/// Withdrawing sets withdrawnAt; entering again clears it. Dates and rules:
+/// backend/src/jam/jam-dates.ts and docs/game-jam.md.
+model JamEntry {
+  entryId          Int       @id @default(autoincrement()) @map("entry_id")
+  projectId        Int       @unique @map("project_id")
+  userId           Int       @map("user_id")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  withdrawnAt      DateTime? @map("withdrawn_at") @db.Timestamptz(6)
+  /// The entry's row in the Airtable jam entries table (a one-way copy).
+  airtableRecId    String?   @map("airtable_rec_id")
+  airtableSyncedAt DateTime? @map("airtable_synced_at") @db.Timestamptz(6)
+  project          Project   @relation(fields: [projectId], references: [projectId], onDelete: Cascade)
+  user             User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  votes            JamVote[]
+  /// The rest of the team, if it's a team game (the entry's own user is
+  /// the first member and isn't listed here).
+  members          JamTeamMember[]
+
+  @@index([userId])
+  @@map("jam_entries")
+}
+
+/// Someone else on a jam team: they shipped their own project with the same
+/// GitHub repo and playable link as the entry's, and asked to join it instead
+/// of entering it separately. Pending until someone already on the team
+/// accepts. Teams are at most 3 people, the entry's own user included. See
+/// docs/game-jam.md.
+model JamTeamMember {
+  memberId   Int       @id @default(autoincrement()) @map("member_id")
+  entryId    Int       @map("entry_id")
+  userId     Int       @map("user_id")
+  /// The member's own copy of the game, which matched the entry's links.
+  projectId  Int       @unique @map("project_id")
+  accepted   Boolean   @default(false)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  acceptedAt DateTime? @map("accepted_at") @db.Timestamptz(6)
+  entry      JamEntry  @relation(fields: [entryId], references: [entryId], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  project    Project   @relation(fields: [projectId], references: [projectId], onDelete: Cascade)
+
+  @@unique([entryId, userId])
+  @@index([userId])
+  @@map("jam_team_members")
+}
+
+/// One jam participant's 1-5 star ratings of another entry in three
+/// categories. Changeable until voting ends. This table is the source of truth
+/// for results; Airtable only gets a copy.
+model JamVote {
+  voteId    Int      @id @default(autoincrement()) @map("vote_id")
+  entryId   Int      @map("entry_id")
+  voterId   Int      @map("voter_id")
+  fun       Int      @db.SmallInt
+  art       Int      @db.SmallInt
+  theme     Int      @db.SmallInt
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  entry     JamEntry @relation(fields: [entryId], references: [entryId], onDelete: Cascade)
+  voter     User     @relation(fields: [voterId], references: [userId], onDelete: Cascade)
+
+  @@unique([entryId, voterId])
+  @@index([voterId])
+  @@map("jam_votes")
 }

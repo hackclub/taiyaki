@@ -3,6 +3,7 @@ import {
   Logger,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
@@ -15,6 +16,7 @@ import {
   SaveChecklistDto,
   PreviewSlackMessageDto,
   SendToAdminDto,
+  UpdateReviewerProjectDetailsDto,
 } from './dto/review-submission.dto';
 
 // A claim is "active" while heartbeats arrive within this window. Past it,
@@ -76,7 +78,10 @@ export class ReviewerService {
    * a `ship` slice bounded by the submission date when `submissionId` is given.
    */
   async getProjectHourBreakdown(projectId: number, submissionId?: number) {
-    return this.hackatimeService.getProjectHourBreakdown(projectId, submissionId);
+    return this.hackatimeService.getProjectHourBreakdown(
+      projectId,
+      submissionId,
+    );
   }
 
   /**
@@ -86,21 +91,35 @@ export class ReviewerService {
    * the project isn't registered.
    */
   async getProjectManifestLookup(projectId: number) {
-    const project = await this.prisma.project.findUnique({
-      where: { projectId },
-      select: { repoUrl: true },
+    const project = await this.prisma.project.findFirst({
+      where: { projectId, deletedAt: null },
+      select: {
+        projectId: true,
+        repoUrl: true,
+        user: { select: { slackUserId: true } },
+      },
     });
 
     if (!project) {
       throw new NotFoundException('Project not found');
     }
 
-    if (!project.repoUrl || !this.manifestService.isEnabled()) {
-      return { codeUrl: project.repoUrl, manifest: null };
+    if (!this.manifestService.isEnabled()) {
+      return { codeUrl: project.repoUrl, manifest: null, userSubmissions: [] };
     }
 
-    const manifest = await this.manifestService.lookup(project.repoUrl);
-    return { codeUrl: project.repoUrl, manifest };
+    const manifest = project.repoUrl
+      ? await this.manifestService.lookup(project.repoUrl)
+      : null;
+    const userSubmissions: Awaited<
+      ReturnType<ManifestService['lookupBySlackId']>
+    > = project.user.slackUserId
+      ? await this.manifestService.lookupBySlackId(
+          project.user.slackUserId,
+          project.repoUrl,
+        )
+      : [];
+    return { codeUrl: project.repoUrl, manifest, userSubmissions };
   }
 
   /**
@@ -403,9 +422,34 @@ export class ReviewerService {
       );
 
     const [sentToAdminNames, { balance: userBalance }] = await Promise.all([
-      this.fetchReviewerNamesFor([submission.sentToAdminById]),
+      this.fetchReviewerNamesFor([
+        submission.sentToAdminById,
+        submission.tier2ReviewedById,
+      ]),
       this.balanceService.getUserBalance(submission.project.userId),
     ]);
+
+    // Tier 2: reviewer approved and fraud passed (or is off), not decided yet.
+    const awaitingTier2 =
+      submission.approvalStatus === 'pending' &&
+      submission.reviewPassed === true &&
+      !submission.tier2ReviewedAt &&
+      (!this.fraudReviewService.isEnabled() ||
+        submission.project.joeFraudPassed === true);
+    const tier2 =
+      awaitingTier2 || submission.tier2ReviewedAt
+        ? {
+            awaiting: awaitingTier2,
+            reviewedAt: submission.tier2ReviewedAt,
+            reviewedByName:
+              submission.tier2ReviewedById !== null
+                ? (sentToAdminNames.get(submission.tier2ReviewedById) ??
+                  `User ${submission.tier2ReviewedById}`)
+                : null,
+            note: submission.tier2Note,
+            reviewerApprovedHours: submission.reviewerApprovedHours,
+          }
+        : null;
 
     return {
       submissionId: submission.submissionId,
@@ -435,6 +479,7 @@ export class ReviewerService {
         projectTitle: submission.project.projectTitle,
         projectType: submission.project.projectType,
         description: submission.project.description,
+        screenshotUrl: submission.project.screenshotUrl,
         playableUrl: submission.project.playableUrl,
         repoUrl: submission.project.repoUrl,
         readmeUrl: submission.project.readmeUrl,
@@ -443,6 +488,7 @@ export class ReviewerService {
         nowHackatimeProjects: submission.project.nowHackatimeProjects,
         joeProjectId: submission.project.joeProjectId,
         joeFraudPassed: submission.project.joeFraudPassed,
+        joeReviewResult: submission.project.joeReviewResult,
         joeTrustScore: submission.project.joeTrustScore,
         joeJustification: submission.project.joeJustification,
         user: this.scopeUserData(submission.project.user, displayNameMap),
@@ -451,6 +497,7 @@ export class ReviewerService {
       submissions: submissionsList,
       claim: this.buildClaimInfo(submission, viewerId),
       sentToAdmin: this.buildSentToAdminInfo(submission, sentToAdminNames),
+      tier2,
       userBalance,
     };
   }
@@ -522,19 +569,34 @@ export class ReviewerService {
   }
 
   /**
-   * Bump claim heartbeat. No-op (returns null claim) if the caller doesn't
-   * currently hold the claim — the UI should re-acquire rather than steal.
+   * Bump claim heartbeat. When the caller no longer holds the claim nothing is
+   * written, and the response says who does instead: another reviewer's active
+   * claim comes back in `claim` so the UI can tell this reviewer they were
+   * taken over. With no active holder (released — e.g. the same reviewer
+   * closed a second tab on this project — or gone stale) `claim` is null and
+   * the UI should quietly re-claim without force rather than steal.
    */
   async heartbeatClaim(submissionId: number, reviewerId: number) {
     const submission = await this.prisma.submission.findUnique({
       where: { submissionId },
-      select: { claimedById: true },
+      select: {
+        claimedById: true,
+        claimedAt: true,
+        claimHeartbeatAt: true,
+        claimedBy: {
+          select: { userId: true, firstName: true, lastName: true },
+        },
+      },
     });
     if (!submission) {
       throw new NotFoundException(`Submission ${submissionId} not found`);
     }
     if (submission.claimedById !== reviewerId) {
-      return { claimed: false, claim: null };
+      const holder = this.buildClaimInfo(submission, reviewerId);
+      return {
+        claimed: false,
+        claim: holder && !holder.isStale ? holder : null,
+      };
     }
     const updated = await this.prisma.submission.update({
       where: { submissionId },
@@ -655,11 +717,27 @@ export class ReviewerService {
     reviewerId: number,
     reviewerRoles?: string[],
   ) {
+    // 'pending' is not a verdict. The DTO accepts it so editors can restate a
+    // pending row's status, but everything below treats any approvalStatus as
+    // a decision — and `passed = approvalStatus === 'approved'` would record
+    // it as a rejection (DM and all). Drop it: the request is a field-only
+    // edit, audited as 'update'.
+    if (dto.approvalStatus === 'pending') {
+      dto.approvalStatus = undefined;
+    }
+
+    // A cleared hours box arrives as null, which @IsOptional lets through —
+    // it would wipe the stored figure (or approve with none).
+    if (dto.approvedHours === null) {
+      throw new BadRequestException("Approved hours can't be empty");
+    }
+
     const submission = await this.prisma.submission.findUnique({
       where: { submissionId },
       select: {
         submissionId: true,
         approvalStatus: true,
+        reviewPassed: true,
         sentToAdminAt: true,
         projectId: true,
         hackatimeHours: true,
@@ -678,6 +756,8 @@ export class ReviewerService {
     }
 
     this.assertNotOwnProject(submission.project.userId, reviewerId);
+
+    const isAdmin = hasRole(reviewerRoles, Role.Admin);
 
     // Once a submission is finalized, any edit (hours, feedback, verdict)
     // changes what the user was already credited — admins only.
@@ -706,6 +786,24 @@ export class ReviewerService {
     ) {
       throw new ForbiddenException(
         'This submission is in second review (sent to admin) — only admins can submit a verdict on it',
+      );
+    }
+
+    // One reviewer verdict per pending submission. Once the reviewer gate is
+    // decided the row waits on fraud still 'pending', so the finalized-row
+    // guard above doesn't catch it — and a second verdict (another reviewer,
+    // a stale tab, a double submit) would silently overwrite the first.
+    // Admins may still correct it before fraud resolves. Checked before any
+    // write so a refused verdict leaves no half-applied hours or feedback;
+    // recordReviewerDecision repeats the check atomically for races.
+    if (
+      dto.approvalStatus !== undefined &&
+      submission.approvalStatus === 'pending' &&
+      submission.reviewPassed !== null &&
+      !isAdmin
+    ) {
+      throw new ConflictException(
+        'This submission already has a reviewer verdict and is waiting on fraud review or tier 2',
       );
     }
 
@@ -744,11 +842,17 @@ export class ReviewerService {
     // aiHours figure means the client never measured one (breakdown still
     // loading, Hackatime call failed). Measure here rather than recording an
     // implicit zero — same logic as quick approve. An absent aiReductionApplied
-    // travels with it so the automatic 1/3 reduction applies.
+    // travels with it so the automatic 1/3 reduction applies. Only for a fresh
+    // verdict on a pending row: an admin edit restating 'approved' on a
+    // finalized row already has its snapshot, and re-measuring would overwrite
+    // it (and force the reduction back on) from a live figure that has drifted.
     let computedAiHours: number | null | undefined;
     if (dto.aiHours !== undefined) {
       fieldUpdates.aiHours = dto.aiHours;
-    } else if (dto.approvalStatus === 'approved') {
+    } else if (
+      dto.approvalStatus === 'approved' &&
+      submission.approvalStatus === 'pending'
+    ) {
       const hackatimeHours =
         submission.hackatimeHours ?? submission.project.nowHackatimeHours ?? 0;
       let aiHours: number | null = null;
@@ -775,16 +879,40 @@ export class ReviewerService {
     if (dto.hoursJustification !== undefined) {
       fieldUpdates.reviewerAnalysis = dto.hoursJustification;
     }
-    if (dto.adminComment !== undefined) {
-      // adminComment lives on the Project row — write through.
+    if (dto.adminComment !== undefined && dto.adminComment.trim() !== '') {
+      // Project.adminComment is the shared project note (saveNote reads and
+      // writes the same field), so the verdict's internal note is appended as
+      // a dated entry rather than replacing whatever reviewers wrote there.
+      // Audited like saveNote so the previous text is recoverable.
+      const prior = await this.prisma.project.findUnique({
+        where: { projectId: submission.projectId },
+        select: { adminComment: true },
+      });
+      const previous = prior?.adminComment ?? '';
+      const label =
+        dto.permReject && dto.approvalStatus === 'rejected'
+          ? 'Perm reject'
+          : 'Review note';
+      const entry = `[${label}, ${new Date().toISOString()}] ${dto.adminComment.trim()}`;
+      const next = previous.trim()
+        ? `${previous.trimEnd()}\n\n${entry}`
+        : entry;
       await this.prisma.project.update({
-        where: {
-          projectId: (await this.prisma.submission.findUniqueOrThrow({
-            where: { submissionId },
-            select: { projectId: true },
-          })).projectId,
+        where: { projectId: submission.projectId },
+        data: { adminComment: next },
+      });
+      await this.prisma.submissionAuditLog.create({
+        data: {
+          submissionId,
+          adminId: reviewerId,
+          action: AUDIT_ACTIONS.noteUpdate,
+          changes: {
+            targetType: 'project',
+            targetId: submission.projectId,
+            previous,
+            next,
+          },
         },
-        data: { adminComment: dto.adminComment },
       });
     }
     if (Object.keys(fieldUpdates).length > 0) {
@@ -841,7 +969,14 @@ export class ReviewerService {
           passed,
           reviewerId,
           dto,
+          { allowOverride: isAdmin },
         );
+        // An approval that's still waiting on the fraud gate goes to Robert
+        // now. Fire-and-forget: it no-ops when fraud already resolved (or is
+        // off), and the 5-minute poll retries it if Robert is unreachable.
+        if (passed) {
+          void this.fraudReviewService.submitAndPersist(submission.projectId);
+        }
         // Fire-and-forget: notify reviewers channel of the fresh verdict.
         void this.notifyReviewersChannelOfReview({
           submissionId,
@@ -958,10 +1093,21 @@ export class ReviewerService {
       );
     }
 
+    const isAdmin = hasRole(reviewerRoles, Role.Admin);
+
     // Same gate as reviewSubmission — escalated submissions are admin-only.
-    if (submission.sentToAdminAt && !hasRole(reviewerRoles, Role.Admin)) {
+    if (submission.sentToAdminAt && !isAdmin) {
       throw new ForbiddenException(
         'This submission is in second review (sent to admin) — only admins can submit a verdict on it',
+      );
+    }
+
+    // Same gate as reviewSubmission — one reviewer verdict per pending
+    // submission. Checked up front because the hours below are written
+    // before recordReviewerDecision gets to refuse.
+    if (submission.reviewPassed !== null && !isAdmin) {
+      throw new ConflictException(
+        'This submission already has a reviewer verdict and is waiting on fraud review or tier 2',
       );
     }
 
@@ -1037,8 +1183,7 @@ export class ReviewerService {
       (priorApproved ? priorManualReduction(priorApproved) : 0);
     // Rounded to match what the verdict panel would have stored for the same
     // project, so the two approval paths can't leave different-looking figures.
-    let approvedHours =
-      dto.approvedHours ?? Math.round(autoHours * 100) / 100;
+    let approvedHours = dto.approvedHours ?? Math.round(autoHours * 100) / 100;
 
     // Approved hours are cumulative and overwrite the user's balance, so an
     // update can never land below what a previous submission already granted.
@@ -1090,7 +1235,12 @@ export class ReviewerService {
         userFeedback: dto.userFeedback,
         sendEmail: false,
       },
+      { allowOverride: isAdmin },
     );
+
+    // Same as reviewSubmission: the approval now goes to Robert for fraud
+    // review unless the fraud gate already resolved.
+    void this.fraudReviewService.submitAndPersist(submission.projectId);
 
     // Fire-and-forget: notify reviewers channel of the quick-approve verdict.
     void this.notifyReviewersChannelOfReview({
@@ -1136,7 +1286,10 @@ export class ReviewerService {
     if (!submission) {
       throw new NotFoundException(`Submission ${submissionId} not found`);
     }
-    if (submission.approvalStatus !== 'pending' || submission.reviewPassed !== null) {
+    if (
+      submission.approvalStatus !== 'pending' ||
+      submission.reviewPassed !== null
+    ) {
       throw new BadRequestException(
         'Only pending, unreviewed submissions can be sent to second review',
       );
@@ -1192,9 +1345,7 @@ export class ReviewerService {
       throw new NotFoundException(`Submission ${submissionId} not found`);
     }
     if (!submission.sentToAdminAt) {
-      throw new BadRequestException(
-        'This submission is not in second review',
-      );
+      throw new BadRequestException('This submission is not in second review');
     }
 
     await this.prisma.submission.update({
@@ -1249,10 +1400,15 @@ export class ReviewerService {
       (await this.resolveAtMeForStorage(dto.userFeedback, reviewerId)) ?? '';
 
     const approved = dto.approved ?? true;
-    const approvedHours = dto.approvedHours ?? submission.approvedHours ?? submission.hackatimeHours ?? 0;
+    const approvedHours =
+      dto.approvedHours ??
+      submission.approvedHours ??
+      submission.hackatimeHours ??
+      0;
     const projectTitle = submission.project.projectTitle;
 
-    const frontendUrl = process.env.FRONTEND_URL || 'https://taiyaki.hackclub.com';
+    const frontendUrl =
+      process.env.FRONTEND_URL || 'https://taiyaki.hackclub.com';
     const baseUrl = /^https?:\/\//.test(frontendUrl)
       ? frontendUrl
       : `https://${frontendUrl}`;
@@ -1323,7 +1479,11 @@ export class ReviewerService {
         : `Your submission for "${projectTitle}" failed ship certification.${feedback ? ` Feedback: ${feedback}` : ''}`
     }`;
 
-    return this.slackService.sendDirectMessage(reviewer.slackUserId, fallbackText, blocks);
+    return this.slackService.sendDirectMessage(
+      reviewer.slackUserId,
+      fallbackText,
+      blocks,
+    );
   }
 
   /**
@@ -1356,11 +1516,7 @@ export class ReviewerService {
     });
 
     const now = new Date();
-    const dayStart = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate(),
-    );
+    const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const weekStart = new Date(dayStart);
     weekStart.setDate(weekStart.getDate() - 7);
     const thirtyDaysAgo = new Date(dayStart);
@@ -1401,9 +1557,7 @@ export class ReviewerService {
       where: { userId: { in: reviewerIds } },
       select: { userId: true, firstName: true, lastName: true },
     });
-    const userMap = new Map(
-      reviewerUsers.map((u) => [u.userId.toString(), u]),
-    );
+    const userMap = new Map(reviewerUsers.map((u) => [u.userId.toString(), u]));
 
     const buildLeaderboard = (bucket: Map<string, number>) =>
       [...bucket.entries()]
@@ -1411,9 +1565,7 @@ export class ReviewerService {
           const user = userMap.get(id);
           return {
             reviewerId: id,
-            name: user
-              ? `${user.firstName} ${user.lastName}`
-              : `User ${id}`,
+            name: user ? `${user.firstName} ${user.lastName}` : `User ${id}`,
             count,
           };
         })
@@ -1551,9 +1703,7 @@ export class ReviewerService {
       where: { userId: { in: reviewerIds } },
       select: { userId: true, firstName: true, lastName: true },
     });
-    const reviewerMap = new Map(
-      reviewers.map((r) => [r.userId.toString(), r]),
-    );
+    const reviewerMap = new Map(reviewers.map((r) => [r.userId.toString(), r]));
 
     const displayNameMap = await this.fetchDisplayNamesFor(
       submissions.map((s) => s.project.user),
@@ -1699,6 +1849,105 @@ export class ReviewerService {
     return { content: user?.adminComment ?? '' };
   }
 
+  /**
+   * Let a reviewer correct the four project-card fields. Both the submission
+   * snapshot (what the review card shows) and the live project record (what the
+   * user sees) are updated so they can't drift apart after an edit.
+   */
+  async updateProjectDetails(
+    submissionId: number,
+    dto: UpdateReviewerProjectDetailsDto,
+    reviewerId: number,
+  ) {
+    const submission = await this.prisma.submission.findUnique({
+      where: { submissionId },
+      select: {
+        submissionId: true,
+        projectId: true,
+        description: true,
+        screenshotUrl: true,
+        playableUrl: true,
+        repoUrl: true,
+        project: {
+          select: {
+            projectId: true,
+            description: true,
+            screenshotUrl: true,
+            playableUrl: true,
+            repoUrl: true,
+          },
+        },
+      },
+    });
+
+    if (!submission) {
+      throw new NotFoundException(`Submission ${submissionId} not found`);
+    }
+
+    const keys = [
+      'description',
+      'screenshotUrl',
+      'playableUrl',
+      'repoUrl',
+    ] as const;
+    const submissionData: Record<string, string | null> = {};
+    const projectData: Record<string, string | null> = {};
+    const changes: Record<
+      string,
+      { previous: string | null; next: string | null }
+    > = {};
+
+    for (const key of keys) {
+      if (dto[key] === undefined) continue;
+      const raw = dto[key];
+      const next = typeof raw === 'string' && raw.trim() === '' ? null : raw;
+      if (submission[key] === next && submission.project[key] === next)
+        continue;
+      submissionData[key] = next;
+      projectData[key] = next;
+      changes[key] = { previous: submission[key], next };
+    }
+
+    let updated = submission;
+    if (Object.keys(submissionData).length > 0) {
+      const [nextSubmission] = await this.prisma.$transaction([
+        this.prisma.submission.update({
+          where: { submissionId },
+          data: submissionData,
+        }),
+        this.prisma.project.update({
+          where: { projectId: submission.projectId },
+          data: projectData,
+        }),
+        this.prisma.submissionAuditLog.create({
+          data: {
+            submissionId,
+            adminId: reviewerId,
+            action: AUDIT_ACTIONS.projectDetailsUpdate,
+            changes,
+          },
+        }),
+      ]);
+      updated = { ...submission, ...nextSubmission };
+    }
+
+    if (
+      submissionData.repoUrl &&
+      submissionData.repoUrl !== submission.project.repoUrl
+    ) {
+      this.manifestService.createDraft(submissionData.repoUrl).catch(() => {});
+    }
+
+    return {
+      submissionId,
+      projectId: submission.projectId,
+      description: updated.description,
+      screenshotUrl: updated.screenshotUrl,
+      playableUrl: updated.playableUrl,
+      repoUrl: updated.repoUrl,
+    };
+  }
+
   async saveChecklist(submissionId: number, dto: SaveChecklistDto) {
     return this.prisma.reviewerChecklist.upsert({
       where: { submissionId },
@@ -1824,6 +2073,14 @@ export class ReviewerService {
           reviewerName: string;
           note: string | null;
           timestamp: Date;
+        }
+      | {
+          type: 'tier2_approved' | 'tier2_rejected';
+          reviewerName: string;
+          note: string | null;
+          approvedHours: number | null;
+          userFeedback: string | null;
+          timestamp: Date;
         };
 
     const events: TimelineEntry[] = [];
@@ -1873,6 +2130,21 @@ export class ReviewerService {
                 : 'returned_to_queue',
             reviewerName,
             note: (changes?.note as string) ?? null,
+            timestamp: log.createdAt,
+          });
+        } else if (
+          log.action === AUDIT_ACTIONS.tier2Approve ||
+          log.action === AUDIT_ACTIONS.tier2Reject
+        ) {
+          events.push({
+            type:
+              log.action === AUDIT_ACTIONS.tier2Approve
+                ? 'tier2_approved'
+                : 'tier2_rejected',
+            reviewerName,
+            note: (changes?.note as string) ?? null,
+            approvedHours: log.approvedHours,
+            userFeedback: (changes?.userFeedback as string) ?? null,
             timestamp: log.createdAt,
           });
         }

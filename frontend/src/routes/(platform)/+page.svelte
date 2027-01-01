@@ -92,7 +92,7 @@
 	<title>Taiyaki | Hack Club</title>
 	<meta
 		name="description"
-		content="Gamedev for 75 hours & we'll take ya to Japan. For teens 13-18 that wanna build, break, & make."
+		content="Gamedev for 75 hours & we'll take ya to Osaka, Japan, Jan 28 – Feb 1. For teens 13-18 that wanna build, break, & make."
 	/>
 	<!-- CSS backgrounds aren't found until the stylesheet is read, so start
 	     them now (browsers without AVIF skip these and use the WebP). The logo
@@ -124,6 +124,13 @@
 
 		<div class="frame frameText">
 			<h1 class="sr-only">Taiyaki by Hack Club</h1>
+
+			<p class="when">
+				<span class="whenPlace">osaka, japan</span>
+				<span class="whenDates"
+					><time datetime="2027-01-28">jan 28</time> – <time datetime="2027-02-01">feb 1</time></span
+				>
+			</p>
 
 			{#if isReturningUser}
 				<!-- the email box, kept as a plain box with the greeting in it -->

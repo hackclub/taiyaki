@@ -26,6 +26,29 @@ export class AdminFaqItemResponse extends FaqItemResponse {
   updatedAt: Date;
 }
 
+/** Someone who is, or could be made, an FAQ collaborator. */
+export class FaqEditorResponse {
+  @ApiProperty()
+  userId: number;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty()
+  email: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  slackUserId: string | null;
+
+  @ApiProperty({ description: 'Has the faq_editor role' })
+  isEditor: boolean;
+
+  @ApiProperty({
+    description: 'Admin or event viewer: can edit the FAQ without being added',
+  })
+  canEditAlready: boolean;
+}
+
 /** A guide in the list, without its body. */
 export class GuideSummaryResponse {
   @ApiProperty()

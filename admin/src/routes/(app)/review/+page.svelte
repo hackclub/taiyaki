@@ -224,6 +224,26 @@
 		}
 	}
 
+	function handleProjectDetailsUpdated(
+		details: components['schemas']['ProjectDetailsResponse'],
+	) {
+		if (!currentSubmission) return;
+		currentSubmission = {
+			...currentSubmission,
+			description: details.description,
+			screenshotUrl: details.screenshotUrl,
+			playableUrl: details.playableUrl,
+			repoUrl: details.repoUrl,
+			project: {
+				...currentSubmission.project,
+				description: details.description,
+				screenshotUrl: details.screenshotUrl,
+				playableUrl: details.playableUrl,
+				repoUrl: details.repoUrl,
+			},
+		};
+	}
+
 	function returnToGallery() {
 		galleryMode = true;
 		currentSubmission = null;
@@ -268,16 +288,15 @@
 			<p class="text-xs text-rv-dim max-w-[400px] text-center">{queueError}</p>
 			<button class="mt-3 bg-rv-surface2 border border-rv-border text-rv-text px-5 py-2 rounded-md cursor-pointer font-inherit" onclick={() => loadQueue()}>Retry</button>
 		</div>
-	{:else if !queueLoading && queueLength === 0}
-		<div class="flex flex-col items-center justify-center h-screen gap-2 font-[Inter,sans-serif] text-rv-dim bg-rv-bg">
-			<p>No pending submissions to review.</p>
-		</div>
 	{:else if galleryMode}
+		<!-- Shown even with an empty queue: past reviews, search, Stats/Settings
+		     and Refresh live here too. The gallery has its own empty state. -->
 		<ProjectGallery items={queue} onRefresh={refreshQueue} refreshing={queueRefreshing} loading={queueLoading} />
 	{:else}
 		<TopBar
 			{currentIndex}
 			totalCount={queueLength}
+
 			onNext={navigateNext}
 			onPrev={navigatePrev}
 			onBackToGallery={returnToGallery}
@@ -290,13 +309,14 @@
 					<UserInfo
 						user={currentSubmission.project.user}
 						projectId={currentSubmission.project.projectId}
-						repoUrl={currentSubmission.project.repoUrl ?? currentSubmission.repoUrl}
-						playableUrl={currentSubmission.project.playableUrl ?? currentSubmission.playableUrl}
+						repoUrl={currentSubmission.repoUrl ?? currentSubmission.project.repoUrl}
+						playableUrl={currentSubmission.playableUrl ?? currentSubmission.project.playableUrl}
 						readmeUrl={currentSubmission.project.readmeUrl}
 						hackatimeHours={currentSubmission.hackatimeHours}
 						userBalance={currentSubmission.userBalance ?? null}
 						joeProjectId={currentSubmission.project.joeProjectId ?? null}
 						joeFraudPassed={currentSubmission.project.joeFraudPassed ?? null}
+						joeReviewResult={currentSubmission.project.joeReviewResult ?? null}
 						joeTrustScore={currentSubmission.project.joeTrustScore ?? null}
 						joeJustification={currentSubmission.project.joeJustification ?? null}
 						submissionDate={currentSubmission.createdAt}
@@ -347,13 +367,15 @@
 						</div>
 						<div class="absolute inset-0" class:hidden={activeTab !== 'card'}>
 							<ProjectCardPanel
+								submissionId={currentSubmission.submissionId}
 								projectTitle={currentSubmission.project.projectTitle}
 								projectDescription={currentSubmission.project.description}
-								screenshotUrl={currentSubmission.screenshotUrl}
+								screenshotUrl={currentSubmission.screenshotUrl ?? currentSubmission.project.screenshotUrl ?? null}
 								projectType={currentSubmission.project.projectType}
 								demoUrl={currentSubmission.playableUrl ?? currentSubmission.project.playableUrl}
 								codeUrl={currentSubmission.repoUrl ?? currentSubmission.project.repoUrl}
 								readmeUrl={currentSubmission.project.readmeUrl}
+								onUpdated={handleProjectDetailsUpdated}
 							/>
 						</div>
 						<div class="absolute inset-0" class:hidden={activeTab !== 'verdict'}>
@@ -393,6 +415,8 @@
 				{#if currentSubmission}
 					<ReviewChecklist
 						submissionId={currentSubmission.submissionId}
+						playableUrl={currentSubmission.playableUrl ?? currentSubmission.project.playableUrl}
+						repoUrl={currentSubmission.repoUrl ?? currentSubmission.project.repoUrl}
 						bind:checkedItems
 					/>
 				{/if}

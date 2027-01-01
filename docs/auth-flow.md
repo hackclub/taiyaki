@@ -198,7 +198,7 @@ Both sync an `onboardingCompleted` event to Airtable.
 
 ### Frontend Enforcement
 
-The app layout (`/app/+layout.svelte`) checks onboarding status on mount. If `PUBLIC_ENABLE_ONBOARDING=true` and `onboardComplete` is false, the user is redirected to `/app/onboarding`. The onboarding page is a multi-step flow: an experience question (first-timers go to `/app/onboarding/tutorial`), Hackatime linking, and project setup.
+The app layout (`/app/+layout.svelte`) checks onboarding status on mount. If `PUBLIC_ENABLE_ONBOARDING=true` and `onboardComplete` is false, the user is redirected to `/app/onboarding`. The onboarding page is a multi-step flow: an experience question (first-timers go to `/app/onboarding/tutorial`), Hackatime account linking, project setup, then linking the new project to its Hackatime project(s) (`LinkHackatimeStep`). That last step can be skipped. Creating the project already completes onboarding, so someone who skips it or leaves at that step isn't sent back. Instead the dashboard shows a "link Hackatime" note until every project is linked.
 
 ## Frontend Auth
 
@@ -236,7 +236,7 @@ The admin app is self-contained for auth — reviewers and admins never need the
 - **Global 401 handling** (`#lib/api/client.ts` middleware): any 401 mid-session redirects to `/admin/login?next=<current path>` (skipped on the login page itself, which probes `/me` while signed out).
 - **Sign out**: the sidebar's sign-out button calls `POST /api/user/auth/logout`, clears the store, and lands on `/admin/login`.
 
-Privileged roles for the admin app: `admin`, `superadmin`, `reviewer`, `event_viewer`.
+Privileged roles for the admin app: `admin`, `superadmin`, `reviewer`, `event_viewer`, `faq_editor`. A `faq_editor` with no other role (an FAQ collaborator, added from the FAQ page) sees only the FAQ and guides pages: the sidebar lists just those, and the layout sends every other admin path to `/admin/faq` without rendering it.
 
 ## Security Summary
 

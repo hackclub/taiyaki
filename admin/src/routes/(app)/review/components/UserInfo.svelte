@@ -4,6 +4,9 @@
 	type ScopedUser = components['schemas']['ScopedUserResponse'];
 	import HoursBreakdown from './HoursBreakdown.svelte';
 	import { Skeleton } from '#lib/components/index.ts';
+	import { robertProjectUrl } from '#lib/fraud-links.ts';
+	import { fraudGate, fraudResultLabel } from '#lib/fraud-result.ts';
+	import { checkUrl } from '../url-check';
 
 	interface Props {
 		user?: ScopedUser;
@@ -17,13 +20,14 @@
 		userBalance?: number | null;
 		joeProjectId?: string | null;
 		joeFraudPassed?: boolean | null;
+		joeReviewResult?: string | null;
 		joeTrustScore?: number | null;
 		joeJustification?: string | null;
 		/** Submission createdAt — feeds Introspect's submission_date param. */
 		submissionDate?: string | null;
 		/** Linked Hackatime project names — feeds Introspect's hackatime_projects params. */
 		hackatimeProjects?: string[];
-		/** Whether the current viewer is an admin/superadmin (gates the Joe deep link). */
+		/** Whether the current viewer is an admin/superadmin (gates the Robert deep link). */
 		isAdmin?: boolean;
 		loading?: boolean;
 	}
@@ -38,6 +42,7 @@
 		userBalance = null,
 		joeProjectId = null,
 		joeFraudPassed = null,
+		joeReviewResult = null,
 		joeTrustScore = null,
 		joeJustification = null,
 		submissionDate = null,
@@ -46,13 +51,14 @@
 		loading = false,
 	}: Props = $props();
 
-	const fraudBadge = $derived(
-		joeFraudPassed === true
-			? { label: 'Fraud: passed', class: 'border-green-500 text-green-600 bg-green-500/10' }
-			: joeFraudPassed === false
-				? { label: 'Fraud: failed', class: 'border-red-500 text-red-600 bg-red-500/10' }
-				: { label: 'Fraud: pending', class: 'border-gray-400 text-gray-500 bg-gray-500/10' },
-	);
+	const FRAUD_BADGES = {
+		passed: { label: 'Fraud: passed', class: 'border-green-500 text-green-600 bg-green-500/10' },
+		unreviewed: { label: 'Fraud: not cleared', class: 'border-amber-500 text-amber-600 bg-amber-500/10' },
+		failed: { label: 'Fraud: failed', class: 'border-red-500 text-red-600 bg-red-500/10' },
+		pending: { label: 'Fraud: pending', class: 'border-gray-400 text-gray-500 bg-gray-500/10' },
+	};
+	const fraudBadge = $derived(FRAUD_BADGES[fraudGate(joeFraudPassed, joeReviewResult)]);
+	const fraudResult = $derived(fraudResultLabel(joeReviewResult, joeTrustScore));
 
 	// Build Slack DM link from user's Slack ID
 	const slackDmUrl = $derived(
@@ -64,20 +70,16 @@
 		readmeUrl || (repoUrl ? `${repoUrl.replace(/\/$/, '')}/blob/main/README.md` : null),
 	);
 
-	// Build Airlock URL to open the repo in a sandboxed VM
-	const airlockUrl = $derived(
-		repoUrl ? `https://airlock.hackclub.com/?r=${encodeURIComponent(repoUrl)}` : null,
+	// Taiyaki Public project lookup
+	const projectURL = $derived(
+		repoUrl ? `https://taiyaki.hackclub.com/projects/${projectId}` : null,
 	);
 
-	// Build Joe fraud-review deep link (null until the project has been pushed to Joe)
-	const joeUrl = $derived(
-		joeProjectId
-			? `https://joe.fraud.hackclub.com/ysws/taiyaki/projects/${joeProjectId}`
-			: null,
-	);
+	// Telescreen (Robert) fraud-review deep link, null until the project has been sent there
+	const robertUrl = $derived(robertProjectUrl(joeProjectId));
 
 	// Build Introspect deep link with everything it can prefill. Available to
-	// all reviewers (unlike Joe). hackatime_projects is repeated per project —
+	// all reviewers (unlike Robert). hackatime_projects is repeated per project —
 	// that's the format Introspect expects for multiple values.
 	const introspectUrl = $derived.by(() => {
 		const params = new URLSearchParams();
@@ -103,6 +105,58 @@
 
 	let slackIdCopied = $state(false);
 	let copyTimeout: ReturnType<typeof setTimeout> | null = null;
+	let playableStatus = $state<number | null>(null);
+	let playableChecking = $state(false);
+	let repoStatus = $state<number | null>(null);
+	let repoChecking = $state(false);
+
+	$effect(() => {
+		const url = playableUrl;
+		playableStatus = null;
+		playableChecking = false;
+		if (!url) return;
+
+		let cancelled = false;
+		playableChecking = true;
+		void checkUrl(url).then((result) => {
+			if (!cancelled) playableStatus = result?.status ?? null;
+		}).finally(() => {
+			if (!cancelled) playableChecking = false;
+		});
+		return () => { cancelled = true; };
+	});
+
+	$effect(() => {
+		const url = repoUrl;
+		repoStatus = null;
+		repoChecking = false;
+		if (!url) return;
+
+		let cancelled = false;
+		repoChecking = true;
+		void checkUrl(url, 'repo').then((result) => {
+			if (!cancelled) repoStatus = result?.status ?? null;
+		}).finally(() => {
+			if (!cancelled) repoChecking = false;
+		});
+		return () => { cancelled = true; };
+	});
+
+	function linkStatusClass(status: number | null, checking: boolean) {
+		if (checking || status === null || status === 0) return '';
+		if (status === 200) {
+			return 'bg-rv-green-bg! text-rv-green! border-rv-green/30! hover:bg-rv-green-bg! hover:text-rv-green! hover:border-rv-green/30!';
+		}
+		return 'bg-[rgba(239,83,80,0.15)]! text-rv-red! border-[rgba(239,83,80,0.3)]! hover:bg-[rgba(239,83,80,0.25)]! hover:text-rv-red! hover:border-[rgba(239,83,80,0.3)]!';
+	}
+
+	function statusTitle(name: string, url: string | null, status: number | null, checking: boolean) {
+		if (!url) return `${name} URL is missing`;
+		if (checking) return `Checking ${name.toLowerCase()} URL`;
+		if (status === 200) return `${name} URL passed the isolated check (HTTP 200 status bucket)`;
+		if (status === null || status === 0) return `${name} URL could not be verified by the isolated URL-check service`;
+		return `${name} URL did not pass the HTTP 200 status check`;
+	}
 	async function copySlackId() {
 		if (!user?.slackUserId) return;
 		try {
@@ -150,16 +204,16 @@
 				Balance: {userBalance.toFixed(1)}h
 			</span>
 		{/if}
-		{#if joeTrustScore != null}
-			<span class="inline-flex items-center rounded-full border border-rv-border text-rv-dim px-2 py-0.5 text-[11px] font-medium">
-				Trust: {joeTrustScore}
+		{#if fraudResult}
+			<span class="inline-flex items-center rounded-full border border-rv-border text-rv-dim px-2 py-0.5 text-[11px] font-medium" title="What Robert's fraud review concluded">
+				Robert: {fraudResult}
 			</span>
 		{/if}
 	</div>
 
 	{#if joeJustification}
 		<div class="mb-3 rounded-md border border-rv-border bg-rv-bg p-2.5">
-			<span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-rv-dim">Joe justification</span>
+			<span class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-rv-dim">Fraud justification</span>
 			<p class="m-0 text-[12px] leading-relaxed text-rv-text whitespace-pre-wrap">{joeJustification}</p>
 		</div>
 	{/if}
@@ -207,7 +261,13 @@
 
 	<div class="grid grid-cols-2 gap-2 mb-3.5 [&_a]:flex [&_a]:items-center [&_a]:gap-1.25 [&_a]:text-rv-dim [&_a]:no-underline [&_a]:text-[13px] [&_a]:font-medium [&_a]:py-1.5 [&_a]:px-3.5 [&_a]:border [&_a]:border-rv-border [&_a]:rounded-md [&_a]:transition-all [&_a]:duration-150 [&_a:hover]:text-rv-accent [&_a:hover]:border-rv-accent [&_a_svg]:w-3.5 [&_a_svg]:h-3.5">
 		{#if repoUrl}
-			<a href={repoUrl} target="_blank" rel="noopener noreferrer">
+			<a
+				href={repoUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				class={linkStatusClass(repoStatus, repoChecking)}
+				title={statusTitle('Code', repoUrl, repoStatus, repoChecking)}
+			>
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<polyline points="16 18 22 12 16 6" />
 					<polyline points="8 6 2 12 8 18" />
@@ -216,7 +276,13 @@
 			</a>
 		{/if}
 		{#if playableUrl}
-			<a href={playableUrl} target="_blank" rel="noopener noreferrer" class="bg-[rgba(239,83,80,0.15)]! text-rv-red! border-[rgba(239,83,80,0.3)]! hover:bg-[rgba(239,83,80,0.25)]!">
+			<a
+				href={playableUrl}
+				target="_blank"
+				rel="noopener noreferrer"
+				class={linkStatusClass(playableStatus, playableChecking)}
+				title={statusTitle('Playable', playableUrl, playableStatus, playableChecking)}
+			>
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<polygon points="5 3 19 12 5 21 5 3" />
 				</svg>
@@ -234,14 +300,14 @@
 				README ↗
 			</a>
 		{/if}
-		{#if airlockUrl}
-			<a href={airlockUrl} target="_blank" rel="noopener noreferrer" class="border-rv-accent! text-rv-accent! hover:bg-rv-tag-bg!">
+		{#if projectURL}
+			<a href={projectURL} target="_blank" rel="noopener noreferrer" class="border-rv-accent! text-rv-accent! hover:bg-rv-tag-bg!">
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<rect x="2" y="3" width="20" height="14" rx="2" />
 					<line x1="8" y1="21" x2="16" y2="21" />
 					<line x1="12" y1="17" x2="12" y2="21" />
 				</svg>
-				Airlock ↗
+				Taiyaki ↗
 			</a>
 		{/if}
 		<a href={introspectUrl} target="_blank" rel="noopener noreferrer" class="border-rv-accent! text-rv-accent! hover:bg-rv-tag-bg!" title="Open in Introspect with this submission prefilled">
@@ -251,14 +317,14 @@
 			</svg>
 			Introspect ↗
 		</a>
-		{#if joeUrl && isAdmin}
-			<a href={joeUrl} target="_blank" rel="noopener noreferrer" class="border-ds-accent! text-ds-accent! hover:bg-ds-accent-bg!">
+		{#if robertUrl && isAdmin}
+			<a href={robertUrl} target="_blank" rel="noopener noreferrer" class="border-ds-accent! text-ds-accent! hover:bg-ds-accent-bg!" title="Open in Robert (Telescreen fraud review)">
 				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z" />
 					<path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
 					<line x1="12" y1="17" x2="12.01" y2="17" />
 				</svg>
-				Joe ↗
+				Robert ↗
 			</a>
 		{/if}
 		{#if projectId != null && isAdmin}
@@ -270,6 +336,7 @@
 			</a>
 		{/if}
 	</div>
+
 
 	<HoursBreakdown submittedHours={hackatimeHours} />
 

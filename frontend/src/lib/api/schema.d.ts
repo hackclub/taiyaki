@@ -241,6 +241,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/huddles/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HuddlesController_getStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/huddles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HuddlesAdminController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/huddles/users/{slackUserId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HuddlesAdminController_user"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/streaks/leaderboard": {
         parameters: {
             query?: never;
@@ -1814,6 +1862,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reviewer/submissions/{id}/project-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ReviewerController_updateProjectDetails"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/reviewer/submissions/{id}/preview-slack-message": {
         parameters: {
             query?: never;
@@ -1857,6 +1921,86 @@ export interface paths {
         put?: never;
         post: operations["ReviewerController_sendToAdmin"];
         delete: operations["ReviewerController_returnToReviewerQueue"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviewer/tier2-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReviewerController_getTier2Queue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviewer/submissions/{id}/tier2": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ReviewerController_getTier2Detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviewer/submissions/{id}/tier2/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewerController_previewTier2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviewer/submissions/{id}/tier2/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewerController_approveTier2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reviewer/submissions/{id}/tier2/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewerController_rejectTier2"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2406,6 +2550,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/help/admin/faq/editors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HelpAdminController_listFaqEditors"];
+        put?: never;
+        post: operations["HelpAdminController_addFaqEditor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/admin/faq/editors/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["HelpAdminController_searchFaqEditors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/help/admin/faq/editors/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["HelpAdminController_removeFaqEditor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/help/admin/faq/order": {
         parameters: {
             query?: never;
@@ -2646,54 +2838,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/huddles/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["HuddlesController_getStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/huddles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["HuddlesAdminController_overview"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/huddles/users/{slackUserId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["HuddlesAdminController_user"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/utils/check-url": {
         parameters: {
             query?: never;
@@ -2735,22 +2879,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GitHubController_getReadme"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/lapse/projects/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["LapseController_getProjectLapses"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2809,6 +2937,337 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/shoku/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ShokuAdminController_channels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/shoku/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ShokuAdminController_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CrewController_me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew/invite/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CrewController_invite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CrewController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CrewController_join"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CrewController_leave"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/crew/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["CrewController_rename"];
+        trace?: never;
+    };
+    "/api/admin/crews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CrewAdminController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/crews/members/{memberId}/discount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CrewAdminController_markDiscountGiven"];
+        delete: operations["CrewAdminController_unmarkDiscountGiven"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/crews/members/{memberId}/fine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CrewAdminController_markFineTaken"];
+        delete: operations["CrewAdminController_unmarkFineTaken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jam/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The jam's phase and dates, and your jam projects and entries */
+        get: operations["JamController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jam/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The gallery: every entry, shuffled for you, with your own vote and no totals */
+        get: operations["JamController_gallery"];
+        put?: never;
+        /** Enter one of your shipped projects made during the jam */
+        post: operations["JamController_enter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jam/entries/{entryId}/team": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask to join an entry's team with your own copy of the game (same repo and playable link) */
+        post: operations["JamController_requestToJoin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jam/team-members/{memberId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Accept a request to join your team (anyone on the team can) */
+        put: operations["JamController_acceptMember"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jam/team-members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Leave a team or cancel your request (your own), or decline someone's request to join yours */
+        delete: operations["JamController_removeMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jam/entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Withdraw your entry (before submissions close). On a team, the next teammate takes it over */
+        delete: operations["JamController_withdraw"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jam/entries/{entryId}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rate an entry 1–5 in fun, art and theme (or change your rating) */
+        put: operations["JamController_vote"];
+        post?: never;
+        /** Take your vote on an entry back */
+        delete: operations["JamController_unvote"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/jam/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every entry ranked by Bayesian average */
+        get: operations["JamAdminController_leaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/jam/airtable-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy every entry and its results to Airtable now */
+        post: operations["JamAdminController_sync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2860,6 +3319,96 @@ export interface components {
             customDisplayName: string | null;
             /** @description The name other players see now */
             displayName: string | null;
+        };
+        HuddleStatusResponse: {
+            channelId: string;
+            /** @description Whether a huddle is currently active in the channel */
+            active: boolean;
+            callId?: string | null;
+            /** @description Slack user ID of the huddle creator */
+            createdBy?: string | null;
+            /** @description Unix epoch seconds when the huddle started */
+            startedAt?: number | null;
+            /** @description Slack message ts that anchors the huddle thread */
+            threadRootTs?: string | null;
+            activeMembers: string[];
+            droppedMembers: string[];
+            memberCount: number;
+        };
+        HuddleLiveEntry: {
+            slackUserId: string;
+            /** @description Taiyaki user, if the Slack account is linked to one */
+            userId: number | null;
+            /** @description Slack display name */
+            displayName: string | null;
+            /** @description First and last name from the Taiyaki account */
+            fullName: string | null;
+            /** Format: date-time */
+            joinedAt: string;
+        };
+        HuddleLeaderboardEntry: {
+            slackUserId: string;
+            /** @description Taiyaki user, if the Slack account is linked to one */
+            userId: number | null;
+            /** @description Slack display name */
+            displayName: string | null;
+            /** @description First and last name from the Taiyaki account */
+            fullName: string | null;
+            rank: number;
+            seconds: number;
+            sessions: number;
+            /** Format: date-time */
+            lastSeenAt: string;
+        };
+        HuddleDailyEntry: {
+            /** @description Eastern-time date, YYYY-MM-DD */
+            date: string;
+            seconds: number;
+        };
+        HuddleOverviewResponse: {
+            /** @description False when SLACK_HUDDLE_CHANNEL or the Slack client token is unset */
+            trackingEnabled: boolean;
+            channelId: string | null;
+            /** @description Rolling window in days; null is all time */
+            days: number | null;
+            totalSeconds: number;
+            participantCount: number;
+            sessionCount: number;
+            live: components["schemas"]["HuddleLiveEntry"][];
+            leaderboard: components["schemas"]["HuddleLeaderboardEntry"][];
+            daily: components["schemas"]["HuddleDailyEntry"][];
+            /** @description Seconds by [weekday, 0 = Monday][hour 0–23], Eastern time */
+            hourOfWeek: number[][];
+        };
+        HuddleSessionEntry: {
+            /** Format: date-time */
+            joinedAt: string;
+            /**
+             * Format: date-time
+             * @description When they left, or the last time they were seen
+             */
+            endedAt: string;
+            seconds: number;
+            /** @description Still in the huddle */
+            live: boolean;
+        };
+        HuddleUserStatsResponse: {
+            slackUserId: string;
+            /** @description Taiyaki user, if the Slack account is linked to one */
+            userId: number | null;
+            /** @description Slack display name */
+            displayName: string | null;
+            /** @description First and last name from the Taiyaki account */
+            fullName: string | null;
+            days: number | null;
+            totalSeconds: number;
+            sessionCount: number;
+            /** @description Rank in the same window; null if no time */
+            rank: number | null;
+            daily: components["schemas"]["HuddleDailyEntry"][];
+            hourOfWeek: number[][];
+            /** @description Most recent 50 sessions in the window */
+            recentSessions: components["schemas"]["HuddleSessionEntry"][];
         };
         StreakLeaderboardEntry: {
             /** @description Rank starting at 1 */
@@ -3574,6 +4123,8 @@ export interface components {
             /** @description Joe fraud-review project id, for deep-linking to Joe. */
             joeProjectId: string | null;
             joeFraudPassed: boolean | null;
+            /** @enum {string|null} */
+            joeReviewResult: "pass" | "pass_with_deduction" | "fraud" | "could_not_review" | null;
             joeTrustScore: number | null;
             joeJustification: string | null;
             /** Format: date-time */
@@ -3597,7 +4148,9 @@ export interface components {
             /** Format: date-time */
             timestamp: string;
             actor: components["schemas"]["TimelineActorResponse"] | null;
-            details: Record<string, never>;
+            details: {
+                [key: string]: unknown;
+            };
         };
         ProjectTimelineResponse: {
             projectId: number;
@@ -3631,6 +4184,8 @@ export interface components {
             permReject: boolean;
             joeProjectId: string | null;
             joeFraudPassed: boolean | null;
+            /** @enum {string|null} */
+            joeReviewResult: "pass" | "pass_with_deduction" | "fraud" | "could_not_review" | null;
             joeTrustScore: number | null;
             /** Format: date-time */
             createdAt: string;
@@ -3659,13 +4214,9 @@ export interface components {
             /** @enum {string} */
             projectType?: "windows_playable" | "mac_playable" | "linux_playable" | "web_playable" | "cross_platform_playable" | "hardware" | "mobile_app";
             description?: string | null;
-            /** Format: uri */
             playableUrl?: string | null;
-            /** Format: uri */
             repoUrl?: string | null;
-            /** Format: uri */
             readmeUrl?: string | null;
-            /** Format: uri */
             journalUrl?: string | null;
             /** @description Hack Club CDN URL only */
             screenshotUrl?: string | null;
@@ -3817,7 +4368,6 @@ export interface components {
             avgResolvedFraudWaitMs: number | null;
             medianResolvedFraudWaitMs: number | null;
             longestPendingFraudWaitMs: number | null;
-            avgTrustScore: number | null;
         };
         FraudQueueProjectUserResponse: {
             userId: number;
@@ -3846,6 +4396,8 @@ export interface components {
             joeFraudPassed: boolean | null;
             /** Format: date-time */
             joeFraudReviewedAt: string | null;
+            /** @enum {string|null} */
+            joeReviewResult: "pass" | "pass_with_deduction" | "fraud" | "could_not_review" | null;
             joeTrustScore: number | null;
             joeJustification: string | null;
             joeOutcomeStatus: string | null;
@@ -3890,6 +4442,8 @@ export interface components {
             submissionCount: number;
             /** Format: date-time */
             joeFraudReviewedAt: string | null;
+            /** @enum {string|null} */
+            joeReviewResult: "pass" | "pass_with_deduction" | "fraud" | "could_not_review" | null;
             joeTrustScore: number | null;
             joeJustification: string | null;
             joeOutcomeStatus: string | null;
@@ -3996,6 +4550,7 @@ export interface components {
             fraudQueue: number;
             reviewQueue: number;
             awaitingFraud: number;
+            awaitingTier2: number;
             fraudTeamDeliberation: number;
             reviewed: number;
             approved: number;
@@ -4345,11 +4900,8 @@ export interface components {
             createdAt: string;
         };
         UpdateUserRoleDto: {
-            /**
-             * @description Full set of roles to assign. Superadmin cannot be assigned here.
-             * @enum {array}
-             */
-            roles: "user" | "admin" | "reviewer" | "event_viewer";
+            /** @description Full set of roles to assign. Superadmin cannot be assigned here. */
+            roles: ("user" | "admin" | "reviewer" | "tier2_reviewer" | "event_viewer" | "faq_editor")[];
         };
         UpdateUserRoleResponse: {
             userId: number;
@@ -4543,6 +5095,7 @@ export interface components {
             fraudQueue: number;
             reviewQueue: number;
             awaitingFraud: number;
+            awaitingTier2: number;
             fraudTeamDeliberation: number;
             reviewed: number;
             approved: number;
@@ -4665,6 +5218,7 @@ export interface components {
             projectTitle: string;
             projectType: string;
             description: string | null;
+            screenshotUrl: string | null;
             playableUrl: string | null;
             repoUrl: string | null;
             readmeUrl: string | null;
@@ -4673,13 +5227,15 @@ export interface components {
             nowHackatimeProjects: string[];
             joeProjectId: string | null;
             joeFraudPassed: boolean | null;
+            /** @enum {string|null} */
+            joeReviewResult: "pass" | "pass_with_deduction" | "fraud" | "could_not_review" | null;
             joeTrustScore: number | null;
             joeJustification: string | null;
             user: components["schemas"]["ScopedUserResponse"];
         };
         TimelineEntryResponse: {
             /** @enum {string} */
-            type: "submitted" | "resubmitted" | "approved" | "rejected" | "sent_to_admin" | "returned_to_queue";
+            type: "submitted" | "resubmitted" | "approved" | "rejected" | "sent_to_admin" | "returned_to_queue" | "tier2_approved" | "tier2_rejected";
             hours?: number | null;
             reviewerName?: string;
             userFeedback?: string | null;
@@ -4702,6 +5258,14 @@ export interface components {
             hackatimeHours: number | null;
             approvedHours: number | null;
             manualReduction: number;
+        };
+        Tier2StatusResponse: {
+            awaiting: boolean;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            reviewedByName: string | null;
+            note: string | null;
+            reviewerApprovedHours: number | null;
         };
         SubmissionDetailResponse: {
             submissionId: number;
@@ -4731,6 +5295,7 @@ export interface components {
             submissions: components["schemas"]["ProjectSubmissionSummary"][];
             claim: components["schemas"]["ClaimInfoResponse"] | null;
             sentToAdmin: components["schemas"]["SentToAdminInfoResponse"] | null;
+            tier2: components["schemas"]["Tier2StatusResponse"] | null;
             /** @description The submitter's spendable shop balance in hours (approved hours minus non-refunded purchases), computed at request time. */
             userBalance: number;
         };
@@ -4755,6 +5320,21 @@ export interface components {
             submissionId: number;
             status: string;
         };
+        UpdateReviewerProjectDetailsDto: {
+            description?: string | null;
+            /** @description Hack Club CDN URL only */
+            screenshotUrl?: string | null;
+            playableUrl?: string | null;
+            repoUrl?: string | null;
+        };
+        ProjectDetailsResponse: {
+            submissionId: number;
+            projectId: number;
+            description: string | null;
+            screenshotUrl: string | null;
+            playableUrl: string | null;
+            repoUrl: string | null;
+        };
         PreviewSlackMessageDto: {
             userFeedback?: string;
             approvedHours?: number;
@@ -4771,6 +5351,106 @@ export interface components {
         SendToAdminResultResponse: {
             success: boolean;
             submissionId: number;
+        };
+        Tier2PayoutResponse: {
+            reviewerApprovedHours: number;
+            priorPaidHours: number;
+            trackedHours: number | null;
+            creditedHours: number | null;
+            deflateHours: number | null;
+            verifiedThisShip: number | null;
+            capHours: number | null;
+            payableHours: number;
+            heldBackHours: number;
+            newHoursThisShip: number;
+        };
+        Tier2QueueItemResponse: {
+            submissionId: number;
+            projectId: number;
+            projectTitle: string;
+            projectType: string;
+            userName: string;
+            reviewerName: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            /** Format: date-time */
+            fraudReviewedAt: string | null;
+            /** @enum {string|null} */
+            reviewResult: "pass" | "pass_with_deduction" | "fraud" | "could_not_review" | null;
+            hackatimeHours: number | null;
+            payout: components["schemas"]["Tier2PayoutResponse"];
+            reviewedByYou: boolean;
+            /** Format: date-time */
+            waitingSince: string;
+            warnings: string[];
+        };
+        Tier2ShippedHoursResponse: {
+            trackedHours: number | null;
+            priorTrackedHours: number | null;
+            newTrackedHours: number | null;
+        };
+        Tier2RobertResponse: {
+            projectId: string | null;
+            /** @enum {string|null} */
+            reviewResult: "pass" | "pass_with_deduction" | "fraud" | "could_not_review" | null;
+            justification: string | null;
+            creditedHours: number | null;
+            deflateHours: number | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            outcomeStatus: string | null;
+            outcomeReason: string | null;
+        };
+        Tier2ReviewerResponse: {
+            name: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            userFeedback: string | null;
+        };
+        Tier2AirtableFieldResponse: {
+            field: string;
+            value: string;
+            masked: boolean;
+        };
+        Tier2DetailResponse: {
+            submissionId: number;
+            projectId: number;
+            projectTitle: string;
+            payout: components["schemas"]["Tier2PayoutResponse"];
+            shipped: components["schemas"]["Tier2ShippedHoursResponse"];
+            robert: components["schemas"]["Tier2RobertResponse"];
+            reviewer: components["schemas"]["Tier2ReviewerResponse"];
+            justificationPreview: string;
+            requiredJustificationLines: string[];
+            airtablePreview: components["schemas"]["Tier2AirtableFieldResponse"][];
+            warnings: string[];
+            reviewedByYou: boolean;
+            canExceedCap: boolean;
+        };
+        Tier2PreviewDto: {
+            approvedHours?: number;
+            note?: string;
+        };
+        Tier2PreviewResponse: {
+            justification: string;
+        };
+        Tier2ApproveDto: {
+            approvedHours?: number;
+            note?: string;
+            justification?: string;
+        };
+        Tier2ResultResponse: {
+            success: boolean;
+            submissionId: number;
+            /** @enum {string} */
+            approvalStatus: "pending" | "approved" | "rejected";
+            approvedHours: number | null;
+        };
+        Tier2RejectDto: {
+            note?: string;
+            /** @description Email the user (default true) */
+            sendEmail?: boolean;
+            userFeedback: string;
         };
         ManifestSubmissionResponse: {
             submissionId: string;
@@ -4799,6 +5479,8 @@ export interface components {
         ManifestLookupResponse: {
             codeUrl: string | null;
             manifest: components["schemas"]["ManifestProjectResponse"] | null;
+            /** @description Other Ships/YSWS entries by the same user (matched by Slack ID). */
+            userSubmissions: components["schemas"]["ManifestSubmissionResponse"][];
         };
         HackatimeProjectHours: {
             name: string;
@@ -4871,6 +5553,11 @@ export interface components {
             isActive: boolean;
             /** @description Admin-only draft. Public endpoints never return drafts, so this is always false there */
             isDraft: boolean;
+            /**
+             * Format: date-time
+             * @description When an admin pinned the item. Pinned items come first in the public shop, newest pin first; null means unpinned
+             */
+            pinnedAt: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -4984,6 +5671,8 @@ export interface components {
         UpdateItemDto: {
             shopId?: number;
             isDraft?: boolean;
+            /** @description true pins the item to the start of the public shop (re-pinning moves it back to the very start); false unpins it */
+            isPinned?: boolean;
             name?: string;
             description?: string;
             imageUrl?: string;
@@ -5124,6 +5813,22 @@ export interface components {
             /** @description a change is waiting to be written */
             pending: boolean;
         };
+        FaqEditorResponse: {
+            userId: number;
+            name: string;
+            email: string;
+            slackUserId: string | null;
+            /** @description Has the faq_editor role */
+            isEditor: boolean;
+            /** @description Admin or event viewer: can edit the FAQ without being added */
+            canEditAlready: boolean;
+        };
+        AddFaqEditorDto: {
+            userId: number;
+        };
+        HelpSuccessResponse: {
+            success: boolean;
+        };
         CreateFaqItemDto: {
             question: string;
             answer: string;
@@ -5132,9 +5837,6 @@ export interface components {
         };
         ReorderDto: {
             ids: number[];
-        };
-        HelpSuccessResponse: {
-            success: boolean;
         };
         UpdateFaqItemDto: {
             question?: string;
@@ -5275,96 +5977,6 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        HuddleStatusResponse: {
-            channelId: string;
-            /** @description Whether a huddle is currently active in the channel */
-            active: boolean;
-            callId?: string | null;
-            /** @description Slack user ID of the huddle creator */
-            createdBy?: string | null;
-            /** @description Unix epoch seconds when the huddle started */
-            startedAt?: number | null;
-            /** @description Slack message ts that anchors the huddle thread */
-            threadRootTs?: string | null;
-            activeMembers: string[];
-            droppedMembers: string[];
-            memberCount: number;
-        };
-        HuddleLiveEntry: {
-            slackUserId: string;
-            /** @description Taiyaki user, if the Slack account is linked to one */
-            userId: number | null;
-            /** @description Slack display name */
-            displayName: string | null;
-            /** @description First and last name from the Taiyaki account */
-            fullName: string | null;
-            /** Format: date-time */
-            joinedAt: string;
-        };
-        HuddleLeaderboardEntry: {
-            slackUserId: string;
-            /** @description Taiyaki user, if the Slack account is linked to one */
-            userId: number | null;
-            /** @description Slack display name */
-            displayName: string | null;
-            /** @description First and last name from the Taiyaki account */
-            fullName: string | null;
-            rank: number;
-            seconds: number;
-            sessions: number;
-            /** Format: date-time */
-            lastSeenAt: string;
-        };
-        HuddleDailyEntry: {
-            /** @description Eastern-time date, YYYY-MM-DD */
-            date: string;
-            seconds: number;
-        };
-        HuddleOverviewResponse: {
-            /** @description False when SLACK_HUDDLE_CHANNEL or the Slack client token is unset */
-            trackingEnabled: boolean;
-            channelId: string | null;
-            /** @description Rolling window in days; null is all time */
-            days: number | null;
-            totalSeconds: number;
-            participantCount: number;
-            sessionCount: number;
-            live: components["schemas"]["HuddleLiveEntry"][];
-            leaderboard: components["schemas"]["HuddleLeaderboardEntry"][];
-            daily: components["schemas"]["HuddleDailyEntry"][];
-            /** @description Seconds by [weekday, 0 = Monday][hour 0–23], Eastern time */
-            hourOfWeek: number[][];
-        };
-        HuddleSessionEntry: {
-            /** Format: date-time */
-            joinedAt: string;
-            /**
-             * Format: date-time
-             * @description When they left, or the last time they were seen
-             */
-            endedAt: string;
-            seconds: number;
-            /** @description Still in the huddle */
-            live: boolean;
-        };
-        HuddleUserStatsResponse: {
-            slackUserId: string;
-            /** @description Taiyaki user, if the Slack account is linked to one */
-            userId: number | null;
-            /** @description Slack display name */
-            displayName: string | null;
-            /** @description First and last name from the Taiyaki account */
-            fullName: string | null;
-            days: number | null;
-            totalSeconds: number;
-            sessionCount: number;
-            /** @description Rank in the same window; null if no time */
-            rank: number | null;
-            daily: components["schemas"]["HuddleDailyEntry"][];
-            hourOfWeek: number[][];
-            /** @description Most recent 50 sessions in the window */
-            recentSessions: components["schemas"]["HuddleSessionEntry"][];
-        };
         UrlCheckResponse: {
             /** @description Whether the URL is reachable */
             ok: boolean;
@@ -5408,27 +6020,6 @@ export interface components {
         ReadmeResponse: {
             content?: string | null;
         };
-        LapseUserResponse: {
-            id: string;
-            handle: string;
-            displayName: string;
-        };
-        LapseTimelapseResponse: {
-            id: string;
-            name: string;
-            hackatimeProject?: string | null;
-            playbackUrl?: string | null;
-            thumbnailUrl?: string | null;
-            duration: number;
-            visibility: string;
-            createdAt: string;
-        };
-        ProjectLapsesResponse: {
-            lapseUser?: components["schemas"]["LapseUserResponse"] | null;
-            timelapses: components["schemas"]["LapseTimelapseResponse"][];
-            otherTimelapseCount: number;
-            error?: string;
-        };
         ReferralResponse: {
             /** @description The user's referral code */
             referralCode: string | null;
@@ -5456,6 +6047,419 @@ export interface components {
         SongOfTheDayResponse: {
             /** @description Today's song, or the most recent one. Null when there are none. */
             song: components["schemas"]["SongOfTheDay"] | null;
+        };
+        ShokuChannelResponse: {
+            id: string;
+            /** @description Name without the # */
+            name: string;
+            isPrivate: boolean;
+        };
+        SendShokuMessageDto: {
+            channel?: string;
+            threadUrl?: string;
+            text: string;
+            broadcast?: boolean;
+            unfurl?: boolean;
+        };
+        ShokuMessageResponse: {
+            channel: string;
+            /** @description Slack ts of the new message */
+            ts: string;
+            permalink: string | null;
+        };
+        CrewTierResponse: {
+            /** @enum {string} */
+            key: "easy" | "medium" | "hard";
+            name: string;
+            /** @description Hours everyone in the crew has to ship by the date */
+            targetHours: number;
+            /** @description Hours off the ticket for every member */
+            discountHours: number;
+            /** @description ISO time everyone must have shipped their `targetHours` by. They can be approved later */
+            deadline: string;
+            /** @description ISO time signup closes for this tier */
+            signupClosesAt: string;
+            signupOpen: boolean;
+        };
+        CrewYouResponse: {
+            trackedHours: number;
+            shippedHours: number;
+            approvedHours: number;
+            /** @description Your shop balance: approved hours minus what you have spent, plus or minus what organizers have given and taken */
+            hoursToSpend: number;
+            /** @description Why you can't start or join a crew right now (no Hackatime, no Slack, already have a ticket, or your last crew made it or is still in review); null if you can */
+            blockedReason: string | null;
+            /** @description You already have a Taiyaki Ticket */
+            hasTicket: boolean;
+        };
+        CrewMemberResponse: {
+            /** @description The membership */
+            memberId: number;
+            displayName: string | null;
+            avatarUrl: string | null;
+            isYou: boolean;
+            joinedAt: string;
+            /** @description Hackatime hours on linked projects, now */
+            trackedHours: number;
+            /** @description Hours on ships made by the date (or so far) */
+            shippedHours: number;
+            /** @description Hours approved so far on those ships */
+            approvedHours: number;
+            /** @enum {string} */
+            status: "in_progress" | "awaiting_review" | "approved" | "missed";
+            /** @description Coded 30 minutes or more today, their time */
+            codedToday: boolean;
+            /** @description Days with 30+ minutes in their last 7 */
+            daysCodedThisWeek: number;
+        };
+        CrewFlameDayResponse: {
+            /** @description YYYY-MM-DD */
+            date: string;
+            lit: boolean;
+        };
+        CrewFlameResponse: {
+            /** @description Days in a row everyone coded 30+ minutes */
+            streak: number;
+            litToday: boolean;
+            /** @description The last 7 days, oldest first */
+            days: components["schemas"]["CrewFlameDayResponse"][];
+        };
+        CrewResponse: {
+            crewId: number;
+            name: string;
+            tier: components["schemas"]["CrewTierResponse"];
+            /** @enum {string} */
+            status: "forming" | "unformed" | "active" | "in_review" | "made_it" | "missed";
+            /** @description For the invite link */
+            inviteCode: string;
+            /** @description Room for more and signup still open */
+            canInvite: boolean;
+            /** @description You can leave: you joined less than `leaveHours` ago, or you're the only one in it */
+            canLeave: boolean;
+            /** @description ISO time your first `leaveHours` in it are over */
+            leaveBy: string;
+            members: components["schemas"]["CrewMemberResponse"][];
+            /** @description An organizer has marked your discount given */
+            discountGiven: boolean;
+            flame: components["schemas"]["CrewFlameResponse"];
+            /** @description The Fih is set up, so the crew has a Slack group DM */
+            groupDm: boolean;
+        };
+        PastCrewResponse: {
+            crewId: number;
+            name: string;
+            tier: components["schemas"]["CrewTierResponse"];
+            /** @enum {string} */
+            status: "forming" | "unformed" | "active" | "in_review" | "made_it" | "missed";
+            /** @description An organizer has marked your discount given */
+            discountGiven: boolean;
+            /** @description You owe the fine, or have paid it */
+            fined: boolean;
+            /** @description An organizer has marked your fine taken */
+            fineTaken: boolean;
+        };
+        CrewMeResponse: {
+            /** @description What the ticket costs in the shop */
+            ticketHours: number;
+            /** @description Hours each person is fined if their crew doesn't make it */
+            fineHours: number;
+            /** @description Hours after joining a crew that you can still leave it */
+            leaveHours: number;
+            minSize: number;
+            maxSize: number;
+            /** @description Minutes each member codes for the flame */
+            flameMinutes: number;
+            /** @description The shop item that is the Taiyaki Ticket, for the "buy your ticket" link */
+            ticketItemId: number;
+            tiers: components["schemas"]["CrewTierResponse"][];
+            you: components["schemas"]["CrewYouResponse"];
+            /** @description The crew you are in now */
+            crew: components["schemas"]["CrewResponse"] | null;
+            /** @description Crews whose date has passed */
+            pastCrews: components["schemas"]["PastCrewResponse"][];
+        };
+        CrewInviteMemberResponse: {
+            displayName: string | null;
+            avatarUrl: string | null;
+        };
+        CrewInviteResponse: {
+            name: string;
+            tier: components["schemas"]["CrewTierResponse"];
+            /** @enum {string} */
+            status: "forming" | "unformed" | "active" | "in_review" | "made_it" | "missed";
+            members: components["schemas"]["CrewInviteMemberResponse"][];
+            full: boolean;
+        };
+        CreateCrewDto: {
+            /** @description Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours */
+            agreeToShare: boolean;
+            /** @enum {string} */
+            tier: "easy" | "medium" | "hard";
+            /** @description Blank picks a random fishy name */
+            name?: string;
+        };
+        JoinCrewDto: {
+            /** @description Must be true: the user agrees their crewmates can see their tracked, shipped and approved hours */
+            agreeToShare: boolean;
+            /** @description The invite code from the crew link */
+            code: string;
+        };
+        RenameCrewDto: {
+            name: string;
+        };
+        AdminCrewTierSummaryResponse: {
+            tier: string;
+            name: string;
+            deadline: string;
+            signupClosesAt: string;
+            /** @description Hours each member has to ship by then */
+            targetHours: number;
+            discountHours: number;
+            /** @description Formed crews on this tier */
+            crews: number;
+            /** @description People in those crews now */
+            members: number;
+        };
+        AdminCrewSummaryResponse: {
+            tiers: components["schemas"]["AdminCrewTierSummaryResponse"][];
+            /** @description Discount hours owed and not yet marked given */
+            discountHoursOwed: number;
+            /** @description Discount hours marked given */
+            discountHoursGiven: number;
+            /** @description The fine for each person, in hours */
+            fineHours: number;
+            /** @description Fine hours owed and not yet marked taken */
+            fineHoursOwed: number;
+            /** @description Fine hours marked taken */
+            fineHoursTaken: number;
+            /** @description The Fih (SLACK_CREW_USER_TOKEN) is set up */
+            fihEnabled: boolean;
+        };
+        AdminCrewMemberResponse: {
+            memberId: number;
+            userId: number;
+            displayName: string | null;
+            firstName: string;
+            lastName: string;
+            email: string;
+            slackUserId: string | null;
+            isFraud: boolean;
+            isSus: boolean;
+            joinedAt: string;
+            leftAt: string | null;
+            trackedHours: number;
+            shippedHours: number;
+            /** @description Hours approved so far on those ships */
+            approvedHours: number;
+            /** @description Some shipped hours are still in review */
+            pending: boolean;
+            /** @description A counted ship was silently rejected (fraud) */
+            hiddenReject: boolean;
+            /** @enum {string} */
+            status: "in_progress" | "awaiting_review" | "approved" | "missed";
+            /** @description When they bought the Taiyaki Ticket, if they have (not refunded) */
+            ticketBoughtAt: string | null;
+            /** @description The crew made it and this member is still in it */
+            discountOwed: boolean;
+            discountGivenAt: string | null;
+            /** @description Who marked it given */
+            discountGivenBy: string | null;
+            /** @description They owe the fine, taken or not: their crew missed its date */
+            fined: boolean;
+            fineTakenAt: string | null;
+            /** @description Who marked it taken */
+            fineTakenBy: string | null;
+        };
+        AdminCrewResponse: {
+            crewId: number;
+            name: string;
+            tier: string;
+            tierName: string;
+            deadline: string;
+            /** @description Hours each member has to ship by then */
+            targetHours: number;
+            discountHours: number;
+            /** @enum {string} */
+            status: "forming" | "unformed" | "active" | "in_review" | "made_it" | "missed";
+            inviteCode: string;
+            formedAt: string | null;
+            createdAt: string;
+            slackChannelId: string | null;
+            flameStreak: number;
+            /** @description Including people who left */
+            members: components["schemas"]["AdminCrewMemberResponse"][];
+        };
+        AdminCrewsResponse: {
+            summary: components["schemas"]["AdminCrewSummaryResponse"];
+            crews: components["schemas"]["AdminCrewResponse"][];
+        };
+        JamDates: {
+            /** Format: date-time */
+            jamStart: string;
+            /** Format: date-time */
+            submissionsClose: string;
+            /** Format: date-time */
+            votingEnd: string;
+            /** Format: date-time */
+            closingCeremonies: string;
+        };
+        JamMembership: {
+            memberId: number;
+            /** @description The team's entry */
+            entryId: number;
+            /** @description False while waiting for someone on the team to accept */
+            accepted: boolean;
+            /** @description The title the team's game goes by in the gallery */
+            teamGameTitle: string;
+        };
+        JamMyProject: {
+            projectId: number;
+            projectTitle: string;
+            screenshotUrl?: string | null;
+            /** @description Shipped: submitted for review at least once */
+            shipped: boolean;
+            /** @description The entry it counts under: its own, or the team it joined (once accepted) */
+            entryId?: number | null;
+            membership?: components["schemas"]["JamMembership"] | null;
+        };
+        JamTeamMemberInfo: {
+            /** @description Null for the person who entered the game first */
+            memberId?: number | null;
+            displayName?: string | null;
+            avatarUrl?: string | null;
+            /** @description Their own copy of the game */
+            projectTitle: string;
+            /** @description False for a request to join nobody has accepted yet */
+            accepted: boolean;
+            you: boolean;
+        };
+        JamTeam: {
+            entryId: number;
+            projectTitle: string;
+            maxSize: number;
+            full: boolean;
+            members: components["schemas"]["JamTeamMemberInfo"][];
+        };
+        JamStatus: {
+            /** @enum {string} */
+            phase: "before" | "submissions" | "voting" | "closed";
+            dates: components["schemas"]["JamDates"];
+            /** @description Your projects created during the jam (not deleted or permanently rejected) */
+            projects: components["schemas"]["JamMyProject"][];
+            /** @description The entry you're on (on your own it's a team of one) */
+            team?: components["schemas"]["JamTeam"] | null;
+            /** @description Whether you can vote now: it is the voting phase and you're on an entry */
+            canVote: boolean;
+            /** @description Whether you're on an entry, alone or as a team */
+            participant: boolean;
+        };
+        EnterJamDto: {
+            /** @description One of your shipped projects made during the jam */
+            projectId: number;
+        };
+        JamEntryResponse: {
+            entryId: number;
+            projectId: number;
+        };
+        JoinJamTeamDto: {
+            /** @description Your own shipped jam project with the same repo and playable link as the team's entry */
+            projectId: number;
+        };
+        JamTeamMemberResponse: {
+            memberId: number;
+            accepted: boolean;
+        };
+        JamTeamRemoveResponse: {
+            memberId: number;
+            removed: boolean;
+        };
+        JamEntryProject: {
+            projectId: number;
+            projectTitle: string;
+            projectType: string;
+            description?: string | null;
+            screenshotUrl?: string | null;
+            playableUrl?: string | null;
+            repoUrl?: string | null;
+        };
+        JamAuthor: {
+            displayName?: string | null;
+            avatarUrl?: string | null;
+        };
+        JamStars: {
+            fun: number;
+            art: number;
+            theme: number;
+        };
+        JamGalleryEntry: {
+            entryId: number;
+            project: components["schemas"]["JamEntryProject"];
+            /** @description Everyone on the team, the person who entered it first leading */
+            authors: components["schemas"]["JamAuthor"][];
+            /** @description Whether you're on this game's team */
+            mine: boolean;
+            /** @description Your own vote on it, if any */
+            myVote?: components["schemas"]["JamStars"] | null;
+        };
+        JamVoteDto: {
+            fun: number;
+            art: number;
+            theme: number;
+        };
+        JamVoteResponse: {
+            entryId: number;
+            myVote?: components["schemas"]["JamStars"] | null;
+        };
+        JamCategoryResult: {
+            /** @description Plain mean; null with no votes */
+            average?: number | null;
+            /** @description Bayesian average */
+            score: number;
+        };
+        JamLeaderboardRow: {
+            rank: number;
+            entryId: number;
+            projectId: number;
+            projectTitle: string;
+            screenshotUrl?: string | null;
+            playableUrl?: string | null;
+            repoUrl?: string | null;
+            /** @description Who entered it (now, if they handed it on) */
+            userId: number;
+            /** @description Everyone on the team */
+            teamUserIds: number[];
+            /** @description The team's display names, comma-separated */
+            displayName?: string | null;
+            /** @description The team's real names, comma-separated */
+            fullName: string;
+            slackUserId?: string | null;
+            votes: number;
+            overall: components["schemas"]["JamCategoryResult"];
+            fun: components["schemas"]["JamCategoryResult"];
+            art: components["schemas"]["JamCategoryResult"];
+            theme: components["schemas"]["JamCategoryResult"];
+            /** Format: date-time */
+            enteredAt: string;
+        };
+        JamLeaderboard: {
+            /** @enum {string} */
+            phase: "before" | "submissions" | "voting" | "closed";
+            dates: components["schemas"]["JamDates"];
+            /** @description m: how many imaginary votes at the overall mean each entry starts with */
+            priorWeight: number;
+            /** @description C: the mean overall rating across every vote */
+            globalMean: number;
+            totalVotes: number;
+            /** @description Distinct people who voted */
+            voters: number;
+            rows: components["schemas"]["JamLeaderboardRow"][];
+            /** @description Whether the Airtable copy is configured */
+            airtableEnabled: boolean;
+        };
+        JamSyncResponse: {
+            created: number;
+            updated: number;
+            failed: number;
         };
     };
     responses: never;
@@ -5565,14 +6569,6 @@ export interface operations {
                     "application/json": components["schemas"]["LogoutResponse"];
                 };
             };
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LogoutResponse"];
-                };
-            };
         };
     };
     AuthController_completeOnboarding: {
@@ -5585,14 +6581,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompleteOnboardingResponse"];
-                };
-            };
-            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5725,14 +6713,6 @@ export interface operations {
                     "application/json": components["schemas"]["AuthUrlResponse"];
                 };
             };
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthUrlResponse"];
-                };
-            };
         };
     };
     SlackInteractivityController_handle: {
@@ -5768,6 +6748,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    HuddlesController_getStatus: {
+        parameters: {
+            query: {
+                channel: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuddleStatusResponse"];
+                };
+            };
+        };
+    };
+    HuddlesAdminController_overview: {
+        parameters: {
+            query?: {
+                /** @description Rolling window; 0 or omitted is all time */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuddleOverviewResponse"];
+                };
+            };
+        };
+    };
+    HuddlesAdminController_user: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                slackUserId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuddleUserStatsResponse"];
+                };
             };
         };
     };
@@ -5828,14 +6874,6 @@ export interface operations {
                     "application/json": components["schemas"]["StreakRefreshResponse"];
                 };
             };
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StreakRefreshResponse"];
-                };
-            };
         };
     };
     ProjectsAuthController_getUserProjects: {
@@ -5878,14 +6916,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreateProjectResponse"];
-                };
-            };
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
                 };
             };
         };
@@ -5982,14 +7012,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
-                };
             };
         };
     };
@@ -6200,14 +7222,6 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HackatimeUnlinkResponse"];
-                };
-            };
-            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7608,12 +8622,6 @@ export interface operations {
                     "application/json": components["schemas"]["WhitelistUserResponse"][];
                 };
             };
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     AdminController_removeFromSubmissionWhitelist: {
@@ -7699,12 +8707,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WhitelistUserResponse"][];
                 };
-            };
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -7983,7 +8985,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": Record<string, never>;
+                };
             };
         };
     };
@@ -8107,12 +9111,6 @@ export interface operations {
                     "application/json": components["schemas"]["ClaimResultResponse"];
                 };
             };
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     ReviewerController_releaseClaim: {
@@ -8153,12 +9151,6 @@ export interface operations {
                     "application/json": components["schemas"]["ClaimResultResponse"];
                 };
             };
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     ReviewerController_reviewSubmission: {
@@ -8186,6 +9178,31 @@ export interface operations {
             };
         };
     };
+    ReviewerController_updateProjectDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateReviewerProjectDetailsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetailsResponse"];
+                };
+            };
+        };
+    };
     ReviewerController_previewSlackMessage: {
         parameters: {
             query?: never;
@@ -8203,12 +9220,6 @@ export interface operations {
         responses: {
             /** @description Preview Slack DM sent to the requesting reviewer */
             200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -8239,12 +9250,6 @@ export interface operations {
                     "application/json": components["schemas"]["ReviewResultResponse"];
                 };
             };
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     ReviewerController_sendToAdmin: {
@@ -8270,12 +9275,6 @@ export interface operations {
                     "application/json": components["schemas"]["SendToAdminResultResponse"];
                 };
             };
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     ReviewerController_returnToReviewerQueue: {
@@ -8295,6 +9294,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SendToAdminResultResponse"];
+                };
+            };
+        };
+    };
+    ReviewerController_getTier2Queue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tier2QueueItemResponse"][];
+                };
+            };
+        };
+    };
+    ReviewerController_getTier2Detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tier2DetailResponse"];
+                };
+            };
+        };
+    };
+    ReviewerController_previewTier2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Tier2PreviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tier2PreviewResponse"];
+                };
+            };
+        };
+    };
+    ReviewerController_approveTier2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Tier2ApproveDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tier2ResultResponse"];
+                };
+            };
+        };
+    };
+    ReviewerController_rejectTier2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Tier2RejectDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tier2ResultResponse"];
                 };
             };
         };
@@ -9333,6 +10447,90 @@ export interface operations {
             };
         };
     };
+    HelpAdminController_listFaqEditors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaqEditorResponse"][];
+                };
+            };
+        };
+    };
+    HelpAdminController_addFaqEditor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddFaqEditorDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaqEditorResponse"];
+                };
+            };
+        };
+    };
+    HelpAdminController_searchFaqEditors: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaqEditorResponse"][];
+                };
+            };
+        };
+    };
+    HelpAdminController_removeFaqEditor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpSuccessResponse"];
+                };
+            };
+        };
+    };
     HelpAdminController_reorderFaq: {
         parameters: {
             query?: never;
@@ -9805,72 +11003,6 @@ export interface operations {
             };
         };
     };
-    HuddlesController_getStatus: {
-        parameters: {
-            query: {
-                channel: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HuddleStatusResponse"];
-                };
-            };
-        };
-    };
-    HuddlesAdminController_overview: {
-        parameters: {
-            query?: {
-                /** @description Rolling window; 0 or omitted is all time */
-                days?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HuddleOverviewResponse"];
-                };
-            };
-        };
-    };
-    HuddlesAdminController_user: {
-        parameters: {
-            query?: {
-                days?: number;
-            };
-            header?: never;
-            path: {
-                slackUserId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HuddleUserStatsResponse"];
-                };
-            };
-        };
-    };
     UrlCheckController_checkUrl: {
         parameters: {
             query: {
@@ -9938,27 +11070,6 @@ export interface operations {
             };
         };
     };
-    LapseController_getProjectLapses: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectLapsesResponse"];
-                };
-            };
-        };
-    };
     IntegrationsController_getReferral: {
         parameters: {
             query: {
@@ -10015,6 +11126,511 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SongOfTheDayResponse"];
+                };
+            };
+        };
+    };
+    ShokuAdminController_channels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShokuChannelResponse"][];
+                };
+            };
+        };
+    };
+    ShokuAdminController_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendShokuMessageDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShokuMessageResponse"];
+                };
+            };
+        };
+    };
+    CrewController_me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewMeResponse"];
+                };
+            };
+        };
+    };
+    CrewController_invite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewInviteResponse"];
+                };
+            };
+        };
+    };
+    CrewController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCrewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewMeResponse"];
+                };
+            };
+        };
+    };
+    CrewController_join: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinCrewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewMeResponse"];
+                };
+            };
+        };
+    };
+    CrewController_leave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewMeResponse"];
+                };
+            };
+        };
+    };
+    CrewController_rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameCrewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrewMeResponse"];
+                };
+            };
+        };
+    };
+    CrewAdminController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCrewsResponse"];
+                };
+            };
+        };
+    };
+    CrewAdminController_markDiscountGiven: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CrewAdminController_unmarkDiscountGiven: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CrewAdminController_markFineTaken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CrewAdminController_unmarkFineTaken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JamController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamStatus"];
+                };
+            };
+        };
+    };
+    JamController_gallery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamGalleryEntry"][];
+                };
+            };
+        };
+    };
+    JamController_enter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterJamDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamEntryResponse"];
+                };
+            };
+            /** @description The same game (same repo and playable link) is already entered: body.teamMatch has that entry, to ask to join its team instead */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JamController_requestToJoin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinJamTeamDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamTeamMemberResponse"];
+                };
+            };
+        };
+    };
+    JamController_acceptMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamTeamMemberResponse"];
+                };
+            };
+        };
+    };
+    JamController_removeMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamTeamRemoveResponse"];
+                };
+            };
+        };
+    };
+    JamController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamEntryResponse"];
+                };
+            };
+        };
+    };
+    JamController_vote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JamVoteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamVoteResponse"];
+                };
+            };
+        };
+    };
+    JamController_unvote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamVoteResponse"];
+                };
+            };
+        };
+    };
+    JamAdminController_leaderboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamLeaderboard"];
+                };
+            };
+        };
+    };
+    JamAdminController_sync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JamSyncResponse"];
                 };
             };
         };

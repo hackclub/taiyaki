@@ -519,7 +519,10 @@
     <Card class="p-6 space-y-4">
         <h2 class="text-xl font-semibold">Metrics Backfill</h2>
         <p class="text-sm text-ds-text-secondary">
-            Populate historical metrics for the stats dashboard charts. DAU will be 0 for backfilled dates since the Hackatime API cannot provide retroactive daily activity.
+            Fills in stats dashboard charts for days with no saved snapshot. DAU and daily hours are pulled again from Hackatime using each user's currently linked projects. Signups, submissions and reviews come out right, but tracked hours, approved hours and the funnel use today's project hours, so backfilled days read higher than they really were.
+        </p>
+        <p class="text-sm text-ds-red">
+            Overwrite replaces every metric for every day in the range this way, including days that already had accurate snapshots.
         </p>
         <div class="flex items-center gap-3">
             <label class="text-sm text-ds-text-secondary" for="backfill-days">Days to backfill:</label>

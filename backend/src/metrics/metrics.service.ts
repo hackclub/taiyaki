@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { AirtableService } from '../airtable/airtable.service';
 import { PrismaService } from '../prisma.service';
 
 /**
@@ -9,7 +10,41 @@ import { PrismaService } from '../prisma.service';
  */
 @Injectable()
 export class MetricsService {
-  constructor(private prisma: PrismaService) {}
+  private readonly logger = new Logger(MetricsService.name);
+
+  constructor(
+    private prisma: PrismaService,
+    private airtableService: AirtableService,
+  ) {}
+
+  /**
+   * Approved hours, read from the Airtable Approved Projects table so the
+   * dashboard's weighted grants line up with Unified. An approved project keeps
+   * its hours here while an update to it is pending or after one is rejected, so
+   * it can count in this bucket and in the in-review or rejected one.
+   *
+   * Falls back to the database if Airtable can't be read. Project.approvedHours
+   * is the running total of the same per-ship hours.
+   */
+  private async computeApprovedHours(asOf?: Date): Promise<number> {
+    try {
+      const hours = await this.airtableService.fetchApprovedProjectHours(asOf);
+      if (hours !== null) return hours;
+    } catch (error) {
+      this.logger.warn(
+        `Using database approved hours, Airtable read failed: ${error instanceof Error ? error.message : error}`,
+      );
+    }
+
+    const result = await this.prisma.project.aggregate({
+      _sum: { approvedHours: true },
+      where: {
+        deletedAt: null,
+        ...(asOf ? { createdAt: { lte: asOf } } : {}),
+      },
+    });
+    return result._sum.approvedHours ?? 0;
+  }
 
   /**
    * Project-level hours: tracked / unshipped / shipped / in-review / approved / rejected, plus weighted grants.
@@ -29,7 +64,7 @@ export class MetricsService {
       unshippedAgg,
       shippedAgg,
       hoursInReviewResult,
-      approvedHoursResult,
+      approved,
       rejectedHoursResult,
     ] = await Promise.all([
       this.prisma.project.aggregate({
@@ -63,26 +98,7 @@ export class MetricsService {
               )
           )
       `,
-      // Approved hours: latest submission overall is approved (per fraud-passed
-      // project). Gating on the latest-overall (not the latest-approved) keeps
-      // approved/rejected buckets mutually exclusive — a project whose most
-      // recent submission was rejected after an earlier approval lands in
-      // rejected, not approved.
-      this.prisma.$queryRaw<Array<{ total_hours: number }>>`
-        SELECT COALESCE(SUM(s.approved_hours), 0) as total_hours
-        FROM submissions s
-        JOIN projects p ON p.project_id = s.project_id
-        WHERE s.approval_status = 'approved'
-          AND p.joe_fraud_passed = true
-          AND p.created_at <= ${ceiling}
-          AND p.deleted_at IS NULL
-          AND s.created_at <= ${ceiling}
-          AND s.created_at = (
-            SELECT MAX(s2.created_at) FROM submissions s2
-            WHERE s2.project_id = p.project_id
-              AND s2.created_at <= ${ceiling}
-          )
-      `,
+      this.computeApprovedHours(asOf),
       // Rejected hours: latest submission is rejected (includes silent fraud rejects
       // so the buckets reconcile against shipped hours)
       this.prisma.$queryRaw<Array<{ total_hours: number }>>`
@@ -100,7 +116,6 @@ export class MetricsService {
       `,
     ]);
 
-    const approved = Number(approvedHoursResult[0]?.total_hours ?? 0);
     const rejected = Number(rejectedHoursResult[0]?.total_hours ?? 0);
 
     return {
@@ -562,6 +577,7 @@ export class MetricsService {
       fraudQueue,
       reviewQueue,
       awaitingFraud,
+      awaitingTier2,
       fraudTeamDeliberation,
       reviewed,
       approved,
@@ -589,11 +605,26 @@ export class MetricsService {
       this.prisma.submission.count({
         where: { ...subCreated, approvalStatus: 'pending', reviewPassed: null },
       }),
+      // Reviewer decided, fraud hasn't passed yet (null; a fail finalizes).
       this.prisma.submission.count({
         where: {
           ...subCreated,
           approvalStatus: 'pending',
           reviewPassed: { not: null },
+          OR: [
+            { project: { joeFraudPassed: null } },
+            { project: { joeFraudPassed: false } },
+          ],
+        },
+      }),
+      // Reviewer and fraud passed, waiting on the tier 2 check before payout.
+      this.prisma.submission.count({
+        where: {
+          ...subCreated,
+          approvalStatus: 'pending',
+          reviewPassed: true,
+          tier2ReviewedAt: null,
+          project: { joeFraudPassed: true },
         },
       }),
       this.prisma.submission.count({
@@ -646,6 +677,7 @@ export class MetricsService {
       fraudQueue,
       reviewQueue,
       awaitingFraud,
+      awaitingTier2,
       fraudTeamDeliberation,
       reviewed,
       approved,

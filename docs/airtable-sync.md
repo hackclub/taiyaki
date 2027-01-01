@@ -29,7 +29,7 @@ The token needs `data.records:read` and `data.records:write` on the base. All ar
 
 ## Users Table
 
-Tracks user lifecycle events. Each user has one row, looked up by email.
+Tracks user lifecycle events. Each user has one row, found by its stored record ID or, failing that, by email.
 
 ### Fields
 
@@ -48,10 +48,13 @@ Tracks user lifecycle events. Each user has one row, looked up by email.
 
 ### Sync Behavior
 
-- **Lookup**: finds existing record by email using Airtable's `filterByFormula`
+- **Lookup**: `syncUserEvent` reads and patches the row at `user.airtableRecId`. If there's no stored ID, or that row is gone (404), it searches by email with `filterByFormula`, ignoring capitals
+- **Emails**: trimmed and lowercased (`normaliseEmail()`) before every lookup or write
+- **One at a time per email**: `syncPreAuthSignUp` and `syncUserEvent` calls for the same email queue behind each other, so two events can't both create a row. The lock is in memory, so it needs rethinking if the backend ever runs more than one replica
+- **Failed lookups**: if Airtable returns an error, the sync stops and logs it rather than creating a row
 - **Create**: if no record exists, creates one with Email, Taiyaki User ID, and the event timestamp
 - **Update**: if record exists, patches only if the event field is empty (never overwrites a timestamp)
-- **Record ID**: stored in `user.airtableRecId` for future lookups
+- **Record ID**: stored in `user.airtableRecId` for future syncs
 
 ### Trigger Points
 
@@ -138,6 +141,8 @@ const delta = Math.max(0, currentApprovedHours - previousHours);
 | 3rd (resubmit) | 30 | 25 | 5 |
 
 `Math.max(0, ...)` ensures delta is never negative (e.g., if an admin reduces hours).
+
+The admin Approved Hours and weighted grants cards sum this column live, so editing or deleting a row in Airtable changes them. See [`admin-stats.md`](admin-stats.md#review-stats--hours).
 
 ## Transactions Table
 

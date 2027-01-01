@@ -1,6 +1,15 @@
 import { Injectable, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
+import { normaliseEmail } from '../utils/email';
 import { resolveAttachmentUrl } from './resolve-cdn-url';
+import {
+  ADMIN_LINK_FIELD,
+  APPROVED_AT_FIELD,
+  HOURS_FIELD,
+  JUSTIFICATION_FIELD,
+  buildApprovedProjectFields,
+  type ApprovedProjectData,
+} from './approved-project-fields';
 import {
   AUDIT_ACTIONS,
   SYSTEM_ACTOR_ID,
@@ -17,11 +26,12 @@ export function airtableFormulaString(value: string): string {
 @Injectable()
 export class AirtableService {
   constructor(private prisma: PrismaService) {}
-  private readonly pendingPreAuthSyncs = new Map<
-    string,
-    { promise: Promise<void>; createdAt: number }
-  >();
-  private static readonly PENDING_SYNC_TTL_MS = 30_000;
+  /**
+   * Last queued Users-table sync per normalised email (see withUserLock).
+   * In-memory, so it only works while the backend runs as a single replica.
+   * Scaling past 1 replica needs a shared lock (e.g. Redis) instead.
+   */
+  private readonly userSyncLocks = new Map<string, Promise<void>>();
   private readonly AIRTABLE_API_KEY = process.env.YSWS_AIRTABLE_API_KEY;
   private readonly YSWS_BASE_ID = process.env.YSWS_BASE_ID;
   private readonly APPROVED_PROJECTS_TABLE_ID =
@@ -305,6 +315,9 @@ export class AirtableService {
       return;
     }
 
+    oldEmail = normaliseEmail(oldEmail);
+    newEmail = normaliseEmail(newEmail);
+
     try {
       let id = recordId ?? null;
       if (!id) {
@@ -342,7 +355,7 @@ export class AirtableService {
     }
 
     const formula = encodeURIComponent(
-      `{Email} = ${airtableFormulaString(email)}`,
+      `LOWER({Email}) = ${airtableFormulaString(normaliseEmail(email))}`,
     );
     const response = await fetch(
       `https://api.airtable.com/v0/${this.YSWS_BASE_ID}/${this.USERS_TABLE_ID}?filterByFormula=${formula}&maxRecords=1`,
@@ -353,8 +366,10 @@ export class AirtableService {
       },
     );
 
+    // Don't report a failed lookup (e.g. a 429) as "no row": callers would
+    // create a duplicate.
     if (!response.ok) {
-      return null;
+      throw new Error(`Airtable user lookup failed (${response.status})`);
     }
 
     const result = await response.json();
@@ -362,21 +377,56 @@ export class AirtableService {
     return record ? { id: record.id, fields: record.fields } : null;
   }
 
-  private cleanExpiredPendingSyncs(): void {
-    const now = Date.now();
-    for (const [email, entry] of this.pendingPreAuthSyncs) {
-      if (now - entry.createdAt > AirtableService.PENDING_SYNC_TTL_MS) {
-        this.pendingPreAuthSyncs.delete(email);
+  /** Read a Users row by its record ID. Null if the row no longer exists. */
+  private async getUserRecord(
+    recordId: string,
+  ): Promise<{ id: string; fields: Record<string, any> } | null> {
+    const response = await fetch(
+      `https://api.airtable.com/v0/${this.YSWS_BASE_ID}/${this.USERS_TABLE_ID}/${recordId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${this.AIRTABLE_API_KEY}`,
+        },
+      },
+    );
+
+    if (response.status === 404) return null;
+    if (!response.ok) {
+      throw new Error(`Airtable user read failed (${response.status})`);
+    }
+
+    const record = await response.json();
+    return { id: record.id, fields: record.fields ?? {} };
+  }
+
+  /**
+   * Run find-or-create work on the Users table one at a time per email, so a
+   * second sync finds the row the first one created instead of adding another.
+   * `email` must already be normalised.
+   */
+  private async withUserLock(
+    email: string,
+    task: () => Promise<void>,
+  ): Promise<void> {
+    const previous = this.userSyncLocks.get(email) ?? Promise.resolve();
+    const run = previous.then(task);
+    // The queued promise never rejects, so a failed sync can't block the next.
+    const tail = run.catch(() => {});
+    this.userSyncLocks.set(email, tail);
+    try {
+      await run;
+    } finally {
+      if (this.userSyncLocks.get(email) === tail) {
+        this.userSyncLocks.delete(email);
       }
     }
   }
 
   async syncPreAuthSignUp(email: string): Promise<void> {
-    this.cleanExpiredPendingSyncs();
-    const promise = this._syncPreAuthSignUp(email);
-    this.pendingPreAuthSyncs.set(email, { promise, createdAt: Date.now() });
-    promise.finally(() => this.pendingPreAuthSyncs.delete(email));
-    return promise;
+    const normalised = normaliseEmail(email);
+    return this.withUserLock(normalised, () =>
+      this._syncPreAuthSignUp(normalised),
+    );
   }
 
   private async _syncPreAuthSignUp(email: string): Promise<void> {
@@ -448,13 +498,20 @@ export class AirtableService {
       | 'onboardingCompleted',
     dateOverride?: string,
   ): Promise<void> {
+    const normalised = normaliseEmail(email);
+    return this.withUserLock(normalised, () =>
+      this._syncUserEvent(normalised, userId, event, dateOverride),
+    );
+  }
+
+  private async _syncUserEvent(
+    email: string,
+    userId: number,
+    event: Parameters<AirtableService['syncUserEvent']>[2],
+    dateOverride?: string,
+  ): Promise<void> {
     if (!this.AIRTABLE_API_KEY || !this.YSWS_BASE_ID || !this.USERS_TABLE_ID) {
       return;
-    }
-
-    const entry = this.pendingPreAuthSyncs.get(email);
-    if (entry) {
-      await entry.promise.catch(() => {});
     }
 
     const fieldMap: Record<string, string> = {
@@ -471,39 +528,41 @@ export class AirtableService {
     try {
       let user = await this.prisma.user.findUnique({
         where: { email },
-        select: { referralCode: true },
+        select: { referralCode: true, airtableRecId: true },
       });
 
       if (!user?.referralCode) {
         user = await this.prisma.user.update({
           where: { email },
           data: { referralCode: userId.toString() },
-          select: { referralCode: true },
+          select: { referralCode: true, airtableRecId: true },
         });
       }
 
-      let recordId: string | null = null;
-      const [existingRecord, stats] = await Promise.all([
-        this.findUserRecord(email),
+      const storedId = user.airtableRecId;
+      const [storedRecord, stats] = await Promise.all([
+        storedId ? this.getUserRecord(storedId) : null,
         this.computeUserStats(userId).catch(() => null),
       ]);
 
-      if (existingRecord) {
-        recordId = existingRecord.id;
-
+      // Returns false if the row was deleted, so the caller can look again.
+      const updateRecord = async (record: {
+        id: string;
+        fields: Record<string, any>;
+      }): Promise<boolean> => {
         const fieldsToUpdate: Record<string, any> = {};
-        if (!existingRecord.fields[fieldName]) {
+        if (!record.fields[fieldName]) {
           if (
             event === 'authedWithHCA' &&
-            existingRecord.fields['Loops - taiyakiSignUpAt']
+            record.fields['Loops - taiyakiSignUpAt']
           ) {
             fieldsToUpdate[fieldName] =
-              existingRecord.fields['Loops - taiyakiSignUpAt'];
+              record.fields['Loops - taiyakiSignUpAt'];
           } else {
             fieldsToUpdate[fieldName] = now;
           }
         }
-        if (!existingRecord.fields['Taiyaki User ID']) {
+        if (!record.fields['Taiyaki User ID']) {
           fieldsToUpdate['Taiyaki User ID'] = userId;
         }
         if (user?.referralCode) {
@@ -512,24 +571,37 @@ export class AirtableService {
         if (stats) {
           Object.assign(fieldsToUpdate, this.statsToFields(stats));
         }
+        if (Object.keys(fieldsToUpdate).length === 0) return true;
 
-        if (Object.keys(fieldsToUpdate).length > 0) {
-          fieldsToUpdate['Last Synced At'] = new Date().toISOString();
-          await fetch(
-            `https://api.airtable.com/v0/${this.YSWS_BASE_ID}/${this.USERS_TABLE_ID}/${existingRecord.id}`,
-            {
-              method: 'PATCH',
-              headers: {
-                Authorization: `Bearer ${this.AIRTABLE_API_KEY}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                fields: fieldsToUpdate,
-              }),
+        fieldsToUpdate['Last Synced At'] = new Date().toISOString();
+        const response = await fetch(
+          `https://api.airtable.com/v0/${this.YSWS_BASE_ID}/${this.USERS_TABLE_ID}/${record.id}`,
+          {
+            method: 'PATCH',
+            headers: {
+              Authorization: `Bearer ${this.AIRTABLE_API_KEY}`,
+              'Content-Type': 'application/json',
             },
-          );
-        }
+            body: JSON.stringify({
+              fields: fieldsToUpdate,
+            }),
+          },
+        );
+        return response.status !== 404;
+      };
+
+      let recordId: string | null = null;
+      if (storedRecord && (await updateRecord(storedRecord))) {
+        recordId = storedRecord.id;
       } else {
+        // No stored ID, or its row is gone: find the row by email.
+        const foundRecord = await this.findUserRecord(email);
+        if (foundRecord && (await updateRecord(foundRecord))) {
+          recordId = foundRecord.id;
+        }
+      }
+
+      if (!recordId) {
         const response = await fetch(
           `https://api.airtable.com/v0/${this.YSWS_BASE_ID}/${this.USERS_TABLE_ID}`,
           {
@@ -563,7 +635,7 @@ export class AirtableService {
         }
       }
 
-      if (recordId) {
+      if (recordId && recordId !== storedId) {
         await this.prisma.user.update({
           where: { email },
           data: { airtableRecId: recordId },
@@ -584,6 +656,8 @@ export class AirtableService {
     if (!this.AIRTABLE_API_KEY || !this.YSWS_BASE_ID || !this.USERS_TABLE_ID) {
       return;
     }
+
+    email = normaliseEmail(email);
 
     try {
       const user = await this.prisma.user.findUnique({
@@ -698,31 +772,9 @@ export class AirtableService {
     return { updated, skipped, failed };
   }
 
-  async createApprovedProject(data: {
-    user: {
-      firstName: string;
-      lastName: string;
-      email: string;
-      birthday: Date;
-      addressLine1: string;
-      addressLine2?: string;
-      city: string;
-      state: string;
-      country: string;
-      zipCode: string;
-    };
-    project: {
-      playableUrl: string;
-      repoUrl: string;
-      screenshotUrl: string;
-      approvedHours: number;
-      hoursJustification: string;
-      description?: string;
-      projectType?: string;
-      reviewedByName?: string;
-      adminProjectLink?: string;
-    };
-  }): Promise<{ recordId: string }> {
+  async createApprovedProject(
+    data: ApprovedProjectData,
+  ): Promise<{ recordId: string }> {
     if (!this.AIRTABLE_API_KEY) {
       throw new HttpException(
         'Airtable API key not configured',
@@ -731,81 +783,6 @@ export class AirtableService {
     }
 
     try {
-      const extractGithubUsername = (repoUrl: string): string => {
-        if (!repoUrl) {
-          console.log('GitHub username extraction: repoUrl is empty or null');
-          return '';
-        }
-
-        const trimmedUrl = repoUrl.trim();
-        if (!trimmedUrl) {
-          console.log(
-            'GitHub username extraction: repoUrl is empty after trim',
-          );
-          return '';
-        }
-
-        try {
-          const url = new URL(trimmedUrl);
-          console.log('GitHub username extraction: parsed URL', {
-            hostname: url.hostname,
-            pathname: url.pathname,
-          });
-
-          if (
-            url.hostname !== 'github.com' &&
-            !url.hostname.endsWith('.github.com')
-          ) {
-            console.log(
-              'GitHub username extraction: not a GitHub URL',
-              url.hostname,
-            );
-            return '';
-          }
-
-          const pathParts = url.pathname.split('/').filter(Boolean);
-          console.log('GitHub username extraction: pathParts', pathParts);
-
-          if (pathParts.length === 0) {
-            console.log('GitHub username extraction: no path parts');
-            return '';
-          }
-
-          const username = pathParts[0];
-          console.log(
-            'GitHub username extraction: extracted username',
-            username,
-          );
-          return username;
-        } catch (error) {
-          console.error(
-            'GitHub username extraction error:',
-            error,
-            'for URL:',
-            trimmedUrl,
-          );
-          return '';
-        }
-      };
-
-      console.log(
-        'Extracting GitHub username from repoUrl:',
-        data.project.repoUrl,
-      );
-      console.log(
-        'Available URLs - playableUrl:',
-        data.project.playableUrl,
-        'repoUrl:',
-        data.project.repoUrl,
-      );
-      const githubUsername = extractGithubUsername(data.project.repoUrl);
-      console.log(
-        'Final GitHub username:',
-        githubUsername,
-        'from repoUrl:',
-        data.project.repoUrl,
-      );
-
       // Airtable's attachment downloader can't follow cdn.hackclub.com's 302
       // when the Location contains unencoded chars; pre-resolve so we hand it
       // the final user-cdn URL.
@@ -813,49 +790,11 @@ export class AirtableService {
         data.project.screenshotUrl,
       );
 
-      const fields: any = {
-        'First Name': data.user.firstName,
-        'Last Name': data.user.lastName,
-        Email: data.user.email,
-        Birthday: data.user.birthday.toISOString().split('T')[0],
-        'Address (Line 1)': data.user.addressLine1,
-        'Address (Line 2)': data.user.addressLine2 || '',
-        City: data.user.city,
-        'State / Province': data.user.state,
-        Country: data.user.country,
-        'ZIP / Postal Code': data.user.zipCode,
-        'Playable URL': data.project.playableUrl,
-        'Code URL': data.project.repoUrl,
-        Screenshot: [
-          {
-            url: screenshotUrl,
-            filename: `screenshot-${Date.now()}.png`,
-          },
-        ],
-        'Optional - Override Hours Spent': data.project.approvedHours,
-        [AirtableService.JUSTIFICATION_FIELD]: data.project.hoursJustification,
-        'Approved At': new Date().toISOString().split('T')[0],
-      };
-
-      if (githubUsername) {
-        fields['GitHub Username'] = githubUsername;
-      }
-
-      if (data.project.description) {
-        fields['Description'] = data.project.description;
-      }
-
-      if (data.project.projectType) {
-        fields['Project Type'] = data.project.projectType;
-      }
-
-      if (data.project.reviewedByName) {
-        fields['Reviewed By'] = data.project.reviewedByName;
-      }
-
-      if (data.project.adminProjectLink) {
-        fields[AirtableService.ADMIN_LINK_FIELD] = data.project.adminProjectLink;
-      }
+      const fields = buildApprovedProjectFields(data, {
+        screenshotUrl,
+        approvedAt: new Date(),
+        screenshotFilename: `screenshot-${Date.now()}.png`,
+      });
 
       if (!this.AIRTABLE_API_KEY) {
         throw new HttpException(
@@ -982,7 +921,7 @@ export class AirtableService {
       }
 
       if (data.approvedHours !== undefined) {
-        fields['Optional - Override Hours Spent'] = data.approvedHours;
+        fields[HOURS_FIELD] = data.approvedHours;
       }
 
       if (data.hoursJustification !== undefined) {
@@ -1047,12 +986,11 @@ export class AirtableService {
 
   // Field name for the justification cell, shared by the write and reverse-read
   // paths so they can't drift.
-  static readonly JUSTIFICATION_FIELD =
-    'Optional - Override Hours Spent Justification';
+  static readonly JUSTIFICATION_FIELD = JUSTIFICATION_FIELD;
 
   // URL field linking the Airtable row back to the project in the admin app
   // (same URL as the "Project:" line in the justification footer).
-  static readonly ADMIN_LINK_FIELD = 'Admin Project Link';
+  static readonly ADMIN_LINK_FIELD = ADMIN_LINK_FIELD;
 
   /**
    * Read every Approved Projects record's justification cell, keyed by record
@@ -1115,6 +1053,70 @@ export class AirtableService {
     } while (offset);
 
     return result;
+  }
+
+  /**
+   * Total hours across the Approved Projects table. Each row holds only the
+   * hours that ship added, so a plain sum doesn't double count reships. Pass
+   * `asOf` to leave out rows approved after that day (UTC).
+   *
+   * Returns null when Airtable isn't configured and throws when a read fails,
+   * so the caller can fall back instead of showing a partial total.
+   */
+  async fetchApprovedProjectHours(asOf?: Date): Promise<number | null> {
+    if (
+      !this.AIRTABLE_API_KEY ||
+      !this.YSWS_BASE_ID ||
+      !this.APPROVED_PROJECTS_TABLE_ID
+    ) {
+      return null;
+    }
+
+    const lastDay = asOf?.toISOString().split('T')[0];
+    let total = 0;
+    let offset: string | undefined;
+    do {
+      const params = new URLSearchParams();
+      params.append('fields[]', HOURS_FIELD);
+      params.append('fields[]', APPROVED_AT_FIELD);
+      params.set('pageSize', '100');
+      if (offset) params.set('offset', offset);
+
+      const response = await fetch(
+        `https://api.airtable.com/v0/${this.YSWS_BASE_ID}/${this.APPROVED_PROJECTS_TABLE_ID}?${params.toString()}`,
+        {
+          headers: { Authorization: `Bearer ${this.AIRTABLE_API_KEY}` },
+          // The admin stats pages wait on this, so give up quickly.
+          signal: AbortSignal.timeout(5000),
+        },
+      );
+      if (!response.ok) {
+        throw new Error(
+          `Airtable approved hours read failed (${response.status})`,
+        );
+      }
+
+      const page = (await response.json()) as {
+        records: { fields: Record<string, unknown> }[];
+        offset?: string;
+      };
+      for (const { fields } of page.records) {
+        const approvedAt = fields[APPROVED_AT_FIELD];
+        if (
+          lastDay &&
+          !(typeof approvedAt === 'string' && approvedAt <= lastDay)
+        ) {
+          continue;
+        }
+        total += Number(fields[HOURS_FIELD] ?? 0);
+      }
+      offset = page.offset;
+
+      // Same pacing as fetchApprovedProjectJustifications.
+      if (offset) await new Promise((resolve) => setTimeout(resolve, 250));
+    } while (offset);
+
+    return total;
   }
 
   /**

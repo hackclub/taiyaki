@@ -1,5 +1,5 @@
 import express from 'express';
-import { createProxyMiddleware } from 'http-proxy-middleware';
+import { createProxyMiddleware, fixRequestBody } from 'http-proxy-middleware';
 import { config } from 'dotenv';
 import { resolve } from 'path';
 import { clientIp, cloudflareHosts } from './client-ip';
@@ -72,12 +72,14 @@ const createServiceProxy = (serviceName: string, targetUrl: string) => {
         // decision lives here; setHeader replaces anything the client sent.
         proxyReq.setHeader('X-Client-IP', clientIp(req, CF_HOSTS));
 
-        if (req.body && Object.keys(req.body).length > 0) {
-          const bodyData = JSON.stringify(req.body);
-          proxyReq.setHeader('Content-Type', 'application/json');
-          proxyReq.setHeader('Content-Length', Buffer.byteLength(bodyData));
-          proxyReq.write(bodyData);
-        }
+        // express.json() above already read the request stream, so the parsed
+        // body has to be written to the backend again. That includes an empty
+        // `{}` (e.g. the review dash's claim request): skipping it forwarded
+        // the original Content-Length with no bytes, and the backend waited on
+        // the body until the request timed out. fixRequestBody only writes
+        // once the stream was consumed, so unparsed bodies (uploads, Slack)
+        // still stream through untouched.
+        fixRequestBody(proxyReq, req);
       },
       proxyRes: (proxyRes, req: any, res) => {
         const statusCode = proxyRes.statusCode || 0;

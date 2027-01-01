@@ -3,6 +3,10 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../prisma.service';
 import { MetricsService } from '../metrics/metrics.service';
 
+// A user counts toward DAU only with more than 10 minutes on linked Hackatime
+// projects that UTC day, so brief editor opens don't inflate the number.
+const DAU_MIN_SECONDS = 600;
+
 @Injectable()
 export class MetricsSnapshotService implements OnModuleInit {
   private readonly logger = new Logger(MetricsSnapshotService.name);
@@ -166,7 +170,8 @@ export class MetricsSnapshotService implements OnModuleInit {
    * Compute DAU and total daily hours using the Hackatime stats endpoint.
    * Uses /api/v1/users/{hackatimeAccount}/stats?features=projects&start_date={date}
    * which returns single-day data. Only counts time on Hackatime projects
-   * that are linked to Horizon projects (nowHackatimeProjects).
+   * that are linked to Horizon projects (nowHackatimeProjects). A user is
+   * active when that time exceeds DAU_MIN_SECONDS.
    */
   private async computeHackatimeDaily(
     dayStart: Date,
@@ -264,7 +269,7 @@ export class MetricsSnapshotService implements OnModuleInit {
       for (const result of results) {
         if (result.status !== 'fulfilled') continue;
         const { userSeconds } = result.value;
-        if (userSeconds > 0) activeCount++;
+        if (userSeconds > DAU_MIN_SECONDS) activeCount++;
         totalSeconds += userSeconds;
       }
     }

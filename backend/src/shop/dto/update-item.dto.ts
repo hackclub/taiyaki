@@ -57,4 +57,13 @@ export class UpdateItemDto {
   @IsBoolean()
   @IsOptional()
   isDraft?: boolean;
+
+  @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'true pins the item to the start of the public shop (re-pinning moves it back to the very start); false unpins it',
+  })
+  @IsBoolean()
+  @IsOptional()
+  isPinned?: boolean;
 }

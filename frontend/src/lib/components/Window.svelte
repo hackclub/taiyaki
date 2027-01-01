@@ -141,6 +141,14 @@
 		background: #fbd9a5 padding-box;
 		color: var(--ink);
 		overflow: visible;
+		/* Where the x sits, and the scrolling part's height and padding. Set
+		   here so content can line things up with them (explore pins its
+		   comments pane just under the x). */
+		--window-x-top: clamp(14px, 2.2vw, 24px);
+		--window-x-size: 72px;
+		--window-body-max: calc(90svh - 36px);
+		--window-pad-top: clamp(8px, 1.5vw, 20px);
+		--window-pad-bottom: clamp(24px, 4vw, 48px);
 		/* Colours tuned for the cream frame (about #e8dbb0). Tan on cream was
 		   1.4:1 and unreadable, so: a darker body brown (7.4:1), deep sky blue
 		   for headings, accents and buttons (3.8:1 as large text, and about 5:1
@@ -207,7 +215,7 @@
 	   has its own lane beside the x instead of sitting on the drawn border. */
 	.body {
 		position: relative;
-		max-height: calc(90svh - 36px);
+		max-height: var(--window-body-max);
 		overflow-y: auto;
 		scrollbar-width: thin;
 		margin-right: 8px;
@@ -221,7 +229,7 @@
 			transparent 100%
 		);
 		/* the left side is a little tighter than the right */
-		padding: clamp(8px, 1.5vw, 20px) clamp(16px, 4vw, 56px) clamp(24px, 4vw, 48px) clamp(16px, 3vw, 40px);
+		padding: var(--window-pad-top) clamp(16px, 4vw, 56px) var(--window-pad-bottom) clamp(16px, 3vw, 40px);
 	}
 
 	/* The heading sits a little way down, with a tighter gap to the text
@@ -242,12 +250,12 @@
 	   of the scrollbar's lane (8px margin + a thin scrollbar + a gap). */
 	.tk-window .close {
 		position: absolute;
-		top: clamp(14px, 2.2vw, 24px);
+		top: var(--window-x-top);
 		right: 30px;
 		z-index: 2;
 		margin: 0;
-		width: 72px;
-		height: 72px;
+		width: var(--window-x-size);
+		height: var(--window-x-size);
 		padding: 0 0 6px;
 		border: 0;
 		background: url(../assets/hero/close.webp) center / contain no-repeat;

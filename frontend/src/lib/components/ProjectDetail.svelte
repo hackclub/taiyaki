@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api } from '#lib/api/index.ts';
 	import {
 		projectDetailStore,
@@ -158,6 +159,20 @@
 	let confirmingDelete = $state(false);
 	let deleting = $state(false);
 	let deleteError = $state<string | null>(null);
+	let copiedPublicLink = $state(false);
+	let copyPublicLinkTimer: ReturnType<typeof setTimeout> | null = null;
+	let publicProjectUrl = $derived(`${page.url.origin}/projects/${projectId}`);
+
+	async function copyPublicLink() {
+		try {
+			await navigator.clipboard.writeText(publicProjectUrl);
+			copiedPublicLink = true;
+			if (copyPublicLinkTimer) clearTimeout(copyPublicLinkTimer);
+			copyPublicLinkTimer = setTimeout(() => (copiedPublicLink = false), 2000);
+		} catch {
+			copiedPublicLink = false;
+		}
+	}
 
 	async function refreshTrackedHours() {
 		if (refreshingHours) return;
@@ -327,6 +342,25 @@
 				</section>
 			{/if}
 
+			{#if hasSubmission}
+				<section class="tk-card">
+					<h3>Public link</h3>
+					<p class="tk-muted">Share this page with anyone.</p>
+					<div class="share-row">
+						<input
+							readonly
+							value={publicProjectUrl}
+							aria-label="Public project link"
+							onfocus={(e) => e.currentTarget.select()}
+						/>
+						<button type="button" class="tk-button--ghost" onclick={copyPublicLink}>
+							{copiedPublicLink ? 'copied!' : 'copy'}
+						</button>
+					</div>
+					<a href={publicProjectUrl} target="_blank" rel="noopener noreferrer" class="view-link">view public page</a>
+				</section>
+			{/if}
+
 			{#if !needsHackatime && !isPending && !isPermRejected}
 				<section class="tk-card">
 					<h3>Ready to ship?</h3>
@@ -404,6 +438,30 @@
 
 	.description {
 		margin-bottom: 0;
+	}
+
+	.share-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.share-row input {
+		flex: 1;
+		min-width: 0;
+		margin: 0;
+	}
+
+	.share-row button {
+		flex: none;
+		margin: 0;
+	}
+
+	.view-link {
+		display: inline-block;
+		margin-top: 8px;
+		font-size: 18px;
+		font-style: italic;
 	}
 
 	/* under the box above it, a little closer than the column's 40px gap */

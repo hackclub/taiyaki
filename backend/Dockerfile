@@ -1,4 +1,4 @@
-FROM node:26-alpine AS base
+FROM node:26.15.1-alpine AS base
 # Node 26 dropped corepack, so install the pnpm pinned in package.json directly.
 RUN npm install -g pnpm@10.19.0
 

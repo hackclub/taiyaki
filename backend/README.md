@@ -46,6 +46,8 @@ $ pnpm run start:prod
 
 ## Run tests
 
+The test scripts run Jest with `--experimental-vm-modules` so it can load the ESM-only NestJS 12 packages. That needs Node 24.9+, and running `jest` directly without the flag fails. See `BACKEND.md` → Toolchain.
+
 ```bash
 # unit tests
 $ pnpm run test

@@ -1,6 +1,14 @@
 # Backend
 
-NestJS 11 API server for Horizons. Manages authentication, projects, submissions, reviews, the shop, and integrations with Hack Club Auth, Hackatime, Airtable, Slack, and GitHub.
+NestJS 12 API server for Horizons. Manages authentication, projects, submissions, reviews, the shop, and integrations with Hack Club Auth, Hackatime, Airtable, Slack, and GitHub.
+
+## Toolchain
+
+- **NestJS 12 + TypeScript 6.0.** TypeScript is pinned to `~6.0`: `typescript-eslint` doesn't support 6.1+ yet, and TypeScript 7 removes options this setup relied on (such as `baseUrl`).
+- **ESM-only Nest packages.** NestJS 12 ships as ESM only. The backend stays CommonJS and loads them through Node's `require(esm)`, which needs Node 20.19+ or 22.12+ (the Docker image uses Node 26).
+- **tsconfig.** TypeScript 6 turned `strict` on and made `types` default to `[]`, so `tsconfig.json` sets `"strict": false` (keeping the old checks) and `"types": ["node", "jest", "multer"]` (so globals like `Express.Multer` still resolve).
+- **Build.** `nest build` uses the webpack builder (`"webpack": true` in `nest-cli.json`). Nest CLI 12 no longer bundles webpack, so `webpack`, `webpack-node-externals`, `tsconfig-paths-webpack-plugin` and `fork-ts-checker-webpack-plugin` are devDependencies. The CLI now prints that the webpack builder is deprecated in favor of rspack.
+- **Tests.** Run them with `pnpm --filter backend test`. The script starts Jest with `--experimental-vm-modules` so it can `require()` the ESM-only Nest packages; that needs Node 24.9+. Plain `jest` fails with "Must use import to load ES Module".
 
 ## Directory Structure
 
@@ -30,8 +38,8 @@ backend/src/
 ├── slack/                       # Slack bot integration
 ├── airtable/                    # Airtable record sync
 ├── github/                      # GitHub repo info & README fetching
-├── lapse/                       # Lapse timelapse lookups for reviewers
 ├── uploads/                     # Image + video upload to CDN
+├── crew/                        # Crews: 2–3 people shipping their hours by a date together
 └── health/                      # Health check endpoint
 ```
 
@@ -189,6 +197,32 @@ Feeds for the dashboard's explore window: what everyone else is making. Signed-i
 
 ---
 
+### Jam (`/api/jam`, `/api/admin/jam`)
+
+Taiyaki's Jam to Japan (Dec 13–21 2026): entering projects, the gallery, voting and the leaderboard. Full rules and the ranking formula: [`docs/game-jam.md`](../docs/game-jam.md). Dates live in `jam/jam-dates.ts`.
+
+| Method | Route | Auth | Description |
+|--------|-------|------|-------------|
+| GET | `/api/jam/status` | User | Phase (`before`, `submissions`, `voting`, `closed`), dates, your projects created during the jam (each with `shipped` and its `entryId`), `participant` and `canVote` |
+| POST | `/api/jam/entries` | User | Enter `{ projectId }`: your own, created during the jam, shipped (≥ 1 submission), not deleted, permanently rejected or fraud-failed. Only while submissions are open (10/min). 409 with `teamMatch` when another entry has the same repo and playable link (a team game) |
+| DELETE | `/api/jam/entries/:entryId` | User | Withdraw your entry, while submissions are open. On a team, the first accepted teammate takes it over |
+| POST | `/api/jam/entries/:entryId/team` | User | Ask to join an entry's team with `{ projectId }`, your own copy with the same repo and playable link. Teams are up to 3 (10/min) |
+| PUT | `/api/jam/team-members/:memberId/accept` | User | Accept a join request; anyone on the team can |
+| DELETE | `/api/jam/team-members/:memberId` | User | Leave a team or cancel your request (your own), or decline a pending request to your team |
+| GET | `/api/jam/entries` | User | The gallery: every live entry, shuffled per viewer, with public project fields, every team member's display name and picture (`authors`), `mine`, and your own `myVote`. No totals |
+| PUT | `/api/jam/entries/:entryId/vote` | User | Rate `{ fun, art, theme }` 1–5 each, or change your rating. Only while voting is open, only for jam participants, never your own entry (60/min) |
+| DELETE | `/api/jam/entries/:entryId/vote` | User | Take your vote back while voting is open |
+| GET | `/api/admin/jam/leaderboard` | Admin | Every live entry ranked by Bayesian average (overall, fun, art, theme), with real names, vote counts, `m` and `C` |
+| POST | `/api/admin/jam/airtable-sync` | Admin | Copy every entry and its results to Airtable now |
+
+**Key logic:**
+- `JamEntry` is one per project (`projectId` unique); withdrawing sets `withdrawnAt` and entering again clears it. `JamVote` is one per voter per entry.
+- Live entries: not withdrawn, and the project isn't deleted, permanently rejected or fraud-failed, and its owner isn't banned. Hidden entries drop out of the gallery and leaderboard.
+- Votes from banned or fraud-flagged accounts don't count on the leaderboard.
+- `JamAirtableService` copies every entry with its vote count, averages, score and rank to `YSWS_JAM_ENTRIES_TABLE_ID` every 10 minutes from the jam's start until a day after voting ends. One way only; the database is the source of truth.
+
+---
+
 ### Song of the day (`/api/song-of-the-day`)
 
 The dashboard's mini CD player. Signed-in users only.
@@ -216,10 +250,18 @@ Submission review queue and actions. Accessible to `reviewer` and `admin` roles.
 |--------|-------|------|-------------|
 | GET | `/queue` | Reviewer | List pending submissions (PII-scoped). Each item carries `myRereview` when it's a reship after the requesting reviewer's own rejection — same condition as the Slack re-review ping |
 | GET | `/submissions/:id` | Reviewer | Full submission detail with timeline. Includes `userBalance`, the submitter's live shop balance (approved hours minus non-refunded purchases) |
-| PUT | `/submissions/:id/review` | Reviewer | Review submission (approve/reject with hours and feedback) |
+| PUT | `/submissions/:id/review` | Reviewer | Review submission (approve/reject with hours and feedback). `approvalStatus: 'pending'` is a field-only edit, not a verdict. A second verdict on a pending submission that already has one (waiting on fraud) is a 409 unless the caller is an admin — see [`docs/review-gates.md`](../docs/review-gates.md) |
 | POST | `/submissions/:id/quick-approve` | Reviewer | Auto-approve using Hackatime hours |
+| POST | `/submissions/:id/claim` | Reviewer | Claim a submission for review (`force` takes over another reviewer's active claim) |
+| POST | `/submissions/:id/heartbeat` | Reviewer | Keep a claim alive (every 30s; stale after 90s). When the caller no longer holds it, returns `claimed: false` plus the other reviewer's active `claim` (taken over) or `claim: null` (free — re-claim) |
+| DELETE | `/submissions/:id/claim` | Reviewer | Release the caller's claim |
 | POST | `/submissions/:id/send-to-admin` | Reviewer | Escalate to second review (the secondary admin-only queue) with a required note (`sentToAdmin*` fields on Submission). Escalated submissions leave the reviewer queue; plain reviewers can no longer submit a verdict on them |
 | DELETE | `/submissions/:id/send-to-admin` | Admin | Return a second-review submission to the regular reviewer queue |
+| GET | `/tier2-queue` | Tier 2 reviewer, Admin | Ships a reviewer approved and Robert let through, waiting on tier 2 (the last check before payout), longest-waiting first, each with its payout breakdown and warnings |
+| GET | `/submissions/:id/tier2` | Tier 2 reviewer, Admin | Tier 2 detail: hours (shipped, reviewer, Robert-credited, `deflateHours`, cap, payable, held back), Robert's verdict, and previews of the justification and Airtable record (email/birthday/address masked for non-admins) |
+| POST | `/submissions/:id/tier2/preview` | Tier 2 reviewer, Admin | The justification generated for the given `approvedHours` and `note`, so the tier 2 page's text follows them |
+| POST | `/submissions/:id/tier2/approve` | Tier 2 reviewer, Admin | Approve and pay. `approvedHours` defaults to the payable figure; lower is fine, higher only for admins with a `note`. An edited `justification` replaces the generated one, and must keep the `Taiyaki review by` / `Hackatime user ID:` / `Hackatime projects:` lines. The ship's own tier 1 reviewer may do it too |
+| POST | `/submissions/:id/tier2/reject` | Tier 2 reviewer, Admin | Reject with `userFeedback` (sent to the user, `sendEmail` default true): a normal rejection, Robert told `rejected` |
 | GET | `/projects/:id/notes` | Reviewer | Get shared reviewer note on project |
 | PUT | `/projects/:id/notes` | Reviewer | Save reviewer note on project |
 | GET | `/users/:id/notes` | Reviewer | Get shared reviewer note on user |
@@ -260,7 +302,7 @@ Full administrative operations. Accessible to `admin` role only.
 | PATCH | `/submissions/:id` | Superadmin | Edit a submission's snapshot fields (description, playable/repo/screenshot URLs, hackatime hours at submit). Changed fields are recorded in the submission audit log. Verdict fields are excluded — those go through `PUT /api/reviewer/submissions/:id/review` |
 | **Projects** |||
 | GET | `/projects` | Admin | Slim project list: latest submission + submission count and a PII-free owner summary (full detail via `/projects/:id`) |
-| GET | `/projects/:id` | Admin | Full project detail: all project fields incl. Joe fraud state (`joeProjectId`, `joeFraudPassed`, `joeTrustScore`, `joeJustification`), submissions, and full owner info (incl. `slackUserId`, raw birthday/address) — powers the admin project detail page |
+| GET | `/projects/:id` | Admin | Full project detail: all project fields incl. Robert fraud state (`joeProjectId`, `joeFraudPassed`, `joeReviewResult`, `joeTrustScore`, `joeJustification`), submissions, and full owner info (incl. `slackUserId`, raw birthday/address) — powers the admin project detail page |
 | GET | `/projects/:id/timeline` | Admin | Full project timeline (creation, submissions, reviews) |
 | POST | `/projects/:id/recalculate` | Admin | Recalculate hours from Hackatime |
 | POST | `/projects/recalculate-all` | Admin | Bulk recalculate all projects |
@@ -270,7 +312,7 @@ Full administrative operations. Accessible to `admin` role only.
 | GET | `/fraud-review/queue` | Admin | Silently-rejected projects awaiting a perm-reject decision (+ already perm-rejected) |
 | GET | `/fraud-review/gallery` | Admin | All submitted projects in review-gallery shape (type/hours + `joeProjectId`, `joeFraudPassed`, latest submission's `reviewerVerdict`/`reviewed` — the reviewer gate's decision, set even while fraud is still pending — plus finalized `approvalStatus`) — powers `/admin/fraud-review` |
 | POST | `/fraud-review/:projectId/perm-reject` | Admin | Permanently reject a silently-rejected project |
-| POST | `/projects/:id/joe-reset` | Admin | Reset Joe state and re-enqueue for fraud review |
+| POST | `/projects/:id/joe-reset` | Admin | Reset fraud state and re-send to Robert under a new externalId, for a fresh fraud review (sent now if the latest submission is reviewer-approved, otherwise when a reviewer approves it) |
 | **Users** |||
 | GET | `/users` | Admin | Paginated users (`page`, `limit` ≤200, `q` search on name/email/Slack ID/Hackatime ID; an `@`-prefixed token matches only the Slack display name, `sort` incl. decay-aware streak sorts); each user's projects carry only the latest submission; each user carries hour balance fields (`totalApprovedHours`, `totalSpent`, `balance`) computed via per-page grouped aggregates matching `BalanceService` |
 | PUT | `/users/:id/fraud-flag` | Admin | Toggle `isFraud` flag |
@@ -322,7 +364,7 @@ Shop items, variants, purchases, and transaction management.
 |--------|-------|------|-------------|
 | **Public** |||
 | GET | `/shops` | Public | List public shops |
-| GET | `/items` | Public | List items from active public shops. Inactive items are included (the shop shows them as unavailable); drafts are left out |
+| GET | `/items` | Public | List items from active public shops. Inactive items are included (the shop shows them as unavailable); drafts are left out. Admin-pinned items come first (newest pin first), then active before inactive, then cheapest first |
 | GET | `/items/:id` | Public | Get one item. 404 for drafts and for items in an inactive or private shop |
 | **User** |||
 | GET | `/auth/balance` | User | User's balance (approved hours - spent) |
@@ -339,7 +381,7 @@ Shop items, variants, purchases, and transaction management.
 | PUT | `/admin/shops/:id` | Admin | Update shop |
 | DELETE | `/admin/shops/:id` | Admin | Delete shop. Refused if any of its items have purchases — set it inactive instead (transactions cascade off items, so a delete would refund every buyer) |
 | POST | `/admin/shops/:shopId/items` | Admin | Create item. Optional `isDraft` |
-| PUT | `/admin/items/:id` | Admin | Update item, including `isActive` and `isDraft` |
+| PUT | `/admin/items/:id` | Admin | Update item, including `isActive` and `isDraft`. `isPinned: true` sets `pinnedAt` to now (so re-pinning moves the item back to the very start), `false` clears it |
 | DELETE | `/admin/items/:id` | Admin | Delete item. Refused if it has purchases — set it inactive instead |
 | POST | `/admin/items/:id/variants` | Admin | Create variant |
 | PUT | `/admin/variants/:id` | Admin | Update variant |
@@ -415,28 +457,10 @@ GitHub repository information and README fetching. Accessible to `reviewer` and 
 | GET | `/readme?url=<github-url>` | Reviewer | Get raw README markdown content |
 
 **Key implementation details:**
-- **Token pooling:** Distributes API calls across multiple GitHub tokens (configured via `GITHUB_TOKENS` env var, comma-separated). Tracks per-token usage to stay under 5000 req/hr per token.
-- **Commit fetching:** Retrieves all commits in batches of 15, includes additions/deletions stats per commit.
-- **README resolution:** Tries `raw.githubusercontent.com` across common branches (`main`, `master`) and filenames (`README.md`, `readme.md`, `README`).
-- Falls back to unauthenticated requests (60 req/hr) if no tokens configured.
-
----
-
-### Lapse (`/api/lapse`)
-
-Timelapse recordings from [Lapse](https://api.lapse.hackclub.com) for the review dashboard. Accessible to `reviewer` and `admin` roles.
-
-**Endpoints:**
-
-| Method | Route | Auth | Description |
-|--------|-------|------|-------------|
-| GET | `/projects/:id` | Reviewer | Timelapses the submitter published against the project's linked Hackatime projects |
-
-**Key implementation details:**
-- Resolves the submitter's Lapse account via `GET /user/query?hackatimeId=` using `User.hackatimeAccount`, then fetches `GET /timelapse/findByUser` and keeps timelapses whose `private.hackatimeProject` matches one of `Project.nowHackatimeProjects`. Unmatched timelapses are returned only as a count (`otherTimelapseCount`).
-- Lapse API v2 serves all routes under `https://api.lapse.hackclub.com/api` (per the `servers` entry in its `/openapi.json`) — calls against the bare host 404.
-- Authenticates with `LAPSE_API_TOKEN` (bearer). The token needs Lapse admin permissions — the `private.hackatimeProject` field used for matching is only visible to admins (or the timelapse owner).
-- Returns `{ lapseUser: null, timelapses: [] }` when the user has no Hackatime account or no Lapse account; returns an `error` string (never throws) on Lapse API failures so the review page degrades gracefully.
+- **gh-proxy:** All GitHub API calls go through Hack Club's [gh-proxy](https://gh-proxy.hackclub.com/docs) (`https://gh-proxy.hackclub.com/gh/<github-path>`, `X-API-Key: GH_PROXY_API_KEY`), which serves them from a pool of donated tokens and caches GETs for 5 minutes. The proxy allows 10 req/s per key, so requests are spaced ~110ms apart and a 429 is retried after its `Retry-After`.
+- **Commit fetching:** Lists the newest 1,000 commits on the default branch (10 pages of 100; `repoUrl` is student input, so a link to a huge repo must not be paged through to the end); the newest 100 get additions/deletions stats (one request each, in batches of 8). Older commits show without stats.
+- **README resolution:** Asks GitHub's `/repos/{owner}/{repo}/readme` endpoint (default branch, any filename), then falls back to `raw.githubusercontent.com` across `main`/`master` and `README.md`/`readme.md`/`Readme.md`.
+- Without `GH_PROXY_API_KEY`, calls go straight to api.github.com unauthenticated (60 req/hr) — fine for local dev only.
 
 ---
 
@@ -460,7 +484,9 @@ Admin-authored announcements with a markdown body. Announcements are global: eve
 
 ### Help: FAQ and guides (`/api/help`)
 
-The FAQ (landing page and the dashboard's faq window) and the guides (the dashboard's guides window), written in the admin dashboard. Each list shows in `sortOrder`; hidden (`isActive: false`) rows are kept for admins only. FAQ answers are inline markdown (links, bold, italics, line breaks); guide bodies are full markdown. Managed by Admin + Event Viewer, like announcements.
+The FAQ (landing page and the dashboard's faq window) and the guides (the dashboard's guides window), written in the admin dashboard. Each list shows in `sortOrder`; hidden (`isActive: false`) rows are kept for admins only. FAQ answers are inline markdown (links, bold, italics, line breaks); guide bodies are full markdown. Managed by Admin + Event Viewer, like announcements; FAQ collaborators can edit both too.
+
+**FAQ collaborators.** Admins can give specific people access to the FAQ and guides, from the Collaborators box on the admin FAQ page. That adds the `faq_editor` role (`FaqEditorsService`), which passes the FAQ and guide routes below (marked "+FaqEditor") and nothing else: not announcements, not the collaborator list. Removing someone takes the role off and leaves their other roles alone; if it was their only role they go back to `user`. Admins and event viewers can already edit, so they can't be added.
 
 **FAQ copied to the Slack canvas.** The website FAQ is the source. When `SLACK_FAQ_CANVAS_ID` is set, `FaqCanvasSyncService` rewrites that Slack canvas from it: 3 seconds after any FAQ change (quick edits in a row become one write), at startup, and from the admin page's "update canvas now". It writes the shown questions in the website's order, in the canvas's own format (`faq-canvas.ts`): each question as a bold line starting with a plain `>` character (written as `\> **question**` so Slack doesn't turn it into an indented quote) with each line of its answer as a paragraph underneath, and an empty paragraph (a non-breaking space) between questions. The title isn't written: Slack keeps a canvas's top heading on a whole-canvas replace, so writing it would show it twice. Answer lines that would turn into headings, quotes or lists are escaped. The canvas is read first (`canvases.getContent`) to skip the write when nothing below the title changed (it still writes once if the title shows twice, which cleans it up), then replaced whole with `canvases.edit`. The bot needs the `canvases:read` and `canvases:write` scopes and edit access to the canvas. If Slack refuses, the canvas is left as it was and the reason shows on the admin FAQ page; the next change or "update canvas now" tries again. Nothing is read back from the canvas, so edits made directly on it are overwritten by the next website change.
 
@@ -471,19 +497,23 @@ The FAQ (landing page and the dashboard's faq window) and the guides (the dashbo
 | GET | `/faq` | Public | Shown FAQ questions and answers, in order |
 | GET | `/guides` | Public | Shown guides (id, title, summary), in order |
 | GET | `/guides/:id` | Public | One shown guide with its body |
-| GET | `/admin/faq` | Admin/EventViewer | Every FAQ item, hidden ones too |
-| POST | `/admin/faq` | Admin/EventViewer | Add a question (at the bottom, or the top with `atStart: true`) |
-| GET | `/admin/faq/canvas` | Admin/EventViewer | Slack canvas status: `canvasId` (null = not copied), last update, last check, last error, `pending` |
-| POST | `/admin/faq/canvas/push` | Admin/EventViewer | Rewrite the Slack canvas from the website now (6 a minute) |
-| PUT | `/admin/faq/order` | Admin/EventViewer | Save a new order: `{ ids }`, every id once |
-| PUT | `/admin/faq/:id` | Admin/EventViewer | Edit question, answer or shown |
-| DELETE | `/admin/faq/:id` | Admin/EventViewer | Delete |
-| GET | `/admin/guides` | Admin/EventViewer | Every guide, hidden ones too |
-| POST | `/admin/guides` | Admin/EventViewer | Add a guide (goes to the bottom) |
-| PUT | `/admin/guides/order` | Admin/EventViewer | Save a new order: `{ ids }`, every id once |
-| GET | `/admin/guides/:id` | Admin/EventViewer | Get one |
-| PUT | `/admin/guides/:id` | Admin/EventViewer | Edit title, summary, body or shown |
-| DELETE | `/admin/guides/:id` | Admin/EventViewer | Delete |
+| GET | `/admin/faq` | Admin/EventViewer/+FaqEditor | Every FAQ item, hidden ones too |
+| POST | `/admin/faq` | Admin/EventViewer/+FaqEditor | Add a question (at the bottom, or the top with `atStart: true`) |
+| GET | `/admin/faq/canvas` | Admin/EventViewer/+FaqEditor | Slack canvas status: `canvasId` (null = not copied), last update, last check, last error, `pending` |
+| POST | `/admin/faq/canvas/push` | Admin/EventViewer/+FaqEditor | Rewrite the Slack canvas from the website now (6 a minute) |
+| PUT | `/admin/faq/order` | Admin/EventViewer/+FaqEditor | Save a new order: `{ ids }`, every id once |
+| PUT | `/admin/faq/:id` | Admin/EventViewer/+FaqEditor | Edit question, answer or shown |
+| DELETE | `/admin/faq/:id` | Admin/EventViewer/+FaqEditor | Delete |
+| GET | `/admin/faq/editors` | Admin | FAQ collaborators (people with `faq_editor`): `userId`, `name`, `email`, `slackUserId` |
+| GET | `/admin/faq/editors/search?q=` | Admin | Up to 10 people matching a name, email, Slack username or Slack ID, flagged `isEditor` / `canEditAlready` |
+| POST | `/admin/faq/editors` | Admin | `{ userId }`: add the `faq_editor` role. 400 for admins and event viewers, who can already edit |
+| DELETE | `/admin/faq/editors/:userId` | Admin | Take the `faq_editor` role off |
+| GET | `/admin/guides` | Admin/EventViewer/+FaqEditor | Every guide, hidden ones too |
+| POST | `/admin/guides` | Admin/EventViewer/+FaqEditor | Add a guide (goes to the bottom) |
+| PUT | `/admin/guides/order` | Admin/EventViewer/+FaqEditor | Save a new order: `{ ids }`, every id once |
+| GET | `/admin/guides/:id` | Admin/EventViewer/+FaqEditor | Get one |
+| PUT | `/admin/guides/:id` | Admin/EventViewer/+FaqEditor | Edit title, summary, body or shown |
+| DELETE | `/admin/guides/:id` | Admin/EventViewer/+FaqEditor | Delete |
 
 ---
 
@@ -510,11 +540,11 @@ User-URL reachability checks for the project ship/edit flows.
 
 | Method | Route | Auth | Description |
 |--------|-------|------|-------------|
-| GET | `/check-url?url=...&type=url\|repo` | User | Forwards to the Cloudflare URL-check Worker (30 req/min throttle) |
+| GET | `/check-url?url=...&type=url\|repo` | User | Forwards to the URL-check worker (30 req/min throttle) |
 
-**Why this is a thin forwarder.** The backend does *not* fetch user-submitted URLs directly. Any outbound request whose host comes from user input is sent to an isolated [Cloudflare Worker](#cloudflare-url-check-worker) which runs the fetch on Cloudflare's edge — a network with no path to the backend's VPC or internal services. This removes the SSRF surface from the application entirely; the backend's responsibility shrinks to: parse the URL for basic UX errors, forward to the Worker over a bearer-authed POST, relay the JSON response.
+**Why this is a thin forwarder.** The backend does *not* fetch user-submitted URLs directly. Any outbound request whose host comes from user input is sent to the separate [URL-check worker](#url-check-worker) (`url-check/` in this repo), which refuses anything that resolves to a private or internal address. The backend's responsibility shrinks to: parse the URL for basic UX errors, forward to the worker over a bearer-authed POST, relay the JSON response.
 
-**Env vars:** `URL_CHECK_WORKER_URL` (deployed Worker URL), `URL_CHECK_WORKER_SECRET` (matches the Worker's `SHARED_SECRET`). If either is unset, the endpoint skips the check and returns `{ ok: true, status: 0, embeddable: null }` (with a warning in the log), so the ship and edit forms aren't blocked. Reviewers still open each link themselves.
+**Env vars:** `URL_CHECK_WORKER_URL` (the worker's address), `URL_CHECK_WORKER_SECRET` (the same value as the worker's `URL_CHECK_WORKER_SECRET`). If either is unset, the endpoint skips the check and returns `{ ok: true, status: 0, embeddable: null }` (with a warning in the log), so the ship and edit forms aren't blocked. Reviewers still open each link themselves.
 
 **If you add a feature that fetches a user-supplied URL** (link preview, OG image, webhook verification, "import from URL", favicon probe — anything where the host comes from user input), **route it through the Worker too.** Do not call `fetch()` directly on a user URL from backend code. The pattern is one POST to the Worker; everything else stays the same.
 
@@ -578,6 +608,17 @@ Taiyaki channel membership for `SLACK_CHANNEL_IDS`. The two Slack endpoints are 
 
 ---
 
+### Post as shoku! (`shoku/`)
+
+Lets admins send Slack messages as the bot from `/admin/shoku`, with `SLACK_BOT_TOKEN`. The channel list uses `users.conversations` (`channels:read`, plus `groups:read` for private channels). Each send is logged with the admin's user ID. Slack errors come back as plain sentences (for example, `not_in_channel` says to `/invite @shoku!`).
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| GET | `/api/admin/shoku/channels` | Admin | Channels shoku! is a member of (`id`, `name`, `isPrivate`), sorted by name |
+| POST | `/api/admin/shoku/messages` | Admin | `{ text, channel?, threadUrl?, broadcast?, unfurl? }`: posts `text` (mrkdwn) in `channel`, or in the thread of the message `threadUrl` links to (its channel wins). `broadcast` also shows a thread reply in the channel; link previews are off unless `unfurl`. Returns `{ channel, ts, permalink }` |
+
+---
+
 ### Huddles (`huddles/`)
 
 Live huddle status and huddle time tracking for one channel (`SLACK_HUDDLE_CHANNEL`). Tracking reads who's in the huddle from the channel's "A huddle started" message (`room.participants`) with the bot token and `channels:history`. The live status endpoint still uses Slack's undocumented edge API on a real person's session (`SLACK_CLIENT_TOKEN` + `SLACK_EDGE_HEADERS`). Full write-up: [`docs/huddle-tracking.md`](../docs/huddle-tracking.md).
@@ -591,6 +632,28 @@ Live huddle status and huddle time tracking for one channel (`SLACK_HUDDLE_CHANN
 | GET | `/api/admin/daily-post/preview` | Admin | `{ text }`: shoku!'s daily post exactly as it would go out right now (live huddle and yap leaderboards, today's song and question). Posts nothing |
 
 `HuddleTrackerService` runs every minute: it opens a `HuddleSession` for each new person in the huddle, bumps `lastSeenAt` for people still there, and closes sessions for people who left. A session not seen for 3 minutes (tracker down, credentials expired) is closed at its `lastSeenAt`, so outages never count as huddle time. Days and hours are bucketed in Eastern time.
+
+---
+
+### Crew (`/api/crew`, `/api/admin/crews`)
+
+Crews of 2 or 3 people who all try to ship a tier's hours by its date (easy 73 by Jan 14, medium 72 by Jan 10, hard 70 by Jan 5). If every one of them does, the crew is `in_review` until all those hours are approved, whenever that is, and then each is owed the rest of the 75-hour Taiyaki Ticket as a discount (2, 3 or 5 hours), which an organizer gives by hand and marks given. If not, each owes a 2-hour fine (`owesFine`), also taken by hand and marked. Nothing here changes a price, a balance or a transaction. The rules are constants in `crew/crew-rules.ts`. Group DMs come from the Fih, a real Slack user posting with `SLACK_CREW_USER_TOKEN` (`crew-slack.service.ts`). Without the token, nothing posts. Full write-up: [`docs/crew.md`](../docs/crew.md).
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| GET | `/api/crew/me` | Signed in | Tiers, the ticket's shop item, your hours, what you can spend in the shop, whether you have a ticket, why you can't join (if you can't), your running crew (members' hours and status, the flame, the invite code, whether you can still leave it, whether you've been given your discount), past crews and whether you owe the fine for them |
+| GET | `/api/crew/invite/:code` | Signed in | Preview of the crew an invite link is for: name, tier, members, whether it's full |
+| POST | `/api/crew` | Signed in | Start a crew `{ tier, name?, agreeToShare }` |
+| POST | `/api/crew/join` | Signed in | Join by invite code `{ code, agreeToShare }` |
+| POST | `/api/crew/leave` | Signed in | Leave your crew. Refused after your first 24 hours in it (`CREW_LEAVE_HOURS`), unless you're the only one, and once it has made it |
+| PATCH | `/api/crew/name` | Signed in | Rename your crew `{ name }` |
+| GET | `/api/admin/crews` | Admin | Every crew and member (with email, Slack ID, fraud/sus flags, silent rejects and when they bought their ticket), who owes the fine, per-tier totals, and discount and fine hours still to do and done |
+| POST | `/api/admin/crews/members/:memberId/discount` | Admin | Mark a member's discount given (only when their crew made it). 409 if it already is |
+| DELETE | `/api/admin/crews/members/:memberId/discount` | Admin | Undo that mark |
+| POST | `/api/admin/crews/members/:memberId/fine` | Admin | Mark a member's fine taken (only when they owe one). 409 if it already is |
+| DELETE | `/api/admin/crews/members/:memberId/fine` | Admin | Undo that mark |
+
+Hours come from `crew-hours.ts`: each project's latest ship made by the tier's date, leaving out rejected ones. The approval can come any time. Someone whose discount is marked given counts as approved from then on, even if a ship is rejected later. Tickets (`crew-tickets.ts`: a purchase of the ticket item, 190 or `CREW_TICKET_ITEM_ID`, that isn't refunded) only decide who can't start or join a crew, along with having been in one that made it or is still in review. The Fih posts a welcome when a crew forms and when a third person joins, in the background, so requests don't wait for Slack. Changes to who's in a crew lock the crew's row, then the joiner's `users` row, so they can't race each other or a ticket purchase.
 
 ---
 
@@ -626,9 +689,9 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | Model | Key Fields | Purpose |
 |-------|------------|---------|
 | **User** | hcaId, email, firstName, lastName, birthday, address fields, role, onboardComplete, hackatimeAccount, hackatimeAccessToken, rafflePos, airtableRecId, isFraud, isSus, banned, bannedReason, bannedAt, reviewerPayoutsEnabled, reviewerBoostedRateEnabled | Student profiles |
-| **Project** | userId, projectTitle, projectType, description, approvedHours, nowHackatimeHours, nowHackatimeProjects[], URLs, isLocked, joeFraudPassed, joeTrustScore (+ other joe\*) | Student projects |
+| **Project** | userId, projectTitle, projectType, description, approvedHours, nowHackatimeHours, nowHackatimeProjects[], URLs, isLocked, joeFraudPassed, joeReviewResult (what Robert's fraud review concluded), joeTrustScore (the old 1-10 score, on ships reviewed before December 2026), joeCreditedHours (Robert's own hour count, for comparison) / joeDeflateHours (the fraud reviewer's `deflateHours`, taken off the ship's Hackatime hours to cap tier 2's payout), joeHackatimeRanges (per Hackatime project, the dates Robert credited time, for the Airtable justification) (+ other joe\*) | Student projects |
 | **Devlog** | projectId, userId, content (markdown), imageUrls[], videoUrl, mediaUrl (legacy, read-only), hackatimeHours (snapshot at posting), deletedAt | Owner's progress posts on a project |
-| **Submission** | projectId, approvalStatus (reconciled final outcome), reviewPassed (reviewer gate), approvedHours, hackatimeHours, hoursJustification, reviewerAnalysis, pendingSendEmail, reviewedBy, reviewedAt, finalizedAt, airtableRecId, reviewerPayoutId (null = review not yet paid), sentToAdminAt/ById/Note (reviewer escalation to the admin queue — never exposed to users) | Per-project submissions |
+| **Submission** | projectId, approvalStatus (reconciled final outcome), reviewPassed (reviewer gate), approvedHours, hackatimeHours, hoursJustification, reviewerAnalysis, pendingSendEmail, reviewedBy, reviewedAt, finalizedAt, airtableRecId, reviewerPayoutId (null = review not yet paid), sentToAdminAt/ById/Note (reviewer escalation to the admin queue — never exposed to users), reviewerApprovedHours + tier2ReviewedAt/ById/Note + tier2Justification (tier 2, the last check before payout, and the justification as tier 2 edited it — see `docs/review-gates.md`; never exposed to users) | Per-project submissions |
 | **SubmissionAuditLog** | submissionId, adminId, action, newStatus, approvedHours, changes (JSON) | Review audit trail |
 | **ReviewerPayout** | reviewerUserId, hours, reviewsCountedBefore/After (split at the July 13 2026 rate cutoff), boostedRateApplied, transactionId (unique, the AdminAdjustment credit), createdByUserId | Audit trail linking a reviewer payout transaction to the exact reviews it paid (via Submission.reviewerPayoutId) |
 | **ReviewerNote** | projectId or userId, content | Shared reviewer notes |
@@ -639,7 +702,7 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | Model | Key Fields | Purpose |
 |-------|------------|---------|
 | **Shop** | slug, description, isActive, isPublic | Shop containers |
-| **ShopItem** | shopId, name, cost, maxPerUser, isActive, isDraft, imageUrl | Purchasable items. Inactive items still show in the shop as unavailable; drafts (`isDraft`) are admin-only and never reach a user endpoint |
+| **ShopItem** | shopId, name, cost, maxPerUser, isActive, isDraft, pinnedAt, imageUrl | Purchasable items. Inactive items still show in the shop as unavailable; drafts (`isDraft`) are admin-only and never reach a user endpoint. `pinnedAt` is set when an admin pins the item to the start of the shop (null when unpinned); it's separate from `PinnedItem`, a user's goal item |
 | **ShopItemVariant** | itemId, name, cost, isActive | Item variants |
 | **Transaction** | userId, kind, itemId, variantId, cost, isFulfilled, refundedAt, orderNotes, airtableRecId | Purchase records (mirrored to Airtable) |
 | **PinnedItem** | userId, itemId | User's pinned shop item |
@@ -660,10 +723,16 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 | **HuddleSession** | slackUserId, channelId, callId, joinedAt, lastSeenAt, leftAt (null = still in) | One stretch of locked-in time someone spent in the tracked huddle. Keyed by Slack ID (no FK) so people without accounts are counted |
 | **HuddleLockIn** | callId + slackUserId (unique), channelId, status (asked / locked / chilling / paused), askedAt, confirmedAt, checkSentAt, lastSeenAt | Someone's opt-in for one huddle: only `locked` time is counted, with a public check-in every 2 hours (`huddles/huddle-lock-in.service.ts`, see `docs/huddle-tracking.md`) |
 | **SlackMessage** | channelId + ts (primary key), slackUserId, postedAt | One message in the yap channel, for `/taiyaki yap` counts. Keyed by Slack's own ids so retried events never double count |
+| **UserDailyActivity** | userId + localDate (unique), seconds, qualified | Coding time per local day. Saved from 30 minutes (the crew flame); `qualified` (an hour or more) marks the days streaks count |
+| **Crew** | name, tier, inviteCode, formedAt (null while under 2 people), slackChannelId, lastCheckinAt / resultPostedAt / madeItPostedAt | A crew (`docs/crew.md`) |
+| **CrewMember** | crewId, userId, joinedAt, leftAt, lastNudgedAt, discountGivenAt, discountGivenById, fineTakenAt, fineTakenById | Someone's place in a crew. Rows stay after they leave |
+| **JamEntry** | projectId (unique), userId, withdrawnAt, airtableRecId, airtableSyncedAt | A project entered into the game jam (`docs/game-jam.md`) |
+| **JamVote** | entryId + voterId (unique), fun, art, theme (1–5 each) | One participant's rating of another entry, changeable until voting ends |
+| **JamTeamMember** | entryId, userId, projectId (unique), accepted, acceptedAt | Someone else on a jam team, with their own copy of the game; pending until a teammate accepts |
 
 ### Enums
 
-- **Role**: `user`, `admin`, `reviewer`
+- **Role** (strings on `User.roles`): `user`, `admin`, `reviewer`, `tier2_reviewer` (tier 2 before payout; also counts as a reviewer), `event_viewer`, `faq_editor`, `superadmin`
 - **ProjectType**: `windows_playable`, `mac_playable`, `linux_playable`, `web_playable`, `cross_platform_playable`, `hardware`
 - **ApprovalStatus**: `pending`, `approved`, `rejected`
 
@@ -687,7 +756,7 @@ Managed by Prisma. Schema at `prisma/schema.prisma` with 30+ migrations.
 - Applied via NestJS `ThrottlerModule`
 
 ### Server-Side Request Forgery (SSRF)
-The backend never makes outbound HTTP requests against user-supplied URLs. The one feature that needs to (`/api/utils/check-url`) forwards to an isolated Cloudflare Worker; see the [Utils module](#utils-apiutils) and [Cloudflare URL-check Worker](#cloudflare-url-check-worker) for details. Any new feature that needs to fetch a user URL must use the same Worker — do not introduce direct `fetch(userUrl)` calls in backend code.
+The backend never makes outbound HTTP requests against user-supplied URLs. The one feature that needs to (`/api/utils/check-url`) forwards to the separate URL-check worker; see the [Utils module](#utils-apiutils) and [URL-check worker](#url-check-worker) for details. Any new feature that needs to fetch a user URL must use the same worker — do not introduce direct `fetch(userUrl)` calls in backend code.
 
 ### Audit Trail
 - `SubmissionAuditLog` records every review action with admin ID, status change, hours, and diff of changes
@@ -698,48 +767,30 @@ The backend never makes outbound HTTP requests against user-supplied URLs. The o
 |---------|---------|--------|
 | **Hack Club Auth** | OAuth login (OpenID Connect) | `HACKCLUB_CLIENT_ID`, `HACKCLUB_CLIENT_SECRET`, `HACKCLUB_REDIRECT_URI` |
 | **Hackatime** | Time tracking OAuth + hours API | `HACKATIME_CLIENT_ID`, `HACKATIME_CLIENT_SECRET`, `HACKATIME_API_KEY` |
-| **Airtable** | Record sync for users, approved projects, and transactions; question-of-the-day schedule (read only); song-of-the-day list (read only) | `YSWS_AIRTABLE_API_KEY`, `YSWS_BASE_ID`, `YSWS_USERS_TABLE_ID`, `YSWS_APPROVED_PROJECTS_TABLE_ID`, `YSWS_TRANSACTIONS_TABLE_ID`, `YSWS_QOTD_TABLE_ID`, `YSWS_SOTD_TABLE_ID` |
+| **Airtable** | Record sync for users, approved projects, and transactions; question-of-the-day schedule (read only); song-of-the-day list (read only) | `YSWS_AIRTABLE_API_KEY`, `YSWS_BASE_ID`, `YSWS_USERS_TABLE_ID`, `YSWS_APPROVED_PROJECTS_TABLE_ID`, `YSWS_TRANSACTIONS_TABLE_ID`, `YSWS_JAM_ENTRIES_TABLE_ID` (jam results copy, optional), `YSWS_QOTD_TABLE_ID`, `YSWS_SOTD_TABLE_ID` |
 | **Slack** | DM notifications to students; daily reviewer leaderboard (UTC midnight); shoku!'s daily post (11:00 New York time, all lowercase: the top 3 huddlers and top 3 message senders of the last 7 days, which @mentions them, today's song of the day (sent without link previews), and the question dated today in the Airtable QOTD table, see `airtable/SCHEMA.md`; any part may be missing, and with none nothing posts; needs `chat:write` and the bot in the channel) | `SLACK_BOT_TOKEN`, `SLACK_REVIEWER_LEADERBOARD_CHANNEL` (optional — channel ID; leaderboard cron no-ops if unset), `SLACK_QOTD_CHANNEL` (optional — channel ID; daily post no-ops if unset) |
+| **Slack (the Fih)** | The welcome in each crew's group DM, posted as a real Slack user rather than the bot (`docs/crew.md`). Needs the user scopes `chat:write`, `im:write` and `mpim:write`. Unset, nothing posts | `SLACK_CREW_USER_TOKEN` (optional) |
 | **Loops** | Transactional emails (submission reviewed) | `LOOPS_API_KEY`, `LOOPS_TID_SUBMISSION_APPROVED`, `LOOPS_TID_SUBMISSION_DENIED` |
-| **GitHub** | Repo info and README for reviewers | `GITHUB_TOKENS` (comma-separated pool) |
+| **GitHub** | Repo info and README for reviewers, via gh-proxy | `GH_PROXY_API_KEY` |
 | **Lapse** | Timelapse recordings for reviewers | `LAPSE_API_TOKEN` (needs Lapse admin permissions) |
 | **Hack Club CDN** | Image and video uploads | `HC_CDN_API_KEY` |
 | **PostHog** | Analytics | `POSTHOG_API_KEY` |
 | **Datadog** | APM tracing | `DD_TRACE_ENABLED` |
 | **attend.hackclub.com** | Midnight ticket registration | Called on item #1 purchase |
-| **Cloudflare URL-check Worker** | Isolated outbound fetch for user-supplied URLs (SSRF mitigation) | `URL_CHECK_WORKER_URL`, `URL_CHECK_WORKER_SECRET` |
+| **URL-check worker** | Isolated outbound fetch for user-supplied URLs (SSRF mitigation) | `URL_CHECK_WORKER_URL`, `URL_CHECK_WORKER_SECRET` |
 
-### Cloudflare URL-check Worker
+### URL-check worker
 
-Deployed separately (not in this repo). A small Cloudflare Worker that accepts `POST { url, type }` with a bearer secret, performs the actual `fetch()` against the user-supplied URL from Cloudflare's edge runtime, and returns `{ ok, status, error?, favicon?, embeddable? }`. The Worker:
+Lives in [`url-check/`](../url-check/README.md) and runs as its own deployment (its own Dockerfile, no dependencies), reached by the backend over the cluster's internal address. It accepts `POST /` `{ url, type }` with a bearer secret and returns `{ ok, status, error?, favicon?, embeddable? }`. The worker:
 
-- Lives on Cloudflare's public-internet edge with no network path to Horizons infrastructure — any SSRF blast radius is contained there, not in our VPC.
-- Re-validates everything: rejects non-http(s) schemes, IP-literal hostnames (incl. octal/decimal/IPv6 forms after WHATWG normalization), and self-references to `*.workers.dev`.
-- Never reads response bodies (status + headers only — no ReDoS / memory-DoS surface).
+- Runs inside our cluster, so it refuses anything that could reach internal services: non-http(s) schemes, credentials in the URL, non-web ports, IP-literal hostnames (incl. octal/decimal/IPv6 forms after WHATWG normalization), single-label and internal names (`localhost`, `*.svc.cluster.local`, `*.internal`, …) and its own hostname.
+- Resolves DNS itself and refuses private, loopback, link-local, CGNAT and reserved addresses (IPv4-mapped and NAT64 forms are judged by their embedded IPv4 address), then connects to exactly the address it checked, so DNS rebinding can't slip past. Redirects are followed by hand (at most 5), re-checking every hop. 8-second timeout.
+- Never reads response bodies (status + headers only).
 - Buckets status codes so the backend can't be used as a fingerprinting tool for external services.
-- Handles both `type=url` (with `/favicon.ico`/`.png` probe) and `type=repo` (with `/info/refs?service=git-upload-pack` probe).
-- Reports `embeddable` for `type=url` by inspecting the response's `X-Frame-Options` and CSP `frame-ancestors` headers (it already reads headers, so this adds no new fetch). Logic: any `X-Frame-Options` (`DENY`/`SAMEORIGIN`/`ALLOW-FROM`) → `false`; a CSP `frame-ancestors` directive → `false` unless it contains a bare `*`; `'none'` → `false`; neither header present → `true`. Reference implementation for the Worker repo:
-  ```js
-  function computeEmbeddable(headers) {
-    const xfo = headers.get('x-frame-options');
-    if (xfo && /deny|sameorigin|allow-from/i.test(xfo)) return false;
-    const csp = headers.get('content-security-policy');
-    if (csp) {
-      const fa = csp.split(';').map((d) => d.trim().toLowerCase())
-        .find((d) => d.startsWith('frame-ancestors'));
-      if (fa) {
-        const sources = fa.replace('frame-ancestors', '').trim().split(/\s+/);
-        if (sources.includes('*')) return true; // explicitly allows any framer
-        return false; // 'none' or a host allowlist that won't include the review dash
-      }
-    }
-    return true;
-  }
-  ```
+- `type=url`: reachability, `favicon` (`<origin>/favicon.ico`, not probed) and `embeddable`. `type=repo`: probes `<repo root>/info/refs?service=git-upload-pack` (path after `/tree/`, `/blob/` or `/-/` is dropped), so only public git repos pass.
+- `embeddable`: any `X-Frame-Options` (`DENY`/`SAMEORIGIN`/`ALLOW-FROM`) → `false`; a CSP `frame-ancestors` directive → `false` unless it contains a bare `*`; neither → `true`.
 
-> **Companion change required:** the framing check runs in the Worker, whose source lives in a separate repo. Until that repo is updated to add `embeddable` to its JSON response, `check-url` simply omits the field and the review dash falls back to attempting the iframe as before (no regression) — the "Open in new tab" fallback activates once the Worker ships.
-
-To run the local test suite against the Worker: `bun backend/scripts/url-check-test.ts`. See the script for required env vars.
+Tests: `node --test url-check/check.test.mjs` (unit tests plus a few live checks; `URL_CHECK_OFFLINE=1` skips the live ones), and `bun backend/scripts/url-check-test.ts --worker` end to end against a running worker. See the script for required env vars.
 
 ## Key Business Flows
 

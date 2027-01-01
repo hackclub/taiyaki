@@ -19,23 +19,31 @@
 
     // Roles a superadmin may hand out. superadmin is intentionally excluded —
     // it's all-encompassing and can't be assigned through this UI.
-    const assignableRoles = ['admin', 'reviewer', 'event_viewer'] as const;
+    const assignableRoles = ['admin', 'reviewer', 'tier2_reviewer', 'event_viewer'] as const;
 
     const roleBadgeClass: Record<string, string> = {
         superadmin: 'bg-purple-600/20 border-purple-500 text-purple-700 dark:text-purple-300',
         admin: 'bg-blue-600/20 border-blue-500 text-blue-700 dark:text-blue-300',
         reviewer: 'bg-green-600/20 border-green-500 text-green-700 dark:text-green-300',
+        tier2_reviewer: 'bg-teal-600/20 border-teal-500 text-teal-700 dark:text-teal-300',
         event_viewer: 'bg-amber-600/20 border-amber-500 text-amber-700 dark:text-amber-300',
         user: 'bg-ds-surface2 border-ds-border text-ds-text-secondary'
     };
 
-    const roleOrder = ['superadmin', 'admin', 'reviewer', 'event_viewer', 'user'];
+    const roleOrder = ['superadmin', 'admin', 'tier2_reviewer', 'reviewer', 'event_viewer', 'user'];
     const roleLabel: Record<string, string> = {
         superadmin: 'Superadmins',
         admin: 'Admins',
         reviewer: 'Reviewers',
+        tier2_reviewer: 'Tier 2 Reviewers',
         event_viewer: 'Event Viewers',
         user: 'Users'
+    };
+
+    // Short names for badges and checkboxes.
+    const roleName: Record<string, string> = {
+        tier2_reviewer: 'tier 2 reviewer',
+        event_viewer: 'event viewer'
     };
 
     // A user with multiple roles appears under each role's group so the whole
@@ -259,7 +267,7 @@
                                                     <div class="flex flex-wrap justify-center gap-1">
                                                         {#each user.roles as role}
                                                             <span class="inline-block rounded-full border px-3 py-0.5 text-xs font-semibold capitalize {roleBadgeClass[role] || roleBadgeClass.user}">
-                                                                {role}
+                                                                {roleName[role] ?? role}
                                                             </span>
                                                         {/each}
                                                     </div>
@@ -282,7 +290,7 @@
                                                                                 (e.target as HTMLInputElement).checked
                                                                             )}
                                                                     />
-                                                                    {role.replace('_', ' ')}
+                                                                    {roleName[role] ?? role.replace('_', ' ')}
                                                                 </label>
                                                             {/each}
                                                         </div>

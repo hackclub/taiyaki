@@ -4,13 +4,15 @@
 	import { theme, toggleTheme } from '#lib/themeStore.ts';
 	import { api } from '#lib/api/index.ts';
 	import { clearUser } from '#lib/auth.ts';
-	import { hasRole } from '#lib/roles.ts';
+	import { FAQ_EDITOR_PAGES, canTier2, hasRole, isFaqEditorOnly } from '#lib/roles.ts';
 	import {
 		Home,
 		PlaySquare,
+		BadgeCheck,
 		FolderKanban,
 		NotebookPen,
 		Users,
+		UsersRound,
 		ShoppingBag,
 		Gift,
 		CalendarDays,
@@ -22,6 +24,8 @@
 		ShieldCheck,
 		HandCoins,
 		Headphones,
+		Trophy,
+		Send,
 		ShieldAlert,
 		Upload,
 		PanelLeftClose,
@@ -60,8 +64,11 @@
 	const isEventViewerOnly = $derived(
 		!!user?.roles?.includes('event_viewer') && !hasRole(user?.roles, 'admin', 'reviewer'),
 	);
+	// FAQ collaborators get only the FAQ and guides pages.
+	const isFaqOnly = $derived(isFaqEditorOnly(user?.roles));
 	const isSuperadmin = $derived(!!user?.roles?.includes('superadmin'));
 	const isAdmin = $derived(hasRole(user?.roles, 'admin'));
+	const isTier2 = $derived(canTier2(user?.roles));
 
 	const allGroups: NavGroup[] = [
 		{
@@ -73,6 +80,7 @@
 			label: 'Review',
 			items: [
 				{ href: '/review', url: resolve('review'), label: 'Review', icon: PlaySquare, tint: 'accent' },
+				{ href: '/review/tier2', url: resolve('review/tier2'), label: 'Tier 2', icon: BadgeCheck },
 				{ href: '/fraud-review', url: resolve('fraud-review'), label: 'Fraud Gallery', icon: ShieldAlert, tint: 'lilac' },
 				{ href: '/reviewer-payouts', url: resolve('reviewer-payouts'), label: 'Reviewer Payouts', icon: HandCoins }
 			]
@@ -84,7 +92,9 @@
 				{ href: '/projects', url: resolve('projects'), label: 'Projects', icon: FolderKanban },
 				{ href: '/devlogs', url: resolve('devlogs'), label: 'Devlogs', icon: NotebookPen },
 				{ href: '/users', url: resolve('users'), label: 'Users', icon: Users },
-				{ href: '/huddles', url: resolve('huddles'), label: 'Huddles', icon: Headphones }
+				{ href: '/huddles', url: resolve('huddles'), label: 'Huddles', icon: Headphones },
+				{ href: '/crews', url: resolve('crews'), label: 'Crews', icon: UsersRound },
+				{ href: '/jam', url: resolve('jam'), label: 'Jam Leaderboard', icon: Trophy }
 			]
 		},
 		{
@@ -103,13 +113,14 @@
 				{ href: '/community-events', url: resolve('community-events'), label: 'Community Events', icon: CalendarDays },
 				{ href: '/announcements', url: resolve('announcements'), label: 'Announcements', icon: Megaphone },
 				{ href: '/faq', url: resolve('faq'), label: 'FAQ', icon: CircleHelp },
-				{ href: '/guides', url: resolve('guides'), label: 'Guides', icon: BookOpen }
+				{ href: '/guides', url: resolve('guides'), label: 'Guides', icon: BookOpen },
+				{ href: '/shoku', url: resolve('shoku'), label: 'Post as shoku!', icon: Send }
 			]
 		}
 	];
 
 	// Pages whose endpoints are admin-only; reviewers would only get a 403.
-	const adminOnlyHrefs = ['/huddles', '/devlogs'];
+	const adminOnlyHrefs = ['/huddles', '/devlogs', '/shoku', '/jam', '/crews'];
 
 	// event_viewer is scoped to homepage stats and player-facing copy
 	// (announcements, FAQ, guides); hide everything else.
@@ -134,9 +145,12 @@
 			.map((g) => ({
 				...g,
 				items: g.items.filter((i) =>
-					isEventViewerOnly
-						? EVENT_VIEWER_PAGES.includes(i.href)
-						: !adminOnlyHrefs.includes(i.href) || isAdmin,
+					isFaqOnly
+						? FAQ_EDITOR_PAGES.includes(i.href)
+						: isEventViewerOnly
+							? EVENT_VIEWER_PAGES.includes(i.href)
+							: (!adminOnlyHrefs.includes(i.href) || isAdmin) &&
+								(i.href !== '/review/tier2' || isTier2),
 				),
 			}))
 			.filter((g) => g.items.length > 0),
@@ -171,10 +185,23 @@
 		}
 	}
 
-	function isActive(href: string): boolean {
+	function matches(href: string): boolean {
 		const path = page.url.pathname.replace(/^\/admin/, '');
 		if (href === '/') return path === '' || path === '/';
 		return path === href || path.startsWith(href + '/');
+	}
+
+	// Only the most specific matching item is active, so /review/tier2
+	// highlights Tier 2 and not Review as well.
+	const activeHref = $derived(
+		[...navGroups, adminGroup]
+			.flatMap((g) => g.items.map((i) => i.href))
+			.filter(matches)
+			.sort((a, b) => b.length - a.length)[0] ?? null,
+	);
+
+	function isActive(href: string): boolean {
+		return href === activeHref;
 	}
 
 	function displayName(): string {
@@ -294,7 +321,7 @@
 
 	<!-- Bottom: theme toggle + admin group -->
 	<div class="flex shrink-0 flex-col gap-1 px-2 {collapsed ? 'items-center' : ''}">
-		{#if !isEventViewerOnly}
+		{#if !isEventViewerOnly && !isFaqOnly}
 			{#if collapsed}<div class="mx-auto mb-1 h-px w-6 bg-ds-border"></div>{/if}
 			{@render group(adminGroup)}
 		{/if}

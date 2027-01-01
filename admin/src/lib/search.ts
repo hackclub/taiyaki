@@ -1,17 +1,19 @@
 export type HighlightSegment = { text: string; hit: boolean };
 
-// A pasted Joe fraud-review link (joe.fraud.hackclub.com/ysws/<program>/projects/<id>)
-// carries the Joe project id in its last path segment.
-const JOE_LINK_RE =
-	/^(?:https?:\/\/)?joe\.fraud\.hackclub\.com\/ysws\/[^/]+\/projects\/([0-9a-f-]+)\/?$/i;
+// A pasted fraud-review link carries the project id (stored as joeProjectId) in
+// its last path segment: Telescreen's Robert
+// (telescreen.hackclub.com/robert/[by-slug/]<event>/projects/<id>) or the older
+// Joe (joe.fraud.hackclub.com/ysws/<program>/projects/<id>).
+const FRAUD_LINK_RE =
+	/^(?:https?:\/\/)?(?:telescreen\.hackclub\.com\/robert\/(?:by-slug\/)?|joe\.fraud\.hackclub\.com\/ysws\/)[^/]+\/projects\/([0-9a-f-]+)\/?(?:[?#]\S*)?$/i;
 
 // A pasted Airtable link (airtable.com/app…/tbl…/viw…/rec…) carries the record
 // id in its `rec…` path segment — that's what submission airtableRecIds hold.
 const AIRTABLE_LINK_RE = /^(?:https?:\/\/)?airtable\.com\/\S*?(rec[A-Za-z0-9]{8,})/i;
 
 /**
- * Trim + lowercase a raw search query, resolving a pasted Joe link to its Joe
- * project id and a pasted Airtable link to its record id, so links match
+ * Trim + lowercase a raw search query, resolving a pasted Telescreen or Joe link
+ * to its fraud project id and a pasted Airtable link to its record id, so links match
  * wherever the id is part of a haystack.
  *
  * A pasted project URL is stripped of its protocol and any trailing slash, so
@@ -21,7 +23,7 @@ const AIRTABLE_LINK_RE = /^(?:https?:\/\/)?airtable\.com\/\S*?(rec[A-Za-z0-9]{8,
  */
 export function normalizeSearchQuery(query: string): string {
 	const q = query.trim();
-	const linkId = JOE_LINK_RE.exec(q)?.[1] ?? AIRTABLE_LINK_RE.exec(q)?.[1];
+	const linkId = FRAUD_LINK_RE.exec(q)?.[1] ?? AIRTABLE_LINK_RE.exec(q)?.[1];
 	if (linkId) return linkId.toLowerCase();
 	if (/^https?:\/\//i.test(q)) {
 		return q

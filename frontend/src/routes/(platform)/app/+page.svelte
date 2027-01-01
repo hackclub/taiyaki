@@ -4,6 +4,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '#lib/api/index.ts';
 	import { userStore } from '#lib/store/userCache.ts';
+	import { projectsStore, fetchProjects } from '#lib/store/projectCache.ts';
+	import { takeCrewInvite } from '#lib/store/crewCache.ts';
 	import Window from '#lib/components/Window.svelte';
 	import FAQ from '#lib/components/FAQ.svelte';
 	import Guides from '#lib/components/Guides.svelte';
@@ -26,9 +28,13 @@
 	import ReferPanel from '#lib/components/ReferPanel.svelte';
 	import CommunityEvents from '#lib/components/CommunityEvents.svelte';
 	import SongOfTheDay from '#lib/components/SongOfTheDay.svelte';
+	import CrewTile from '#lib/components/crew/CrewTile.svelte';
+	import CrewWindow from '#lib/components/crew/CrewWindow.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import JamWindow from '#lib/components/jam/JamWindow.svelte';
+	import JamTag from '#lib/components/jam/JamTag.svelte';
+	import JamTeamNotes from '#lib/components/jam/JamTeamNotes.svelte';
 	import WelcomeTour from '#lib/components/WelcomeTour.svelte';
-	import { fetchProjects } from '#lib/store/projectCache.ts';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
 
 	type WindowName = NonNullable<App.PageState['window']>;
@@ -51,6 +57,8 @@
 		'ship',
 		'profile',
 		'community',
+		'crew',
+		'jam',
 	];
 	// windows that are about one project and need its id (view-project is
 	// someone else's, read-only, opened from explore)
@@ -100,6 +108,7 @@
 	}
 
 	const openWindow = $derived(page.state.window);
+
 	const projectId = $derived(page.state.projectId ? String(page.state.projectId) : null);
 
 	// Links can't set page state, so anything that wants a window (other pages,
@@ -124,8 +133,7 @@
 	let tourProject = $state<string | null>(null);
 	let tourFocus = $state<string | null>(null);
 
-	onMount(() => {
-		if (!page.url.searchParams.has('post-onboarding')) return;
+	function startTour() {
 		replaceState('/app', {});
 		touring = true;
 		// forced: onboarding cached the list from before the project existed
@@ -135,12 +143,13 @@
 				tourProject = newest?.projectTitle ?? null;
 			})
 			.catch(() => {});
-	});
+	}
 
 	function openFromAddress() {
 		const params = page.url.searchParams;
+		if (params.has('post-onboarding')) startTour();
 		const name = params.get('window') as WindowName | null;
-		if (!name || !WINDOWS.includes(name)) return;
+		if (!name || !WINDOWS.includes(name)) return openKeptInvite();
 		const id = Number(params.get('project')) || undefined;
 		if (PROJECT_WINDOWS.includes(name) && !id) return;
 		const itemId = Number(params.get('item')) || undefined;
@@ -151,8 +160,20 @@
 		const rawStep = params.get('step');
 		const stepParam = (rawStep === 'integrity' ? 'finish' : rawStep) as ShipStep | null;
 		const step = name === 'ship' ? (stepParam && SHIP_STEPS.includes(stepParam) ? stepParam : 'presubmit') : undefined;
+		// a crew invite link: the crew to show before joining. The layout kept
+		// its code in case of a redirect; it's here, so that copy isn't needed.
+		const crewCode = name === 'crew' ? params.get('code')?.trim() || undefined : undefined;
+		if (name === 'crew') takeCrewInvite();
 		replaceState('/app', {});
-		pushState('', { window: name, projectId: id, itemId, guideId, step });
+		pushState('', { window: name, projectId: id, itemId, guideId, step, crewCode });
+	}
+
+	// A crew invite link opened before signing in or finishing onboarding
+	// lost its address in the redirect; the layout kept the code, so the crew
+	// window opens with it once the dashboard shows.
+	function openKeptInvite() {
+		const crewCode = takeCrewInvite();
+		if (crewCode) pushState('', { window: 'crew', crewCode });
 	}
 
 	function open(e: MouseEvent, name: WindowName) {
@@ -175,6 +196,32 @@
 			})
 			.catch(() => {});
 	});
+
+	// Projects with no Hackatime project linked count no time, so they can never
+	// ship. A note at the top of the scene stays until each one's linked (linking
+	// is skippable in onboarding). Permanently rejected projects can't be linked.
+	// Re-read whenever a window opens or closes: linking clears the list cache,
+	// so this refetches then and the note goes away (otherwise it's a cache hit).
+	$effect(() => {
+		void openWindow;
+		fetchProjects().catch(() => {});
+	});
+	const unlinked = $derived(
+		$projectsStore.projects.filter((p) => !p.permReject && (p.nowHackatimeProjects?.length ?? 0) === 0),
+	);
+	// one project goes straight to linking it; several go to the list, where
+	// each unlinked tile has its own button
+	const linkTarget = $derived(
+		unlinked.length === 1
+			? { href: `/app?window=hackatime&project=${unlinked[0].projectId}`, state: { window: 'hackatime' as const, projectId: unlinked[0].projectId } }
+			: { href: '/app?window=projects', state: { window: 'projects' as const } },
+	);
+
+	function openLink(e: MouseEvent) {
+		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+		e.preventDefault();
+		pushState('', linkTarget.state);
+	}
 
 	async function logout() {
 		await api.POST('/api/user/auth/logout');
@@ -253,11 +300,37 @@
 		{/each}
 	</nav>
 
-	<!-- today's song, a mini CD player in the top-right corner -->
-	<SongOfTheDay />
+	<!-- The top-right corner: today's song (a mini CD player) with the crew
+	     tile under it. A column, so the tile moves down when the song has a
+	     long title or its player is open. -->
+	<div class="corner">
+		<SongOfTheDay />
+		<CrewTile onopen={(e) => open(e, 'crew')} {openWindow} hold={touring} />
+	</div>
+
+	<!-- Taiyaki's Jam to Japan, in the bottom-right corner; opens the jam window -->
+	<JamTag onclick={() => pushState('', { window: 'jam' })} />
+
+	<!-- notes at the top of the scene, stacked: link Hackatime, then any
+	     requests to join your jam team -->
+	<div class="notes">
+		{#if unlinked.length > 0}
+			<div class="tk-card link-note" role="status">
+				<p>
+					<strong>Your time isn't being tracked yet!</strong>
+					{unlinked.length === 1
+						? `Link "${unlinked[0].projectTitle}" to Hackatime so your hours count.`
+						: `${unlinked.length} of your projects aren't linked to Hackatime, so their hours don't count.`}
+				</p>
+				<a href={linkTarget.href} class="tk-button tk-button--grass" onclick={openLink}>link Hackatime</a>
+			</div>
+		{/if}
+		<JamTeamNotes refreshKey={openWindow} />
+	</div>
 </div>
 
-{#if touring}
+<!-- waits for any window (a crew invite, say) to close: a modal covers it -->
+{#if touring && !openWindow}
 	<WelcomeTour projectName={tourProject} bind:focus={tourFocus} onfinish={() => (touring = false)} />
 {/if}
 
@@ -315,16 +388,21 @@
 			<Window label="Shop item" noX onclose={close}><ShopItem itemId={page.state.itemId} /></Window>
 		{/key}
 	{:else if openWindow === 'explore'}
-		<!-- a narrow feed, so a narrower window, with no scrollbar -->
-		<Window label="Explore" onclose={close} width="min(760px, 92vw)" noScrollbar><ExploreFeed /></Window>
+		<!-- full width, so comments can open in a pane beside the feed; no
+		     scrollbar, since the fade at the edges already shows there's more -->
+		<Window label="Explore" onclose={close} noScrollbar><ExploreFeed /></Window>
 	{:else if projectId && openWindow === 'view-project'}
 		{#key projectId}
 			<Window label="Project" onclose={close}><PublicProjectView projectId={Number(projectId)} /></Window>
 		{/key}
 {:else if openWindow === 'refer'}
 	<Window label="Refer a friend" narrow onclose={close}><ReferPanel /></Window>
+{:else if openWindow === 'jam'}
+	<Window label="Taiyaki's Jam to Japan" onclose={close}><JamWindow /></Window>
 {:else if openWindow === 'community'}
 	<Window label="Community events" narrow onclose={close}><CommunityEvents /></Window>
+{:else if openWindow === 'crew'}
+	<Window label="Crew" onclose={close}><CrewWindow code={page.state.crewCode ?? null} /></Window>
 {:else if openWindow === 'profile'}
 	<Window label="Profile" narrow onclose={close}>
 		<!-- the picture comes after the name in the page but shows first, so the
@@ -582,6 +660,83 @@
 	.icon.lit .label {
 		opacity: 1;
 		transform: translate(0, -50%);
+	}
+
+	/* The top-right column (song CD, crew tile). It has no z-index of its own,
+	   so the crew tile can still rise above the spotlight's dimming, and it
+	   lets clicks through the gaps between its pieces. */
+	.corner {
+		position: absolute;
+		top: clamp(12px, 2.2vw, 32px);
+		right: clamp(12px, 2.2vw, 32px);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: clamp(16px, 2.2vw, 28px);
+		pointer-events: none;
+	}
+
+	.corner > :global(*) {
+		pointer-events: auto;
+	}
+
+	/* The notes ("link Hackatime", jam team requests), stacked top centre over
+	   the sky, clear of the CD in the top-right corner and under any window. */
+	.notes {
+		position: absolute;
+		top: clamp(12px, 2.2vw, 32px);
+		left: 50%;
+		z-index: 2;
+		display: grid;
+		gap: 12px;
+		width: min(640px, calc(100vw - 2 * clamp(150px, 16vw, 240px)));
+		transform: translateX(-50%);
+	}
+
+	.link-note {
+		margin: 0;
+		padding: 16px 20px 12px;
+		display: flex;
+		align-items: center;
+		gap: 8px 18px;
+		user-select: text;
+	}
+
+	.link-note p {
+		margin: 0;
+		font-size: 19px;
+		line-height: 1.25;
+	}
+
+	/* the font has one weight, so the headline stands out by size and colour */
+	.link-note strong {
+		display: block;
+		font-size: 1.2em;
+		color: var(--text-accent);
+	}
+
+	.link-note a {
+		flex: none;
+		margin: 0;
+	}
+
+	/* on a phone there's no room beside the CD to centre it, so it sits in the
+	   top-left corner and the button drops under the text */
+	@media (max-width: 760px) {
+		.notes {
+			left: 12px;
+			width: calc(100vw - 12px - clamp(126px, 30vw, 150px));
+			transform: none;
+		}
+
+		.link-note {
+			flex-direction: column;
+			align-items: flex-start;
+		}
+
+		.link-note p {
+			font-size: 17px;
+		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {

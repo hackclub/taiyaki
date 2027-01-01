@@ -6,6 +6,11 @@
 	let { justification = $bindable('') }: Props = $props();
 
 	let showDetails = $state(true);
+
+	// ReviewSubmissionDto.hoursJustification is @MaxLength(2000) — past it the
+	// whole verdict is refused, so stop typing there and show the count.
+	const MAX_LENGTH = 2000;
+	let nearLimit = $derived(justification.length >= MAX_LENGTH * 0.9);
 </script>
 
 <div>
@@ -94,7 +99,11 @@
 
 	<textarea
 		bind:value={justification}
+		maxlength={MAX_LENGTH}
 		placeholder="Describe what you reviewed: what was built, platforms tested, deliverables, commit evidence, and any hour adjustments..."
 		class="w-full bg-rv-surface border border-rv-border rounded-md p-2.5 text-rv-text font-inherit text-[13px] resize-vertical min-h-[120px] focus:outline-none focus:border-rv-accent"
 	></textarea>
+	<p class="m-0 text-right text-[11px] {nearLimit ? 'text-amber-600 font-semibold' : 'text-rv-dim'}">
+		{justification.length}/{MAX_LENGTH}
+	</p>
 </div>

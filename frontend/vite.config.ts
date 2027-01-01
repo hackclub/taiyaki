@@ -4,7 +4,7 @@ import { enhancedImages } from '@sveltejs/enhanced-img';
 import tailwindcss from '@tailwindcss/vite';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig, type Plugin } from 'vite';
-import yaml from 'js-yaml';
+import { load } from 'js-yaml';
 
 // Turns `import data from './file.yaml'` into the parsed data at build time,
 // so the YAML parser never ships to the browser.
@@ -14,7 +14,7 @@ function yamlData(): Plugin {
 		transform: {
 			filter: { id: /\.ya?ml$/ },
 			handler(code) {
-				return { code: `export default ${JSON.stringify(yaml.load(code) ?? null)};`, map: null };
+				return { code: `export default ${JSON.stringify(load(code) ?? null)};`, map: null };
 			}
 		}
 	};

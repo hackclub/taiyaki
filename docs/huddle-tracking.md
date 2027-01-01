@@ -19,6 +19,7 @@ Huddle time is opt-in, so people chilling or AFK don't fill the leaderboard. Eac
 | 2 hours after locking in (or their last answer) | One public message in the huddle thread @-mentions everyone due: "still locked in? … i'll check back at 3:45pm ET" with a **still locked in!** button. |
 | No answer within 15 minutes | Their time ends at the check-in, not 15 minutes later. shoku! tells them privately, with a **lock in** button to start again. |
 | They @-mention shoku! in the huddle channel ("@shoku i'm back!") while in the huddle | Counting starts again, or an outstanding check-in is answered, without rejoining. |
+| They ran `/taiyaki track off` | No join prompt and no check-ins, ever (a `HuddleOptOut` row). Any running lock-in stops. Mentioning shoku! still locks them in on purpose. `/taiyaki track on` (or `/taiyaki track` again) turns the messages back on. |
 
 The buttons go to `/api/slack/interactivity`. Mentions arrive with the `message.channels` event that the yap counter already uses. Ephemeral messages don't notify and vanish on reload, which is why the 2-hour check-in is public.
 
@@ -70,6 +71,7 @@ Replies are all lowercase and ephemeral (only the person who ran the command see
 | `/taiyaki time @someone` | The same for someone else |
 | `/taiyaki all` | All-time top 10, plus your rank if you're further down |
 | `/taiyaki week` | Top 10 for the last 7 days |
+| `/taiyaki track` / `track off` / `track on` | Turns shoku!'s lock-in messages off or on for you (with no argument, flips the setting) |
 | `/taiyaki yap` | Your message count in the channel (all time, rank, last 7 days) and a 6-week heatmap |
 | `/taiyaki yap @someone` | The same for someone else |
 | `/taiyaki all yap` / `/taiyaki week yap` | Top 10 message senders, all time / last 7 days |

@@ -6,13 +6,13 @@ import {
   IsNumber,
   IsOptional,
   IsString,
-  IsUrl,
   MaxLength,
   Min,
   ValidateIf,
 } from 'class-validator';
 import { ProjectType } from '../../../generated/prisma/client';
 import { IsCdnUrl } from '../../uploads/cdn-url.validator';
+import { IsHttpUrl } from '../../utils/http-url.validator';
 
 export class UpdateAdminProjectDto {
   @ApiPropertyOptional({ maxLength: 30 })
@@ -35,25 +35,25 @@ export class UpdateAdminProjectDto {
 
   @ApiPropertyOptional({ nullable: true })
   @ValidateIf((_, v) => v !== null && v !== '')
-  @IsUrl()
+  @IsHttpUrl()
   @IsOptional()
   playableUrl?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   @ValidateIf((_, v) => v !== null && v !== '')
-  @IsUrl()
+  @IsHttpUrl()
   @IsOptional()
   repoUrl?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   @ValidateIf((_, v) => v !== null && v !== '')
-  @IsUrl()
+  @IsHttpUrl()
   @IsOptional()
   readmeUrl?: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   @ValidateIf((_, v) => v !== null && v !== '')
-  @IsUrl()
+  @IsHttpUrl()
   @IsOptional()
   journalUrl?: string | null;
 

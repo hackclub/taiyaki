@@ -343,6 +343,23 @@
         }
     }
 
+    // Pinned items lead the public shop, newest pin first.
+    async function toggleItemPinned(item: ShopItem) {
+        try {
+            const { error } = await api.PUT('/api/shop/admin/items/{id}', {
+                params: { path: { id: item.itemId } },
+                body: { isPinned: !item.pinnedAt }
+            });
+            if (error) {
+                console.error('Failed to toggle pin:', error);
+                return;
+            }
+            await loadShopItems();
+        } catch (err) {
+            console.error('Failed to toggle pin:', err);
+        }
+    }
+
     async function deleteShopItem(itemId: number) {
         const confirmDelete =
             typeof window !== 'undefined'
@@ -837,6 +854,12 @@
                                     <div>
                                         <h3 class="text-xl font-semibold flex items-center gap-2">
                                             {item.name}
+                                            {#if item.pinnedAt}
+                                                <span
+                                                    class="px-2 py-0.5 text-xs rounded bg-yellow-500/20 border border-yellow-400 text-yellow-700 dark:text-yellow-300"
+                                                    title="Pinned {formatDate(item.pinnedAt)}">Pinned</span
+                                                >
+                                            {/if}
                                             {#if item.isDraft}
                                                 <span
                                                     class="px-2 py-0.5 text-xs rounded bg-gray-500/20 border border-gray-400 text-gray-700 dark:text-gray-300"
@@ -922,6 +945,12 @@
                                         onclick={() => toggleItemDraft(item)}
                                     >
                                         {item.isDraft ? 'Publish' : 'Make draft'}
+                                    </Button>
+                                    <Button
+                                        variant="ghost"
+                                        onclick={() => toggleItemPinned(item)}
+                                    >
+                                        {item.pinnedAt ? 'Unpin' : 'Pin to top'}
                                     </Button>
                                     <Button
                                         variant="reject"

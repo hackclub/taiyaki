@@ -6,15 +6,23 @@ type ClaimInfo = components['schemas']['ClaimInfoResponse'];
 // heartbeats before another reviewer can take over without prompting.
 const HEARTBEAT_INTERVAL_MS = 30_000;
 
+export interface ClaimConflictContext {
+	/** True when this reviewer held the claim and someone took it over
+	 *  mid-review (seen on a heartbeat), false when it was already held by
+	 *  someone else when this reviewer opened the submission. */
+	lost: boolean;
+}
+
 export interface ClaimManager {
 	/**
 	 * Acquire a claim on the submission. If another reviewer holds an active
-	 * claim, calls `onConflict` with their info instead of claiming. Replaces
+	 * claim, calls `onConflict` with their info instead of claiming. The same
+	 * handler fires later if another reviewer takes the claim over. Replaces
 	 * any existing claim held by this manager (releases first).
 	 */
 	attach(
 		submissionId: number,
-		opts: { onConflict: (claim: ClaimInfo) => void },
+		opts: { onConflict: (claim: ClaimInfo, context: ClaimConflictContext) => void },
 	): Promise<void>;
 	/** Force-claim, used after the user confirms takeover from the conflict modal. */
 	takeover(submissionId: number): Promise<boolean>;
@@ -27,7 +35,13 @@ export interface ClaimManager {
 export function createClaimManager(): ClaimManager {
 	let activeSubmissionId: number | null = null;
 	let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
-	let onConflictHandler: ((claim: ClaimInfo) => void) | null = null;
+	let onConflictHandler: ((claim: ClaimInfo, context: ClaimConflictContext) => void) | null =
+		null;
+	// Bumped by every attach / takeover / release / destroy. A claim request
+	// that resolves after the generation moved on belongs to a page (or a
+	// submission) that's gone — e.g. Skip pressed while the claim was still in
+	// flight — so its result is dropped and a claim it won is handed back.
+	let generation = 0;
 
 	function stopHeartbeat() {
 		if (heartbeatTimer) {
@@ -36,18 +50,47 @@ export function createClaimManager(): ClaimManager {
 		}
 	}
 
+	function isCurrent(gen: number, submissionId: number): boolean {
+		return gen === generation && activeSubmissionId === submissionId;
+	}
+
+	/** Drop a claim won by a request that's no longer current. */
+	function handBack(submissionId: number, claimed: boolean | undefined) {
+		// A newer attach to the same submission owns it now — leave it alone.
+		if (claimed && activeSubmissionId !== submissionId) void releaseInternal(submissionId);
+	}
+
 	function startHeartbeat(submissionId: number) {
 		stopHeartbeat();
 		heartbeatTimer = setInterval(async () => {
+			const gen = generation;
 			try {
 				const { data } = await api.POST('/api/reviewer/submissions/{id}/heartbeat', {
 					params: { path: { id: submissionId } },
 				});
-				// We lost the claim — someone took over. Surface as a conflict so the
-				// UI can warn instead of silently letting the reviewer keep typing.
-				if (data && !data.claimed && data.claim && onConflictHandler) {
+				if (!isCurrent(gen, submissionId) || !data || data.claimed) return;
+				if (data.claim) {
+					// Another reviewer took over — surface it as a conflict so the UI
+					// can warn instead of silently letting this reviewer keep typing.
 					stopHeartbeat();
-					onConflictHandler(data.claim);
+					onConflictHandler?.(data.claim, { lost: true });
+					return;
+				}
+				// Nobody holds it any more — e.g. this reviewer closed a second tab
+				// on the same project, which released the claim. Quietly take it
+				// back. Non-force, so anyone who grabbed it in the meantime wins
+				// and surfaces as a conflict instead.
+				const { data: reclaimed } = await api.POST('/api/reviewer/submissions/{id}/claim', {
+					params: { path: { id: submissionId } },
+					body: {},
+				});
+				if (!isCurrent(gen, submissionId)) {
+					handBack(submissionId, reclaimed?.claimed);
+					return;
+				}
+				if (reclaimed && !reclaimed.claimed && reclaimed.claim) {
+					stopHeartbeat();
+					onConflictHandler?.(reclaimed.claim, { lost: true });
 				}
 			} catch {
 				// Network blip — keep ticking; backend will go stale if we drop for real.
@@ -73,25 +116,35 @@ export function createClaimManager(): ClaimManager {
 				activeSubmissionId = null;
 				await releaseInternal(prior);
 			}
+			const gen = ++generation;
 			onConflictHandler = onConflict;
 			activeSubmissionId = submissionId;
 			const { data } = await api.POST('/api/reviewer/submissions/{id}/claim', {
 				params: { path: { id: submissionId } },
 				body: {},
 			});
+			if (!isCurrent(gen, submissionId)) {
+				handBack(submissionId, data?.claimed);
+				return;
+			}
 			if (!data) return;
 			if (!data.claimed) {
-				if (data.claim) onConflict(data.claim);
+				if (data.claim) onConflict(data.claim, { lost: false });
 				return;
 			}
 			startHeartbeat(submissionId);
 		},
 		async takeover(submissionId) {
+			const gen = ++generation;
 			activeSubmissionId = submissionId;
 			const { data } = await api.POST('/api/reviewer/submissions/{id}/claim', {
 				params: { path: { id: submissionId } },
 				body: { force: true },
 			});
+			if (!isCurrent(gen, submissionId)) {
+				handBack(submissionId, data?.claimed);
+				return false;
+			}
 			if (data?.claimed) {
 				startHeartbeat(submissionId);
 				return true;
@@ -99,6 +152,7 @@ export function createClaimManager(): ClaimManager {
 			return false;
 		},
 		async release() {
+			generation++;
 			stopHeartbeat();
 			const id = activeSubmissionId;
 			activeSubmissionId = null;
@@ -107,6 +161,7 @@ export function createClaimManager(): ClaimManager {
 			}
 		},
 		destroy() {
+			generation++;
 			stopHeartbeat();
 			activeSubmissionId = null;
 			onConflictHandler = null;

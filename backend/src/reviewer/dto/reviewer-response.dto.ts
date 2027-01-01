@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { FRAUD_REVIEW_RESULTS } from '../../fraud-review/robert-mapping';
 
 export class ScopedUserResponse {
   @ApiProperty()
@@ -170,6 +171,9 @@ class SubmissionProjectResponse {
   description: string | null;
 
   @ApiProperty({ type: String, nullable: true })
+  screenshotUrl: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
   playableUrl: string | null;
 
   @ApiProperty({ type: String, nullable: true })
@@ -193,6 +197,15 @@ class SubmissionProjectResponse {
   @ApiProperty({ type: Boolean, nullable: true })
   joeFraudPassed: boolean | null;
 
+  /** Robert's fraud review result, or null when it reviewed the ship before December 2026. */
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: [...FRAUD_REVIEW_RESULTS],
+  })
+  joeReviewResult: string | null;
+
+  /** Robert's 1-10 score, on ships reviewed before it stopped giving one. */
   @ApiProperty({ type: Number, nullable: true })
   joeTrustScore: number | null;
 
@@ -212,6 +225,8 @@ export class TimelineEntryResponse {
       'rejected',
       'sent_to_admin',
       'returned_to_queue',
+      'tier2_approved',
+      'tier2_rejected',
     ],
   })
   type: string;
@@ -234,7 +249,7 @@ export class TimelineEntryResponse {
   @ApiPropertyOptional({ type: Number, nullable: true })
   submittedHours?: number | null;
 
-  /** Escalation note — only on 'sent_to_admin' entries. */
+  /** Escalation note on 'sent_to_admin' entries; tier 2 note on tier 2 entries. */
   @ApiPropertyOptional({ type: String, nullable: true })
   note?: string | null;
 
@@ -268,6 +283,26 @@ export class ProjectSubmissionSummary {
   // A later reship carries this forward so the deduction isn't undone.
   @ApiProperty()
   manualReduction: number;
+}
+
+/** Where a ship is in tier 2, the last check before payout. */
+export class Tier2StatusResponse {
+  /** Reviewer and Robert passed it; it waits on a tier 2 decision. */
+  @ApiProperty()
+  awaiting: boolean;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  reviewedAt: Date | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  reviewedByName: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  note: string | null;
+
+  /** The tier 1 reviewer's hours, kept when tier 2 paid a different figure. */
+  @ApiProperty({ type: Number, nullable: true })
+  reviewerApprovedHours: number | null;
 }
 
 export class SubmissionDetailResponse {
@@ -347,6 +382,10 @@ export class SubmissionDetailResponse {
   @ApiProperty({ type: SentToAdminInfoResponse, nullable: true })
   sentToAdmin: SentToAdminInfoResponse | null;
 
+  /** Null when the ship hasn't reached tier 2. */
+  @ApiProperty({ type: Tier2StatusResponse, nullable: true })
+  tier2: Tier2StatusResponse | null;
+
   @ApiProperty({
     description:
       "The submitter's spendable shop balance in hours (approved hours minus non-refunded purchases), computed at request time.",
@@ -371,6 +410,26 @@ export class ReviewResultResponse {
 
   @ApiProperty()
   status: string;
+}
+
+export class ProjectDetailsResponse {
+  @ApiProperty()
+  submissionId: number;
+
+  @ApiProperty()
+  projectId: number;
+
+  @ApiProperty({ type: String, nullable: true })
+  description: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  screenshotUrl: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  playableUrl: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  repoUrl: string | null;
 }
 
 export class NoteResponse {
@@ -609,6 +668,10 @@ class ReviewProjects {
   @ApiProperty()
   awaitingFraud: number;
 
+  /** Reviewer and fraud passed; waiting on the tier 2 check before payout. */
+  @ApiProperty()
+  awaitingTier2: number;
+
   @ApiProperty()
   fraudTeamDeliberation: number;
 
@@ -800,4 +863,243 @@ export class ManifestLookupResponse {
 
   @ApiProperty({ type: ManifestProjectResponse, nullable: true })
   manifest: ManifestProjectResponse | null;
+
+  @ApiProperty({
+    type: [ManifestSubmissionResponse],
+    description:
+      'Other Ships/YSWS entries by the same user (matched by Slack ID).',
+  })
+  userSubmissions: ManifestSubmissionResponse[];
+}
+
+/** How a ship's payout is worked out (see submission-approval/payout.ts). */
+export class Tier2PayoutResponse {
+  /** The tier 1 reviewer's cumulative approved hours. */
+  @ApiProperty()
+  reviewerApprovedHours: number;
+
+  /** Cumulative hours paid at the project's last approved ship (0 if none). */
+  @ApiProperty()
+  priorPaidHours: number;
+
+  /** Hackatime hours tracked since the last approved ship: what the cap is built on. */
+  @ApiProperty({ type: Number, nullable: true })
+  trackedHours: number | null;
+
+  /** Robert's own count of the same time, for comparison. Doesn't cap anything. */
+  @ApiProperty({ type: Number, nullable: true })
+  creditedHours: number | null;
+
+  /** Hours the fraud reviewer asked to remove (`deflateHours`). */
+  @ApiProperty({ type: Number, nullable: true })
+  deflateHours: number | null;
+
+  /** Tracked minus deflate. */
+  @ApiProperty({ type: Number, nullable: true })
+  verifiedThisShip: number | null;
+
+  /** Most the project can be paid in total; null when the Hackatime hours are unknown. */
+  @ApiProperty({ type: Number, nullable: true })
+  capHours: number | null;
+
+  /** Cumulative hours paid if tier 2 approves as is. */
+  @ApiProperty()
+  payableHours: number;
+
+  /** Reviewer-approved hours over the cap, which aren't paid. */
+  @ApiProperty()
+  heldBackHours: number;
+
+  /** What this ship adds to the user's balance at payableHours. */
+  @ApiProperty()
+  newHoursThisShip: number;
+}
+
+export class Tier2QueueItemResponse {
+  @ApiProperty()
+  submissionId: number;
+
+  @ApiProperty()
+  projectId: number;
+
+  @ApiProperty()
+  projectTitle: string;
+
+  @ApiProperty()
+  projectType: string;
+
+  @ApiProperty()
+  userName: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  reviewerName: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  reviewedAt: Date | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  fraudReviewedAt: Date | null;
+
+  /** Robert's fraud review result. */
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: [...FRAUD_REVIEW_RESULTS],
+  })
+  reviewResult: string | null;
+
+  /** Hackatime hours snapshotted when the user shipped (cumulative). */
+  @ApiProperty({ type: Number, nullable: true })
+  hackatimeHours: number | null;
+
+  @ApiProperty({ type: Tier2PayoutResponse })
+  payout: Tier2PayoutResponse;
+
+  /** The viewer approved this ship at tier 1 (they may do its tier 2 too). */
+  @ApiProperty()
+  reviewedByYou: boolean;
+
+  /** When it started waiting on tier 2. */
+  @ApiProperty({ format: 'date-time' })
+  waitingSince: Date;
+
+  /** Reasons to look closer (e.g. a deduction only written in Robert's note). */
+  @ApiProperty({ type: [String] })
+  warnings: string[];
+}
+
+export class Tier2ShippedHoursResponse {
+  /** Hackatime hours snapshotted at ship time (cumulative for the project). */
+  @ApiProperty({ type: Number, nullable: true })
+  trackedHours: number | null;
+
+  /** The same snapshot at the last approved ship. */
+  @ApiProperty({ type: Number, nullable: true })
+  priorTrackedHours: number | null;
+
+  /** Tracked hours added since the last approved ship. */
+  @ApiProperty({ type: Number, nullable: true })
+  newTrackedHours: number | null;
+}
+
+export class Tier2RobertResponse {
+  @ApiProperty({ type: String, nullable: true })
+  projectId: string | null;
+
+  /** Robert's fraud review result. */
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: [...FRAUD_REVIEW_RESULTS],
+  })
+  reviewResult: string | null;
+
+  /** The fraud reviewer's note plus review fields. */
+  @ApiProperty({ type: String, nullable: true })
+  justification: string | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  creditedHours: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  deflateHours: number | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  reviewedAt: Date | null;
+
+  /** An outcome already recorded in Robert (normally Taiyaki records it after payout). */
+  @ApiProperty({ type: String, nullable: true })
+  outcomeStatus: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  outcomeReason: string | null;
+}
+
+export class Tier2ReviewerResponse {
+  @ApiProperty({ type: String, nullable: true })
+  name: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  reviewedAt: Date | null;
+
+  /** What the user is told. */
+  @ApiProperty({ type: String, nullable: true })
+  userFeedback: string | null;
+}
+
+export class Tier2AirtableFieldResponse {
+  @ApiProperty()
+  field: string;
+
+  @ApiProperty()
+  value: string;
+
+  /** Hidden from tier 2 reviewers who aren't admins (email, birthday, address). */
+  @ApiProperty()
+  masked: boolean;
+}
+
+export class Tier2DetailResponse {
+  @ApiProperty()
+  submissionId: number;
+
+  @ApiProperty()
+  projectId: number;
+
+  @ApiProperty()
+  projectTitle: string;
+
+  @ApiProperty({ type: Tier2PayoutResponse })
+  payout: Tier2PayoutResponse;
+
+  @ApiProperty({ type: Tier2ShippedHoursResponse })
+  shipped: Tier2ShippedHoursResponse;
+
+  @ApiProperty({ type: Tier2RobertResponse })
+  robert: Tier2RobertResponse;
+
+  @ApiProperty({ type: Tier2ReviewerResponse })
+  reviewer: Tier2ReviewerResponse;
+
+  /** The full justification Airtable gets if tier 2 approves as is. */
+  @ApiProperty()
+  justificationPreview: string;
+
+  /** Lines an edited justification must keep (each with text after it). */
+  @ApiProperty({ type: [String] })
+  requiredJustificationLines: string[];
+
+  /** The Airtable Approved Projects record, field by field. */
+  @ApiProperty({ type: [Tier2AirtableFieldResponse] })
+  airtablePreview: Tier2AirtableFieldResponse[];
+
+  @ApiProperty({ type: [String] })
+  warnings: string[];
+
+  @ApiProperty()
+  reviewedByYou: boolean;
+
+  /** Admins may pay more than the cap, with a note. */
+  @ApiProperty()
+  canExceedCap: boolean;
+}
+
+export class Tier2PreviewResponse {
+  /** The justification generated for the given hours and note. */
+  @ApiProperty()
+  justification: string;
+}
+
+export class Tier2ResultResponse {
+  @ApiProperty()
+  success: boolean;
+
+  @ApiProperty()
+  submissionId: number;
+
+  @ApiProperty({ enum: ['pending', 'approved', 'rejected'] })
+  approvalStatus: 'pending' | 'approved' | 'rejected';
+
+  @ApiProperty({ type: Number, nullable: true })
+  approvedHours: number | null;
 }
