@@ -1,256 +1,160 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { beforeNavigate } from '$app/navigation';
 	import { api } from '#lib/api/index.ts';
-	import { Button, Checkbox, TextField } from '#lib/components/index.ts';
+	import { Button } from '#lib/components/index.ts';
 	import type { components } from '#lib/api/index.ts';
 	import { currentUser } from '#lib/auth.ts';
 	import { hasRole } from '#lib/roles.ts';
 	import FaqCollaborators from './FaqCollaborators.svelte';
 
-	type Item = components['schemas']['AdminFaqItemResponse'];
-	type CanvasStatus = components['schemas']['FaqCanvasStatusResponse'];
-
-	// One row per question. `draft` is the open editor's copy, so cancelling
-	// throws the edits away.
-	type Row = {
-		item: Item;
-		draft: { question: string; answer: string; isActive: boolean } | null;
-		saving: boolean;
-		confirmingDelete: boolean;
-		error: string;
-	};
+	type Doc = components['schemas']['FaqDocResponse'];
 
 	const SLACK_DOCS = 'https://hackclub.enterprise.slack.com/docs/T0266FRGM/';
+	const REFRESH_MS = 20_000;
 
-	let loading = $state(true);
 	let loadError = $state('');
-	let rows = $state<Row[]>([]);
-	let orderError = $state('');
+	let canvas = $state<Doc['canvas'] | null>(null);
+	// `text` is the box; `saved` is the FAQ it was opened with. `newer` is set
+	// when the FAQ changed elsewhere (often on the canvas) under unsaved edits.
+	let text = $state('');
+	let saved = $state('');
+	let newer = $state<string | null>(null);
+	let busy = $state(false);
+	let error = $state('');
+	let justSaved = $state(false);
 
-	let adding = $state(false);
-	let addForm = $state({ question: '', answer: '' });
-	let addSaving = $state(false);
-	let addError = $state('');
-
-	let canvas = $state<CanvasStatus | null>(null);
-	let pushing = $state(false);
-	let pushError = $state('');
+	const dirty = $derived(text !== saved);
 
 	// the backend sends errors as { error: '...' }
-	const errorText = (e: unknown) =>
-		(e as { error?: string; message?: string })?.error ?? (e as { message?: string })?.message;
+	const errorText = (e: unknown) => (e as { error?: string })?.error;
 
-	const toRow = (item: Item): Row => ({ item, draft: null, saving: false, confirmingDelete: false, error: '' });
-
-	async function loadCanvas() {
-		const { data } = await api.GET('/api/help/admin/faq/canvas');
-		if (data) canvas = data;
+	/** Takes the server's FAQ, without touching edits that aren't saved yet. */
+	function show(doc: Doc) {
+		canvas = doc.canvas;
+		if (text === saved || text === doc.text) {
+			text = saved = doc.text;
+			newer = null;
+		} else {
+			newer = doc.text === saved ? null : doc.text;
+		}
 	}
 
-	// The canvas is updated a few seconds after a change; check back so the
-	// status line catches up.
-	let canvasTimer: ReturnType<typeof setTimeout> | undefined;
-	function refreshCanvasSoon() {
-		clearTimeout(canvasTimer);
-		canvasTimer = setTimeout(async () => {
-			await loadCanvas();
-			if (canvas?.pending) refreshCanvasSoon();
-		}, 5000);
+	async function load() {
+		const { data } = await api.GET('/api/help/admin/faq');
+		// a save or sync that started meanwhile has newer text than this
+		if (data && !busy) show(data);
+		return !!data;
 	}
 
 	onMount(() => {
-		(async () => {
-			const [{ data, error }] = await Promise.all([api.GET('/api/help/admin/faq'), loadCanvas()]);
-			if (error || !data) loadError = 'Could not load the FAQ.';
-			else rows = data.map(toRow);
-			loading = false;
-		})();
-		return () => clearTimeout(canvasTimer);
+		load().then((ok) => {
+			if (!ok) loadError = 'Could not load the FAQ.';
+		});
+		const timer = setInterval(() => {
+			if (!busy && !document.hidden) load().then((ok) => ok && (loadError = ''));
+		}, REFRESH_MS);
+		return () => clearInterval(timer);
 	});
 
-	async function add() {
-		addSaving = true;
-		addError = '';
-		const { data, error } = await api.POST('/api/help/admin/faq', {
-			body: { question: addForm.question.trim(), answer: addForm.answer.trim(), atStart: true },
+	beforeNavigate((nav) => {
+		if (!dirty) return;
+		if (nav.willUnload || !confirm('Leave without saving your FAQ changes?')) nav.cancel();
+	});
+
+	async function save() {
+		busy = true;
+		error = '';
+		justSaved = false;
+		const sent = text;
+		const { data, error: e, response } = await api.PUT('/api/help/admin/faq', {
+			body: { text: sent, baseText: saved },
 		});
-		addSaving = false;
-		if (error || !data) {
-			addError = errorText(error) ?? 'Could not add it';
+		busy = false;
+		if (data) {
+			// keep anything typed while it was saving
+			if (text === sent) text = data.text;
+			saved = data.text;
+			newer = null;
+			canvas = data.canvas;
+			justSaved = true;
 			return;
 		}
-		rows.unshift(toRow(data));
-		addForm = { question: '', answer: '' };
-		adding = false;
-		refreshCanvasSoon();
+		if (response.status === 409) await load();
+		else error = errorText(e) ?? 'Could not save';
 	}
 
-	function edit(r: Row) {
-		r.draft = { question: r.item.question, answer: r.item.answer, isActive: r.item.isActive };
-		r.error = '';
+	async function sync(keep?: 'website' | 'canvas') {
+		busy = true;
+		error = '';
+		justSaved = false;
+		const { data, error: e } = await api.POST('/api/help/admin/faq/sync', { body: { keep } });
+		busy = false;
+		if (data) show(data);
+		else error = errorText(e) ?? 'Could not sync';
 	}
 
-	async function save(r: Row) {
-		if (!r.draft) return;
-		r.saving = true;
-		r.error = '';
-		const { data, error } = await api.PUT('/api/help/admin/faq/{id}', {
-			params: { path: { id: r.item.faqItemId } },
-			body: { question: r.draft.question.trim(), answer: r.draft.answer.trim(), isActive: r.draft.isActive },
-		});
-		r.saving = false;
-		if (error || !data) {
-			r.error = errorText(error) ?? 'Could not save';
-			return;
-		}
-		r.item = data;
-		r.draft = null;
-		refreshCanvasSoon();
+	function takeNewer() {
+		if (newer === null) return;
+		text = saved = newer;
+		newer = null;
 	}
 
-	async function toggleShown(r: Row) {
-		r.saving = true;
-		r.error = '';
-		const { data, error } = await api.PUT('/api/help/admin/faq/{id}', {
-			params: { path: { id: r.item.faqItemId } },
-			body: { isActive: !r.item.isActive },
-		});
-		r.saving = false;
-		if (error || !data) {
-			r.error = errorText(error) ?? 'Could not save';
-			return;
-		}
-		r.item = data;
-		refreshCanvasSoon();
-	}
-
-	async function remove(r: Row) {
-		r.saving = true;
-		const { error } = await api.DELETE('/api/help/admin/faq/{id}', {
-			params: { path: { id: r.item.faqItemId } },
-		});
-		r.saving = false;
-		if (error) {
-			r.error = errorText(error) ?? 'Could not delete';
-			return;
-		}
-		rows = rows.filter((x) => x.item.faqItemId !== r.item.faqItemId);
-		refreshCanvasSoon();
-	}
-
-	async function saveOrder(next: Row[], before: Row[]) {
-		orderError = '';
-		const { error } = await api.PUT('/api/help/admin/faq/order', {
-			body: { ids: next.map((r) => r.item.faqItemId) },
-		});
-		if (error) {
-			rows = before;
-			orderError = 'Could not save the new order. Reload and try again.';
-			return;
-		}
-		refreshCanvasSoon();
-	}
-
-	function move(index: number, to: number) {
-		if (to < 0 || to >= rows.length || to === index) return;
-		const before = rows.slice();
-		const next = rows.slice();
-		const [moved] = next.splice(index, 1);
-		next.splice(to, 0, moved);
-		rows = next;
-		saveOrder(next, before);
-	}
-
-	// Drag a card by its handle; it moves as you drag over the others and the
-	// order is saved when you let go.
-	let dragFrom = $state<number | null>(null);
-	let dragStart: Row[] = [];
-
-	function onDragStart(e: DragEvent, i: number) {
-		dragFrom = i;
-		dragStart = rows.slice();
-		e.dataTransfer?.setData('text/plain', String(i));
-		if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-	}
-
-	function onDragOver(e: DragEvent, i: number) {
-		if (dragFrom === null) return;
-		e.preventDefault();
-		if (i === dragFrom) return;
-		const next = rows.slice();
-		const [moved] = next.splice(dragFrom, 1);
-		next.splice(i, 0, moved);
-		rows = next;
-		dragFrom = i;
-	}
-
-	function onDragEnd() {
-		if (dragFrom === null) return;
-		dragFrom = null;
-		const changed = rows.some((r, i) => r.item.faqItemId !== dragStart[i]?.item.faqItemId);
-		if (changed) saveOrder(rows, dragStart);
-	}
-
-	async function pushNow() {
-		pushing = true;
-		pushError = '';
-		const { data, error } = await api.POST('/api/help/admin/faq/canvas/push');
-		pushing = false;
-		if (error || !data) {
-			pushError = errorText(error) ?? 'Could not update the canvas';
-			return;
-		}
-		canvas = data;
+	/** Saves over the newer version: its text becomes what the box was "opened" with. */
+	function saveOverNewer() {
+		if (newer === null) return;
+		saved = newer;
+		save();
 	}
 
 	const when = (d: unknown) =>
-		d ? new Date(d as string).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
-
-	const inputClass =
-		'w-full rounded-lg border border-ds-border bg-ds-surface px-3 py-2 text-sm text-ds-text placeholder:text-ds-text-placeholder focus:border-ds-text-secondary focus:outline-none';
+		d ? new Date(d as string).toLocaleTimeString(undefined, { timeStyle: 'short' }) : '';
 </script>
 
 <div class="p-6">
 	<div class="mx-auto max-w-3xl space-y-5">
-		<div class="flex flex-wrap items-start justify-between gap-3">
-			<div>
-				<h1 class="text-2xl font-semibold text-ds-text">FAQ</h1>
-				<p class="mt-1 text-sm text-ds-text-secondary">
-					Shows on the landing page and in the dashboard's faq window, in this order. Answers can use
-					<code>[links](https://…)</code>, <code>**bold**</code> and line breaks.
-				</p>
-			</div>
-			{#if !loading && !adding}
-				<Button variant="approve" onclick={() => ((adding = true), (addError = ''))}>+ Add question</Button>
-			{/if}
+		<div>
+			<h1 class="text-2xl font-semibold text-ds-text">FAQ</h1>
+			<p class="mt-1 text-sm text-ds-text-secondary">
+				Shows on the landing page and in the dashboard's faq window, in this order. Start each question with
+				<code>&gt;</code> and a space, and put its answer underneath. Answers can use
+				<code>[links](https://…)</code>, <code>**bold**</code>, <code>_italics_</code> and line breaks. Write
+				<code>&gt; [hidden] Question</code> to keep one off the site and the canvas.
+			</p>
 		</div>
 
-		<!-- where the FAQ is copied to -->
 		{#if canvas}
-			<div class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-ds-border bg-ds-surface px-4 py-3 text-sm">
+			<div class="space-y-3 rounded-lg border border-ds-border bg-ds-surface px-4 py-3 text-sm">
 				{#if canvas.canvasId}
-					<span class="text-ds-text">
-						Copied to the
-						<a class="underline" href={SLACK_DOCS + canvas.canvasId} target="_blank" rel="noopener noreferrer">Slack FAQ canvas</a>
-						automatically.
-					</span>
-					<span class="text-xs text-ds-text-secondary">
-						{#if canvas.pending}
-							Updating the canvas…
-						{:else if canvas.lastError}
-							<span class="text-ds-red">Last update failed: {canvas.lastError}</span>
-						{:else if canvas.lastPushedAt}
-							Canvas updated {when(canvas.lastPushedAt)}
-						{:else if canvas.lastCheckedAt}
-							Canvas is up to date
+					<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+						<span class="text-ds-text">
+							Synced both ways with the
+							<a class="underline" href={SLACK_DOCS + canvas.canvasId} target="_blank" rel="noopener noreferrer">Slack FAQ canvas</a>.
+						</span>
+						{#if canvas.lastSyncedAt && !canvas.lastError}
+							<span class="text-xs text-ds-text-secondary">Last checked {when(canvas.lastSyncedAt)}</span>
 						{/if}
-					</span>
-					<span class="ml-auto flex items-center gap-2">
-						{#if pushError}<span class="text-xs text-ds-red">{pushError}</span>{/if}
-						<Button onclick={pushNow} disabled={pushing}>{pushing ? 'Updating…' : 'Update canvas now'}</Button>
-					</span>
+						<span class="ml-auto"><Button onclick={() => sync()} disabled={busy}>Sync now</Button></span>
+					</div>
+					{#if canvas.conflictText !== null}
+						<p class="text-ds-red">
+							The website and the canvas were both edited, so neither was changed. Pick the one to keep; it
+							replaces the other.
+						</p>
+						<details>
+							<summary class="cursor-pointer text-ds-text">See the canvas's version</summary>
+							<pre class="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap rounded border border-ds-border bg-ds-surface2 p-3 text-xs text-ds-text">{canvas.conflictText}</pre>
+						</details>
+						<div class="flex flex-wrap gap-2">
+							<Button onclick={() => sync('website')} disabled={busy || dirty}>Keep the website's</Button>
+							<Button onclick={() => sync('canvas')} disabled={busy || dirty}>Keep the canvas's</Button>
+							{#if dirty}<span class="self-center text-xs text-ds-text-secondary">Save or undo your changes first.</span>{/if}
+						</div>
+					{:else if canvas.lastError}
+						<p class="text-ds-red">Not synced: {canvas.lastError}</p>
+					{/if}
 				{:else}
-					<span class="text-ds-text-secondary">Not copied to Slack (SLACK_FAQ_CANVAS_ID isn't set).</span>
+					<span class="text-ds-text-secondary">Not synced with Slack (SLACK_FAQ_CANVAS_ID isn't set).</span>
 				{/if}
 			</div>
 		{/if}
@@ -260,106 +164,53 @@
 			<FaqCollaborators />
 		{/if}
 
-		{#if adding}
-			<section class="space-y-2 rounded-lg border-2 border-ds-green/60 bg-ds-surface p-4">
-				<h2 class="text-base font-semibold text-ds-text">New question <span class="text-xs font-normal text-ds-text-secondary">(goes at the top; drag it anywhere after)</span></h2>
-				<TextField aria-label="New question" placeholder="Question" bind:value={addForm.question} />
-				<textarea aria-label="New answer" rows="3" placeholder="Answer" bind:value={addForm.answer} class={inputClass}></textarea>
-				<div class="flex flex-wrap items-center justify-end gap-2">
-					{#if addError}<span class="mr-auto text-sm text-ds-red">{addError}</span>{/if}
-					<Button variant="ghost" onclick={() => ((adding = false), (addForm = { question: '', answer: '' }))}>Cancel</Button>
-					<Button variant="approve" onclick={add} disabled={addSaving || !addForm.question.trim() || !addForm.answer.trim()}>
-						{addSaving ? 'Adding…' : 'Add question'}
-					</Button>
-				</div>
-			</section>
-		{/if}
-
-		{#if loading}
-			<p class="text-sm text-ds-text-secondary">Loading...</p>
-		{:else if loadError}
+		{#if loadError}
 			<p class="text-sm text-ds-red">{loadError}</p>
+		{:else if !canvas}
+			<p class="text-sm text-ds-text-secondary">Loading...</p>
 		{:else}
-			{#if orderError}
-				<p class="text-sm text-ds-red">{orderError}</p>
+			{#if newer !== null}
+				<div class="space-y-3 rounded-lg border-2 border-ds-red/60 bg-ds-surface p-4 text-sm">
+					<p class="text-ds-text">
+						The FAQ was changed somewhere else while you were editing. Your changes aren't saved yet.
+					</p>
+					<details>
+						<summary class="cursor-pointer text-ds-text">See the newer version</summary>
+						<pre class="mt-2 max-h-80 overflow-y-auto whitespace-pre-wrap rounded border border-ds-border bg-ds-surface2 p-3 text-xs text-ds-text">{newer}</pre>
+					</details>
+					<div class="flex flex-wrap gap-2">
+						<Button onclick={takeNewer} disabled={busy}>Drop mine, load the newer one</Button>
+						<Button variant="reject" onclick={saveOverNewer} disabled={busy}>Save mine over it</Button>
+					</div>
+				</div>
 			{/if}
 
-			{#if rows.length === 0}
-				<p class="text-sm text-ds-text-secondary">No questions yet. Players see "we'll have this soon".</p>
-			{:else}
-				<p class="text-xs text-ds-text-secondary">Drag ⠿ to reorder, or click a question to edit it.</p>
-			{/if}
+			<textarea
+				aria-label="FAQ"
+				rows="28"
+				bind:value={text}
+				oninput={() => (justSaved = false)}
+				placeholder={'> When is the event?\nJanuary 28 to February 1.\n\n> Next question\nIts answer'}
+				class="w-full rounded-lg border border-ds-border bg-ds-surface px-3 py-2 text-sm leading-relaxed text-ds-text placeholder:text-ds-text-placeholder focus:border-ds-text-secondary focus:outline-none"
+			></textarea>
 
-			<ol class="space-y-2">
-				{#each rows as r, i (r.item.faqItemId)}
-					<li
-						class="rounded-lg border bg-ds-surface2 shadow-(--color-ds-shadow) transition-opacity {dragFrom === i
-							? 'border-ds-text-secondary opacity-60'
-							: 'border-ds-border'} {r.item.isActive ? '' : 'opacity-70'}"
-						ondragover={(e) => onDragOver(e, i)}
-						ondrop={(e) => e.preventDefault()}
-					>
-						{#if r.draft}
-							<div class="space-y-2 p-4">
-								<TextField aria-label="Question" placeholder="Question" bind:value={r.draft.question} />
-								<textarea aria-label="Answer" rows="4" placeholder="Answer" bind:value={r.draft.answer} class={inputClass}></textarea>
-								<div class="flex flex-wrap items-center gap-2">
-									<label class="flex items-center gap-2 text-sm text-ds-text-secondary">
-										<Checkbox bind:checked={r.draft.isActive} /> Shown to players
-									</label>
-									<div class="ml-auto flex flex-wrap items-center gap-2">
-										{#if r.error}<span class="text-sm text-ds-red">{r.error}</span>{/if}
-										{#if r.confirmingDelete}
-											<Button variant="reject" onclick={() => remove(r)} disabled={r.saving}>Confirm delete</Button>
-											<Button variant="ghost" onclick={() => (r.confirmingDelete = false)}>Keep</Button>
-										{:else}
-											<Button variant="ghost" onclick={() => (r.confirmingDelete = true)}>Delete</Button>
-										{/if}
-										<Button variant="ghost" onclick={() => (r.draft = null)}>Cancel</Button>
-										<Button
-											variant="approve"
-											onclick={() => save(r)}
-											disabled={r.saving || !r.draft.question.trim() || !r.draft.answer.trim()}
-										>
-											{r.saving ? 'Saving…' : 'Save'}
-										</Button>
-									</div>
-								</div>
-							</div>
-						{:else}
-							<div class="flex items-start gap-2 p-3">
-								<span
-									class="cursor-grab select-none px-1 pt-0.5 text-lg leading-none text-ds-text-secondary active:cursor-grabbing"
-									draggable="true"
-									role="button"
-									tabindex="-1"
-									aria-label="Drag to reorder"
-									ondragstart={(e) => onDragStart(e, i)}
-									ondragend={onDragEnd}>⠿</span
-								>
-								<button type="button" class="min-w-0 flex-1 cursor-pointer text-left" onclick={() => edit(r)}>
-									<span class="flex flex-wrap items-center gap-2">
-										<span class="text-xs text-ds-text-secondary">{i + 1}.</span>
-										<span class="font-semibold text-ds-text">{r.item.question}</span>
-										{#if !r.item.isActive}
-											<span class="rounded bg-red-600/20 px-1.5 py-0.5 text-xs text-red-700 dark:text-red-300">Hidden</span>
-										{/if}
-									</span>
-									<span class="mt-0.5 line-clamp-2 block text-sm text-ds-text-secondary">{r.item.answer}</span>
-								</button>
-								<div class="flex shrink-0 items-center gap-1">
-									<Button variant="ghost" onclick={() => toggleShown(r)} disabled={r.saving} aria-label={r.item.isActive ? 'Hide from players' : 'Show to players'}>
-										{r.item.isActive ? 'Hide' : 'Show'}
-									</Button>
-									<Button variant="ghost" onclick={() => move(i, i - 1)} disabled={i === 0} aria-label="Move up">↑</Button>
-									<Button variant="ghost" onclick={() => move(i, i + 1)} disabled={i === rows.length - 1} aria-label="Move down">↓</Button>
-								</div>
-							</div>
-							{#if r.error}<p class="px-4 pb-2 text-sm text-ds-red">{r.error}</p>{/if}
-						{/if}
-					</li>
-				{/each}
-			</ol>
+			<div class="flex flex-wrap items-center justify-end gap-2">
+				<span class="mr-auto text-sm" role="status">
+					{#if error}
+						<span class="text-ds-red">{error}</span>
+					{:else if dirty}
+						<span class="text-ds-text-secondary">Unsaved changes</span>
+					{:else if justSaved}
+						<span class="text-ds-text-secondary">Saved</span>
+					{/if}
+				</span>
+				{#if dirty}
+					<Button variant="ghost" onclick={() => ((text = saved), (error = ''))} disabled={busy}>Undo changes</Button>
+				{/if}
+				<Button variant="approve" onclick={save} disabled={busy || !dirty || newer !== null}>
+					{busy ? 'Working…' : 'Save'}
+				</Button>
+			</div>
 		{/if}
 	</div>
 </div>

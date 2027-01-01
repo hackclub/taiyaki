@@ -12,20 +12,6 @@ export class FaqItemResponse {
   answer: string;
 }
 
-export class AdminFaqItemResponse extends FaqItemResponse {
-  @ApiProperty()
-  sortOrder: number;
-
-  @ApiProperty()
-  isActive: boolean;
-
-  @ApiProperty()
-  createdAt: Date;
-
-  @ApiProperty()
-  updatedAt: Date;
-}
-
 /** Someone who is, or could be made, an FAQ collaborator. */
 export class FaqEditorResponse {
   @ApiProperty()
@@ -80,38 +66,47 @@ export class AdminGuideResponse extends GuideResponse {
   createdAt: Date;
 }
 
-/** Whether FAQ changes are copied to the Slack canvas, and how the last copy went. */
+/** How the FAQ and its Slack canvas stand. */
 export class FaqCanvasStatusResponse {
   @ApiProperty({
     nullable: true,
     type: String,
-    description: 'null when nothing is copied to Slack',
+    description: 'null when there is no canvas to sync with',
   })
   canvasId: string | null;
 
   @ApiProperty({
     nullable: true,
     type: Date,
-    description: 'last time the canvas was rewritten from the website',
+    description: 'last time both sides were seen to match',
   })
-  lastPushedAt: Date | null;
-
-  @ApiProperty({
-    nullable: true,
-    type: Date,
-    description: 'last time the canvas was checked or written',
-  })
-  lastCheckedAt: Date | null;
+  lastSyncedAt: Date | null;
 
   @ApiProperty({
     nullable: true,
     type: String,
-    description: 'why the last write failed; the canvas was left as it was',
+    description: "why they don't match right now; neither side was changed",
   })
   lastError: string | null;
 
-  @ApiProperty({ description: 'a change is waiting to be written' })
-  pending: boolean;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      "the canvas's text when both sides were changed and one has to be picked",
+  })
+  conflictText: string | null;
+}
+
+/** The whole FAQ as the admin text box shows it. */
+export class FaqDocResponse {
+  @ApiProperty({
+    description: '"> question" lines, each with its answer underneath',
+  })
+  text: string;
+
+  @ApiProperty({ type: FaqCanvasStatusResponse })
+  canvas: FaqCanvasStatusResponse;
 }
 
 export class HelpSuccessResponse {

@@ -37,7 +37,7 @@ The backend is organized into NestJS feature modules under `backend/src/`:
 - `huddles/` — Live huddle status plus per-minute huddle time tracking for `SLACK_HUDDLE_CHANNEL`: the `/taiyaki` slash command (huddle time and message counts) and admin leaderboard/heatmaps (see `docs/huddle-tracking.md`)
 - `yap/` — Counts messages in the Taiyaki channel from Slack `message` events (plus a one-time history backfill) for `/taiyaki yap` and the daily post (internal service, no controller)
 - `announcements/` — Admin-authored announcements (markdown body); global, so every user sees all active ones; per-user read state
-- `help/` — FAQ and guides; public read endpoints (the FAQ shows on the landing page too). The FAQ is edited in the admin dashboard and, when `SLACK_FAQ_CANVAS_ID` is set, copied to that Slack canvas after every change (website → canvas only)
+- `help/` — FAQ and guides; public read endpoints (the FAQ shows on the landing page too). The FAQ is one text box in the admin dashboard and, when `SLACK_FAQ_CANVAS_ID` is set, synced both ways with that Slack canvas
 - `uploads/` — Image and video upload to Hack Club CDN
 - `loops/` — Loops transactional email client (replaces archived `mail/` module; see `backend/archive/mail/`)
 - `slack/` — Slack DM notifications (internal service, no controller)

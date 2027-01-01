@@ -1,58 +1,68 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
+import { Interval } from '@nestjs/schedule';
 import { PrismaService } from '../prisma.service';
 import { SlackService } from '../slack/slack.service';
-import { canvasBody, renderFaqCanvas, sameCanvas } from './faq-canvas';
-
-// headings at the top of the canvas; more than one means an earlier version
-// wrote the title twice, which the next write cleans up
-const titleLines = (markdown: string) => {
-  let n = 0;
-  for (const line of markdown.replace(/\r/g, '').split('\n')) {
-    if (!line.trim()) continue;
-    if (/^#{1,6}\s/.test(line.trim())) n++;
-    else break;
-  }
-  return n;
-};
+import {
+  FaqEntry,
+  canvasTextFor,
+  faqToText,
+  mergeCanvasEdit,
+  parseFaqCanvas,
+  parseFaqText,
+  renderFaqCanvas,
+} from './faq-canvas';
 
 export type FaqCanvasStatus = {
-  /** null when SLACK_FAQ_CANVAS_ID isn't set, so nothing is written to Slack */
+  /** null when SLACK_FAQ_CANVAS_ID isn't set, so there's nothing to sync with */
   canvasId: string | null;
-  /** last time the canvas was rewritten from the website */
-  lastPushedAt: Date | null;
-  /** last time the canvas was checked (written, or found already up to date) */
-  lastCheckedAt: Date | null;
-  /** why the last write failed; the canvas was left as it was */
+  /** last time both sides were seen to match */
+  lastSyncedAt: Date | null;
+  /** why they don't match right now; neither side was changed */
   lastError: string | null;
-  /** a change is waiting to be written */
-  pending: boolean;
+  /** the canvas's text when both sides were edited and someone has to pick */
+  conflictText: string | null;
 };
 
-// Edits made close together (a reorder, then a save) go out as one write.
-const DEBOUNCE_MS = 3000;
+export type FaqDoc = { text: string; canvas: FaqCanvasStatus };
+
+export type FaqSide = 'website' | 'canvas';
+
+const ROW = { id: 'faq' };
+const POLL_MS = 20_000;
+// Slack can hand back the old canvas for a moment after a write
+const WRITE_SETTLE_MS = 10_000;
 
 /**
- * Keeps the FAQ Slack canvas in step with the website: the website FAQ is the
- * source, and the canvas is rewritten from it (in the canvas's own format,
- * keeping its title) a few seconds after any FAQ change in the admin
- * dashboard, at startup, and from the admin FAQ page's "update canvas now".
- * Only shown questions are written, in the website's order.
+ * Keeps the website FAQ and the FAQ Slack canvas the same, whichever one is
+ * edited. What both held when they last matched is stored (FaqCanvasSync), so
+ * each sync can tell which side changed since and copy that one over the
+ * other. If both changed, neither is touched until someone picks one on the
+ * admin FAQ page.
  *
- * Needs SLACK_FAQ_CANVAS_ID and a bot with canvases:read (to keep the title)
- * and canvases:write, which can edit the canvas.
+ * Website saves are written to the canvas straight away. The canvas is read
+ * every 20 seconds, and an edit is taken once it reads the same twice in a
+ * row, so a half-typed answer doesn't reach the site.
+ *
+ * Needs SLACK_FAQ_CANVAS_ID and a bot with canvases:read and canvases:write
+ * that can edit the canvas. Without it the FAQ is only edited on the website.
  */
 @Injectable()
-export class FaqCanvasSyncService implements OnModuleInit {
+export class FaqCanvasSyncService {
   private readonly logger = new Logger(FaqCanvasSyncService.name);
-  private timer: NodeJS.Timeout | null = null;
-  private running: Promise<FaqCanvasStatus> | null = null;
-  private again = false;
+  private queue: Promise<unknown> = Promise.resolve();
+  private polling = false;
+  private lastSeenCanvas: string | null = null;
+  private wroteAt = 0;
   private status: FaqCanvasStatus = {
     canvasId: process.env.SLACK_FAQ_CANVAS_ID?.trim() || null,
-    lastPushedAt: null,
-    lastCheckedAt: null,
+    lastSyncedAt: null,
     lastError: null,
-    pending: false,
+    conflictText: null,
   };
 
   constructor(
@@ -60,94 +70,205 @@ export class FaqCanvasSyncService implements OnModuleInit {
     private slack: SlackService,
   ) {}
 
-  onModuleInit() {
-    // catches anything changed while the last deploy was down
-    if (this.status.canvasId) this.schedule();
-  }
-
-  getStatus(): FaqCanvasStatus {
-    return { ...this.status };
-  }
-
-  /** Call after any FAQ change; the canvas is rewritten shortly after. */
-  schedule() {
-    if (!this.status.canvasId) return;
-    this.status.pending = true;
-    if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.push().catch((err) =>
-        this.logger.error('FAQ canvas update threw:', err),
-      );
-    }, DEBOUNCE_MS);
-  }
-
-  /** Rewrites the canvas now. One write at a time; a change mid-write queues one more. */
-  push(): Promise<FaqCanvasStatus> {
-    if (!this.status.canvasId) return Promise.resolve(this.getStatus());
-    if (this.timer) {
-      clearTimeout(this.timer);
-      this.timer = null;
+  @Interval(POLL_MS)
+  async poll() {
+    if (!this.status.canvasId || this.polling) return;
+    this.polling = true;
+    try {
+      await this.exclusive(() => this.run({ settled: true }));
+    } catch (err) {
+      this.logger.error('FAQ canvas sync threw:', err);
+    } finally {
+      this.polling = false;
     }
-    if (this.running !== null) {
-      this.again = true;
-      return this.running;
-    }
-    this.running = this.run().finally(() => {
-      this.running = null;
-      if (this.again) {
-        this.again = false;
-        this.schedule();
+  }
+
+  async getDoc(): Promise<FaqDoc> {
+    return {
+      text: faqToText(await this.siteEntries()),
+      canvas: { ...this.status },
+    };
+  }
+
+  /**
+   * Saves the text box. `baseText` is the text it was opened with: if the FAQ
+   * has changed since (here or on the canvas), nothing is saved.
+   */
+  save(text: string, baseText: string): Promise<FaqDoc> {
+    const { entries, problems } = parseFaqText(text);
+    if (problems.length > 0) throw new BadRequestException(problems.join('. '));
+
+    return this.exclusive(async () => {
+      // picks up a canvas edit made moments ago, so it isn't written over
+      await this.run();
+      if (faqToText(await this.siteEntries()) !== baseText) {
+        throw new ConflictException(
+          'The FAQ was changed somewhere else since you opened it',
+        );
       }
+      await this.replaceSite(entries);
+      await this.run();
+      return this.getDoc();
     });
-    return this.running;
   }
 
-  private async run(): Promise<FaqCanvasStatus> {
-    const canvasId = this.status.canvasId;
-    this.status.pending = false;
-    this.status.lastCheckedAt = new Date();
-
-    const items = await this.prisma.faqItem.findMany({
-      where: { isActive: true },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-      select: { question: true, answer: true },
+  /** Syncs now. `keep` settles a conflict by copying that side over the other. */
+  sync(keep?: FaqSide): Promise<FaqDoc> {
+    return this.exclusive(async () => {
+      await this.run({ keep });
+      return this.getDoc();
     });
+  }
 
-    // Slack keeps the canvas's title, so only the questions are written. The
-    // canvas is read first to skip the write when nothing changed; if it
-    // can't be read, write anyway.
-    const current = await this.slack.getCanvasMarkdown(canvasId);
-    const existing = 'content' in current ? current.content : null;
-    const markdown = renderFaqCanvas(items);
+  /** One sync or save at a time. */
+  private exclusive<T>(job: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(job);
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
 
-    if (
-      existing !== null &&
-      titleLines(existing) <= 1 &&
-      sameCanvas(canvasBody(existing), markdown)
-    ) {
-      this.status.lastError = null;
-      return this.getStatus();
+  private async run({
+    keep,
+    settled = false,
+  }: { keep?: FaqSide; settled?: boolean } = {}): Promise<void> {
+    const { canvasId } = this.status;
+    if (!canvasId) return;
+
+    const read = await this.slack.getCanvasMarkdown(canvasId);
+    if ('error' in read) return this.fail(explain(read.error));
+
+    const site = await this.siteEntries();
+    const shown = site.filter((e) => !e.hidden);
+    const siteText = faqToText(shown);
+    const canvas = parseFaqCanvas(read.content);
+    const canvasText = faqToText(canvas.entries);
+    const seenTwice = this.lastSeenCanvas === canvasText;
+    this.lastSeenCanvas = canvasText;
+
+    if (siteText === canvasText) return this.matched(siteText, canvasText);
+
+    const base = await this.prisma.faqCanvasSync.findUnique({ where: ROW });
+    const siteChanged = base?.siteText !== siteText;
+    const canvasChanged =
+      base?.canvasText !== canvasText &&
+      Date.now() - this.wroteAt > WRITE_SETTLE_MS;
+
+    if (!keep) {
+      if (!siteChanged && !canvasChanged) {
+        // both are as the last sync left them (or the write is still landing)
+        this.clear();
+        return;
+      }
+      if (siteChanged && canvasChanged) {
+        this.status.conflictText = canvasText;
+        return this.fail(
+          'the website and the canvas were both changed, so neither was updated',
+        );
+      }
+      if (canvasChanged && settled && !seenTwice) return;
     }
 
-    const result = await this.slack.replaceCanvasMarkdown(canvasId, markdown);
-    if ('error' in result) {
-      this.status.lastError = explain(result.error);
-      this.logger.warn(`FAQ canvas not updated: ${this.status.lastError}`);
-      return this.getStatus();
+    if (keep ? keep === 'website' : siteChanged) {
+      if (shown.length === 0)
+        return this.fail('every question is hidden, so the canvas was left');
+      const result = await this.slack.replaceCanvasMarkdown(
+        canvasId,
+        renderFaqCanvas(shown),
+      );
+      if ('error' in result) return this.fail(explain(result.error));
+      this.wroteAt = Date.now();
+      await this.matched(siteText, canvasTextFor(shown));
+      this.logger.log(`FAQ canvas updated (${shown.length} questions)`);
+      return;
     }
 
+    // an emptied canvas or an unanswered question never reaches the site
+    if (canvas.problems.length > 0)
+      return this.fail(
+        `the canvas can't be copied to the website yet: ${canvas.problems.join('. ')}`,
+      );
+    const merged = mergeCanvasEdit(site, canvas.entries);
+    await this.replaceSite(merged);
+    await this.matched(faqToText(merged.filter((e) => !e.hidden)), canvasText);
+    this.logger.log(
+      `FAQ updated from the canvas (${canvas.entries.length} questions)`,
+    );
+  }
+
+  private async siteEntries(): Promise<FaqEntry[]> {
+    const rows = await this.prisma.faqItem.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      select: { question: true, answer: true, isActive: true },
+    });
+    return rows.map((r) => ({
+      question: r.question,
+      answer: r.answer,
+      hidden: !r.isActive,
+    }));
+  }
+
+  /** Makes the FAQ exactly these questions; ones with the same wording keep their row. */
+  private async replaceSite(entries: FaqEntry[]) {
+    await this.prisma.$transaction(async (tx) => {
+      const left = await tx.faqItem.findMany({ orderBy: { sortOrder: 'asc' } });
+      for (const [sortOrder, e] of entries.entries()) {
+        const data = {
+          question: e.question,
+          answer: e.answer,
+          isActive: !e.hidden,
+          sortOrder,
+        };
+        const at = left.findIndex((r) => r.question === e.question);
+        if (at === -1) {
+          await tx.faqItem.create({ data });
+          continue;
+        }
+        const [row] = left.splice(at, 1);
+        if (
+          row.answer !== data.answer ||
+          row.isActive !== data.isActive ||
+          row.sortOrder !== sortOrder
+        )
+          await tx.faqItem.update({
+            where: { faqItemId: row.faqItemId },
+            data,
+          });
+      }
+      await tx.faqItem.deleteMany({
+        where: { faqItemId: { in: left.map((r) => r.faqItemId) } },
+      });
+    });
+  }
+
+  private async matched(siteText: string, canvasText: string) {
+    const base = await this.prisma.faqCanvasSync.findUnique({ where: ROW });
+    if (base?.siteText !== siteText || base?.canvasText !== canvasText)
+      await this.prisma.faqCanvasSync.upsert({
+        where: ROW,
+        create: { ...ROW, siteText, canvasText },
+        update: { siteText, canvasText },
+      });
+    this.clear();
+  }
+
+  private clear() {
+    this.status.lastSyncedAt = new Date();
     this.status.lastError = null;
-    this.status.lastPushedAt = new Date();
-    this.logger.log(`FAQ canvas updated (${items.length} questions)`);
-    return this.getStatus();
+    this.status.conflictText = null;
+  }
+
+  private fail(reason: string) {
+    // it's retried every poll, so only log it when it's new
+    if (this.status.lastError !== reason)
+      this.logger.warn(`FAQ and canvas not synced: ${reason}`);
+    this.status.lastError = reason;
   }
 }
 
 function explain(error: string): string {
   switch (error) {
     case 'missing_scope':
-      return 'missing_scope: the Slack bot needs the canvases:write scope';
+      return 'missing_scope: the Slack bot needs the canvases:read and canvases:write scopes';
     case 'canvas_not_found':
       return "canvas_not_found: the Slack bot can't see the canvas";
     case 'access_denied':
@@ -155,7 +276,7 @@ function explain(error: string): string {
     case 'restricted_action':
       return `${error}: the Slack bot isn't allowed to edit the canvas (give it edit access)`;
     case 'canvas_editing_locked':
-      return 'canvas_editing_locked: someone is editing the canvas; it will retry on the next change';
+      return 'canvas_editing_locked: someone is editing the canvas; it will retry shortly';
     default:
       return error;
   }

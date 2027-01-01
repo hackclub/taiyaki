@@ -4,23 +4,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
-import { FaqCanvasSyncService } from './faq-canvas-sync.service';
-import {
-  CreateFaqItemDto,
-  CreateGuideDto,
-  UpdateFaqItemDto,
-  UpdateGuideDto,
-} from './dto/help.dto';
+import { CreateGuideDto, UpdateGuideDto } from './dto/help.dto';
 
 const ORDER = [{ sortOrder: 'asc' as const }, { createdAt: 'asc' as const }];
 
 @Injectable()
 export class HelpService {
-  constructor(
-    private prisma: PrismaService,
-    // every FAQ change is copied to the Slack canvas
-    private canvas: FaqCanvasSyncService,
-  ) {}
+  constructor(private prisma: PrismaService) {}
 
   // ---- Public ---------------------------------------------------------------
 
@@ -53,73 +43,6 @@ export class HelpService {
     });
     if (!guide) throw new NotFoundException('Guide not found');
     return guide;
-  }
-
-  // ---- Admin: FAQ -------------------------------------------------------------
-
-  adminListFaq() {
-    return this.prisma.faqItem.findMany({ orderBy: ORDER });
-  }
-
-  async createFaq(dto: CreateFaqItemDto) {
-    // new questions go to the bottom, or the top with atStart
-    const ends = await this.prisma.faqItem.aggregate({
-      _max: { sortOrder: true },
-      _min: { sortOrder: true },
-    });
-    const item = await this.prisma.faqItem.create({
-      data: {
-        question: dto.question,
-        answer: dto.answer,
-        isActive: dto.isActive ?? true,
-        sortOrder: dto.atStart
-          ? (ends._min.sortOrder ?? 1) - 1
-          : (ends._max.sortOrder ?? -1) + 1,
-      },
-    });
-    this.canvas.schedule();
-    return item;
-  }
-
-  async updateFaq(id: number, dto: UpdateFaqItemDto) {
-    await this.findFaq(id);
-    const item = await this.prisma.faqItem.update({
-      where: { faqItemId: id },
-      data: {
-        question: dto.question,
-        answer: dto.answer,
-        isActive: dto.isActive,
-      },
-    });
-    this.canvas.schedule();
-    return item;
-  }
-
-  async removeFaq(id: number) {
-    await this.findFaq(id);
-    await this.prisma.faqItem.delete({ where: { faqItemId: id } });
-    this.canvas.schedule();
-    return { success: true };
-  }
-
-  async reorderFaq(ids: number[]) {
-    const existing = await this.prisma.faqItem.findMany({
-      select: { faqItemId: true },
-    });
-    this.checkSameIds(
-      ids,
-      existing.map((r) => r.faqItemId),
-    );
-    await this.prisma.$transaction(
-      ids.map((faqItemId, sortOrder) =>
-        this.prisma.faqItem.update({
-          where: { faqItemId },
-          data: { sortOrder },
-        }),
-      ),
-    );
-    this.canvas.schedule();
-    return { success: true };
   }
 
   // ---- Admin: guides ----------------------------------------------------------
@@ -189,14 +112,6 @@ export class HelpService {
   }
 
   // ---- Helpers ----------------------------------------------------------------
-
-  private async findFaq(id: number) {
-    const item = await this.prisma.faqItem.findUnique({
-      where: { faqItemId: id },
-      select: { faqItemId: true },
-    });
-    if (!item) throw new NotFoundException('FAQ item not found');
-  }
 
   /** A reorder must list every row exactly once. */
   private checkSameIds(ids: number[], existing: number[]) {

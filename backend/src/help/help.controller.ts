@@ -22,16 +22,15 @@ import { FaqCanvasSyncService } from './faq-canvas-sync.service';
 import { FaqEditorsService } from './faq-editors.service';
 import {
   AddFaqEditorDto,
-  CreateFaqItemDto,
   CreateGuideDto,
   ReorderDto,
-  UpdateFaqItemDto,
+  SaveFaqDto,
+  SyncFaqDto,
   UpdateGuideDto,
 } from './dto/help.dto';
 import {
-  AdminFaqItemResponse,
   AdminGuideResponse,
-  FaqCanvasStatusResponse,
+  FaqDocResponse,
   FaqEditorResponse,
   FaqItemResponse,
   GuideResponse,
@@ -76,33 +75,35 @@ const GUIDE_EDITORS = [Role.Admin, Role.EventViewer, Role.FaqEditor];
 export class HelpAdminController {
   constructor(
     private service: HelpService,
-    private canvasSync: FaqCanvasSyncService,
+    private faq: FaqCanvasSyncService,
     private editors: FaqEditorsService,
   ) {}
 
+  /** The whole FAQ as text, and how it stands with the Slack canvas. */
   @Get('faq')
   @Roles(...FAQ_EDITORS)
-  @ApiOkResponse({ type: [AdminFaqItemResponse] })
-  listFaq() {
-    return this.service.adminListFaq();
+  @ApiOkResponse({ type: FaqDocResponse })
+  getFaq() {
+    return this.faq.getDoc();
   }
 
-  /** Whether FAQ changes are copied to the Slack canvas, and how the last copy went. */
-  @Get('faq/canvas')
+  /** Saves the whole FAQ and writes it to the canvas. 409 if it changed since baseText. */
+  @Put('faq')
   @Roles(...FAQ_EDITORS)
-  @ApiOkResponse({ type: FaqCanvasStatusResponse })
-  faqCanvasStatus() {
-    return this.canvasSync.getStatus();
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
+  @ApiOkResponse({ type: FaqDocResponse })
+  saveFaq(@Body() dto: SaveFaqDto) {
+    return this.faq.save(dto.text, dto.baseText);
   }
 
-  /** Rewrites the Slack canvas from the website FAQ now. */
-  @Post('faq/canvas/push')
+  /** Syncs with the canvas now; `keep` picks a side when both changed. */
+  @Post('faq/sync')
   @Roles(...FAQ_EDITORS)
   @HttpCode(200)
   @Throttle({ default: { limit: 6, ttl: 60_000 } })
-  @ApiOkResponse({ type: FaqCanvasStatusResponse })
-  pushFaqCanvas() {
-    return this.canvasSync.push();
+  @ApiOkResponse({ type: FaqDocResponse })
+  syncFaq(@Body() dto: SyncFaqDto) {
+    return this.faq.sync(dto.keep);
   }
 
   /** FAQ collaborators: people who can edit the FAQ and guides. Admins only. */
@@ -134,38 +135,6 @@ export class HelpAdminController {
   @ApiOkResponse({ type: HelpSuccessResponse })
   removeFaqEditor(@Param('userId', ParseIntPipe) userId: number) {
     return this.editors.remove(userId);
-  }
-
-  @Post('faq')
-  @Roles(...FAQ_EDITORS)
-  @ApiCreatedResponse({ type: AdminFaqItemResponse })
-  createFaq(@Body() dto: CreateFaqItemDto) {
-    return this.service.createFaq(dto);
-  }
-
-  // before faq/:id so "order" isn't read as an id
-  @Put('faq/order')
-  @Roles(...FAQ_EDITORS)
-  @ApiOkResponse({ type: HelpSuccessResponse })
-  reorderFaq(@Body() dto: ReorderDto) {
-    return this.service.reorderFaq(dto.ids);
-  }
-
-  @Put('faq/:id')
-  @Roles(...FAQ_EDITORS)
-  @ApiOkResponse({ type: AdminFaqItemResponse })
-  updateFaq(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() dto: UpdateFaqItemDto,
-  ) {
-    return this.service.updateFaq(id, dto);
-  }
-
-  @Delete('faq/:id')
-  @Roles(...FAQ_EDITORS)
-  @ApiOkResponse({ type: HelpSuccessResponse })
-  removeFaq(@Param('id', ParseIntPipe) id: number) {
-    return this.service.removeFaq(id);
   }
 
   @Get('guides')
