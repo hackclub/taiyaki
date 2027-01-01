@@ -3353,7 +3353,10 @@ export interface components {
             /** @description First and last name from the Taiyaki account */
             fullName: string | null;
             days: number | null;
+            /** @description Locked-in seconds in the window */
             totalSeconds: number;
+            /** @description Every second in the huddle in the window, locked in or not (plain huddle time is only recorded from when this was added) */
+            inHuddleSeconds: number;
             sessionCount: number;
             /** @description Rank in the same window; null if no time */
             rank: number | null;

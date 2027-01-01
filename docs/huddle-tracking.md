@@ -19,21 +19,25 @@ Huddle time is opt-in, so people chilling or AFK don't fill the leaderboard. Eac
 | 2 hours after locking in (or their last answer) | One public message in the huddle thread @-mentions everyone due: "still locked in? … i'll check back at 3:45pm ET" with a **still locked in!** button. |
 | No answer within 15 minutes | Their time ends at the check-in, not 15 minutes later. shoku! tells them privately, with a **lock in** button to start again. |
 | They @-mention shoku! in the huddle channel ("@shoku i'm back!") while in the huddle | Counting starts again, or an outstanding check-in is answered, without rejoining. |
-| They ran `/taiyaki track off` | No join prompt and no check-ins, ever (a `HuddleOptOut` row). Any running lock-in stops. Mentioning shoku! still locks them in on purpose. `/taiyaki track on` (or `/taiyaki track` again) turns the messages back on. |
+| They ran `/taiyaki track off` | No join prompt and no check-ins, ever (a `HuddleOptOut` row). Any running lock-in stops. Mentioning shoku! still locks them in on purpose. `/taiyaki track on` (or `/taiyaki track` again) turns the messages back on. Their plain time in the huddle still counts toward their own total. |
+| Someone locked in (and in the huddle) sends any message in the huddle channel, any thread there (including the check-in's), or a `SLACK_LOCK_IN_ACTIVITY_CHANNELS` channel | Quietly counts as "still locked in": an open check-in is answered, and the next one comes 2 hours after that message. Nothing is posted. It doesn't restart a paused lock-in; that still takes the button or a mention. |
 
-The buttons go to `/api/slack/interactivity`. Mentions arrive with the `message.channels` event that the yap counter already uses. Ephemeral messages don't notify and vanish on reload, which is why the 2-hour check-in is public.
+The buttons go to `/api/slack/interactivity`. Messages and mentions arrive with the `message.channels` event that the yap counter already uses, so the bot must be a member of every activity channel. Ephemeral messages don't notify and vanish on reload, which is why the 2-hour check-in is public.
 
-Once a minute, `HuddleTrackerService` asks who is in the huddle in `SLACK_HUDDLE_CHANNEL`, asks the lock-in service who's locked in, and updates `HuddleSession` rows for them only:
+Once a minute, `HuddleTrackerService` asks who is in the huddle in `SLACK_HUDDLE_CHANNEL` and asks the lock-in service who's locked in. Everyone in the huddle gets `HuddleSession` rows, flagged `lockedIn` or not:
 
 | Situation | What happens |
 |---|---|
-| Someone locked in is in the huddle without an open session | A session opens (`joinedAt` = `lastSeenAt` = now) |
-| Someone with an open session is still there | `lastSeenAt` = now |
-| Someone with an open session is gone, or stops being locked in | `leftAt` = now |
-| Someone missed their check-in | `leftAt` = when the check-in was sent |
+| Someone is in the huddle without an open session | A session opens (`joinedAt` = `lastSeenAt` = now), `lockedIn` if they're locked in |
+| Someone with an open session is still there, with the same lock-in state | `lastSeenAt` = now |
+| Someone locks in, or stops being locked in | Their session closes (`leftAt` = now) and a new one opens with the new flag |
+| Someone with an open session is gone | `leftAt` = now |
+| Someone missed their check-in | The locked-in session ends when the check-in was sent, and a plain one carries on from there |
 | An open session hasn't been seen for 3 minutes | Closed at its `lastSeenAt`. The tracker was down, so the gap isn't counted. If the person is still there, a new session opens. |
 
 A session counts from `joinedAt` to `leftAt`, or to `lastSeenAt` if it's still open. That means time never runs past the last poll that saw someone, even if polling stops. Times are accurate to about a minute.
+
+**Locked-in vs total time.** Leaderboards, `/taiyaki all`/`week`, the daily shoutout and the admin overview count only `lockedIn` sessions. Total huddle time (every session) shows in `/taiyaki time` and the admin person view. Sessions from before the flag existed are all `lockedIn` (they were counted that way already). Time in the huddle without locking in wasn't recorded before then, so total huddle time only covers what came after.
 
 Bots in the huddle are left out, so they never get sessions and never reach a leaderboard or the daily shoutout. Each participant is checked once with `users.info`. Bots can't join huddles, so huddle music bots like HuddleFM run as regular accounts that Slack doesn't flag with `is_bot`. So a name ending in `[bot]` or a username ending in `-bot` also counts as a bot. If Slack can't answer for someone, they count as a person.
 
@@ -51,6 +55,7 @@ shoku!'s daily 11:00 ET post in `SLACK_QOTD_CHANNEL` also shouts out the top 3 h
 
 1. **Backend env**, in Orchard:
    - `SLACK_HUDDLE_CHANNEL`: the channel ID whose huddle is tracked. Leave it unset to turn tracking off.
+   - `SLACK_LOCK_IN_ACTIVITY_CHANNELS` (optional): comma-separated channel IDs, besides the huddle channel, where a message from someone locked in counts as still being there (e.g. #taiyaki-help). The bot must be in each one.
    - `SLACK_BOT_TOKEN` and `SLACK_SIGNING_SECRET`: already set for the rest of the Slack integration.
 2. **Bot permissions:** the Slack app (shoku!) needs the `channels:history` bot scope (`groups:history` for a private channel), then a reinstall. The bot must also be a member of the channel: `/invite @shoku!` there.
 3. **Slash command:** in the Slack app config, under **Slash Commands**, create `/taiyaki`:
@@ -67,7 +72,7 @@ Replies are all lowercase and ephemeral (only the person who ran the command see
 
 | Command | Reply |
 |---|---|
-| `/taiyaki time` | "@you here's your taiyaki huddle time :D", then your all-time hours and rank, last 7 days, and an emoji heatmap of the last 6 weeks |
+| `/taiyaki time` | "@you here's your taiyaki huddle time :D", then your locked-in hours (all time with rank, and last 7 days), your total time in the huddle locked in or not (all time and last 7 days), and an emoji heatmap of locked-in time over the last 6 weeks |
 | `/taiyaki time @someone` | The same for someone else |
 | `/taiyaki all` | All-time top 10, plus your rank if you're further down |
 | `/taiyaki week` | Top 10 for the last 7 days |
@@ -94,7 +99,7 @@ Setup: subscribe the Slack app to the `message.channels` bot event (same Request
 - A GitHub-style daily heatmap and an hour-of-week heatmap for everyone.
 - The top 100 leaderboard.
 
-Click a person to see their own heatmaps and last 50 sessions.
+Everything here counts locked-in time. Click a person to see their own heatmaps and last 50 locked-in sessions, plus their total time in the huddle, locked in or not.
 
 Endpoints: `GET /api/admin/huddles?days=` and `GET /api/admin/huddles/users/:slackUserId?days=`.
 
