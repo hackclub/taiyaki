@@ -842,6 +842,14 @@ model SlackMessage {
   @@map("slack_messages")
 }
 
+/// A message the bot sends exactly once, claimed by its key before sending.
+model OneOffPost {
+  key      String   @id
+  postedAt DateTime @default(now()) @map("posted_at") @db.Timestamptz(6)
+
+  @@map("one_off_posts")
+}
+
 /// Fish someone has: the /taiyaki fish and gamble currency. See
 /// backend/src/yap/fish.service.ts.
 model FishBalance {

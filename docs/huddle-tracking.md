@@ -113,6 +113,10 @@ Endpoints: `GET /api/admin/huddles?days=` and `GET /api/admin/huddles/users/:sla
 - **One channel.** Sessions store `channelId`, but only `SLACK_HUDDLE_CHANNEL` is polled, and stats sum every stored session.
 - **Room format.** Slack documents the `huddle_thread` message and its `room`, but doesn't spell out how quickly `participants` updates. Times are only as fresh as that list.
 
+## Lock-in weekend report (January 2–3 2027)
+
+`LockInWeekendService` posts to #taiyaki-bts once, a few minutes after the last of the four 5 hour huddles ends (Sunday January 3, 11am ET). It adds up each person's huddle time inside the four windows, locked in or not, and lists everyone with at least 5 hours in total (2 minutes of slack for the once-a-minute polling), with their locked-in time beside it, then anyone within 15 minutes of it. A `OneOffPost` row keeps it to one message; if Slack refuses, it retries every 5 minutes. Code: `backend/src/huddles/lock-in-weekend.service.ts`.
+
 ## Fish
 
 Each newly counted message in the yap channel has a 1 in 50 chance (`FISH_CATCH_ODDS`) of catching its sender a fish, and a 1 in 500 chance (`GOLD_FISH_CATCH_ODDS`) of a gold fish. Gold fish are counted separately: they aren't worth any fish and can't be gambled. Both catches are announced in that channel. Backfilled history never catches. Fish are just for fun: they are not shop hours. Code: `backend/src/yap/fish.service.ts`.
