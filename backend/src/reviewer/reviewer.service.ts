@@ -469,6 +469,7 @@ export class ReviewerService {
       userFeedback: renderMentions(submission.hoursJustification) ?? null,
       // Raw reviewer analysis used to build the Airtable "ship justification".
       reviewerAnalysis: submission.reviewerAnalysis,
+      noteForReviewer: submission.noteForReviewer,
       description: submission.description,
       playableUrl: submission.playableUrl,
       repoUrl: submission.repoUrl,
