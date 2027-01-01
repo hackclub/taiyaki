@@ -191,7 +191,8 @@ export class HuddleCommandController {
     const result = await this.fish.gamble(callerId, bet);
     if (!result) {
       const fish = await this.fish.balance(callerId);
-      return `<@${callerId}> you only have ${fishCount(fish)}, so you can't bet ${bet}.`;
+      const have = fish ? 'you only have' : 'you have';
+      return `<@${callerId}> ${have} ${fishCount(fish)}, so you can't bet ${bet}.`;
     }
     const outcome = result.won
       ? `you won ${fishCount(bet)}!`
@@ -341,7 +342,7 @@ function messages(n: number) {
 }
 
 function fishCount(n: number) {
-  return `${n.toLocaleString('en-US')} fish`;
+  return `${n ? n.toLocaleString('en-US') : 'no'} fish`;
 }
 
 /** The Monday the heatmap starts on, GRID_WEEKS weeks back (Eastern). */
