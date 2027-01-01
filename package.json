@@ -12,7 +12,7 @@
     "concurrently": "^10.0.7"
   },
   "dependencies": {
-    "prisma": "^7.10.1"
+    "prisma": "^8.0.1"
   },
   "keywords": [],
   "author": "",
