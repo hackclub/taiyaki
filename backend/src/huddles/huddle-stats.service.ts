@@ -49,16 +49,22 @@ export class HuddleStatsService {
     private slack: SlackService,
   ) {}
 
-  /** Sessions that overlap [since, now], optionally for one person. */
+  /**
+   * Sessions that overlap [since, now], optionally for one person. Locked-in
+   * time only (what leaderboards count), unless `total` asks for all huddle
+   * time, locked in or not.
+   */
   async sessions(
     since: Date | null,
     slackUserId?: string,
+    { total = false }: { total?: boolean } = {},
   ): Promise<SessionRow[]> {
     return this.prisma.huddleSession.findMany({
       where: {
         AND: [
           { slackUserId: { notIn: ignoredHuddleUsers() } },
           slackUserId ? { slackUserId } : {},
+          total ? {} : { lockedIn: true },
         ],
         ...(since
           ? {
@@ -100,13 +106,14 @@ export class HuddleStatsService {
       .sort((a, b) => b.seconds - a.seconds);
   }
 
-  /** Who the tracker currently sees in the huddle. */
+  /** Who the tracker currently counts as locked in to the huddle. */
   async live(): Promise<Array<{ slackUserId: string; joinedAt: Date }>> {
     const channelId = huddleChannel();
     if (!channelId) return [];
     return this.prisma.huddleSession.findMany({
       where: {
         channelId,
+        lockedIn: true,
         slackUserId: { notIn: ignoredHuddleUsers() },
         leftAt: null,
         lastSeenAt: { gte: new Date(Date.now() - STALE_MS) },

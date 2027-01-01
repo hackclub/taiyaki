@@ -118,8 +118,14 @@ export class HuddleUserStatsResponse extends HuddlePersonFields {
   @ApiProperty({ type: Number, nullable: true })
   days: number | null;
 
-  @ApiProperty()
+  @ApiProperty({ description: 'Locked-in seconds in the window' })
   totalSeconds: number;
+
+  @ApiProperty({
+    description:
+      'Every second in the huddle in the window, locked in or not (plain huddle time is only recorded from when this was added)',
+  })
+  inHuddleSeconds: number;
 
   @ApiProperty()
   sessionCount: number;

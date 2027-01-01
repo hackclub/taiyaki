@@ -230,23 +230,36 @@ export class HuddleCommandController {
     const all = await this.stats.sessions(null);
     const board = this.stats.leaderboard(all, null);
     const rank = board.findIndex((r) => r.slackUserId === slackUserId);
-    if (rank === -1) {
+    // Every minute in the huddle, locked in or not.
+    const theirs = await this.stats.sessions(null, slackUserId, {
+      total: true,
+    });
+    const weekSince = sinceFromDays(7);
+    const total = this.stats.leaderboard(theirs, null)[0]?.seconds ?? 0;
+    const totalWeek =
+      this.stats.leaderboard(theirs, weekSince)[0]?.seconds ?? 0;
+
+    if (rank === -1 && total === 0) {
       return self
         ? `<@${slackUserId}> you haven't been in the taiyaki huddle yet!`
         : `<@${slackUserId}> hasn't been in the taiyaki huddle yet.`;
     }
 
-    const weekSince = sinceFromDays(7);
     const mine = all.filter((s) => s.slackUserId === slackUserId);
     const week = this.stats.leaderboard(mine, weekSince)[0]?.seconds ?? 0;
+    const lockedLine =
+      rank === -1
+        ? `locked in: *0m* (${self ? "you haven't" : "they haven't"} locked in yet)`
+        : `locked in: *${formatDuration(board[rank].seconds)}* all time (#${rank + 1} of ${board.length}) · *${formatDuration(week)}* last 7 days`;
 
     return [
       self
         ? `<@${slackUserId}> here's your taiyaki huddle time :blorb-stand:`
         : `here's <@${slackUserId}>'s taiyaki huddle time :blorb-stand:`,
-      `all time: *${formatDuration(board[rank].seconds)}* (#${rank + 1} of ${board.length}) · last 7 days: *${formatDuration(week)}*`,
+      lockedLine,
+      `in huddle total: *${formatDuration(total)}* all time · *${formatDuration(totalWeek)}* last 7 days`,
       '',
-      `in the last ${GRID_WEEKS} weeks:`,
+      `locked in time, in the last ${GRID_WEEKS} weeks:`,
       emojiGrid(bucketSessions(mine, null).daily, hourCell),
       ':sq-gray: none  :sq-beige: under 1h  :sq-blue: 1–3h  :sq-green: 3h+',
     ].join('\n');

@@ -788,6 +788,9 @@ model HuddleSession {
   joinedAt    DateTime  @map("joined_at") @db.Timestamptz(6)
   lastSeenAt  DateTime  @map("last_seen_at") @db.Timestamptz(6)
   leftAt      DateTime? @map("left_at") @db.Timestamptz(6)
+  /// Locked in (counts for leaderboards) or just in the huddle (counts only
+  /// toward total huddle time). Rows from before this existed are all true.
+  lockedIn    Boolean   @default(true) @map("locked_in")
 
   @@index([slackUserId, joinedAt])
   @@index([joinedAt])

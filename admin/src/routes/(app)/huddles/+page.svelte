@@ -202,9 +202,12 @@
 								{selected.slackUserId}
 							</p>
 							<p class="mt-1 text-sm text-ds-text">
-								<strong>{formatDuration(selected.totalSeconds)}</strong>
+								<strong>{formatDuration(selected.totalSeconds)}</strong> locked in
 								across {selected.sessionCount} sessions
 								{#if selected.rank}· rank #{selected.rank}{/if}
+							</p>
+							<p class="text-sm text-ds-text-secondary">
+								{formatDuration(selected.inHuddleSeconds)} in the huddle in total, locked in or not
 							</p>
 						</div>
 					{:else}
