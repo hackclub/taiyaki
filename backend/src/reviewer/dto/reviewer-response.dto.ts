@@ -352,6 +352,13 @@ export class SubmissionDetailResponse {
   @ApiProperty({ type: String, nullable: true })
   reviewerAnalysis: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Note the shipper left for the reviewer',
+  })
+  noteForReviewer: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   description: string | null;
 

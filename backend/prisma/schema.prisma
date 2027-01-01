@@ -311,6 +311,8 @@ model Submission {
   screenshotUrl      String?              @map("screenshot_url")
   description        String?              @db.VarChar(500)
   repoUrl            String?              @map("repo_url")
+  // What the shipper wants the reviewer to know about this ship. Optional.
+  noteForReviewer    String?              @map("note_for_reviewer") @db.VarChar(1000)
   approvedHours      Float?               @map("approved_hours")
   hackatimeHours     Float?               @map("hackatime_hours")
   // Hours Hackatime attributed to AI-assisted / non-coding categories at the

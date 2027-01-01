@@ -16,6 +16,7 @@
 	let loadError = $state<string | null>(null);
 
 	let agreed = $state(false);
+	let note = $state('');
 	let submitting = $state(false);
 	let errorMsg = $state<string | null>(null);
 	let shipped = $state(false);
@@ -66,7 +67,9 @@
 		errorMsg = null;
 
 		const { error } = await api
-			.POST('/api/projects/auth/submissions', { body: { projectId: Number(projectId) } })
+			.POST('/api/projects/auth/submissions', {
+				body: { projectId: Number(projectId), noteForReviewer: note.trim() || undefined },
+			})
 			.catch(() => ({ error: { message: "Couldn't reach Taiyaki. Check your connection and try again." } }));
 
 		if (!error) {
@@ -164,6 +167,16 @@
 					</p>
 
 					<form onsubmit={handleSubmit}>
+					<label>
+						Note for reviewers (optional)
+						<textarea
+							bind:value={note}
+							maxlength="1000"
+							rows="3"
+							placeholder="How to play, what changed since last time, anything to look out for"
+						></textarea>
+					</label>
+
 						<fieldset>
 							<legend>Hackatime integrity agreement</legend>
 							<p class="agreement">

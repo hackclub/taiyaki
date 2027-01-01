@@ -10,6 +10,7 @@
 		submissionId: number;
 		projectTitle: string | null;
 		projectDescription: string | null;
+		noteForReviewer?: string | null;
 		screenshotUrl: string | null;
 		projectType: string;
 		demoUrl: string | null;
@@ -25,6 +26,7 @@
 		submissionId,
 		projectTitle,
 		projectDescription,
+		noteForReviewer = null,
 		screenshotUrl,
 		projectType,
 		demoUrl,
@@ -220,6 +222,15 @@
 				<p class="text-base text-rv-dim italic m-0">No description provided.</p>
 			{/if}
 		</div>
+
+		{#if noteForReviewer}
+			<div class="shrink-0 border border-rv-accent rounded-lg bg-rv-surface2 px-3.5 py-3">
+				<div class="text-[11px] uppercase tracking-[0.8px] text-rv-dim font-semibold mb-1">
+					Note from the shipper
+				</div>
+				<p class="text-sm text-rv-text m-0 leading-relaxed whitespace-pre-wrap break-words">{noteForReviewer}</p>
+			</div>
+		{/if}
 
 		<!-- Links -->
 		{#if demoUrl || codeUrl || readmeUrl}
