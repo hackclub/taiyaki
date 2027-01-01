@@ -115,7 +115,7 @@ Endpoints: `GET /api/admin/huddles?days=` and `GET /api/admin/huddles/users/:sla
 
 ## Lock-in weekend report (January 2–3 2027)
 
-`LockInWeekendService` posts to #taiyaki-bts once, a few minutes after the last of the four 5 hour huddles ends (Sunday January 3, 11am ET). It adds up each person's huddle time inside the four windows, locked in or not, and lists everyone with at least 5 hours in total (2 minutes of slack for the once-a-minute polling), with their locked-in time beside it, then anyone within 15 minutes of it. A `OneOffPost` row keeps it to one message; if Slack refuses, it retries every 5 minutes. Code: `backend/src/huddles/lock-in-weekend.service.ts`.
+`LockInWeekendService` posts to #taiyaki-bts twice: at the end of Saturday (1:05am ET Sunday January 3, when Saturday's third huddle has ended) with the time so far, and at the end of Sunday (11:55pm ET) with all four huddles. Each adds up every person's huddle time inside those windows, locked in or not, and lists everyone with at least 5 hours in total (2 minutes of slack for the once-a-minute polling), with their locked-in time beside it, then anyone within 15 minutes of it. A `OneOffPost` row keeps each to one message; if Slack refuses, it retries every 5 minutes. Code: `backend/src/huddles/lock-in-weekend.service.ts`.
 
 ## Fish
 

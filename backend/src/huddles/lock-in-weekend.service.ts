@@ -15,7 +15,33 @@ export const LOCK_IN_WINDOWS: Array<[Date, Date]> = [
 
 /** #taiyaki-bts */
 const REPORT_CHANNEL = 'C0AKYAHUL73';
-const REPORT_KEY = 'lock-in-weekend-2027-01-02';
+
+export interface Report {
+  /** Claimed in OneOffPost, so each report goes out once. */
+  key: string;
+  sendAt: Date;
+  /** How many of LOCK_IN_WINDOWS it adds up, from the first. */
+  windows: number;
+  title: string;
+}
+
+export const REPORTS: Report[] = [
+  {
+    // Saturday's last huddle runs to 1am, so its day ends then.
+    key: 'lock-in-weekend-2027-01-02-saturday',
+    sendAt: new Date('2027-01-03T01:05:00-05:00'),
+    windows: 3,
+    title:
+      "*lock-in huddle time so far* (saturday's three huddles added together)",
+  },
+  {
+    key: 'lock-in-weekend-2027-01-02-sunday',
+    sendAt: new Date('2027-01-03T23:55:00-05:00'),
+    windows: 4,
+    title:
+      '*lock-in weekend huddle time* (all four 5 hour huddles added together)',
+  },
+];
 
 const REQUIRED_SECONDS = 5 * 60 * 60;
 /** Huddles are checked once a minute, so a full 5 hours can read a bit short. */
@@ -23,8 +49,6 @@ const GRACE_SECONDS = 2 * 60;
 /** People this close are listed too, so nobody is dropped over a few minutes. */
 const CLOSE_SECONDS = 15 * 60;
 
-/** Wait for the last polls to land before adding up. */
-const SEND_DELAY_MS = 3 * 60_000;
 /** Stop trying after this long, so an old report never appears out of nowhere. */
 const GIVE_UP_MS = 7 * 24 * 60 * 60_000;
 
@@ -65,7 +89,7 @@ export function windowTotals(
   return [...totals.values()].sort((a, b) => b.seconds - a.seconds);
 }
 
-export function reportText(totals: WindowTotal[]): string {
+export function reportText(title: string, totals: WindowTotal[]): string {
   const line = (t: WindowTotal) =>
     `• <@${t.slackUserId}>: *${formatDuration(t.seconds)}* (${formatDuration(t.lockedSeconds)} locked in)`;
   const enough = REQUIRED_SECONDS - GRACE_SECONDS;
@@ -75,7 +99,7 @@ export function reportText(totals: WindowTotal[]): string {
   );
 
   const lines = [
-    '*lock-in weekend huddle time* (the four 5 hour huddles added together)',
+    title,
     made.length
       ? `${made.length} ${made.length === 1 ? 'person' : 'people'} did at least 5 hours:`
       : 'nobody did at least 5 hours.',
@@ -88,9 +112,9 @@ export function reportText(totals: WindowTotal[]): string {
 }
 
 /**
- * Posts who did 5+ hours across the lock-in huddles to #taiyaki-bts, once,
- * after the last one ends. The OneOffPost row is claimed first, so restarts and
- * overlapping deploys can't post it twice.
+ * Posts who did 5+ hours across the lock-in huddles to #taiyaki-bts: once at
+ * the end of Saturday and once at the end of Sunday. Each OneOffPost row is
+ * claimed first, so restarts and overlapping deploys can't post twice.
  */
 @Injectable()
 export class LockInWeekendService {
@@ -108,12 +132,16 @@ export class LockInWeekendService {
   }
 
   async sendIfDue(now: Date): Promise<void> {
-    const end = LOCK_IN_WINDOWS[LOCK_IN_WINDOWS.length - 1][1].getTime();
-    const late = now.getTime() - end;
-    if (late < SEND_DELAY_MS || late > GIVE_UP_MS) return;
+    for (const report of REPORTS) {
+      const late = now.getTime() - report.sendAt.getTime();
+      if (late >= 0 && late <= GIVE_UP_MS) await this.send(report);
+    }
+  }
 
+  private async send(report: Report): Promise<void> {
+    const windows = LOCK_IN_WINDOWS.slice(0, report.windows);
     const { count } = await this.prisma.oneOffPost.createMany({
-      data: [{ key: REPORT_KEY }],
+      data: [{ key: report.key }],
       skipDuplicates: true,
     });
     if (!count) return;
@@ -121,19 +149,19 @@ export class LockInWeekendService {
     try {
       // Every session, locked in or not; the rows carry their lockedIn flag.
       const sessions = (await this.stats.sessions(
-        LOCK_IN_WINDOWS[0][0],
+        windows[0][0],
         undefined,
         { total: true },
       )) as unknown as WindowSession[];
       const result = await this.slack.postToChannel(
         REPORT_CHANNEL,
-        reportText(windowTotals(sessions, LOCK_IN_WINDOWS)),
+        reportText(report.title, windowTotals(sessions, windows)),
       );
       if (!result.success) throw new Error(result.error);
-      this.logger.log('Posted the lock-in weekend report.');
+      this.logger.log(`Posted ${report.key}.`);
     } catch (err) {
       // Give the claim back so the next run tries again.
-      await this.prisma.oneOffPost.deleteMany({ where: { key: REPORT_KEY } });
+      await this.prisma.oneOffPost.deleteMany({ where: { key: report.key } });
       const message = err instanceof Error ? err.message : String(err);
       this.logger.error(`Couldn't post the lock-in report: ${message}`);
     }
