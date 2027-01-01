@@ -40,18 +40,18 @@ describe('lock-in weekend report', () => {
     expect(totals).toEqual([
       { slackUserId: 'U1', seconds: 5 * 3600, lockedSeconds: 3 * 3600 },
     ]);
-    expect(reportText(totals)).toContain('• <@U1>: *5h* (3h locked in)');
+    expect(reportText('title', totals)).toContain('• <@U1>: *5h* (3h locked in)');
   });
 
   it('lists people just short separately', () => {
-    const text = reportText([
+    const text = reportText('title', [
       { slackUserId: 'U3', seconds: 4 * 3600 + 50 * 60, lockedSeconds: 0 },
     ]);
     expect(text).toContain('nobody did at least 5 hours.');
     expect(text).toContain('just short');
   });
 
-  it('posts once, and only after the last huddle ends', async () => {
+  it('posts the saturday and sunday reports once each, on time', async () => {
     const claimed = new Set<string>();
     const sent: string[] = [];
     const prisma = {
@@ -75,11 +75,17 @@ describe('lock-in weekend report', () => {
       { sessions: async () => [] } as any,
       slack as any,
     );
+    const at = (time: string) => service.sendIfDue(new Date(`${time}-05:00`));
 
-    await service.sendIfDue(new Date('2027-01-03T10:00:00-05:00'));
+    await at('2027-01-03T01:00:00');
     expect(sent).toHaveLength(0);
-    await service.sendIfDue(new Date('2027-01-03T11:05:00-05:00'));
-    await service.sendIfDue(new Date('2027-01-03T11:10:00-05:00'));
+    await at('2027-01-03T01:05:00');
+    await at('2027-01-03T11:05:00');
     expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain('so far');
+    await at('2027-01-03T23:55:00');
+    await at('2027-01-04T00:00:00');
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toContain('all four');
   });
 });
