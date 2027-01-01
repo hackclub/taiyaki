@@ -32,7 +32,6 @@
 	import CrewWindow from '#lib/components/crew/CrewWindow.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import JamWindow from '#lib/components/jam/JamWindow.svelte';
-	import JamTag from '#lib/components/jam/JamTag.svelte';
 	import JamTeamNotes from '#lib/components/jam/JamTeamNotes.svelte';
 	import WelcomeTour from '#lib/components/WelcomeTour.svelte';
 	import { SCENE_SIZES, grass, sign, sky } from '#lib/scene.ts';
@@ -307,9 +306,6 @@
 		<SongOfTheDay />
 		<CrewTile onopen={(e) => open(e, 'crew')} {openWindow} hold={touring} />
 	</div>
-
-	<!-- Taiyaki's Jam to Japan, in the bottom-right corner; opens the jam window -->
-	<JamTag onclick={() => pushState('', { window: 'jam' })} />
 
 	<!-- notes at the top of the scene, stacked: link Hackatime, then any
 	     requests to join your jam team. Held back during the welcome tour, or
