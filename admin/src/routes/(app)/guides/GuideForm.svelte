@@ -52,8 +52,10 @@
 			</div>
 		</div>
 		<p class="text-[11px] text-ds-text-secondary">
-			To embed Google Slides or a Figma file, paste its link on a line of its own. The slides need to be
-			shared as "anyone with the link" (or published to the web), and the Figma file shared publicly.
+			To embed Google Slides, a Figma file or a Canva design, paste its link on a line of its own. The slides
+			need to be shared as "anyone with the link" (or published to the web), and the Figma file shared
+			publicly. For Canva, use the public view link (canva.com/design/…/view); short canva.link links stay
+			plain links.
 		</p>
 	</div>
 
