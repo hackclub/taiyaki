@@ -23,7 +23,7 @@
 
 {#if failed}
 	<p>couldn't find that guide, it may have been taken down.</p>
-	<p><a href="/app?window=guides">see all guides</a></p>
+	<p><a href="/guides">see all guides</a></p>
 {:else if !guide}
 	<p>loading...</p>
 {:else}

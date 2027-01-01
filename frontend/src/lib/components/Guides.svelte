@@ -1,8 +1,6 @@
 <script lang="ts">
-	// The guides list, written in the admin dashboard (Guides page). Each one
-	// opens in its own window, so back returns here.
+	// The guides list, written in the admin dashboard (Guides page).
 	import { onMount } from 'svelte';
-	import { pushState } from '$app/navigation';
 	import { api } from '#lib/api/index.ts';
 	import type { components } from '#lib/api/index.ts';
 
@@ -18,12 +16,6 @@
 			})
 			.catch(() => (failed = true));
 	});
-
-	function openGuide(e: MouseEvent, guideId: number) {
-		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-		e.preventDefault();
-		pushState('', { window: 'guide', guideId });
-	}
 </script>
 
 {#if failed}
@@ -36,9 +28,7 @@
 	<ul class="tk-list">
 		{#each guides as guide (guide.guideId)}
 			<li style:display="block">
-				<a href="/app?window=guide&guide={guide.guideId}" onclick={(e) => openGuide(e, guide.guideId)}>
-					{guide.title}
-				</a>
+				<a href="/guides/{guide.guideId}">{guide.title}</a>
 				{#if guide.summary}
 					<p class="summary">{guide.summary}</p>
 				{/if}
