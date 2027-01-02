@@ -3,7 +3,9 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { SlackService } from '../slack/slack.service';
 
-/** On average, one counted message in this many catches a fish. */
+/** One person gets at most one catch roll in this long, so spam doesn't help. */
+export const FISH_ROLL_COOLDOWN_MS = 60_000;
+/** On average, one roll in this many catches a fish. */
 export const FISH_CATCH_ODDS = 50;
 /** The same for a gold fish. Gold fish are counted apart and can't be bet. */
 export const GOLD_FISH_CATCH_ODDS = 500;
@@ -21,6 +23,9 @@ export interface GambleResult {
  */
 @Injectable()
 export class FishService {
+  /** When each person last rolled. Lost on restart, which only frees a roll. */
+  private lastRoll = new Map<string, number>();
+
   constructor(
     private prisma: PrismaService,
     private slack: SlackService,
@@ -28,8 +33,13 @@ export class FishService {
 
   /** Call once per newly counted message. */
   async maybeCatch(slackUserId: string, channelId: string): Promise<void> {
-    const gold = randomInt(GOLD_FISH_CATCH_ODDS) === 0;
-    if (!gold && randomInt(FISH_CATCH_ODDS) !== 0) return;
+    const now = Date.now();
+    const last = this.lastRoll.get(slackUserId);
+    if (last !== undefined && now - last < FISH_ROLL_COOLDOWN_MS) return;
+    this.lastRoll.set(slackUserId, now);
+
+    const { caught, gold } = this.roll();
+    if (!caught) return;
     const column = gold ? 'goldFish' : 'fish';
     const row = await this.prisma.fishBalance.upsert({
       where: { slackUserId },
@@ -40,6 +50,11 @@ export class FishService {
       ? `:sparkles: you caught a *gold fish*! :tropical_fish: you have ${row.goldFish} gold fish now.`
       : `you caught a fish! :fishing_pole_and_fish: you have ${row.fish} now.`;
     await this.slack.postToChannel(channelId, `<@${slackUserId}> ${news}`);
+  }
+
+  private roll(): { caught: boolean; gold: boolean } {
+    const gold = randomInt(GOLD_FISH_CATCH_ODDS) === 0;
+    return { caught: gold || randomInt(FISH_CATCH_ODDS) === 0, gold };
   }
 
   async goldBalance(slackUserId: string): Promise<number> {
