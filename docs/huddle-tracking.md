@@ -4,7 +4,7 @@ Taiyaki counts how long people spend in the huddle of one Slack channel. Players
 
 ## How it works
 
-When a huddle starts in a channel, Slack posts an "A huddle started" message there (subtype `huddle_thread`). That message carries a `room` with the current `participants` and whether the huddle `has_ended`. `HuddleRoomService` reads it with `conversations.history` and the bot token (`SLACK_BOT_TOKEN`), so tracking runs on the app's own permissions, not a person's Slack session. It finds the newest unended huddle message from the last 24 hours, then re-reads just that message each minute until the huddle ends.
+When a huddle starts in a channel, Slack posts an "A huddle started" message there (subtype `huddle_thread`). That message carries a `room` with the current `participants` and whether the huddle `has_ended`. `HuddleRoomService` reads it with `conversations.history` and the bot token (`SLACK_BOT_TOKEN`), so tracking runs on the app's own permissions, not a person's Slack session. It finds the newest unended huddle message from the last 24 hours, then re-reads just that message each minute until the huddle ends. The first search after a restart looks back 48 hours and up to 30 pages, so a deploy doesn't lose a long-running huddle in a busy channel.
 
 (The separate `GET /api/huddles/status` endpoint still uses Slack's undocumented edge API on a person's session, via `SLACK_CLIENT_TOKEN` and `SLACK_EDGE_HEADERS`. Tracking doesn't need those.)
 
