@@ -49,6 +49,22 @@ export class ShokuChannelResponse {
 
   @ApiProperty()
   isPrivate: boolean;
+
+  @ApiProperty({
+    description: 'The Taiyaki channel (SLACK_QOTD_CHANNEL), picked by default',
+  })
+  isDefault: boolean;
+}
+
+export class ShokuPersonResponse {
+  @ApiProperty()
+  slackUserId: string;
+
+  @ApiProperty({ description: 'First and last name' })
+  name: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  slackUsername: string | null;
 }
 
 export class ShokuMessageResponse {

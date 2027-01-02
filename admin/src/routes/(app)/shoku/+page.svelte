@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { asset } from '$app/paths';
 	import { api } from '#lib/api/index.ts';
 	import { Button, Checkbox, Select, TextField } from '#lib/components/index.ts';
@@ -8,6 +8,15 @@
 
 	type Channel = components['schemas']['ShokuChannelResponse'];
 	type Sent = components['schemas']['ShokuMessageResponse'] & { where: string; text: string; at: Date };
+	type Person = components['schemas']['ShokuPersonResponse'];
+	type MentionOption = { key: string; label: string; detail: string; insert: string };
+
+	const CHANNEL_KEY = 'shoku:channel';
+	const BROADCASTS = [
+		{ word: 'here', detail: 'Everyone active in the channel' },
+		{ word: 'channel', detail: 'Everyone in the channel' },
+		{ word: 'everyone', detail: 'Everyone in the workspace (#general only)' },
+	];
 
 	let channels = $state<Channel[]>([]);
 	let loading = $state(true);
@@ -24,6 +33,16 @@
 	let sendError = $state('');
 	let sent = $state<Sent[]>([]);
 
+	let box = $state<HTMLTextAreaElement>();
+	// The "@word" being typed at the caret, if any.
+	let mention = $state<{ start: number; end: number; query: string } | null>(null);
+	let people = $state<Person[]>([]);
+	let active = $state(0);
+	// Slack ID → name for people picked from the list, so the preview shows names.
+	let names = $state<Record<string, string>>({});
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	let searchSeq = 0;
+
 	// the backend sends errors as { error: '...' }
 	const errorText = (e: unknown) =>
 		(e as { error?: string; message?: string })?.error ?? (e as { message?: string })?.message;
@@ -32,7 +51,20 @@
 		const { data, error } = await api.GET('/api/admin/shoku/channels');
 		if (error || !data) loadError = errorText(error) ?? "Couldn't load shoku!'s channels.";
 		else channels = data;
+		// Last channel used here, else the Taiyaki channel.
+		let saved = '';
+		try {
+			saved = localStorage.getItem(CHANNEL_KEY) ?? '';
+		} catch {}
+		channel = (channels.find((c) => c.id === saved) ?? channels.find((c) => c.isDefault))?.id ?? '';
 		loading = false;
+	});
+
+	$effect(() => {
+		if (!channel) return;
+		try {
+			localStorage.setItem(CHANNEL_KEY, channel);
+		} catch {}
 	});
 
 	const thread = $derived(threadUrl.trim() ? parseSlackMessageLink(threadUrl) : null);
@@ -45,13 +77,108 @@
 	const where = $derived(target ? (thread ? `a thread in ${channelName(target)}` : channelName(target)) : '');
 	const threadChannelUnknown = $derived(!!thread && !channels.some((c) => c.id === thread.channel));
 	const canSend = $derived(!!text.trim() && !!target && !threadInvalid && !sending);
-	const preview = $derived(mrkdwnToHtml(text));
+	const preview = $derived(mrkdwnToHtml(text, new Map(Object.entries(names))));
+	// @here / @channel / @everyone ping a lot of people, so those ask twice.
+	const pingsEveryone = $derived(/<!(here|channel|everyone)[|>]/.test(text));
+
+	const options = $derived.by<MentionOption[]>(() => {
+		if (!mention) return [];
+		const q = mention.query.toLowerCase();
+		const found = people.map((p) => ({
+			key: p.slackUserId,
+			label: p.name,
+			detail: p.slackUsername ? `@${p.slackUsername}` : p.slackUserId,
+			insert: `<@${p.slackUserId}>`,
+		}));
+		const special = BROADCASTS.filter((b) => b.word.startsWith(q)).map((b) => ({
+			key: b.word,
+			label: `@${b.word}`,
+			detail: b.detail,
+			insert: `<!${b.word}>`,
+		}));
+		return [...found, ...special];
+	});
 
 	// Any edit after "Send" asks for a fresh confirmation.
 	$effect(() => {
 		void [text, target, broadcast, unfurl];
 		confirming = false;
 	});
+
+	function findMention() {
+		if (!box) return;
+		const caret = box.selectionStart;
+		if (caret !== box.selectionEnd) return closeMention();
+		const m = text.slice(0, caret).match(/(?:^|\s)@([\w.-]{0,30})$/);
+		if (!m) return closeMention();
+		mention = { start: caret - m[1].length - 1, end: caret, query: m[1] };
+		active = 0;
+		searchPeople(m[1]);
+	}
+
+	function closeMention() {
+		mention = null;
+		people = [];
+		clearTimeout(searchTimer);
+	}
+
+	function searchPeople(q: string) {
+		clearTimeout(searchTimer);
+		if (!q) {
+			people = [];
+			return;
+		}
+		const seq = ++searchSeq;
+		searchTimer = setTimeout(async () => {
+			const { data } = await api.GET('/api/admin/shoku/people', { params: { query: { q } } });
+			// Only the newest search counts; older answers can land late.
+			if (seq === searchSeq && mention) people = data ?? [];
+		}, 150);
+	}
+
+	async function pick(option: MentionOption) {
+		if (!mention || !box) return;
+		const { start, end } = mention;
+		if (option.insert.startsWith('<@')) names[option.key] = option.label;
+		const after = text.slice(end);
+		const insert = option.insert + (after.startsWith(' ') ? '' : ' ');
+		text = text.slice(0, start) + insert + after;
+		closeMention();
+		await tick();
+		box.focus();
+		box.setSelectionRange(start + insert.length, start + insert.length);
+	}
+
+	function onKeydown(e: KeyboardEvent) {
+		if (mention && options.length) {
+			if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+				e.preventDefault();
+				active = (active + (e.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length;
+				return;
+			}
+			if ((e.key === 'Enter' && !e.ctrlKey && !e.metaKey) || e.key === 'Tab') {
+				e.preventDefault();
+				pick(options[active]);
+				return;
+			}
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				closeMention();
+				return;
+			}
+		}
+		if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+			e.preventDefault();
+			trySend();
+		}
+	}
+
+	function trySend() {
+		if (!canSend) return;
+		sendError = '';
+		if (pingsEveryone && !confirming) confirming = true;
+		else send();
+	}
 
 	async function send() {
 		sending = true;
@@ -71,6 +198,7 @@
 		}
 		sent.unshift({ ...data, where, text, at: new Date() });
 		text = '';
+		box?.focus();
 	}
 
 	const inputClass =
@@ -129,15 +257,56 @@
 					</label>
 				</div>
 
-				<label class="block space-y-1">
-					<span class="text-sm font-medium text-ds-text">Message</span>
-					<textarea rows="6" bind:value={text} maxlength="3000" placeholder="hi hi :D" class={inputClass}></textarea>
+				<div class="space-y-1">
+					<label for="shoku-message" class="text-sm font-medium text-ds-text">Message</label>
+					<div class="relative">
+						<textarea
+							id="shoku-message"
+							rows="6"
+							bind:this={box}
+							bind:value={text}
+							oninput={findMention}
+							onclick={findMention}
+							onkeydown={onKeydown}
+							onblur={() => setTimeout(closeMention, 150)}
+							maxlength="3000"
+							placeholder="hi hi :D"
+							role="combobox"
+							aria-expanded={!!mention && options.length > 0}
+							aria-controls="shoku-mentions"
+							aria-autocomplete="list"
+							class={inputClass}
+						></textarea>
+						{#if mention && options.length}
+							<ul
+								id="shoku-mentions"
+								role="listbox"
+								class="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-auto rounded-lg border border-ds-border bg-ds-surface py-1 shadow-lg"
+							>
+								{#each options as o, i (o.key)}
+									<li role="option" aria-selected={i === active}>
+										<button
+											type="button"
+											class="flex w-full items-baseline gap-2 px-3 py-1.5 text-left text-sm {i === active
+												? 'bg-ds-bg'
+												: ''}"
+											onmousedown={(e) => (e.preventDefault(), pick(o))}
+											onmouseenter={() => (active = i)}
+										>
+											<span class="font-medium text-ds-text">{o.label}</span>
+											<span class="truncate text-xs text-ds-text-secondary">{o.detail}</span>
+										</button>
+									</li>
+								{/each}
+							</ul>
+						{/if}
+					</div>
 					<span class="block text-xs text-ds-text-secondary">
-						Slack formatting: <code>*bold*</code>, <code>_italic_</code>, <code>~strike~</code>, <code>`code`</code>,
-						<code>&lt;https://link|text&gt;</code>. Mention someone with <code>&lt;@U012ABC&gt;</code> (their Slack ID),
-						or <code>&lt;!here&gt;</code>. Emoji work as <code>:blorb-hi:</code>.
+						Type <code>@</code> and a name to mention someone (people who've signed in to Taiyaki), or
+						<code>@here</code>. Slack formatting: <code>*bold*</code>, <code>_italic_</code>, <code>~strike~</code>,
+						<code>`code`</code>, <code>&lt;https://link|text&gt;</code>. Emoji work as <code>:blorb-hi:</code>.
 					</span>
-				</label>
+				</div>
 
 				<div class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-ds-text-secondary">
 					{#if thread}
@@ -166,12 +335,13 @@
 				<div class="flex flex-wrap items-center justify-end gap-2">
 					{#if sendError}<span class="mr-auto text-sm text-ds-red">{sendError}</span>{/if}
 					{#if confirming}
-						<span class="mr-auto text-sm text-ds-text">Post this as shoku! in {where}?</span>
+						<span class="mr-auto text-sm text-ds-text">This pings everyone in {where}. Send it anyway?</span>
 						<Button variant="ghost" onclick={() => (confirming = false)} disabled={sending}>Cancel</Button>
 						<Button variant="approve" onclick={send} disabled={!canSend}>{sending ? 'Sending…' : 'Yes, send it'}</Button>
 					{:else}
-						<Button variant="approve" onclick={() => ((confirming = true), (sendError = ''))} disabled={!canSend}>
-							Send as shoku!
+						<span class="text-xs text-ds-text-secondary">Ctrl/⌘ + Enter</span>
+						<Button variant="approve" onclick={trySend} disabled={!canSend}>
+							{sending ? 'Sending…' : where ? `Send to ${where}` : 'Send as shoku!'}
 						</Button>
 					{/if}
 				</div>
