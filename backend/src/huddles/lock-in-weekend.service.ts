@@ -134,6 +134,22 @@ export function reportText(title: string, entries: Entry[]): string {
   return lines.join('\n');
 }
 
+export function fullListText(totals: Map<string, number>, now: Date): string {
+  const time = now.toLocaleTimeString('en-US', {
+    timeZone: 'America/New_York',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  return [
+    `*lock-in huddle 1 so far, corrected* (saturday 2am–7am ET, as of ${time})`,
+    'all time in the huddle since 2am, locked in or not. this replaces the earlier list.',
+    '',
+    ...[...totals]
+      .sort(([, a], [, b]) => b - a)
+      .map(([id, seconds]) => `• <@${id}>: ${formatDuration(seconds)}`),
+  ].join('\n');
+}
+
 /**
  * After each lock-in huddle, posts to #taiyaki-bts who stayed, how much they
  * coded on their Taiyaki projects during it, and whether they sent a devlog.
@@ -153,19 +169,45 @@ export class LockInWeekendService {
 
   @Cron('*/5 * * * *')
   async handleCron() {
-    await this.sendIfDue(new Date());
+    const now = new Date();
+    await this.sendFullList(now);
+    await this.sendIfDue(now);
   }
 
   async sendIfDue(now: Date): Promise<void> {
     for (const report of REPORTS) {
       const late = now.getTime() - report.sendAt.getTime();
-      if (late >= 0 && late <= GIVE_UP_MS) await this.send(report);
+      if (late >= 0 && late <= GIVE_UP_MS) {
+        await this.postOnce(report.key, async () =>
+          reportText(report.title, await this.entries(report.window)),
+        );
+      }
     }
   }
 
-  private async send(report: Report): Promise<void> {
+  /**
+   * A one-off during the first huddle: everyone's time in it so far, replacing
+   * a list posted by hand that only counted locked-in time.
+   */
+  async sendFullList(now: Date): Promise<void> {
+    const window = LOCK_IN_WINDOWS[0];
+    // Not once the huddle's own report is due.
+    if (now < window[0] || now >= REPORTS[0].sendAt) return;
+
+    await this.postOnce('lock-in-huddle-2027-01-02-1-full-list', async () =>
+      fullListText(
+        windowSeconds(await this.sessions(window[0]), window),
+        now,
+      ),
+    );
+  }
+
+  private async postOnce(
+    key: string,
+    text: () => Promise<string>,
+  ): Promise<void> {
     const { count } = await this.prisma.oneOffPost.createMany({
-      data: [{ key: report.key }],
+      data: [{ key }],
       skipDuplicates: true,
     });
     if (!count) return;
@@ -173,25 +215,29 @@ export class LockInWeekendService {
     try {
       const result = await this.slack.postToChannel(
         REPORT_CHANNEL,
-        reportText(report.title, await this.entries(report.window)),
+        await text(),
       );
       if (!result.success) throw new Error(result.error);
-      this.logger.log(`Posted ${report.key}.`);
+      this.logger.log(`Posted ${key}.`);
     } catch (err) {
       // Give the claim back so the next run tries again.
-      await this.prisma.oneOffPost.deleteMany({ where: { key: report.key } });
+      await this.prisma.oneOffPost.deleteMany({ where: { key } });
       const message = err instanceof Error ? err.message : String(err);
       this.logger.error(`Couldn't post the lock-in report: ${message}`);
     }
   }
 
+  /** Every session since then, locked in or not. */
+  private async sessions(since: Date): Promise<WindowSession[]> {
+    return (await this.stats.sessions(since, undefined, {
+      total: true,
+    })) as unknown as WindowSession[];
+  }
+
   /** Everyone who was in the huddle for long enough to have coded 4 hours. */
   private async entries(window: Window): Promise<Entry[]> {
     const [from, to] = window;
-    // Every session, locked in or not.
-    const sessions = (await this.stats.sessions(from, undefined, {
-      total: true,
-    })) as unknown as WindowSession[];
+    const sessions = await this.sessions(from);
     const present = [...windowSeconds(sessions, window)].filter(
       ([, seconds]) => seconds >= CODING_SECONDS - GRACE_SECONDS,
     );

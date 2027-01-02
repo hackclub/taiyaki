@@ -87,6 +87,44 @@ describe('lock-in huddle reports', () => {
     expect(text).not.toContain('NEITHER');
   });
 
+  it('posts the full list of huddle 1 once, only before its report', async () => {
+    let claims = 0;
+    const sent: string[] = [];
+    const service = new LockInWeekendService(
+      {
+        oneOffPost: {
+          createMany: async () => ({ count: claims++ ? 0 : 1 }),
+        },
+      } as any,
+      {
+        sessions: async () => [
+          session(
+            'U1',
+            '2027-01-02T01:00:00-05:00',
+            '2027-01-02T05:00:00-05:00',
+          ),
+        ],
+      } as any,
+      {
+        postToChannel: async (_channel: string, text: string) => {
+          sent.push(text);
+          return { success: true };
+        },
+      } as any,
+      {} as any,
+    );
+    const at = (time: string) =>
+      service.sendFullList(new Date(`${time}-05:00`));
+
+    await at('2027-01-02T08:05:00');
+    expect(claims).toBe(0);
+    await at('2027-01-02T05:35:00');
+    await at('2027-01-02T05:40:00');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain('as of 5:35 AM');
+    expect(sent[0]).toContain('• <@U1>: 3h');
+  });
+
   it('posts each huddle once, an hour after it ends', async () => {
     const claimed = new Set<string>();
     const sent: string[] = [];
