@@ -40,9 +40,8 @@ interface Plan {
 }
 
 /**
- * Opt-in huddle tracking. When someone joins the huddle shoku! asks them,
- * privately in the huddle's thread, whether to track their lock-in time. Only
- * people who press "lock in" are counted. Every 2 hours a public thread
+ * Opt-out huddle tracking. Joining the huddle locks you in, and shoku! says so
+ * privately in the huddle's thread with a button to lock out. Every 2 hours a public thread
  * message checks on everyone due; anyone who doesn't answer within 15 minutes
  * is paused from the check, and can start again with the button or by
  * mentioning shoku! in #taiyaki. Messages in the huddle channel (or the
@@ -84,7 +83,7 @@ export class HuddleLockInService {
         })
       ).map((o) => o.slackUserId),
     );
-    const toAsk: string[] = [];
+    const joined: string[] = [];
     const due: string[] = [];
 
     for (const userId of huddle.members) {
@@ -94,13 +93,13 @@ export class HuddleLockInService {
         : false;
 
       if (!row || away) {
-        // New to this huddle, or back after a real break: ask again
-        // (or, for opted-out people, quietly mark them as just chilling).
+        // New to this huddle, or back after a real break: lock them in and
+        // offer a way out (opted-out people are quietly just chilling).
         const quiet = optedOut.has(userId);
         const data = {
-          status: quiet ? 'chilling' : 'asked',
+          status: quiet ? 'chilling' : 'locked',
           askedAt: now,
-          confirmedAt: null,
+          confirmedAt: quiet ? null : now,
           checkSentAt: null,
           lastSeenAt: now,
         };
@@ -119,7 +118,10 @@ export class HuddleLockInService {
             },
           });
         }
-        if (!quiet) toAsk.push(userId);
+        if (!quiet) {
+          joined.push(userId);
+          plan.counted.add(userId);
+        }
         continue;
       }
 
@@ -127,6 +129,12 @@ export class HuddleLockInService {
         where: { id: row.id },
         data: { lastSeenAt: now },
       });
+      // Asked under the old opt-in flow and never answered: lock them in.
+      if (row.status === 'asked' && !optedOut.has(userId)) {
+        await this.confirm(row.id);
+        plan.counted.add(userId);
+        continue;
+      }
       if (row.status !== 'locked') continue;
 
       if (
@@ -159,17 +167,16 @@ export class HuddleLockInService {
       }
     }
 
-    for (const userId of toAsk) {
+    for (const userId of joined) {
       await this.ephemeral(
         channelId,
         userId,
         huddle.threadTs,
-        'hi hi :D want me to track your lock-in time? :thumbsup-dino:',
+        "hi hi :D you're locked in, i'm tracking your time :thumbsup-dino: or are you locking out like a bum?",
         [
-          this.button('lock in', LOCK_IN_ACTION, huddle.callId, 'primary'),
           this.button(
-            "no thanks, i'm just chilling!",
-            CHILL_ACTION,
+            "i'm locking out like a bum",
+            LOCK_OUT_ACTION,
             huddle.callId,
           ),
         ],

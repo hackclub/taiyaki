@@ -8,13 +8,13 @@ When a huddle starts in a channel, Slack posts an "A huddle started" message the
 
 (The separate `GET /api/huddles/status` endpoint still uses Slack's undocumented edge API on a person's session, via `SLACK_CLIENT_TOKEN` and `SLACK_EDGE_HEADERS`. Tracking doesn't need those.)
 
-### Opt-in lock-in (`HuddleLockInService`)
+### Automatic lock-in (`HuddleLockInService`)
 
-Huddle time is opt-in, so people chilling or AFK don't fill the leaderboard. Each person's choice for a huddle lives in a `HuddleLockIn` row (one per person per call).
+Joining the huddle locks you in; you can lock out, and the 2-hourly check stops AFK time. Each person's choice for a huddle lives in a `HuddleLockIn` row (one per person per call).
 
 | When | What happens |
 |---|---|
-| Someone joins the huddle | shoku! replies privately (ephemeral) in the huddle's thread: "hi hi :D want me to track your lock-in time?" with **lock in** and **no thanks, i'm just chilling!** Nothing counts until they press **lock in**. |
+| Someone joins the huddle | They're locked in straight away. shoku! tells them privately (ephemeral) in the huddle's thread, with an **i'm locking out like a bum** button. People who ran `/taiyaki track off` are not locked in. |
 | They drop out and come back within 10 minutes | Their choice stands, with no new message. After a longer break they're asked again. |
 | 2 hours after locking in (or their last answer) | One public message in the huddle thread @-mentions everyone due: "still locked in? … i'll check back at 3:45pm ET" with a **still locked in!** button. |
 | No answer within 15 minutes | Their time ends at the check-in, not 15 minutes later. shoku! tells them privately, with a **lock in** button to start again. |
