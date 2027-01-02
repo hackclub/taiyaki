@@ -1,4 +1,4 @@
-import { FishService } from './fish.service';
+import { FishService, FISH_ROLL_COOLDOWN_MS } from './fish.service';
 
 /** An in-memory fishBalance table for one person. */
 function setup(fish: number) {
@@ -15,6 +15,41 @@ function setup(fish: number) {
   };
   return { row, service: new FishService(prisma as any, {} as any) };
 }
+
+describe('FishService.maybeCatch', () => {
+  const realNow = Date.now;
+  afterEach(() => {
+    Date.now = realNow;
+  });
+
+  it('rolls once a minute per person, however much they post', async () => {
+    let catches = 0;
+    const prisma = {
+      fishBalance: {
+        upsert: async () => {
+          catches++;
+          return { fish: catches, goldFish: catches };
+        },
+      },
+    };
+    const slack = { postToChannel: async () => {} };
+    const service = new FishService(prisma as any, slack as any);
+    // Make every roll a catch, so each catch stands for one roll.
+    (service as any).roll = () => ({ caught: true, gold: false });
+    let now = 1_000_000;
+    Date.now = () => now;
+
+    for (let i = 0; i < 20; i++) await service.maybeCatch('U1', 'C1');
+    expect(catches).toBe(1);
+
+    await service.maybeCatch('U2', 'C1');
+    expect(catches).toBe(2);
+
+    now += FISH_ROLL_COOLDOWN_MS;
+    await service.maybeCatch('U1', 'C1');
+    expect(catches).toBe(3);
+  });
+});
 
 describe('FishService.gamble', () => {
   it('wins or loses exactly the bet, following the die', async () => {
