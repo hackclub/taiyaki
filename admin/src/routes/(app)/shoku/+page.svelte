@@ -5,6 +5,7 @@
 	import { Button, Checkbox, Select, TextField } from '#lib/components/index.ts';
 	import type { components } from '#lib/api/index.ts';
 	import { mrkdwnToHtml, parseSlackMessageLink } from './mrkdwn.ts';
+	import GiveFish from './GiveFish.svelte';
 
 	type Channel = components['schemas']['ShokuChannelResponse'];
 	type Sent = components['schemas']['ShokuMessageResponse'] & { where: string; text: string; at: Date };
@@ -365,6 +366,8 @@
 					</ul>
 				</section>
 			{/if}
+
+			<GiveFish />
 		{/if}
 	</div>
 </div>

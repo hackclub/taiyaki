@@ -1,12 +1,39 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   IsBoolean,
+  IsInt,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
 } from 'class-validator';
+
+export class GiveFishDto {
+  @IsString()
+  @Matches(/^[UW][A-Z0-9]+$/, { message: 'slackUserId must be a Slack user ID' })
+  slackUserId: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  amount: number;
+
+  /** Give gold fish instead of fish. */
+  @IsOptional()
+  @IsBoolean()
+  gold?: boolean;
+}
+
+export class FishBalanceResponse {
+  @ApiProperty()
+  fish: number;
+
+  @ApiProperty()
+  goldFish: number;
+}
 
 export class SendShokuMessageDto {
   /** Channel ID to post in. Not needed when `threadUrl` is given. */

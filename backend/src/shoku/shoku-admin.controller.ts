@@ -17,7 +17,10 @@ import { PrismaService } from '../prisma.service';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role } from '../auth/enums/role.enum';
+import { FishService } from '../yap/fish.service';
 import {
+  FishBalanceResponse,
+  GiveFishDto,
   SendShokuMessageDto,
   ShokuChannelResponse,
   ShokuMessageResponse,
@@ -48,7 +51,10 @@ const SLACK_ERRORS: Record<string, string> = {
 export class ShokuAdminController {
   private readonly logger = new Logger(ShokuAdminController.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private fish: FishService,
+  ) {}
 
   /** Channels shoku! is a member of, so it can post there. */
   @Get('channels')
@@ -127,6 +133,25 @@ export class ShokuAdminController {
       .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))
       .slice(0, 8)
       .map(({ rank: _rank, ...person }) => person);
+  }
+
+  /** Adds fish or gold fish to someone's balance. Nothing is posted in Slack. */
+  @Post('fish')
+  @HttpCode(200)
+  @ApiOkResponse({ type: FishBalanceResponse })
+  async giveFish(
+    @Req() req: Request,
+    @Body() dto: GiveFishDto,
+  ): Promise<FishBalanceResponse> {
+    const balance = await this.fish.give(
+      dto.slackUserId,
+      dto.amount,
+      !!dto.gold,
+    );
+    this.logger.log(
+      `User ${req.user?.userId} gave ${dto.amount} ${dto.gold ? 'gold fish' : 'fish'} to ${dto.slackUserId}`,
+    );
+    return balance;
   }
 
   /** Posts `text` as shoku!, in a channel or in a message's thread. */

@@ -51,6 +51,31 @@ describe('FishService.maybeCatch', () => {
   });
 });
 
+describe('FishService.give', () => {
+  it('adds to the right pile', async () => {
+    const row = { fish: 2, goldFish: 0 };
+    const prisma = {
+      fishBalance: {
+        upsert: async ({ update }: any) => {
+          for (const [column, change] of Object.entries<any>(update)) {
+            row[column as keyof typeof row] += change.increment;
+          }
+          return { ...row };
+        },
+      },
+    };
+    const service = new FishService(prisma as any, {} as any);
+    expect(await service.give('U1', 5, false)).toEqual({
+      fish: 7,
+      goldFish: 0,
+    });
+    expect(await service.give('U1', 1, true)).toEqual({
+      fish: 7,
+      goldFish: 1,
+    });
+  });
+});
+
 describe('FishService.gamble', () => {
   it('wins or loses exactly the bet, following the die', async () => {
     for (let i = 0; i < 50; i++) {

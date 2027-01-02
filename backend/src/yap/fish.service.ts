@@ -71,6 +71,21 @@ export class FishService {
     return row?.fish ?? 0;
   }
 
+  /** Adds fish (or gold fish) by hand, from the admin page. Returns both totals. */
+  async give(
+    slackUserId: string,
+    amount: number,
+    gold: boolean,
+  ): Promise<{ fish: number; goldFish: number }> {
+    const column = gold ? 'goldFish' : 'fish';
+    const { fish, goldFish } = await this.prisma.fishBalance.upsert({
+      where: { slackUserId },
+      create: { slackUserId, [column]: amount },
+      update: { [column]: { increment: amount } },
+    });
+    return { fish, goldFish };
+  }
+
   /** Bets `bet` fish on one die. null when they don't have that many. */
   async gamble(slackUserId: string, bet: number): Promise<GambleResult | null> {
     const roll = randomInt(1, 7);
