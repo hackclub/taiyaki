@@ -530,6 +530,6 @@
 		font-size: 40px;
 		font-weight: 700;
 		line-height: 1;
-		color: var(--sky-deep);
+		color: var(--ink);
 	}
 </style>
