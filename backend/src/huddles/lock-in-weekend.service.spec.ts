@@ -1,57 +1,93 @@
 import {
   LOCK_IN_WINDOWS,
   LockInWeekendService,
+  REPORTS,
   reportText,
-  windowTotals,
+  windowSeconds,
 } from './lock-in-weekend.service';
 
-const session = (
-  slackUserId: string,
-  from: string,
-  to: string,
-  lockedIn = false,
-) => ({
+const HOUR = 3600;
+
+const session = (slackUserId: string, from: string, to: string) => ({
   slackUserId,
   joinedAt: new Date(from),
   lastSeenAt: new Date(to),
   leftAt: new Date(to),
-  lockedIn,
 });
 
-describe('lock-in weekend report', () => {
-  it('counts only the time inside the windows, across all of them', () => {
-    const totals = windowTotals(
-      [
-        // 1am–5am Saturday: 3 hours inside huddle 1.
-        session(
-          'U1',
-          '2027-01-02T01:00:00-05:00',
-          '2027-01-02T05:00:00-05:00',
-          true,
-        ),
-        // 5pm–9pm: 1 hour of huddle 2 and 1 of huddle 3.
-        session('U1', '2027-01-02T17:00:00-05:00', '2027-01-02T21:00:00-05:00'),
-        // Between huddles: nothing.
-        session('U2', '2027-01-02T08:00:00-05:00', '2027-01-02T12:00:00-05:00'),
-      ],
-      LOCK_IN_WINDOWS,
+const entry = (
+  slackUserId: string,
+  huddle: number,
+  coding: number | null,
+  devlog = true,
+) => ({
+  slackUserId,
+  huddleSeconds: huddle * HOUR,
+  codingSeconds: coding === null ? null : coding * HOUR,
+  devlog,
+});
+
+describe('lock-in huddle reports', () => {
+  it('counts each huddle on its own', () => {
+    const sessions = [
+      // 1am–5am Saturday: 3 hours inside huddle 1.
+      session(
+        'U1',
+        '2027-01-02T01:00:00-05:00',
+        '2027-01-02T05:00:00-05:00',
+      ),
+      // 1pm–3pm: huddle 2, not added to huddle 1.
+      session(
+        'U1',
+        '2027-01-02T13:00:00-05:00',
+        '2027-01-02T15:00:00-05:00',
+      ),
+    ];
+    expect(windowSeconds(sessions, LOCK_IN_WINDOWS[0]).get('U1')).toBe(
+      3 * HOUR,
     );
-
-    expect(totals).toEqual([
-      { slackUserId: 'U1', seconds: 5 * 3600, lockedSeconds: 3 * 3600 },
-    ]);
-    expect(reportText('title', totals)).toContain('• <@U1>: *5h* (3h locked in)');
+    expect(windowSeconds(sessions, LOCK_IN_WINDOWS[1]).get('U1')).toBe(
+      2 * HOUR,
+    );
   });
 
-  it('lists people just short separately', () => {
+  it('counts overlapping records once', () => {
+    const sessions = [
+      session(
+        'U1',
+        '2027-01-02T03:00:00-05:00',
+        '2027-01-02T05:00:00-05:00',
+      ),
+      session(
+        'U1',
+        '2027-01-02T02:00:00-05:00',
+        '2027-01-02T04:00:00-05:00',
+      ),
+    ];
+    expect(windowSeconds(sessions, LOCK_IN_WINDOWS[0]).get('U1')).toBe(
+      3 * HOUR,
+    );
+  });
+
+  it('separates people who did all three from those missing something', () => {
     const text = reportText('title', [
-      { slackUserId: 'U3', seconds: 4 * 3600 + 50 * 60, lockedSeconds: 0 },
+      entry('DONE', 5, 4),
+      entry('NODEVLOG', 5, 4.5, false),
+      entry('SHORT', 4.5, 4),
+      entry('UNKNOWN', 5, null),
+      entry('NEITHER', 4.5, 1),
     ]);
-    expect(text).toContain('nobody did at least 5 hours.');
-    expect(text).toContain('just short');
+    const [made, check] = text.split('missing something');
+    expect(made).toContain('1 person did it all');
+    expect(made).toContain('<@DONE>: 5h in huddle, 4h on hackatime');
+    expect(check).toContain('<@NODEVLOG>');
+    expect(check).toContain('*no devlog*');
+    expect(check).toContain('<@SHORT>');
+    expect(check).toContain("<@UNKNOWN>: 5h in huddle, couldn't check");
+    expect(text).not.toContain('NEITHER');
   });
 
-  it('posts the saturday and sunday reports once each, on time', async () => {
+  it('posts each huddle once, an hour after it ends', async () => {
     const claimed = new Set<string>();
     const sent: string[] = [];
     const prisma = {
@@ -74,18 +110,17 @@ describe('lock-in weekend report', () => {
       prisma as any,
       { sessions: async () => [] } as any,
       slack as any,
+      { broadcasters: async () => new Set() } as any,
     );
     const at = (time: string) => service.sendIfDue(new Date(`${time}-05:00`));
 
-    await at('2027-01-03T01:00:00');
+    await at('2027-01-02T08:00:00');
     expect(sent).toHaveLength(0);
-    await at('2027-01-03T01:05:00');
-    await at('2027-01-03T11:05:00');
+    await at('2027-01-02T08:05:00');
+    await at('2027-01-02T08:10:00');
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toContain('so far');
-    await at('2027-01-03T23:55:00');
-    await at('2027-01-04T00:00:00');
-    expect(sent).toHaveLength(2);
-    expect(sent[1]).toContain('all four');
+    expect(sent[0]).toContain('huddle 1');
+    await at('2027-01-03T12:05:00');
+    expect(sent).toHaveLength(REPORTS.length);
   });
 });

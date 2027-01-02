@@ -12,6 +12,7 @@ interface HuddleRoom {
 interface HistoryMessage {
   ts: string;
   subtype?: string;
+  user?: string;
   room?: HuddleRoom;
 }
 
@@ -77,6 +78,35 @@ export class HuddleRoomService {
     if (!message) return null;
     this.liveTs.set(channelId, message.ts);
     return this.toHuddle(message.room, message.ts);
+  }
+
+  /**
+   * Who sent a thread reply "also to the channel" between two times: how
+   * lock-in devlogs are posted. Throws if Slack refuses.
+   */
+  async broadcasters(
+    channelId: string,
+    from: Date,
+    to: Date,
+  ): Promise<Set<string>> {
+    const users = new Set<string>();
+    let cursor: string | undefined;
+    do {
+      const params: Record<string, string> = {
+        oldest: String(from.getTime() / 1000),
+        latest: String(to.getTime() / 1000),
+        limit: '200',
+      };
+      if (cursor) params.cursor = cursor;
+      const data = await this.call(channelId, params);
+      for (const m of data.messages ?? []) {
+        if (m.subtype === 'thread_broadcast' && m.user) users.add(m.user);
+      }
+      cursor = data.has_more
+        ? data.response_metadata?.next_cursor || undefined
+        : undefined;
+    } while (cursor);
+    return users;
   }
 
   /** Newest message of a huddle that hasn't ended. */

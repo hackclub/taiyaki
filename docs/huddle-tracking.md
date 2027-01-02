@@ -115,7 +115,13 @@ Endpoints: `GET /api/admin/huddles?days=` and `GET /api/admin/huddles/users/:sla
 
 ## Lock-in weekend report (January 2–3 2027)
 
-`LockInWeekendService` posts to #taiyaki-bts twice: at the end of Saturday (1:05am ET Sunday January 3, when Saturday's third huddle has ended) with the time so far, and at the end of Sunday (11:55pm ET) with all four huddles. Each adds up every person's huddle time inside those windows, locked in or not, and lists everyone with at least 5 hours in total (2 minutes of slack for the once-a-minute polling), with their locked-in time beside it, then anyone within 15 minutes of it. A `OneOffPost` row keeps each to one message; if Slack refuses, it retries every 5 minutes. Code: `backend/src/huddles/lock-in-weekend.service.ts`.
+`LockInWeekendService` posts one report per huddle to #taiyaki-bts, 1 hour 5 minutes after it ends (just past the devlog deadline). Huddles are never added together. For everyone with at least 4 hours in that huddle it shows:
+
+- time in the huddle, locked in or not (5 hours needed, with 2 minutes of slack for the once-a-minute polling);
+- Hackatime time inside the huddle's exact window on the projects linked to their Taiyaki projects (4 hours needed);
+- whether they sent a thread reply "also to the channel" in the huddle channel between the start and 1 hour after the end. It doesn't read the devlog's contents.
+
+People with all three are listed first, then anyone who did the 5 hours or the 4 hours but is missing something. The one-claim-per-person limit is checked by hand. Time organisers grant by hand goes in `ADDED_SECONDS`, and the report says it was added. A `OneOffPost` row keeps each report to one message; if Slack refuses, it retries every 5 minutes. Code: `backend/src/huddles/lock-in-weekend.service.ts`.
 
 ## Fish
 
