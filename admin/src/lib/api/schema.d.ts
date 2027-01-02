@@ -310,6 +310,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/shoku/fish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Adds fish or gold fish to someone's balance. Nothing is posted in Slack. */
+        post: operations["ShokuAdminController_giveFish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/shoku/messages": {
         parameters: {
             query?: never;
@@ -2943,38 +2960,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/shoku/channels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ShokuAdminController_channels"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/shoku/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ShokuAdminController_send"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/crew/me": {
         parameters: {
             query?: never;
@@ -3379,6 +3364,16 @@ export interface components {
             /** @description First and last name */
             name: string;
             slackUsername: string | null;
+        };
+        GiveFishDto: {
+            slackUserId: string;
+            amount: number;
+            /** @description Give gold fish instead of fish. */
+            gold?: boolean;
+        };
+        FishBalanceResponse: {
+            fish: number;
+            goldFish: number;
         };
         SendShokuMessageDto: {
             /** @description Channel ID to post in. Not needed when `threadUrl` is given. */
@@ -6079,25 +6074,6 @@ export interface components {
             /** @description Today's song, or the most recent one. Null when there are none. */
             song: components["schemas"]["SongOfTheDay"] | null;
         };
-        ShokuChannelResponse: {
-            id: string;
-            /** @description Name without the # */
-            name: string;
-            isPrivate: boolean;
-        };
-        SendShokuMessageDto: {
-            channel?: string;
-            threadUrl?: string;
-            text: string;
-            broadcast?: boolean;
-            unfurl?: boolean;
-        };
-        ShokuMessageResponse: {
-            channel: string;
-            /** @description Slack ts of the new message */
-            ts: string;
-            permalink: string | null;
-        };
         CrewTierResponse: {
             /** @enum {string} */
             key: "easy" | "medium" | "hard";
@@ -6861,6 +6837,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShokuPersonResponse"][];
+                };
+            };
+        };
+    };
+    ShokuAdminController_giveFish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiveFishDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FishBalanceResponse"];
                 };
             };
         };
@@ -11136,48 +11135,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SongOfTheDayResponse"];
-                };
-            };
-        };
-    };
-    ShokuAdminController_channels: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShokuChannelResponse"][];
-                };
-            };
-        };
-    };
-    ShokuAdminController_send: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SendShokuMessageDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShokuMessageResponse"];
                 };
             };
         };
