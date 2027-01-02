@@ -31,8 +31,15 @@ export class FishService {
     private slack: SlackService,
   ) {}
 
-  /** Call once per newly counted message. */
-  async maybeCatch(slackUserId: string, channelId: string): Promise<void> {
+  /**
+   * Call once per newly counted message. `threadTs` is the thread it was sent
+   * in, if any, so the news lands where the person is looking.
+   */
+  async maybeCatch(
+    slackUserId: string,
+    channelId: string,
+    threadTs?: string,
+  ): Promise<void> {
     const now = Date.now();
     const last = this.lastRoll.get(slackUserId);
     if (last !== undefined && now - last < FISH_ROLL_COOLDOWN_MS) return;
@@ -49,7 +56,12 @@ export class FishService {
     const news = gold
       ? `:sparkles: you caught a *gold fish*! :tropical_fish: you have ${row.goldFish} gold fish now.`
       : `you caught a fish! :fishing_pole_and_fish: you have ${row.fish} now.`;
-    await this.slack.postToChannel(channelId, `<@${slackUserId}> ${news}`);
+    await this.slack.postToChannel(
+      channelId,
+      `<@${slackUserId}> ${news}`,
+      undefined,
+      { threadTs },
+    );
   }
 
   private roll(): { caught: boolean; gold: boolean } {

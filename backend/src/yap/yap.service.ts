@@ -104,7 +104,7 @@ export class YapService implements OnApplicationBootstrap {
     // Only for a message seen for the first time, so Slack's retries don't
     // roll again.
     if (count && !ignoredHuddleUsers().includes(event.user)) {
-      await this.fish.maybeCatch(event.user, channelId);
+      await this.fish.maybeCatch(event.user, channelId, event.thread_ts);
     }
   }
 
