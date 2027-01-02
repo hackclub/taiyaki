@@ -28,6 +28,12 @@
 			people = [];
 			return;
 		}
+		// A pasted Slack ID is used as is, so people without an account can get fish too.
+		if (/^[UW](?=[A-Z]*[0-9])[A-Z0-9]{8,}$/.test(q)) {
+			person = { slackUserId: q, name: q, slackUsername: null };
+			people = [];
+			return;
+		}
 		searchTimer = setTimeout(async () => {
 			const { data } = await api.GET('/api/admin/shoku/people', { params: { query: { q } } });
 			// Only the newest search counts; older answers can land late.
@@ -75,7 +81,7 @@
 
 	<form class="flex flex-wrap items-center gap-3" onsubmit={give}>
 		<div class="min-w-48 flex-1">
-			<TextField bind:value={query} oninput={search} placeholder="Name" aria-label="Who gets fish" autocomplete="off" />
+			<TextField bind:value={query} oninput={search} placeholder="Name or Slack ID" aria-label="Who gets fish" autocomplete="off" />
 		</div>
 		<div class="w-24">
 			<TextField bind:value={amount} type="number" min="1" max="1000" step="1" aria-label="How many" />
