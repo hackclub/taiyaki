@@ -34,6 +34,12 @@ export interface ChannelHuddle {
 const SCAN_HOURS = 24;
 /** Pages of 200 messages to read when looking for it, at most. */
 const MAX_PAGES = 5;
+/**
+ * The first look after a restart goes further: a long huddle's message can be
+ * more than a day old and under thousands of newer ones.
+ */
+const FIRST_SCAN_HOURS = 48;
+const FIRST_MAX_PAGES = 30;
 
 /**
  * Finds who is in a channel's huddle with the bot token. When a huddle starts,
@@ -47,6 +53,8 @@ export class HuddleRoomService {
   private readonly logger = new Logger(HuddleRoomService.name);
   /** ts of the live huddle's message per channel, so each poll reads one message. */
   private readonly liveTs = new Map<string, string>();
+  /** Channels already searched the long way since startup. */
+  private readonly scanned = new Set<string>();
   /** Rooms already warned about having no participants, to log it once. */
   private readonly warnedEmpty = new Set<string>();
 
@@ -71,19 +79,27 @@ export class HuddleRoomService {
     return this.toHuddle(message.room, message.ts);
   }
 
-  /** Newest message of a huddle that hasn't ended, from the last SCAN_HOURS. */
+  /** Newest message of a huddle that hasn't ended. */
   private async findLive(channelId: string): Promise<HistoryMessage | null> {
-    const oldest = String(Date.now() / 1000 - SCAN_HOURS * 3600);
+    const first = !this.scanned.has(channelId);
+    const hours = first ? FIRST_SCAN_HOURS : SCAN_HOURS;
+    const pages = first ? FIRST_MAX_PAGES : MAX_PAGES;
+    const oldest = String(Date.now() / 1000 - hours * 3600);
     let cursor: string | undefined;
-    for (let page = 0; page < MAX_PAGES; page++) {
+    for (let page = 0; page < pages; page++) {
       const params: Record<string, string> = { oldest, limit: '200' };
       if (cursor) params.cursor = cursor;
       const data = await this.call(channelId, params);
       const found = (data.messages ?? []).find((m) => live(m));
-      if (found) return found;
+      if (found) {
+        this.scanned.add(channelId);
+        return found;
+      }
       cursor = data.response_metadata?.next_cursor || undefined;
       if (!data.has_more || !cursor) break;
     }
+    // Only set once the search finishes, so a Slack error retries it in full.
+    this.scanned.add(channelId);
     return null;
   }
 
