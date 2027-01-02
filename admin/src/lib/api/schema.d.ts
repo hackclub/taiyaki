@@ -273,6 +273,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/shoku/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Channels shoku! is a member of, so it can post there. */
+        get: operations["ShokuAdminController_channels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/shoku/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Taiyaki users with a Slack account whose name or Slack username matches
+         *     `q`, for the @mention picker. Up to 8, closest first.
+         */
+        get: operations["ShokuAdminController_people"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/shoku/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Posts `text` as shoku!, in a channel or in a message's thread. */
+        post: operations["ShokuAdminController_send"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/huddles/users/{slackUserId}": {
         parameters: {
             query?: never;
@@ -3311,6 +3365,38 @@ export interface components {
             sessions: number;
             /** Format: date-time */
             lastSeenAt: string;
+        };
+        ShokuChannelResponse: {
+            id: string;
+            /** @description Name without the # */
+            name: string;
+            isPrivate: boolean;
+            /** @description The Taiyaki channel (SLACK_QOTD_CHANNEL), picked by default */
+            isDefault: boolean;
+        };
+        ShokuPersonResponse: {
+            slackUserId: string;
+            /** @description First and last name */
+            name: string;
+            slackUsername: string | null;
+        };
+        SendShokuMessageDto: {
+            /** @description Channel ID to post in. Not needed when `threadUrl` is given. */
+            channel?: string;
+            /** @description Link to a Slack message: the reply goes in its thread (and channel). */
+            threadUrl?: string;
+            /** @description Slack mrkdwn, sent as is. */
+            text: string;
+            /** @description For a thread reply: also show it in the channel. */
+            broadcast?: boolean;
+            /** @description Let Slack show link previews (off by default, like shoku!'s other posts). */
+            unfurl?: boolean;
+        };
+        ShokuMessageResponse: {
+            channel: string;
+            /** @description Slack ts of the new message */
+            ts: string;
+            permalink: string | null;
         };
         HuddleDailyEntry: {
             /** @description Eastern-time date, YYYY-MM-DD */
@@ -6735,6 +6821,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HuddleOverviewResponse"];
+                };
+            };
+        };
+    };
+    ShokuAdminController_channels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShokuChannelResponse"][];
+                };
+            };
+        };
+    };
+    ShokuAdminController_people: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShokuPersonResponse"][];
+                };
+            };
+        };
+    };
+    ShokuAdminController_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendShokuMessageDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShokuMessageResponse"];
                 };
             };
         };
