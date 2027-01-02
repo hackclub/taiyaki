@@ -50,11 +50,6 @@ export const REPORTS: Report[] = LOCK_IN_WINDOWS.map((window, i) => ({
   title: `*lock-in huddle ${i + 1}* (${NAMES[i]} ET)`,
 }));
 
-/** Huddle time organisers added by hand, by huddle (0 is the first). */
-export const ADDED_SECONDS: Array<Record<string, number>> = [
-  { U08MVDFCKJ8: 45 * 60 },
-];
-
 const HUDDLE_SECONDS = 5 * 60 * 60;
 const CODING_SECONDS = 4 * 60 * 60;
 /** Huddles are checked once a minute, so a full 5 hours can read a bit short. */
@@ -70,8 +65,6 @@ export type WindowSession = SessionSpan & { slackUserId: string };
 export interface Entry {
   slackUserId: string;
   huddleSeconds: number;
-  /** How much of huddleSeconds was added by hand. */
-  addedSeconds?: number;
   /** Hackatime time on their Taiyaki projects; null if it couldn't be read. */
   codingSeconds: number | null;
   /** Whether they sent a thread reply to the channel in time. */
@@ -116,11 +109,7 @@ export function reportText(title: string, entries: Entry[]): string {
   const earned = (e: Entry) => stayed(e) && coded(e) && e.devlog;
 
   const line = (e: Entry) =>
-    `• <@${e.slackUserId}>: ${formatDuration(e.huddleSeconds)} in huddle` +
-    (e.addedSeconds
-      ? ` (${formatDuration(e.addedSeconds)} added by hand)`
-      : '') +
-    ', ' +
+    `• <@${e.slackUserId}>: ${formatDuration(e.huddleSeconds)} in huddle, ` +
     (e.codingSeconds === null
       ? "couldn't check hackatime"
       : `${formatDuration(e.codingSeconds)} on hackatime`) +
@@ -203,13 +192,7 @@ export class LockInWeekendService {
     const sessions = (await this.stats.sessions(from, undefined, {
       total: true,
     })) as unknown as WindowSession[];
-    const added =
-      ADDED_SECONDS[LOCK_IN_WINDOWS.findIndex(([f]) => +f === +from)] ?? {};
-    const totals = windowSeconds(sessions, window);
-    for (const [id, seconds] of Object.entries(added)) {
-      totals.set(id, (totals.get(id) ?? 0) + seconds);
-    }
-    const present = [...totals].filter(
+    const present = [...windowSeconds(sessions, window)].filter(
       ([, seconds]) => seconds >= CODING_SECONDS - GRACE_SECONDS,
     );
     const devlogs = await this.room.broadcasters(
@@ -224,7 +207,6 @@ export class LockInWeekendService {
       entries.push({
         slackUserId,
         huddleSeconds,
-        addedSeconds: added[slackUserId],
         codingSeconds: await this.codingSeconds(slackUserId, window),
         devlog: devlogs.has(slackUserId),
       });

@@ -121,7 +121,7 @@ Endpoints: `GET /api/admin/huddles?days=` and `GET /api/admin/huddles/users/:sla
 - Hackatime time inside the huddle's exact window on the projects linked to their Taiyaki projects (4 hours needed);
 - whether they sent a thread reply "also to the channel" in the huddle channel between the start and 1 hour after the end. It doesn't read the devlog's contents.
 
-People with all three are listed first, then anyone who did the 5 hours or the 4 hours but is missing something. The one-claim-per-person limit is checked by hand. Time organisers grant by hand goes in `ADDED_SECONDS`, and the report says it was added. A `OneOffPost` row keeps each report to one message; if Slack refuses, it retries every 5 minutes. Code: `backend/src/huddles/lock-in-weekend.service.ts`.
+People with all three are listed first, then anyone who did the 5 hours or the 4 hours but is missing something. The one-claim-per-person limit is checked by hand. A `OneOffPost` row keeps each report to one message; if Slack refuses, it retries every 5 minutes. Code: `backend/src/huddles/lock-in-weekend.service.ts`.
 
 ## Fish
 
